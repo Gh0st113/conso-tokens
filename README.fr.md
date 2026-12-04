@@ -278,6 +278,13 @@ Sous macOS / Linux : `HOME=../demo-home node agreger.mjs && HOME=../demo-home no
 - L'usage hors de ce PC est déduit de pourcentages entiers, pas mesuré : quand de telles périodes sont repérées, le
   plafond hebdo est donné en fourchette, sinon en estimation unique ; aucun plafond quand la part payée sur ce PC est sous
   10 % ou que la fourchette dépasse 25 % du plafond.
+- L'usage hors de ce PC est cherché depuis le dernier reset (début du segment, à 0 % et 0 $) jusqu'au premier relevé,
+  puis entre les relevés, chaque fois seulement sur plus d'une heure. Ce point de départ n'est juste que si le reset est
+  connu : reset précis déclaré dans `resets` (forme liste), sinon reset annoncé par l'appli moins 7 jours. Si le
+  compteur a été remis à zéro sans déclaration, le reset annoncé restant le même, le segment est supposé commencer trop
+  tôt : le coût d'avant le reset compte comme fait sur ce PC (plafond trop haut) et des points pris hors de lui peuvent
+  être manqués (plafond trop bas) : le plafond est faussé dans un sens ou dans l'autre. Le contrôle « reset probable »
+  signale un tel reset quand le % baisse.
 - Limites connues de la détection de reset : les relevés sous 10 % sont ignorés, donc une baisse qui laisse le % sous 10 jusqu'à la fin de la semaine n'est pas signalée ; une ligne de relevé aberrante isolée reste dans les pentes ; un relevé isolé anormalement **haut** (ex. 40, 100, 30, 28 %) peut donner un « reset probable » à tort (c'est un « à vérifier », jamais une correction). Un reset déclaré à l'instant exact de la remise à zéro du cycle est ignoré (il ne coupe rien).
 - Les jetons du conseiller sont comptés depuis la 0.3.1. Les réponses dont Claude Code avait déjà effacé les journaux
   restent dans l'archive telles qu'elles étaient comptées (sans conseiller, détail du cache de la 1re étape seulement) :
