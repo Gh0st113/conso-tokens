@@ -115,10 +115,29 @@ run a process. A new module must also be added to `files` in `package.json`, or 
 ### Publishing the page
 
 The page is not a file of the artifact: it is the database document `files/index.html` (`{ "text": "<the page>" }`).
-"Republish" means writing that document with `ArtifactData`, never an `Artifact` publish (which would make a new
-page). The artifacts are private and their URLs are not in this public repo: ask the user for the real one and the
-test one (or read them from your memory of this project). After a change to `page/index.html`, once `node --test`
-passes (in a worktree, `data/` is empty: the tests on real data are skipped, run them in the main clone):
+"Republish" means writing that document with `ArtifactData` (or, for a small fix only, `db_str_replace`: see below),
+never an `Artifact` publish (which would make a new page). The artifacts are private and their URLs are not in this
+public repo: ask the user for the real one and the test one (or read them from your memory of this project).
+
+**Check the tool first (December 2026).** Never retype the page: it must reach the database exactly as it is on disk
+(retyped code drifts, and the platform silently drops what it cannot use). Up to Claude Code 2.1.333 the built-in
+`ArtifactData` tool did that (`set` with `file_path`). Since 2.1.334 (December 2-3, 2026) sessions get the
+`claude-artifacts` MCP server instead: its `db_write` takes documents inline only, at most 64 KB per call, and the
+page is larger (anthropics/claude-code#113617, #113722). So first run `ToolSearch` with `select:ArtifactData`:
+
+- Found: follow steps 1 to 7 below.
+- Not found: steps 2, 3, 6 and 7 cannot be done. Do not republish, split or retype the page; tell the user. The one
+  exception is a small fix (a few lines), with the same change in `page/index.html` in the same PR:
+  1. On the test artifact, read `files/index.html` with `db_get` to get its `version`; note the time.
+  2. `db_str_replace` on the field `text`, with `ifVersion` = that version, and `old_str` / `new_str` copied from the
+     `git diff` of `page/index.html`, never retyped; `old_str` long enough to occur exactly once. If it is refused,
+     read again and lengthen `old_str`; never force it.
+  3. Steps 4 and 5. If they fail: fix `page/index.html` in the PR, then back to 1 with the new diff.
+  4. Only after the merge, the same three steps on the real artifact. If anything is refused or fails there, stop and
+     tell the user.
+
+After a change to `page/index.html`, once `node --test` passes (in a worktree, `data/` is empty: the tests on real data
+are skipped, run them in the main clone):
 
 1. Try it first on the test artifact (a second private Dashboard, same 14 datasets from the simulated data of the
    README), never first on the user's real one.
@@ -128,7 +147,8 @@ passes (in a worktree, `data/` is empty: the tests on real data are skipped, run
    `ArtifactData` `set` with `file_path` = that file and `if_version` = the version read.
 4. The platform checks the page only while it is open in a browser: ask the user to open it and to show the four views
    once (FR, EN, dollars, tokens): each view has its own texts and marks.
-5. Read the collection `data/users/me` (documents `check` and `runs`). `check` is `{ at, status: "passed" }`, or
+5. Read the collection `data/users/me` (documents `check` and `runs`; with the MCP server, `me` is the id `db_whoami`
+   gives: `db_get` on `data/users/<id>/check`, then `…/runs`). `check` is `{ at, status: "passed" }`, or
    `status: "failed"` with `page: [{ kind, what, where, count }]` (`stray_write`, `not_empty`, `labels_cut`…); `runs`,
    when present, lists the datasets and, under `marks` / `flagged`, the marks whose shown value differs from the data.
    An `at` older than your write, or no `check` yet, is the previous page: ask the user to reload, then read again.
