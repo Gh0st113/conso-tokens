@@ -266,6 +266,12 @@ On macOS / Linux: `HOME=../demo-home node agreger.mjs && HOME=../demo-home node 
 - Usage outside this PC is deduced from whole-number percentages, not measured: when such periods are spotted, the
   weekly cap is given as a range, otherwise as a single estimate; no cap at all when the share paid on this PC is under
   10 % or the range is wider than 25 % of the cap.
+- Usage outside this PC is looked for since the last reset (start of the segment, at 0 % and $0) up to the first
+  reading, then between readings, each time only over more than an hour. That start is right only if the reset is
+  known: a precise reset declared in `resets` (list form), otherwise the reset announced by the app minus 7 days. If the
+  counter was reset without being declared while the announced reset stayed the same, the segment is taken to start too
+  early: the cost before the reset counts as made on this PC (cap too high) and points used outside it can be missed
+  (cap too low), so the cap is off either way. The "probable reset" check reports such a reset when the % drops.
 - Known limits of the reset detection: readings under 10 % are ignored, so a drop that leaves the % under 10 until the end of the week is not reported; a single odd reading stays in the slopes; a single abnormally **high** reading (e.g. 40, 100, 30, 28 %) can wrongly give a "probable reset" (a "to check" line, never a correction). A reset declared at the exact instant of the cycle's own reset is ignored (it cuts nothing).
 - Advisor tokens are counted since 0.3.1. Answers whose logs Claude Code had already deleted stay in the archive as
   they were counted before (no advisor, cache write split of the first step only): that cannot be recovered.
