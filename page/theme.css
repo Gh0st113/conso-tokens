@@ -112,3 +112,26 @@ html, body {
 .cc-maj button:disabled { opacity: 0.55; cursor: wait; }
 .cc-maj-ok { color: var(--color-ok); }
 .cc-maj-ko { color: var(--color-warn); }
+.cc-maj-controles { display: inline-block; position: relative; }
+.cc-maj-controles summary {
+  cursor: pointer;
+  color: var(--color-warn);
+  text-decoration: underline dotted;
+  text-underline-offset: 2px;
+}
+.cc-maj-controles ul {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 6px);
+  z-index: 10;
+  width: min(32rem, 85vw);
+  margin: 0;
+  padding: var(--cds-pad-sm) var(--cds-pad-md) var(--cds-pad-sm) 1.6rem;
+  background: var(--cds-surface-popover);
+  border: 1px solid var(--cds-border);
+  border-radius: var(--cds-radius);
+  box-shadow: var(--cds-shadow-popover);
+  color: var(--color-fg);
+  font-size: var(--cds-font-size-caption);
+  white-space: normal;
+}

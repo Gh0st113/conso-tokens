@@ -163,19 +163,39 @@
     const bouton = bloc?.querySelector('[data-maj]');
     if (!bloc || !bouton) return;
     const detail = bloc.querySelector('[data-maj-detail]');
-    const montrerEtat = (etat, texteDetail = '') => {
+    const montrerEtat = (etat, texteDetail = '', detailsControles = []) => {
       for (const s of bloc.querySelectorAll('[data-maj-etat]')) s.hidden = s.dataset.majEtat !== etat;
-      if (detail) {
-        detail.textContent = texteDetail;
-        detail.hidden = !texteDetail;
+      if (!detail) return;
+      detail.replaceChildren();
+      if (!texteDetail && !detailsControles.length) {
+        detail.hidden = true;
+        return;
       }
+      if (texteDetail) detail.append(document.createTextNode(texteDetail));
+      if (detailsControles.length) {
+        const d = document.createElement('details');
+        d.className = 'cc-maj-controles';
+        const sum = document.createElement('summary');
+        sum.textContent = corpsControlesResume || `${detailsControles.length} point(s)`;
+        const ul = document.createElement('ul');
+        for (const ligne of detailsControles) {
+          const li = document.createElement('li');
+          li.textContent = ligne;
+          ul.append(li);
+        }
+        d.append(sum, ul);
+        detail.append(d);
+      }
+      detail.hidden = false;
     };
+    let corpsControlesResume = '';
     bloc.hidden = false;
     let enCours = false;
     bouton.addEventListener('click', async () => {
       if (enCours) return;
       enCours = true;
       bouton.disabled = true;
+      corpsControlesResume = '';
       montrerEtat('enCours');
       try {
         const r = await fetch('api/update', {
@@ -190,8 +210,14 @@
           await chargerDonnees({ rechargement: true });
           const locale = globalThis.CC?.locale ? globalThis.CC.locale() : undefined;
           const heure = new Date().toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' });
-          const avert = corps.controles && corps.controles !== 'OK' ? ` · ${corps.controles}` : '';
-          montrerEtat('ok', `${heure}${avert}`);
+          const liste = Array.isArray(corps.controlesDetails) ? corps.controlesDetails : [];
+          if (liste.length) {
+            corpsControlesResume = corps.controles || '';
+            montrerEtat('ok', `${heure} · `, liste);
+          } else {
+            const avert = corps.controles && corps.controles !== 'OK' ? ` · ${corps.controles}` : '';
+            montrerEtat('ok', `${heure}${avert}`);
+          }
         } else if (r.status === 409) {
           montrerEtat('occupe');
         } else {
