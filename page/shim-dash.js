@@ -163,7 +163,7 @@
     const bouton = bloc?.querySelector('[data-maj]');
     if (!bloc || !bouton) return;
     const detail = bloc.querySelector('[data-maj-detail]');
-    const montrerEtat = (etat, texteDetail = '', detailsControles = []) => {
+    const montrerEtat = (etat, texteDetail = '', detailsControles = [], resumeControles = '') => {
       for (const s of bloc.querySelectorAll('[data-maj-etat]')) s.hidden = s.dataset.majEtat !== etat;
       if (!detail) return;
       detail.replaceChildren();
@@ -176,7 +176,7 @@
         const d = document.createElement('details');
         d.className = 'cc-maj-controles';
         const sum = document.createElement('summary');
-        sum.textContent = corpsControlesResume || `${detailsControles.length} point(s)`;
+        sum.textContent = resumeControles || `${detailsControles.length}`;
         const ul = document.createElement('ul');
         for (const ligne of detailsControles) {
           const li = document.createElement('li');
@@ -188,14 +188,12 @@
       }
       detail.hidden = false;
     };
-    let corpsControlesResume = '';
     bloc.hidden = false;
     let enCours = false;
     bouton.addEventListener('click', async () => {
       if (enCours) return;
       enCours = true;
       bouton.disabled = true;
-      corpsControlesResume = '';
       montrerEtat('enCours');
       try {
         const r = await fetch('api/update', {
@@ -212,8 +210,7 @@
           const heure = new Date().toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' });
           const liste = Array.isArray(corps.controlesDetails) ? corps.controlesDetails : [];
           if (liste.length) {
-            corpsControlesResume = corps.controles || '';
-            montrerEtat('ok', `${heure} · `, liste);
+            montrerEtat('ok', `${heure} · `, liste, corps.controles || '');
           } else {
             const avert = corps.controles && corps.controles !== 'OK' ? ` · ${corps.controles}` : '';
             montrerEtat('ok', `${heure}${avert}`);
@@ -224,7 +221,7 @@
           montrerEtat('erreur', corps.message || `HTTP ${r.status}`);
         }
       } catch (e) {
-        montrerEtat('erreur', e?.message || 'erreur réseau');
+        montrerEtat('erreur', e?.message || '');
       } finally {
         enCours = false;
         bouton.disabled = false;
