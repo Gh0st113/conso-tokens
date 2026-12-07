@@ -10,11 +10,12 @@ are still accepted, and giving both forms of one name is an error.
 ## Commands
 
 Node.js 20+, plain ES modules (`.mjs`), no dependency, no build or lint step. `package.json` only publishes the npm
-package (the `conso-tokens` command is `cli.mjs`: `update`, `aggregate`, `export`, `prices`, `page`, `help`).
+package (the `conso-tokens` command is `cli.mjs`: `update`, `aggregate`, `export`, `prices`, `serve`, `page`, `help`).
 
 ```
 node agreger.mjs                 # logs → <data>/donnees.json (+ archive-appels.json)
 node exporter.mjs                # donnees.json → <data>/export/*.json (14 tables + _tables.json), then CONTRÔLES / DÉPÔT lines
+node servir.mjs [--port <n>] [--no-open]   # local offline HTTP server on 127.0.0.1 (serves page + export/ + POST /api/update)
 node --test                      # all tests (lib/*.test.mjs and the root ones)
 node --test lib/semaine.test.mjs # one file
 node --test --test-name-pattern "lireResets" lib/reglages.test.mjs   # one test
@@ -54,15 +55,18 @@ Simulated data, in a copy of the repo without `config.local.json`:
    points to are harmless but pile up (one per table per reload; an artifact holds at most 5,000 files). Deleting one is
    irreversible: only with the user's agreement, never one a dataset still points to (re-read `datasets` just before),
    and keep the previous reload's files as a fallback.
-3. **`page/index.html`** is the page of a **claude.ai Dashboard artifact**, not a standalone page. It uses the platform's
-   `dash.data(name)` / `dash.draw` / `dash.onData`, and opening it in a browser shows nothing. Each table in `export/` is
+3. **`page/index.html`** is served locally and 100 % offline by `conso-tokens serve` (`lib/serveur.mjs`) inside an HTML5
+   shell with `page/theme.css` (30 CSS variables), `page/shim-dash.js` (`dash.data` / `calc` / `draw` / `onData` /
+   `colors`), local D3.js v7 (`page/vendor/d3.v7.min.js`) and `<data>/export/*.json`. It also stays compatible with a
+   claude.ai Dashboard artifact during the transition before PR 2 (the top-right Refresh button stays `hidden` unless
+   `window.__CONSO_LOCAL_API__ === true`, set only by `/local-api.js` on the local server). Each table in `export/` is
    one dataset with the same name. Its `<script id="libelles">` block turns the codes into sentences in French or
    English (FR / EN buttons; to add a language, see "Adding a language" in `README.md`).
 
 ## Module boundaries
 
-The scripts at the root (`agreger`, `exporter`, `maj-tarifs`, `comparer-ccusage`, `cli`) only parse options, read and
-write files, and print. Everything else is in `lib/`; only `config`, `tarifs`, `lecture` and `depot` touch the disk or
+The scripts at the root (`agreger`, `exporter`, `maj-tarifs`, `servir`, `comparer-ccusage`, `cli`) only parse options, read and
+write files, and print. Everything else is in `lib/`; only `config`, `tarifs`, `lecture`, `depot` and `serveur` touch the disk or
 run a process. A new module must also be added to `files` in `package.json`, or the npm package breaks.
 
 - `config.mjs` is the only reader of `config.local.json`. It maps English keys to the old names (`nomsAnciens`), adds the
@@ -94,6 +98,8 @@ run a process. A new module must also be added to `files` in `package.json`, or 
   agreger/exporter) and `aVerifier` (implausible but possibly true). It owns `ETATS_HEBDO` (the list of weekly states,
   same list as `ETATS` in the page) and `forfaitDe` (same rule as in the page).
 - `depot.mjs`: the `DÉPÔT` lines (`etatDepot`, runs `git status`).
+- `serveur.mjs`: local `node:http` server (`creerServeur`, `127.0.0.1` only), strict `Host`/`Origin`/`Content-Type`
+  checks, `POST /api/update` RW lock + `X-Conso-Gen` generation header, `/local-api.js` flag for static-mode safety.
 - `page/index.html` is bilingual (FR / EN): each fixed text of the HTML carries every language
   (`<span lang="fr">…</span><span lang="en">…</span>`, dollars / tokens variants in class `cc-usd` / `cc-jet`), and the
   page only switches classes on `.cc` (`cc-lang-xx`, `cc-jetons`) that the CSS reads. `#dico` holds `LANGUES` and the

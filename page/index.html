@@ -68,7 +68,17 @@
 
 <div class="cc cc-lang-fr">
   <header style="display:grid;gap:var(--cds-gap-sm)">
-    <h1 id="titre"><span lang="fr">Conso Claude Code</span><span lang="en">Claude Code usage</span></h1>
+    <div class="cc-titre">
+      <h1 id="titre"><span lang="fr">Conso Claude Code</span><span lang="en">Claude Code usage</span></h1>
+      <div class="cc-maj" hidden>
+        <span class="cc-muted" data-maj-etat="enCours" hidden><span lang="fr">Actualisation…</span><span lang="en">Refreshing…</span></span>
+        <span class="cc-muted cc-maj-ok" data-maj-etat="ok" hidden><span lang="fr">Mis à jour</span><span lang="en">Updated</span></span>
+        <span class="cc-muted cc-maj-ko" data-maj-etat="occupe" hidden><span lang="fr">Déjà en cours</span><span lang="en">Already running</span></span>
+        <span class="cc-muted cc-maj-ko" data-maj-etat="erreur" hidden><span lang="fr">Échec</span><span lang="en">Failed</span></span>
+        <span class="cc-muted" data-maj-detail hidden></span>
+        <button type="button" data-maj><span lang="fr">Actualiser</span><span lang="en">Refresh</span></button>
+      </div>
+    </div>
     <p class="cc-lead"><span><span lang="fr">Semaine de forfait en cours (depuis le </span><span lang="en">Plan week in progress (since </span></span><b data-draw="semDebut" data-source="semCourante" data-field="debut">—</b>, <span data-draw="heureReset" data-source="reglages">—</span><span><span lang="fr">) : </span><span lang="en">): </span></span><b data-draw="semCout" data-source="semCourante" data-field="cout">—</b> <span><span class="cc-usd" lang="fr">en équivalent API</span><span class="cc-jet" lang="fr">jetons</span><span class="cc-usd" lang="en">in API-equivalent</span><span class="cc-jet" lang="en">tokens</span></span><span><span lang="fr">, contre </span><span lang="en">, against </span></span><b data-draw="semPrec" data-source="semCourante" data-field="prec">—</b><span><span lang="fr"> sur toute la semaine précédente.</span><span lang="en"> for the whole previous week.</span></span></p>
     <div class="cc-unite">
       <span class="cc-muted"><span lang="fr">Langue</span><span lang="en">Language</span></span>

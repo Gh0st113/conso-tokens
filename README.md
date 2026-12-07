@@ -53,7 +53,7 @@ those you write yourself in `readings.json` (see Manual readings below).
 ```
 npm install -g conso-tokens
 conso-tokens update     # reads the logs and builds the dashboard data
-conso-tokens page       # where the dashboard page and its data are
+conso-tokens serve      # opens the local dashboard on http://127.0.0.1:8421/ (100 % offline)
 ```
 
 Update later with `npm update -g conso-tokens`. On Windows, if PowerShell refuses to run `conso-tokens`, type
@@ -88,6 +88,7 @@ conso-tokens update     # aggregate then export (export is skipped if aggregate 
 conso-tokens aggregate  # same options as node agreger.mjs (--logs, --output, --quota-log, …)
 conso-tokens export
 conso-tokens prices     # node maj-tarifs.mjs (--page <file>: read a saved copy of the Pricing page)
+conso-tokens serve      # local dashboard server on http://127.0.0.1:8421/ (--port <n>, --no-open)
 conso-tokens page       # path of the dashboard page and of the export/ folder
 conso-tokens help       # the list of commands (also --help, -h)
 conso-tokens --version  # the installed version (also -v)
@@ -95,8 +96,8 @@ conso-tokens --version  # the installed version (also -v)
 
 `update` refuses `--output` (the export would read the old `donnees.json`): use `aggregate --output` instead.
 
-The old French names still work: `maj`, `agreger`, `exporter`, `tarifs`, `aide`, and the options `--journaux`, `--sortie`,
-`--journal-quota`; so do the old keys of `config.local.json` (see below). Nothing has to be renamed.
+The old French names still work: `maj`, `agreger`, `exporter`, `tarifs`, `servir`, `aide`, and the options `--journaux`, `--sortie`,
+`--journal-quota`, `--sans-ouvrir`; so do the old keys of `config.local.json` (see below). Nothing has to be renamed.
 
 **Where settings and data go.** Run from a clone (a folder holding `.git`, `config.local.json` or `donnees/`), nothing
 changes: everything stays in the clone. Installed as a package, `config.local.json`, `data/` and an updated
@@ -193,8 +194,22 @@ want a long history.
 
 ## Displaying the dashboard
 
-`page/index.html` is the page of a **claude.ai Dashboard artifact**, not a standalone web page: it relies on the
-chart library and data loader that claude.ai provides, so **opening it directly in a browser shows the layout and texts, but no data and no chart**.
+### Local server (recommended, 100 % offline)
+
+```
+conso-tokens serve              # http://127.0.0.1:8421/ (opens the browser; Ctrl+C to stop)
+conso-tokens serve --port 9000 --no-open
+```
+
+From a clone without `npm link`: `node servir.mjs`.
+
+- Listens strictly on `127.0.0.1` (never exposed on the LAN), with zero external requests (D3.js v7 is bundled locally).
+- Click **Refresh** (top right) to run `aggregate` + `export` locally (`POST /api/update`, strictly guarded by `Host`, `Origin` and `Content-Type` checks plus a read/write lock) and reload all charts in place.
+- In static hosting mode (without the local Node server), the Refresh button stays hidden by construction.
+
+### Alternative: claude.ai Dashboard artifact (legacy)
+
+`page/index.html` also remains compatible with a **claude.ai Dashboard artifact** (opening it directly as a `file://` URL shows no data without the local server or claude.ai):
 
 1. In the Claude desktop app, open the **Code** tab in this folder.
 2. Ask: *"Create a private Dashboard artifact from `page/index.html`, with the 14 tables of `data/export/` as its
