@@ -54,11 +54,11 @@ plus ceux que vous notez vous-même dans `readings.json` (voir Relevés à la ma
 
 ```
 npm install -g conso-tokens
-conso-tokens update     # lit les journaux et prépare les données du tableau de bord
+conso-tokens update     # lit les journaux (~/.claude/projects) et prépare les données
 conso-tokens serve      # ouvre le tableau de bord local sur http://127.0.0.1:8421/ (100 % hors ligne)
 ```
 
-Mise à jour ensuite par `npm update -g conso-tokens`. Sous Windows, si PowerShell refuse de lancer `conso-tokens`, taper
+Aucune configuration n'est requise : par la suite, `conso-tokens serve` suffit — le bouton **Actualiser** de la barre latérale relance `update` en un clic (même dès un premier lancement sans `update` préalable). Mise à jour du paquet par `npm update -g conso-tokens`. Sous Windows, si PowerShell refuse de lancer `conso-tokens`, taper
 plutôt `conso-tokens.cmd` (voir [En commande](#en-commande-conso-tokens)). Ensuite : [Afficher le tableau](#afficher-le-tableau). Vous utilisiez déjà un clone ?
 Lire d'abord « Passer d'un clone au paquet » dans [En commande](#en-commande-conso-tokens).
 
@@ -213,7 +213,7 @@ conso-tokens serve --port 9000 --no-open
 Depuis un clone sans `npm link` : `node servir.mjs` (alias français `conso-tokens servir`, `--sans-ouvrir`).
 
 - Écoute uniquement sur `127.0.0.1` (jamais exposé sur le réseau local), sans aucun appel réseau externe (D3.js v7 est embarqué localement).
-- Le bouton **Actualiser** (en haut à droite) relance `aggregate` puis `export` en local (`POST /api/update`, protégé par vérification stricte de `Host`, `Origin` et `Content-Type` + verrou lecture/écriture) et recharge les graphiques sur place.
+- Le bouton **Actualiser** (dans la barre latérale) relance `aggregate` puis `export` en local (`POST /api/update`, protégé par vérification stricte de `Host`, `Origin` et `Content-Type` + verrou lecture/écriture), affiche la durée et le statut `CONTRÔLES`, puis recharge les graphiques sur place.
 - En hébergement statique (sans le serveur Node local), le bouton Actualiser reste masqué par construction.
 
 ### Hébergement statique (nginx / Caddy / TrueNAS)

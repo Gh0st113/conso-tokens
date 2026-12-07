@@ -52,11 +52,11 @@ those you write yourself in `readings.json` (see Manual readings below).
 
 ```
 npm install -g conso-tokens
-conso-tokens update     # reads the logs and builds the dashboard data
+conso-tokens update     # reads the logs (~/.claude/projects) and builds the dashboard data
 conso-tokens serve      # opens the local dashboard on http://127.0.0.1:8421/ (100 % offline)
 ```
 
-Update later with `npm update -g conso-tokens`. On Windows, if PowerShell refuses to run `conso-tokens`, type
+No configuration is required: afterwards `conso-tokens serve` alone is enough — the **Refresh** button in the sidebar runs `update` in one click (even on a first launch without running `update` first). Update the package later with `npm update -g conso-tokens`. On Windows, if PowerShell refuses to run `conso-tokens`, type
 `conso-tokens.cmd` instead (see [As a command](#as-a-command-conso-tokens)). Next: [Displaying the dashboard](#displaying-the-dashboard). Already using a clone?
 Read "Moving from a clone to the package" in [As a command](#as-a-command-conso-tokens) first.
 
@@ -207,7 +207,7 @@ conso-tokens serve --port 9000 --no-open
 From a clone without `npm link`: `node servir.mjs`.
 
 - Listens strictly on `127.0.0.1` (never exposed on the LAN), with zero external requests (D3.js v7 is bundled locally).
-- Click **Refresh** (top right) to run `aggregate` + `export` locally (`POST /api/update`, strictly guarded by `Host`, `Origin` and `Content-Type` checks plus a read/write lock) and reload all charts in place.
+- Click **Refresh** (in the sidebar) to run `aggregate` + `export` locally (`POST /api/update`, strictly guarded by `Host`, `Origin` and `Content-Type` checks plus a read/write lock), display duration and `CHECKS` status, and reload all charts in place.
 - In static hosting mode (without the local Node server), the Refresh button stays hidden by construction.
 
 ### Static hosting (nginx / Caddy / TrueNAS)
