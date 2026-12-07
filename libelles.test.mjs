@@ -9,7 +9,7 @@ import { ETATS_HEBDO } from './lib/controles.mjs';
 import { CAUSES, FILS } from './lib/agregats.mjs';
 import { libelles as L, PHRASES } from './page/libelles.js';
 import { LANGUES, LANGUE_PAR_DEFAUT, DICO, tr, jourSemaine } from './page/dico.js';
-import { horsPC } from './page/graphiques.js';
+import { horsPC, tronquerTexte } from './page/graphiques.js';
 
 const lirePage = nom => readFileSync(new URL(`./page/${nom}`, import.meta.url), 'utf8');
 const html = lirePage('index.html');
@@ -475,4 +475,17 @@ test('tr() : repli sur le français par défaut et sélection explicite', () => 
   regler('fr');
   assert.equal(tr('tip.total'), 'Total');
   assert.equal(tr('tip.semaine', 'en'), 'Week of');
+});
+
+test('tronquerTexte : laisse les noms courts intacts et tronque au pixel près avec « … »', () => {
+  const mesurer = s => Array.from(s).length * 8;
+  assert.deepEqual(tronquerTexte('conso-tokens', 160, mesurer), { texte: 'conso-tokens', tronque: false });
+  const longNom = 'AppData-Local-Claude-Data-claude-scratch-workspaces-1af41673-21ec-4c18';
+  const res = tronquerTexte(longNom, 160, mesurer);
+  assert.equal(res.tronque, true);
+  assert.ok(res.texte.endsWith('…'));
+  assert.ok(mesurer(res.texte) <= 160);
+  assert.equal(res.texte, 'AppData-Local-Claud…');
+  assert.deepEqual(tronquerTexte('abc', 0, mesurer), { texte: '…', tronque: true });
+  assert.deepEqual(tronquerTexte('', 0, mesurer), { texte: '', tronque: false });
 });

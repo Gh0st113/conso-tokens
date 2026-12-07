@@ -165,8 +165,25 @@ function stylerAxe(g, axe) {
   g.selectAll('.tick line').attr('stroke', 'var(--cds-chart-grid)');
 }
 
+// Tronque un libellé SVG au pixel près avec « … » pour éviter qu’un chemin très long n’écrase les barres.
+export function tronquerTexte(texte, largMax, mesurer) {
+  const brut = String(texte ?? '');
+  if (!brut) return { texte: '', tronque: false };
+  if (largMax <= 0) return { texte: '…', tronque: true };
+  if (mesurer(brut) <= largMax) return { texte: brut, tronque: false };
+  const chars = Array.from(brut);
+  let bas = 0;
+  let haut = chars.length;
+  while (bas < haut) {
+    const mil = Math.ceil((bas + haut) / 2);
+    if (mesurer(chars.slice(0, mil).join('') + '…') <= largMax) bas = mil;
+    else haut = mil - 1;
+  }
+  return { texte: chars.slice(0, bas).join('') + '…', tronque: true };
+}
+
 // Barres horizontales : une ligne par élément, libellé à gauche (ou au-dessus sur petit écran), valeur au bout.
-function dessinerBarresHorizontales(el, rows, cle, val, fmt, couleur) {
+function dessinerBarresHorizontales(el, rows, cle, val, fmt, couleur, { tronquerLibelle = false } = {}) {
   const d3 = globalThis.d3;
   el.replaceChildren();
   el.classList.remove('dash-skeleton');
@@ -187,6 +204,23 @@ function dessinerBarresHorizontales(el, rows, cle, val, fmt, couleur) {
     .style('font-size', 'var(--cds-font-size-caption)');
   let droite = 0;
   vals.each(function () { droite = Math.max(droite, this.getComputedTextLength()); });
+
+  // Plafonne la colonne libellés (ex. chemins longs) avec « … » + <title> au lieu d’empiler toute la carte.
+  const largDispo = W - droite - 10;
+  const maxGauche = tronquerLibelle && largDispo >= 180
+    ? Math.max(96, Math.floor(largDispo * 0.42))
+    : null;
+  if (maxGauche !== null && gauche > maxGauche) {
+    gauche = 0;
+    lab.each(function (d) {
+      const complet = String(d[cle] ?? '');
+      const noeud = d3.select(this);
+      const res = tronquerTexte(complet, maxGauche, s => noeud.text(s).node().getComputedTextLength());
+      noeud.text(res.texte).classed('cc-lib-tronque', res.tronque);
+      gauche = Math.max(gauche, this.getComputedTextLength());
+      if (res.tronque) noeud.insert('title', () => this.firstChild).text(complet);
+    });
+  }
 
   // Si les libellés laissent moins de 80 px aux barres, ils passent au-dessus au lieu d’être tronqués.
   const dessus = gauche + 10 + droite + 80 > W;
@@ -524,7 +558,7 @@ export function dessinerProjets(el, ctx) {
     somme.set(r.projet, t);
   }
   const rows = trierParUnite([...somme.values()], ctx.champ());
-  dessinerBarresHorizontales(el, rows, 'projet', 'v', ctx.fmt, couleurSerie(0));
+  dessinerBarresHorizontales(el, rows, 'projet', 'v', ctx.fmt, couleurSerie(0), { tronquerLibelle: true });
 }
 
 // 6. Par modèle.
