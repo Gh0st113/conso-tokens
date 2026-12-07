@@ -168,7 +168,6 @@ function dessinTexte(src, champFn, formater) {
   return el => {
     const g = ctx.table(src);
     const champ = champFn();
-    el.dataset.field = champ;
     el.textContent = g.status === 'ok' && g.data.length ? formater(g.data[0][champ]) : '—';
   };
 }
@@ -184,7 +183,6 @@ const DESSINS = {
   objCtx: el => { el.textContent = ctx.pct(ctx.objectifContexte()); },
   ctxPart: el => {
     const r = ctx.ctxLigne();
-    el.dataset.where = 'periode=' + etat.periode;
     el.textContent = r && r.appels ? ctx.pct(r.part) : '—';
   },
   ctxObj: el => {
@@ -367,7 +365,7 @@ function trierSessions(th) {
 }
 
 function etatSourcesDOM(valeur) {
-  for (const el of document.querySelectorAll('[data-source]')) {
+  for (const el of document.querySelectorAll('[data-draw]')) {
     if (valeur) el.dataset.dashSourceState = valeur;
     else delete el.dataset.dashSourceState;
   }

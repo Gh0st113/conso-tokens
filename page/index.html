@@ -27,8 +27,8 @@
 
       <div class="cc-sidebar-pied">
         <section class="cc-reset" id="reset" data-t-aria="reset.aria" aria-label="Remise à zéro du forfait">
-          <p class="cc-reset-titre"><span><span lang="fr">Remise à zéro · </span><span lang="en">Weekly reset · </span></span><span data-draw="cycleJour" data-source="reglages">—</span><span><span lang="fr"> à </span><span lang="en"> at </span></span><span data-draw="heureReset" data-source="reglages">—</span></p>
-          <p class="cc-reset-ligne"><span><span lang="fr">Prochaine : </span><span lang="en">Next: </span></span><b data-draw="prochain" data-source="reglages">—</b><span data-draw="cycleRepli" data-source="reglages"></span></p>
+          <p class="cc-reset-titre"><span><span lang="fr">Remise à zéro · </span><span lang="en">Weekly reset · </span></span><span data-draw="cycleJour">—</span><span><span lang="fr"> à </span><span lang="en"> at </span></span><span data-draw="heureReset">—</span></p>
+          <p class="cc-reset-ligne"><span><span lang="fr">Prochaine : </span><span lang="en">Next: </span></span><b data-draw="prochain">—</b><span data-draw="cycleRepli"></span></p>
           <p class="cc-reset-ligne" data-repli hidden><span lang="fr">Cycle par défaut affiché (dimanche 10 h UTC) : table « reglages » absente ou en erreur.</span><span lang="en">Default cycle shown (Sunday 10:00 UTC): table "reglages" missing or in error.</span></p>
           <details class="cc-aide">
             <summary><span lang="fr">Détails du cycle</span><span lang="en">Cycle details</span></summary>
@@ -61,7 +61,7 @@
     <div class="cc-main">
       <header class="cc-topbar">
         <div class="cc-topbar-resume">
-          <p class="cc-lead"><span><span lang="fr">Semaine en cours (depuis le </span><span lang="en">Current week (since </span></span><b data-draw="semDebut" data-source="semCourante" data-field="debut">—</b>, <span data-draw="heureReset" data-source="reglages">—</span><span><span lang="fr">) : </span><span lang="en">): </span></span><b data-draw="semCout" data-source="semCourante" data-field="cout">—</b> <span><span class="cc-usd" lang="fr">en équivalent API</span><span class="cc-jet" lang="fr">jetons</span><span class="cc-usd" lang="en">in API-equivalent</span><span class="cc-jet" lang="en">tokens</span></span><span><span lang="fr">, contre </span><span lang="en">, against </span></span><b data-draw="semPrec" data-source="semCourante" data-field="prec">—</b><span><span lang="fr"> la semaine précédente.</span><span lang="en"> the previous week.</span></span></p>
+          <p class="cc-lead"><span><span lang="fr">Semaine en cours (depuis le </span><span lang="en">Current week (since </span></span><b data-draw="semDebut">—</b>, <span data-draw="heureReset">—</span><span><span lang="fr">) : </span><span lang="en">): </span></span><b data-draw="semCout">—</b> <span><span class="cc-usd" lang="fr">en équivalent API</span><span class="cc-jet" lang="fr">jetons</span><span class="cc-usd" lang="en">in API-equivalent</span><span class="cc-jet" lang="en">tokens</span></span><span><span lang="fr">, contre </span><span lang="en">, against </span></span><b data-draw="semPrec">—</b><span><span lang="fr"> la semaine précédente.</span><span lang="en"> the previous week.</span></span></p>
           <p class="cc-jet cc-muted"><span lang="fr">Jetons = entrée + écriture et lecture du cache + sortie ; la relecture du cache en fait plus de 90 %, la courbe suit donc surtout la longueur des sessions. Les deux plafonds passent en jetons de sortie ; les pentes restent en dollars.</span><span lang="en">Tokens = input + cache write and read + output; cache reads make up over 90 %, so the curve mostly follows session length. The two caps switch to output tokens; the slopes stay in dollars.</span></p>
         </div>
 
@@ -76,23 +76,23 @@
         <section class="cc-tiles" id="synthese" data-t-aria="tiles.aria" aria-label="Chiffres clés">
           <div class="cc-tile">
             <span class="cc-muted"><span class="cc-usd" lang="fr">Équivalent API, depuis le début</span><span class="cc-jet" lang="fr">Jetons, depuis le début</span><span class="cc-usd" lang="en">API-equivalent, since the start</span><span class="cc-jet" lang="en">Tokens, since the start</span></span>
-            <span class="cc-big" data-draw="tCout" data-source="totaux" data-field="cout">—</span>
+            <span class="cc-big" data-draw="tCout">—</span>
             <span class="cc-muted"><span class="cc-usd" lang="fr">ce que coûterait la même conso à l'API</span><span class="cc-jet" lang="fr">cache compris, relu à chaque message</span><span class="cc-usd" lang="en">what the same usage would cost at the API</span><span class="cc-jet" lang="en">cache included, read again at each message</span></span>
           </div>
           <div class="cc-tile">
             <span class="cc-muted"><span lang="fr">Réponses de Claude, depuis le début</span><span lang="en">Claude replies, since the start</span></span>
-            <span class="cc-big" data-draw="tAppels" data-source="totaux" data-field="appels">—</span>
+            <span class="cc-big" data-draw="tAppels">—</span>
             <span class="cc-muted"><span lang="fr">appels au modèle, sous-agents compris</span><span lang="en">model calls, subagents included</span></span>
           </div>
           <div class="cc-tile">
             <span class="cc-muted"><span class="cc-usd" lang="fr">Part d'Opus dans le coût</span><span class="cc-jet" lang="fr">Part d'Opus dans les jetons</span><span class="cc-usd" lang="en">Share of Opus in the cost</span><span class="cc-jet" lang="en">Share of Opus in the tokens</span></span>
-            <span class="cc-big" data-draw="tOpus" data-source="partOpus" data-field="part">—</span>
+            <span class="cc-big" data-draw="tOpus">—</span>
             <span class="cc-muted"><span lang="fr">tous les modèles Opus</span><span lang="en">all Opus models</span></span>
           </div>
           <div class="cc-tile">
             <span class="cc-muted"><span lang="fr">Appels avec plus de 150k de contexte</span><span lang="en">Calls with more than 150k of context</span></span>
-            <span class="cc-big" data-draw="tGros" data-source="grosContexte" data-field="part">—</span>
-            <span class="cc-muted"><span><span lang="fr">repère : moins de </span><span lang="en">benchmark: under </span></span><span data-draw="objCtx" data-source="reglages">—</span></span>
+            <span class="cc-big" data-draw="tGros">—</span>
+            <span class="cc-muted"><span><span lang="fr">repère : moins de </span><span lang="en">benchmark: under </span></span><span data-draw="objCtx">—</span></span>
           </div>
         </section>
 
@@ -117,18 +117,18 @@
             <span data-forfait-legende hidden><i class="cc-rule"></i><span><span lang="fr">changement de forfait</span><span lang="en">plan change</span></span></span>
             <span data-forfait-legende hidden><i class="cc-hollow cc-dash"></i><span><span lang="fr">plafond indicatif (deux forfaits)</span><span lang="en">indicative cap (two plans)</span></span></span>
           </div>
-          <div class="cc-chart dash-skeleton" data-draw="chPlafond" data-source="plafondsHebdo"></div>
+          <div class="cc-chart dash-skeleton" data-draw="chPlafond"></div>
           <div class="cc-table-box">
-            <table data-source="plafondsHebdo" data-row-key="semaine">
+            <table>
               <thead><tr>
-                <th data-field="semaine"><span lang="fr">Semaine dès le</span><span lang="en">Week from</span></th>
-                <th data-field="etat"><span lang="fr">100 % hebdo</span><span lang="en">100 % weekly</span></th>
-                <th data-field="consomme" class="cc-num"><span lang="fr">Consommé</span><span lang="en">Used</span></th>
-                <th data-field="horsEstime" class="cc-num"><span lang="fr">Hors PC (repéré)</span><span lang="en">Off PC (spotted)</span></th>
-                <th data-field="plafond" class="cc-num"><span lang="fr">Plafond en $</span><span lang="en">Cap in $</span></th>
-                <th data-field="sortie" class="cc-num cc-hide-narrow"><span lang="fr">Plafond en jetons de sortie</span><span lang="en">Cap in output tokens</span></th>
+                <th><span lang="fr">Semaine dès le</span><span lang="en">Week from</span></th>
+                <th><span lang="fr">100 % hebdo</span><span lang="en">100 % weekly</span></th>
+                <th class="cc-num"><span lang="fr">Consommé</span><span lang="en">Used</span></th>
+                <th class="cc-num"><span lang="fr">Hors PC (repéré)</span><span lang="en">Off PC (spotted)</span></th>
+                <th class="cc-num"><span lang="fr">Plafond en $</span><span lang="en">Cap in $</span></th>
+                <th class="cc-num cc-hide-narrow"><span lang="fr">Plafond en jetons de sortie</span><span lang="en">Cap in output tokens</span></th>
               </tr></thead>
-              <tbody data-draw="tabPlafond" data-source="plafondsHebdo"></tbody>
+              <tbody data-draw="tabPlafond"></tbody>
             </table>
           </div>
         </section>
@@ -151,7 +151,7 @@
               <span><i class="cc-hollow"></i><span><span lang="fr">intervalle plus long</span><span lang="en">longer interval</span></span></span>
               <span><i class="cc-hollow cc-dash"></i><span><span lang="fr">relevés manquants</span><span lang="en">missing readings</span></span></span>
             </div>
-            <div class="cc-chart cc-short dash-skeleton" data-draw="chPentes" data-source="pentes"></div>
+            <div class="cc-chart cc-short dash-skeleton" data-draw="chPentes"></div>
           </section>
 
           <section class="cc-card" id="plafond5h">
@@ -164,7 +164,7 @@
               <span><i class="cc-sw" data-i="0"></i><span><span lang="fr">limite atteinte</span><span lang="en">limit reached</span></span></span>
               <span><i class="cc-hollow"></i><span><span lang="fr">projeté</span><span lang="en">projected</span></span></span>
             </div>
-            <div class="cc-chart cc-short dash-skeleton" data-draw="chPlafond5h" data-source="plafonds5h"></div>
+            <div class="cc-chart cc-short dash-skeleton" data-draw="chPlafond5h"></div>
           </section>
         </div>
 
@@ -174,8 +174,8 @@
             <span class="cc-seg" role="group" data-t-aria="unite.aria" aria-label="Unité d'affichage"><button type="button" data-unite="usd" aria-pressed="true"><span lang="fr">dollars</span><span lang="en">dollars</span></button><button type="button" data-unite="jetons" aria-pressed="false"><span lang="fr">jetons</span><span lang="en">tokens</span></button></span>
           </div>
           <p class="cc-muted"><span class="cc-usd" lang="fr">Équivalent API en dollars, par modèle. La dernière barre, plus claire, est la semaine en cours.</span><span class="cc-jet" lang="fr">Jetons consommés, par modèle. La dernière barre, plus claire, est la semaine en cours.</span><span class="cc-usd" lang="en">API-equivalent in dollars, per model. The last bar, lighter, is the week in progress.</span><span class="cc-jet" lang="en">Tokens used, per model. The last bar, lighter, is the week in progress.</span></p>
-          <div class="cc-legend" id="legSemaines" data-draw="legSemaines" data-source="semaines"></div>
-          <div class="cc-chart dash-skeleton" data-draw="chSemaines" data-source="semaines"></div>
+          <div class="cc-legend" id="legSemaines" data-draw="legSemaines"></div>
+          <div class="cc-chart dash-skeleton" data-draw="chSemaines"></div>
         </section>
 
         <section class="cc-card" id="jours">
@@ -185,10 +185,10 @@
           </div>
           <p class="cc-muted"><span class="cc-usd" lang="fr">Équivalent API en dollars, jour calendaire à l'heure de Paris.</span><span class="cc-jet" lang="fr">Jetons consommés, jour calendaire à l'heure de Paris.</span><span class="cc-usd" lang="en">API-equivalent in dollars, calendar day in Paris time.</span><span class="cc-jet" lang="en">Tokens used, calendar day in Paris time.</span></p>
           <div class="cc-legend" id="legJours">
-            <span><i class="cc-rule"></i><span><span lang="fr">remise à zéro du forfait (</span><span lang="en">plan reset (</span></span><span data-draw="cycleJour" data-source="reglages">—</span> <span data-draw="heureReset" data-source="reglages">—</span>)</span>
+            <span><i class="cc-rule"></i><span><span lang="fr">remise à zéro du forfait (</span><span lang="en">plan reset (</span></span><span data-draw="cycleJour">—</span> <span data-draw="heureReset">—</span>)</span>
             <span class="cc-reset-precis" hidden><i class="cc-rule-plein"></i><span><span lang="fr">reset hebdo déclaré</span><span lang="en">declared weekly reset</span></span></span>
           </div>
-          <div class="cc-chart dash-skeleton" data-draw="chJours" data-source="jours"></div>
+          <div class="cc-chart dash-skeleton" data-draw="chJours"></div>
         </section>
 
         <section class="cc-section" id="repartition">
@@ -207,7 +207,7 @@
                 <span><i class="cc-sw" data-i="4"></i><span><span lang="fr">part des jetons</span><span lang="en">share of tokens</span></span></span>
                 <span><i class="cc-sw" data-i="0"></i><span><span lang="fr">part du coût</span><span lang="en">share of cost</span></span></span>
               </div>
-              <div class="cc-split dash-skeleton" data-draw="chTypes" data-source="types"></div>
+              <div class="cc-split dash-skeleton" data-draw="chTypes"></div>
             </section>
 
             <section class="cc-card" id="contexte">
@@ -215,8 +215,8 @@
                 <h2><span lang="fr">Taille du contexte à chaque appel</span><span lang="en">Context size per call</span></h2>
               </div>
               <p class="cc-muted"><span><span lang="fr">Nombre d'appels selon le contexte envoyé (cache compris), </span><span lang="en">Number of calls by context sent (cache included), </span></span><span data-per="7" hidden><span lang="fr">sur les 7 derniers jours de données</span><span lang="en">over the last 7 days of data</span></span><span data-per="30"><span lang="fr">sur les 30 derniers jours de données</span><span lang="en">over the last 30 days of data</span></span><span data-per="tout" hidden><span lang="fr">depuis le début des données</span><span lang="en">since the start of the data</span></span><span><span lang="fr">. Au-delà de 150k, chaque message coûte cher.</span><span lang="en">. Above 150k, each message is costly.</span></span></p>
-              <p><span><span lang="fr">Sur cette période : </span><span lang="en">Over this period: </span></span><b data-draw="ctxPart" data-source="ctxPeriodes" data-field="part">—</b><span><span lang="fr"> des appels au-delà de 150k </span><span lang="en"> of calls above 150k </span></span><span class="cc-pastille cc-ok" data-obj="ok" hidden><span><span lang="fr">objectif atteint (moins de </span><span lang="en">goal reached (under </span></span><span data-draw="objCtx" data-source="reglages">—</span>)</span><span class="cc-pastille cc-ko" data-obj="ko" hidden><span><span lang="fr">objectif (moins de </span><span lang="en">goal (under </span></span><span data-draw="objCtx" data-source="reglages">—</span><span><span lang="fr">) pas atteint</span><span lang="en">) not reached</span></span></span><span data-draw="ctxObj" data-source="ctxPeriodes"></span></p>
-              <div class="cc-chart cc-short dash-skeleton" data-draw="chContexte" data-source="contexte"></div>
+              <p><span><span lang="fr">Sur cette période : </span><span lang="en">Over this period: </span></span><b data-draw="ctxPart">—</b><span><span lang="fr"> des appels au-delà de 150k </span><span lang="en"> of calls above 150k </span></span><span class="cc-pastille cc-ok" data-obj="ok" hidden><span><span lang="fr">objectif atteint (moins de </span><span lang="en">goal reached (under </span></span><span data-draw="objCtx">—</span>)</span><span class="cc-pastille cc-ko" data-obj="ko" hidden><span><span lang="fr">objectif (moins de </span><span lang="en">goal (under </span></span><span data-draw="objCtx">—</span><span><span lang="fr">) pas atteint</span><span lang="en">) not reached</span></span></span><span data-draw="ctxObj"></span></p>
+              <div class="cc-chart cc-short dash-skeleton" data-draw="chContexte"></div>
             </section>
 
             <section class="cc-card" id="projets">
@@ -225,7 +225,7 @@
                 <span class="cc-seg" role="group" data-t-aria="unite.aria" aria-label="Unité d'affichage"><button type="button" data-unite="usd" aria-pressed="true"><span lang="fr">dollars</span><span lang="en">dollars</span></button><button type="button" data-unite="jetons" aria-pressed="false"><span lang="fr">jetons</span><span lang="en">tokens</span></button></span>
               </div>
               <p class="cc-muted"><span><span class="cc-usd" lang="fr">Équivalent API en dollars</span><span class="cc-jet" lang="fr">Jetons consommés</span><span class="cc-usd" lang="en">API-equivalent in dollars</span><span class="cc-jet" lang="en">Tokens used</span></span>, <span data-per="7" hidden><span lang="fr">sur les 7 derniers jours de données</span><span lang="en">over the last 7 days of data</span></span><span data-per="30"><span lang="fr">sur les 30 derniers jours de données</span><span lang="en">over the last 30 days of data</span></span><span data-per="tout" hidden><span lang="fr">depuis le début des données</span><span lang="en">since the start of the data</span></span><span><span lang="fr"> (jours en heure de Paris).</span><span lang="en"> (days in Paris time).</span></span></p>
-              <div class="cc-chart cc-short dash-skeleton" data-draw="chProjets" data-source="projets"></div>
+              <div class="cc-chart cc-short dash-skeleton" data-draw="chProjets"></div>
             </section>
 
             <section class="cc-card" id="modeles">
@@ -234,7 +234,7 @@
                 <span class="cc-seg" role="group" data-t-aria="unite.aria" aria-label="Unité d'affichage"><button type="button" data-unite="usd" aria-pressed="true"><span lang="fr">dollars</span><span lang="en">dollars</span></button><button type="button" data-unite="jetons" aria-pressed="false"><span lang="fr">jetons</span><span lang="en">tokens</span></button></span>
               </div>
               <p class="cc-muted"><span><span class="cc-usd" lang="fr">Équivalent API en dollars</span><span class="cc-jet" lang="fr">Jetons consommés</span><span class="cc-usd" lang="en">API-equivalent in dollars</span><span class="cc-jet" lang="en">Tokens used</span></span>, <span data-per="7" hidden><span lang="fr">sur les 7 derniers jours de données</span><span lang="en">over the last 7 days of data</span></span><span data-per="30"><span lang="fr">sur les 30 derniers jours de données</span><span lang="en">over the last 30 days of data</span></span><span data-per="tout" hidden><span lang="fr">depuis le début des données</span><span lang="en">since the start of the data</span></span>.</p>
-              <div class="cc-chart cc-short dash-skeleton" data-draw="chModeles" data-source="modeles"></div>
+              <div class="cc-chart cc-short dash-skeleton" data-draw="chModeles"></div>
             </section>
 
             <section class="cc-card cc-span-2" id="reconstructions">
@@ -249,8 +249,8 @@
                   <p><span lang="fr">Conversation principale et sous-agents séparés : chacun a son propre cache, dont la durée (souvent 1 h pour la première, 5 min pour les seconds) est lue dans les journaux ou forcée par la clé cache. Après un compactage, c'est le résumé qui est écrit : un coût normal, compté à part des pertes. « Consignes ou outils changés » : la forme de la requête a changé, le plus souvent parce que des outils ont été chargés en cours de session (relevé depuis le 20/10/2026). Compactages relevés depuis le 24/11/2026 et dans les journaux encore présents. Sous ~100k de contexte, relire le seul socle (consignes et outils) suffit à dépasser la moitié : une perte n'y est pas vue.</span><span lang="en">Main conversation and subagents kept apart: each has its own cache, whose lifetime (often 1 h for the first, 5 min for the second) is read from the logs or forced by the cache key. After a compaction, what gets written is the summary: a normal cost, counted apart from the losses. "Instructions or tools changed": the shape of the request changed, most often because tools were loaded during the session (recorded since 10/20/2026). Compactions recorded since 11/24/2026 and in the logs still present. Under ~100k of context, reading back the base alone (instructions and tools) is already more than half: a loss there goes unseen.</span></p>
                 </div>
               </details>
-              <p><span><span lang="fr">Sur cette période : </span><span lang="en">Over this period: </span></span><b data-draw="recPart" data-source="reconstructions">—</b></p>
-              <div class="cc-chart cc-short dash-skeleton" data-draw="chReconstr" data-source="reconstructions"></div>
+              <p><span><span lang="fr">Sur cette période : </span><span lang="en">Over this period: </span></span><b data-draw="recPart">—</b></p>
+              <div class="cc-chart cc-short dash-skeleton" data-draw="chReconstr"></div>
             </section>
           </div>
         </section>
@@ -265,7 +265,7 @@
           </div>
           <p class="cc-muted"><span data-per="7" hidden><span lang="fr">Sessions commencées dans les 7 derniers jours de données.</span><span lang="en">Sessions started in the last 7 days of data.</span></span><span data-per="30"><span lang="fr">Sessions commencées dans les 30 derniers jours de données.</span><span lang="en">Sessions started in the last 30 days of data.</span></span><span data-per="tout" hidden><span lang="fr">Toutes les sessions depuis le début des données.</span><span lang="en">All sessions since the start of the data.</span></span> <span><span lang="fr">Identifiant court de la session, dossier, début (heure UTC), contexte maximal atteint dans la conversation principale. Cliquer un en-tête pour trier, un 2e clic inverse l'ordre.</span><span lang="en">Short session ID, folder, start (UTC time), highest context reached in the main conversation. Click a header to sort; a second click reverses the order.</span></span> <span class="cc-jet"><span lang="fr">Les 30 retenues restent les plus chères en dollars ; la dernière colonne donne leurs jetons, sous-agents compris.</span><span lang="en">The 30 kept are still the costliest in dollars; the last column gives their tokens, subagents included.</span></span></p>
           <div class="cc-table-box">
-            <table data-source="sessions" data-row-key="session">
+            <table>
               <thead><tr>
                 <th data-field="session" data-tri="asc" tabindex="0" aria-sort="none"><span lang="fr">Session</span><span lang="en">Session</span></th>
                 <th data-field="projet" data-tri="asc" tabindex="0" aria-sort="none"><span lang="fr">Dossier</span><span lang="en">Folder</span></th>
@@ -276,7 +276,7 @@
                 <th data-field="cout" data-tri="desc" tabindex="0" aria-sort="descending" class="cc-num cc-usd"><span lang="fr">Coût</span><span lang="en">Cost</span></th>
                 <th data-field="jetons" data-tri="desc" tabindex="0" aria-sort="descending" class="cc-num cc-jet"><span lang="fr">Jetons</span><span lang="en">Tokens</span></th>
               </tr></thead>
-              <tbody data-draw="tabSessions" data-source="sessions"></tbody>
+              <tbody data-draw="tabSessions"></tbody>
             </table>
           </div>
         </section>
