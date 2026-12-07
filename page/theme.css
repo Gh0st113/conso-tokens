@@ -670,6 +670,7 @@ html, body {
 /* Graphiques, légendes et infobulles */
 .cc-chart { position: relative; min-height: 240px; }
 .cc-chart.cc-short { min-height: 180px; }
+.cc-lib-tronque { cursor: help; }
 
 .cc-legend {
   display: flex;
