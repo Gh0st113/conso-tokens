@@ -46,7 +46,7 @@ node cli.mjs serve
 
 > **Relevés de `%` de quota** : avec le projet compagnon [**sonar**](https://github.com/Gh0st113/sonar) (`~/.claude/sonar/quota-log.jsonl`), l'estimation du plafond hebdo est automatique et précise. Sans sonar, le tableau exploite les événements de limite des journaux Claude Code (plus d'éventuels relevés saisis dans `readings.json`).
 
-![Tendances en mode clair : coût par semaine empilé par modèle et répartition](docs/apercu-tendances-fr.png)
+![Tendances en mode clair : coût par semaine empilé par modèle et coût par jour](docs/apercu-tendances-fr.png)
 
 ## Commandes
 
@@ -128,7 +128,7 @@ Chaque clé s'écrit en anglais **ou** sous son ancien nom français, pas les de
 ```powershell
 # PowerShell
 node demo/generer-demo.mjs ../demo-home
-$env:CONSO_TOKENS_DIR = (Resolve-Path ../demo-data)
+$env:CONSO_TOKENS_DIR = Join-Path (Resolve-Path ..) demo-data
 $env:USERPROFILE = (Resolve-Path ../demo-home)
 node cli.mjs update
 node cli.mjs serve

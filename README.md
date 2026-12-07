@@ -46,7 +46,7 @@ node cli.mjs serve
 
 > **Quota `%` readings**: with the companion mod [**sonar**](https://github.com/Gh0st113/sonar) (`~/.claude/sonar/quota-log.jsonl`), weekly cap estimation is automatic and accurate. Without sonar, the dashboard uses limit events from Claude Code logs (plus optional manual entries in `readings.json`).
 
-![Trends in light mode: weekly cost stacked by model and breakdown](docs/apercu-tendances-en.png)
+![Trends in light mode: weekly cost stacked by model and daily cost](docs/apercu-tendances-en.png)
 
 ## CLI commands
 
@@ -128,7 +128,7 @@ Use either the English key **or** its legacy French alias, never both.
 ```powershell
 # PowerShell
 node demo/generer-demo.mjs ../demo-home
-$env:CONSO_TOKENS_DIR = (Resolve-Path ../demo-data)
+$env:CONSO_TOKENS_DIR = Join-Path (Resolve-Path ..) demo-data
 $env:USERPROFILE = (Resolve-Path ../demo-home)
 node cli.mjs update
 node cli.mjs serve
