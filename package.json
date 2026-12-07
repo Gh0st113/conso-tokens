@@ -14,6 +14,7 @@
     "agreger.mjs",
     "exporter.mjs",
     "maj-tarifs.mjs",
+    "servir.mjs",
     "lib/config.mjs",
     "lib/reglages.mjs",
     "lib/semaine.mjs",
@@ -25,8 +26,13 @@
     "lib/tables.mjs",
     "lib/controles.mjs",
     "lib/depot.mjs",
+    "lib/serveur.mjs",
     "tarifs.json",
     "config.exemple.json",
-    "page/index.html"
+    "page/index.html",
+    "page/theme.css",
+    "page/shim-dash.js",
+    "page/vendor/d3.v7.min.js",
+    "page/vendor/d3.LICENSE"
   ]
 }

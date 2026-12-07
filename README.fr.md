@@ -55,7 +55,7 @@ plus ceux que vous notez vous-même dans `readings.json` (voir Relevés à la ma
 ```
 npm install -g conso-tokens
 conso-tokens update     # lit les journaux et prépare les données du tableau de bord
-conso-tokens page       # où sont la page du tableau de bord et ses données
+conso-tokens serve      # ouvre le tableau de bord local sur http://127.0.0.1:8421/ (100 % hors ligne)
 ```
 
 Mise à jour ensuite par `npm update -g conso-tokens`. Sous Windows, si PowerShell refuse de lancer `conso-tokens`, taper
@@ -73,6 +73,7 @@ git clone https://github.com/Gh0st113/conso-tokens
 cd conso-tokens
 node agreger.mjs        # lit les journaux → data/donnees.json (et une archive des compteurs)
 node exporter.mjs       # → data/export/*.json (14 tables + _tables.json, leur liste) + la ligne CONTRÔLES
+node servir.mjs         # ouvre le tableau de bord local sur http://127.0.0.1:8421/ (100 % hors ligne)
 node --test             # tests
 ```
 
@@ -90,6 +91,7 @@ conso-tokens update     # agreger puis exporter (exporter n'est pas lancé si ag
 conso-tokens aggregate  # mêmes options que node agreger.mjs (--logs, --output, --quota-log, …)
 conso-tokens export
 conso-tokens prices     # node maj-tarifs.mjs (--page <fichier> : lit une copie enregistrée de la page Pricing)
+conso-tokens serve      # serveur local du tableau de bord sur http://127.0.0.1:8421/ (--port <n>, --no-open)
 conso-tokens page       # chemin de la page du tableau de bord et du dossier export/
 conso-tokens help       # la liste des commandes (aussi --help, -h)
 conso-tokens --version  # la version installée (aussi -v)
@@ -97,8 +99,8 @@ conso-tokens --version  # la version installée (aussi -v)
 
 `update` refuse `--output` (l'export lirait l'ancien `donnees.json`) : utiliser plutôt `aggregate --output`.
 
-Les anciens noms français marchent toujours : `maj`, `agreger`, `exporter`, `tarifs`, `aide`, et les options `--journaux`,
-`--sortie`, `--journal-quota` ; de même les anciennes clés de `config.local.json` (voir plus bas). Rien à renommer.
+Les anciens noms français marchent toujours : `maj`, `agreger`, `exporter`, `tarifs`, `servir`, `aide`, et les options `--journaux`,
+`--sortie`, `--journal-quota`, `--sans-ouvrir` ; de même les anciennes clés de `config.local.json` (voir plus bas). Rien à renommer.
 
 **Où vont réglages et données.** Lancé depuis un clone (un dossier qui contient `.git`, `config.local.json` ou `donnees/`),
 rien ne change : tout reste dans le clone. Installé en paquet, `config.local.json`, `data/` et le `tarifs.json` mis à
@@ -199,9 +201,24 @@ augmentez ce réglage pour un long historique.
 
 ## Afficher le tableau
 
-`page/index.html` est la page d'un **artefact Dashboard de claude.ai**, pas une page web autonome : elle s'appuie sur la
-bibliothèque de graphiques et le chargeur de données fournis par claude.ai, donc **l'ouvrir directement dans un
-navigateur affiche la structure et les textes, mais ni données ni graphiques**.
+**Pourquoi un serveur local ?** À l'origine, le tableau passait par un artefact Dashboard sur claude.ai : il fallait téléverser les 14 tables à chaque mise à jour, purger régulièrement les anciens fichiers (plafond de 5 000 fichiers) et dépendre des outils d'artefacts d'Anthropic. Le serveur local supprime ces contraintes : **tout reste sur votre machine (100 % hors ligne)**, aucun compte cloud n'est requis, et le bouton **Actualiser** met à jour les données en un clic.
+
+### Serveur local (recommandé, 100 % hors ligne)
+
+```
+conso-tokens serve              # http://127.0.0.1:8421/ (ouvre le navigateur ; Ctrl+C pour arrêter)
+conso-tokens serve --port 9000 --no-open
+```
+
+Depuis un clone sans `npm link` : `node servir.mjs` (alias français `conso-tokens servir`, `--sans-ouvrir`).
+
+- Écoute uniquement sur `127.0.0.1` (jamais exposé sur le réseau local), sans aucun appel réseau externe (D3.js v7 est embarqué localement).
+- Le bouton **Actualiser** (en haut à droite) relance `aggregate` puis `export` en local (`POST /api/update`, protégé par vérification stricte de `Host`, `Origin` et `Content-Type` + verrou lecture/écriture) et recharge les graphiques sur place.
+- En hébergement statique (sans le serveur Node local), le bouton Actualiser reste masqué par construction.
+
+### Alternative : artefact Dashboard claude.ai (héritage)
+
+`page/index.html` reste aussi compatible avec un **artefact Dashboard de claude.ai** (l'ouvrir directement en `file://` sans le serveur local ni claude.ai n'affiche ni données ni graphiques) :
 
 1. Dans l'appli Claude, ouvrir l'onglet **Code** dans ce dossier.
 2. Demander : *« Crée un artefact Dashboard privé à partir de `page/index.html`, avec comme données les 14 tables de
