@@ -218,7 +218,7 @@ function dessinerBarresHorizontales(el, rows, cle, val, fmt, couleur, { tronquer
       const res = tronquerTexte(complet, maxGauche, s => noeud.text(s).node().getComputedTextLength());
       noeud.text(res.texte).classed('cc-lib-tronque', res.tronque);
       gauche = Math.max(gauche, this.getComputedTextLength());
-      if (res.tronque) noeud.append('title').text(complet);
+      if (res.tronque) noeud.insert('title', () => this.firstChild).text(complet);
     });
   }
 
