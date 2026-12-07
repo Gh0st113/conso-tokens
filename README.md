@@ -71,6 +71,7 @@ git clone https://github.com/Gh0st113/conso-tokens
 cd conso-tokens
 node agreger.mjs        # reads the logs → data/donnees.json (and a counter archive)
 node exporter.mjs       # → data/export/*.json (14 tables + _tables.json, their list) + the CONTRÔLES line
+node servir.mjs         # opens the local dashboard on http://127.0.0.1:8421/ (100 % offline)
 node --test             # tests
 ```
 
@@ -193,6 +194,8 @@ answer already counted, but an answer is counted only if its log still existed a
 want a long history.
 
 ## Displaying the dashboard
+
+**Why a local server?** Originally, the dashboard ran as a claude.ai Dashboard artifact: every update meant uploading all 14 tables to the cloud, regularly purging old files (5,000-file limit), and relying on Anthropic's artifact tooling. The local server removes those limits: **everything stays on your machine (100 % offline)**, no cloud account is needed, and the **Refresh** button updates the data in one click.
 
 ### Local server (recommended, 100 % offline)
 

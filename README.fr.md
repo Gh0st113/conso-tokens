@@ -73,6 +73,7 @@ git clone https://github.com/Gh0st113/conso-tokens
 cd conso-tokens
 node agreger.mjs        # lit les journaux → data/donnees.json (et une archive des compteurs)
 node exporter.mjs       # → data/export/*.json (14 tables + _tables.json, leur liste) + la ligne CONTRÔLES
+node servir.mjs         # ouvre le tableau de bord local sur http://127.0.0.1:8421/ (100 % hors ligne)
 node --test             # tests
 ```
 
@@ -199,6 +200,8 @@ garde chaque réponse déjà comptée, mais une réponse n'est comptée que si s
 augmentez ce réglage pour un long historique.
 
 ## Afficher le tableau
+
+**Pourquoi un serveur local ?** À l'origine, le tableau passait par un artefact Dashboard sur claude.ai : il fallait téléverser les 14 tables à chaque mise à jour, purger régulièrement les anciens fichiers (plafond de 5 000 fichiers) et dépendre des outils d'artefacts d'Anthropic. Le serveur local supprime ces contraintes : **tout reste sur votre machine (100 % hors ligne)**, aucun compte cloud n'est requis, et le bouton **Actualiser** met à jour les données en un clic.
 
 ### Serveur local (recommandé, 100 % hors ligne)
 
