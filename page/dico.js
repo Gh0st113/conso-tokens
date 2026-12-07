@@ -1,0 +1,100 @@
+// Dictionnaire bilingue et formats de langue de la page.
+// Module ESM pur (sans DOM ni window) importé par la page et vérifié par libelles.test.mjs.
+// Le français est la langue de référence ; chaque autre langue reçoit une entrée dans LANGUES,
+// une entrée dans PHRASES (libelles.js), sa clé dans DICO et son <span lang> dans index.html.
+import { libelles } from './libelles.js';
+
+export const LANGUES = {
+  fr: {
+    locale: 'fr-FR',
+    decimal: ',',
+    sep: ' : ',
+    monnaie: n => Number(n).toLocaleString('fr-FR') + ' $',
+    heureInfo: s => s.replace(':', ' h '),
+    heureUTC: (h, m) => (m === '00' ? `${+h} h UTC` : `${+h} h ${m} UTC`),
+  },
+  en: {
+    locale: 'en-US',
+    decimal: '.',
+    sep: ': ',
+    monnaie: n => '$' + Number(n).toLocaleString('en-US'),
+    heureInfo: s => s,
+    heureUTC: (h, m) => `${h}:${m} UTC`,
+  },
+};
+
+// Langue prise quand le navigateur n’est dans aucune entrée de LANGUES.
+export const LANGUE_PAR_DEFAUT = 'en';
+
+// Une entrée par clé :
+// - aria-label du HTML (data-t-aria) : { en } seulement, le français est celui du HTML ;
+// - texte du JS, lu par tr('…') : { fr, en }, chaque appel tr() devant être littéral.
+export const DICO = {
+  'nav.aria': { en: 'Dashboard sections' },
+  'langue.aria': { en: 'Display language' },
+  'unite.aria': { en: 'Display unit' },
+  'theme.aria': { en: 'Switch color theme' },
+  'periode.aria': { en: 'Period' },
+  'reset.aria': { en: 'Weekly reset of the plan' },
+  'tiles.aria': { en: 'Key figures' },
+
+  // Textes du JS (tr) : { fr, en }
+  'mot.a': { fr: 'à', en: 'at' },
+  'mot.du': { fr: 'Du', en: 'From' },
+  'mot.au': { fr: 'au', en: 'to' },
+  'paris': { fr: '(Paris)', en: '(Paris)' },
+  'prochain.heure': { fr: '(heure de Paris)', en: '(Paris time)' },
+  'remise': { fr: 'remise à zéro', en: 'reset' },
+  'reset.decl': { fr: 'reset hebdo déclaré', en: 'declared weekly reset' },
+  'en.cours': { fr: 'en cours', en: 'in progress' },
+  'bar.incomplete': { fr: 'incomplète', en: 'incomplete' },
+  'mot.jetons': { fr: 'jetons', en: 'tokens' },
+  'mot.cout': { fr: 'coût', en: 'cost' },
+  'rec.part': { fr: 'de l’écriture en cache', en: 'of cache writes' },
+  'rec.perdus': { fr: 'perdus', en: 'lost' },
+  'rec.compact': { fr: 'de compactages (inévitables)', en: 'of compactions (unavoidable)' },
+  'rec.fois': { fr: 'fois', en: 'times' },
+  'rec.fois1': { fr: 'fois', en: 'time' }, // singulier : « 1 time » en anglais
+  'maj.controles': { fr: 'CONTRÔLES', en: 'CHECKS' },
+  'tip.total': { fr: 'Total', en: 'Total' },
+  'tip.cout': { fr: 'Coût', en: 'Cost' },
+  'tip.reponses': { fr: 'Réponses', en: 'Replies' },
+  'tip.jetons': { fr: 'Jetons', en: 'Tokens' },
+  'tip.incomplete': { fr: 'Incomplète', en: 'Incomplete' },
+  'tip.incomplet': { fr: 'Incomplet', en: 'Incomplete' },
+  'tip.semaine': { fr: 'Semaine du', en: 'Week of' },
+  'tip.100': { fr: '100 % hebdo', en: '100 % weekly' },
+  'tip.forfait': { fr: 'Forfait', en: 'Plan' },
+  'tip.consomme': { fr: 'Consommé', en: 'Used' },
+  'tip.consomme.sortie': { fr: 'Consommé (sortie)', en: 'Used (output)' },
+  'tip.consomme.usd': { fr: 'Consommé en $', en: 'Used in $' },
+  'tip.horsPC': { fr: 'Hors PC (repéré)', en: 'Off PC (spotted)' },
+  'tip.plafond': { fr: 'Plafond', en: 'Cap' },
+  'tip.plafond.indicatif': { fr: 'Plafond indicatif (deux forfaits)', en: 'Indicative cap (two plans)' },
+  'tip.sortie': { fr: ' (sortie)', en: ' (output)' },
+  'tip.au.moins': { fr: 'au moins', en: 'at least' },
+  'tip.pts': { fr: 'pts', en: 'pts' },
+  'tip.sur': { fr: 'sur', en: 'of' },
+  'tip.ecart': { fr: 'Écart de %', en: '% change' },
+  'tip.points': { fr: 'points', en: 'points' },
+  'tip.en': { fr: 'en', en: 'in' },
+  'tip.releves': { fr: 'Relevés manquants', en: 'Missing readings' },
+  'tip.prudence': { fr: 'à prendre avec prudence', en: 'to be taken with caution' },
+  'tip.jetons.sortie': { fr: 'Jetons de sortie', en: 'Output tokens' },
+  'jour.dimanche': { fr: 'dimanche', en: 'Sunday' },
+  'jour.lundi': { fr: 'lundi', en: 'Monday' },
+  'jour.mardi': { fr: 'mardi', en: 'Tuesday' },
+  'jour.mercredi': { fr: 'mercredi', en: 'Wednesday' },
+  'jour.jeudi': { fr: 'jeudi', en: 'Thursday' },
+  'jour.vendredi': { fr: 'vendredi', en: 'Friday' },
+  'jour.samedi': { fr: 'samedi', en: 'Saturday' },
+};
+
+// tr() ne reçoit que des clés écrites en dur : libelles.test.mjs vérifie chaque appel et chaque clé.
+export const tr = (cle, langue = libelles.langue) => DICO[cle][langue] ?? DICO[cle].fr;
+
+// Jour de la semaine (début de cycle, midi UTC) dans la langue : « dim. 15 nov. » / « Sun, Nov 15 ».
+export const jourSemaine = (s, code) => new Date(s + 'T12:00:00Z').toLocaleDateString(
+  LANGUES[code].locale,
+  { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' },
+);

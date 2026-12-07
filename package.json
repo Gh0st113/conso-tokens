@@ -31,7 +31,12 @@
     "config.exemple.json",
     "page/index.html",
     "page/theme.css",
-    "page/shim-dash.js",
+    "page/theme-init.js",
+    "page/libelles.js",
+    "page/dico.js",
+    "page/donnees.js",
+    "page/graphiques.js",
+    "page/app.js",
     "page/vendor/d3.v7.min.js",
     "page/vendor/d3.LICENSE"
   ]
