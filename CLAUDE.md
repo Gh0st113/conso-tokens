@@ -53,7 +53,7 @@ Simulated data, in a copy of the repo without `config.local.json`:
    `{"type":"module"}` so Node tests can import its ES modules directly). Served locally and 100 % offline by
    `conso-tokens serve` (`lib/serveur.mjs`) with strict CSP (`script-src 'self'; style-src 'self'; style-src-attr
    'unsafe-inline'`, no inline `<script>` or `<style>`) and `<meta name="conso-local-api" content="1">` injected before
-   `</head>` so the top-right Refresh button is enabled only on the local server (hidden by construction in static
+   `</head>` so the sidebar Refresh button is enabled only on the local server (hidden by construction in static
    hosting). Each table in `<data>/export/` is fetched over relative paths (`./export/<name>.json`). `page/libelles.js`
    turns codes into sentences in French or English (FR / EN buttons; to add a language, see "Adding a language" in
    `README.md`).
