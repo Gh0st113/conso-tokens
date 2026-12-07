@@ -21,7 +21,7 @@ const AIDE = `conso-tokens : coût de l'usage de Claude Code, d'après les journ
   conso-tokens export                      donnees.json → export/ (tables du tableau de bord) + la ligne CONTRÔLES
   conso-tokens prices [--page <fichier>]   met à jour les tarifs depuis la page Pricing officielle
   conso-tokens serve [--port <n>]          affiche le tableau de bord local sur 127.0.0.1 (--no-open)
-  conso-tokens page                        chemin de la page du tableau de bord et du dossier export/
+  conso-tokens page                        dossiers page/ (autonome) et export/ (pour hébergement statique)
   conso-tokens --version
   conso-tokens help                        ce texte (sans argument : pareil)
 
@@ -52,8 +52,9 @@ else if (cmd === 'maj') {
   }
 } else if (cmd === 'page') {
   const { DONNEES } = await import('./lib/config.mjs');
-  console.log(`Page du tableau de bord : ${script('page/index.html')}`);
-  console.log(`Tables à charger        : ${join(DONNEES, 'export')}`);
+  console.log(`Dossier page/ (autonome) : ${script('page')}`);
+  console.log(`Dossier export/ (tables) : ${join(DONNEES, 'export')}`);
+  console.log('Hébergement statique (nginx / Caddy / TrueNAS) : servir page/ (sans package.json) et export/.');
 } else if (cmd === '--version' || cmd === '-v') {
   console.log(JSON.parse(readFileSync(script('package.json'), 'utf8')).version);
 } else if (cmd === undefined || cmd === 'aide') console.log(AIDE);

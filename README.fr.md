@@ -7,7 +7,7 @@ semaine de forfait, par jour, par dossier de travail, par modèle et par session
 de votre forfait en dollars**, tirée du pourcentage d'usage qu'affiche l'appli.
 
 Il ne lit que les compteurs de jetons et les horodatages des journaux de Claude Code (et, sous Windows, de Cowork local si présents) de votre machine, **jamais le
-contenu de vos conversations** (une exception : le bandeau de limite des messages `<synthetic>` de l'appli elle-même, pour dater les limites atteintes), et tout reste sur votre machine (sauf ce que vous choisissez de publier).
+contenu de vos conversations** (une exception : le bandeau de limite des messages `<synthetic>` de l'appli elle-même, pour dater les limites atteintes), et tout reste sur votre machine.
 
 La page du tableau de bord existe en français et en anglais : un bouton FR / EN la change, et par défaut elle suit la langue du navigateur. Le code, les commentaires et les sorties de console restent en français (y compris l'aide affichée par `conso-tokens help`).
 
@@ -54,11 +54,11 @@ plus ceux que vous notez vous-même dans `readings.json` (voir Relevés à la ma
 
 ```
 npm install -g conso-tokens
-conso-tokens update     # lit les journaux et prépare les données du tableau de bord
+conso-tokens update     # lit les journaux (~/.claude/projects) et prépare les données
 conso-tokens serve      # ouvre le tableau de bord local sur http://127.0.0.1:8421/ (100 % hors ligne)
 ```
 
-Mise à jour ensuite par `npm update -g conso-tokens`. Sous Windows, si PowerShell refuse de lancer `conso-tokens`, taper
+Aucune configuration n'est requise : par la suite, `conso-tokens serve` suffit — le bouton **Actualiser** de la barre latérale relance `update` en un clic (même dès un premier lancement sans `update` préalable). Mise à jour du paquet par `npm update -g conso-tokens`. Sous Windows, si PowerShell refuse de lancer `conso-tokens`, taper
 plutôt `conso-tokens.cmd` (voir [En commande](#en-commande-conso-tokens)). Ensuite : [Afficher le tableau](#afficher-le-tableau). Vous utilisiez déjà un clone ?
 Lire d'abord « Passer d'un clone au paquet » dans [En commande](#en-commande-conso-tokens).
 
@@ -92,7 +92,7 @@ conso-tokens aggregate  # mêmes options que node agreger.mjs (--logs, --output,
 conso-tokens export
 conso-tokens prices     # node maj-tarifs.mjs (--page <fichier> : lit une copie enregistrée de la page Pricing)
 conso-tokens serve      # serveur local du tableau de bord sur http://127.0.0.1:8421/ (--port <n>, --no-open)
-conso-tokens page       # chemin de la page du tableau de bord et du dossier export/
+conso-tokens page       # chemins du dossier page/ (autonome) et du dossier export/
 conso-tokens help       # la liste des commandes (aussi --help, -h)
 conso-tokens --version  # la version installée (aussi -v)
 ```
@@ -173,7 +173,7 @@ forme : chaque clé doit être un vrai jour `AAAA-MM-JJ` qui commence une semain
 ```
 
 - La semaine d'une date suit l'heure de remise à zéro de ce jour-là : avec le cycle par défaut (dimanche 10:00 UTC), un jour de remise à zéro appartient à la **nouvelle** semaine, quelle que soit l'heure du cycle.
-- Le libellé est un texte libre : 1 à 40 caractères, lettres, chiffres, espaces et `. + -` (ni parenthèse ni `%`, qui rendraient la phrase du statut ambiguë). Les espaces en début et en fin sont ignorés, et `Pro` / `pro` désignent le même forfait. Le libellé **est publié sur la page** : n'y mettez jamais un nom personnel (employeur, client…).
+- Le libellé est un texte libre : 1 à 40 caractères, lettres, chiffres, espaces et `. + -` (ni parenthèse ni `%`, qui rendraient la phrase du statut ambiguë). Les espaces en début et en fin sont ignorés, et `Pro` / `pro` désignent le même forfait. Le libellé **est affiché sur la page** : n'y mettez jamais un nom personnel (employeur, client…).
 - Un **changement** (libellé différent de l'entrée précédente) fait de sa semaine une *semaine de changement*. Son plafond est calculé comme d'habitude mais marqué `plafond indicatif : mêle deux forfaits (A → B)` : la semaine mêle deux limites, le chiffre est affiché mais **jamais comparé** aux autres semaines (ni dans la bande de plausibilité, ni dans la ligne du plafond de la page). Pour un plafond propre à cette semaine, déclarez l'heure du changement comme reset précis dans `resets` : la semaine est alors coupée, et la marque « indicatif » reste.
 - Les semaines avant la première entrée n'ont pas de forfait : elles forment un groupe à part dans la bande de plausibilité. Sans la clé, rien ne change.
 - Forfaits **Team** : la limite dépend du siège (Standard ou Premium) ; écrivez-le dans le libellé (`"Team Premium"`). **Enterprise** (usage au tarif de l'API) et tout forfait sans limite hebdo en % : sans relevé de %, aucun plafond n'est estimé ; le tableau montre le montant consommé, comme avant.
@@ -213,38 +213,21 @@ conso-tokens serve --port 9000 --no-open
 Depuis un clone sans `npm link` : `node servir.mjs` (alias français `conso-tokens servir`, `--sans-ouvrir`).
 
 - Écoute uniquement sur `127.0.0.1` (jamais exposé sur le réseau local), sans aucun appel réseau externe (D3.js v7 est embarqué localement).
-- Le bouton **Actualiser** (en haut à droite) relance `aggregate` puis `export` en local (`POST /api/update`, protégé par vérification stricte de `Host`, `Origin` et `Content-Type` + verrou lecture/écriture) et recharge les graphiques sur place.
+- Le bouton **Actualiser** (dans la barre latérale) relance `aggregate` puis `export` en local (`POST /api/update`, protégé par vérification stricte de `Host`, `Origin` et `Content-Type` + verrou lecture/écriture), affiche la durée et le statut `CONTRÔLES`, puis recharge les graphiques sur place.
 - En hébergement statique (sans le serveur Node local), le bouton Actualiser reste masqué par construction.
 
-### Alternative : artefact Dashboard claude.ai (héritage)
+### Hébergement statique (nginx / Caddy / TrueNAS)
 
-`page/index.html` reste aussi compatible avec un **artefact Dashboard de claude.ai** (l'ouvrir directement en `file://` sans le serveur local ni claude.ai n'affiche ni données ni graphiques) :
+`page/` est un site statique autonome (HTML5, CSS, modules ES et D3.js v7 embarqué) utilisant des chemins relatifs (`./export/*.json`). Vous pouvez servir le dossier `page/` (sauf `page/package.json` dans un clone, qui ne sert qu'aux tests Node) avec votre dossier `export/` depuis n'importe quel serveur HTTP statique (nginx, Caddy, TrueNAS… — ouvrir `page/index.html` directement en `file://` ne fonctionne pas, car les navigateurs bloquent `fetch` sur les fichiers locaux).
 
-1. Dans l'appli Claude, ouvrir l'onglet **Code** dans ce dossier.
-2. Demander : *« Crée un artefact Dashboard privé à partir de `page/index.html`, avec comme données les 14 tables de
-   `data/export/`, chacune nommée comme son fichier »* (pas `_tables.json`, qui ne fait que les lister) (`semaines`, `jours`, `projets`, `modeles`, `sessions`, `types`,
-   `contexte`, `plafondsHebdo`, `plafonds5h`, `pentes`, `reglages`, `resets`, `reconstructions`, `forfaits`).
-3. Après chaque nouvel export : *« Recharge les 14 données de mon tableau depuis `data/export/` »*. Chaque rechargement
-   range 14 nouveaux fichiers dans l'artefact et laisse les précédents inutilisés (un artefact garde au plus 5 000
-   fichiers). Pour faire le ménage de temps en temps : *« Supprime les fichiers du stockage de mon tableau qu'aucune donnée
-   ne cite, en gardant ceux des deux derniers rechargements »*.
-4. Après une mise à jour de `page/index.html` : *« Republie `page/index.html` sur mon tableau et vérifie-le »*. Ouvrir
-   le tableau quand c'est demandé et afficher une fois chaque vue (FR, EN, dollars, jetons) : claude.ai vérifie la
-   page pendant qu'elle est ouverte (textes, libellés, valeurs affichées), et Claude lit le résultat (`passed`, ou la
-   liste des défauts).
-
-**Passage à la 0.3.0 ou plus** : les exports portent désormais des codes et des nombres au lieu de phrases (c'est la
-page qui écrit les phrases). Republier la page avec le nouveau `page/index.html`, puis relancer un export et recharger
-les 14 données. La page neuve lit encore les anciens exports, mais une ancienne page ne lit pas les nouveaux : mettre
-la page à jour d'abord.
-
-**Après la 0.3.2** : la donnée `types` a une ligne par jour avec usage et par type de jetons (pour le choix de période). Même
-ordre : republier la page d'abord, puis recharger les données ; une ancienne page listerait chaque jour et chaque
-type à part.
-
-Avec la commande `conso-tokens`, `conso-tokens page` affiche où sont la page et le dossier `export/`.
-
-Gardez l'artefact privé : qui l'ouvre peut lire les fichiers (noms de dossiers, coûts, sessions).
+- `conso-tokens page` affiche les emplacements des dossiers `page/` et `export/`.
+- Sans le serveur Node local (la balise `<meta name="conso-local-api" content="1">` n'est pas injectée), le bouton **Actualiser** reste masqué par construction.
+- Sous un sous-chemin (par ex. `/conso/`), le serveur doit rediriger `/conso` → `/conso/` (la barre oblique finale est obligatoire pour que les chemins relatifs comme `./export/_tables.json` pointent bien dans le sous-chemin).
+- **Sécurité** :
+  - N'exposez **que** `export/`, **jamais** le dossier parent (`data/` ou `~/.conso-tokens/`), qui contient `donnees.json`, `archive-appels.json`, `readings.json` et `config.local.json` (dont les règles `renameProjects`).
+  - Désactivez le listing de répertoires (`autoindex off` sous nginx ; sans `browse` dans `file_server` sous Caddy).
+  - Gardez l'accès privé (réseau local ou authentification) : quiconque ouvre la page peut lire les tables JSON exportées (noms de dossiers, coûts, sessions).
+  - Renvoyez les mêmes en-têtes de sécurité que le serveur local : `Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; style-src-attr 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, et `Cache-Control: no-store` sur `export/*.json`.
 
 ## Ajouter une langue
 
@@ -252,13 +235,13 @@ La page compte deux langues, le français (la référence, texte du HTML) et l'a
 à partir d'une seule table. Pour ajouter une langue (l'exemple ci-dessous est `zh`, un scénario seulement : rien n'est
 traduit ici) :
 
-1. Dans `page/index.html`, `<script id="dico">` : ajoutez une entrée à `LANGUES`, par exemple l'entrée donnée plus bas. Le bouton apparaît tout seul.
-2. Même fichier, `<script id="libelles">` : ajoutez la même clé à `PHRASES` (mêmes clés que `fr` : les tables `types`, `tranches`, `causes`, `fils`, et chaque fonction de phrase).
-3. Même script `#dico` : ajoutez une clé `zh` à chaque entrée de `DICO` (textes de `tr()` et `aria-label`).
-4. Les textes fixes du HTML portent eux-mêmes toutes leurs langues : à côté de chaque `<span lang="en">…</span>`, ajoutez
+1. Dans `page/dico.js` : ajoutez une entrée à `LANGUES`, par exemple l'entrée donnée plus bas. Le bouton apparaît tout seul.
+2. Dans `page/libelles.js` : ajoutez la même clé à `PHRASES` (mêmes clés que `fr` : les tables `types`, `tranches`, `causes`, `fils`, et chaque fonction de phrase).
+3. Toujours dans `page/dico.js` : ajoutez une clé `zh` à chaque entrée de `DICO` (textes de `tr()` et `aria-label`).
+4. Les textes fixes de `page/index.html` portent eux-mêmes toutes leurs langues : à côté de chaque `<span lang="en">…</span>`, ajoutez
    un `<span lang="zh">…</span>` (même classe s'il en a une : `cc-usd` / `cc-jet` sont les variantes dollars / jetons), et
-   dans le `<style>`, ajoutez `.cc:not(.cc-lang-zh) [lang="zh"]` à la règle qui cache les autres langues. La plateforme
-   n'autorise pas un script à écrire du texte hors d'un dessin (#34) : la page ne fait que basculer des classes sur `.cc`.
+   dans `page/theme.css`, ajoutez `.cc:not(.cc-lang-zh) [lang="zh"]` à la règle qui cache les autres langues. Changer de
+   langue ne fait que basculer une classe sur `.cc`.
 5. Lancez `node --test` : il dit ce qui manque (`zh : phrase « coupee »`, `zh : texte fixe « Conso Claude Code »`, …). Une langue incomplète fait échouer les tests.
 
 Exemple d'entrée (`zh`, une illustration seulement) :
@@ -267,8 +250,7 @@ Exemple d'entrée (`zh`, une illustration seulement) :
 zh: { locale: 'zh-CN', decimal: '.', sep: ': ', monnaie: n => '$' + n, heureInfo: s => s, heureUTC: (h, m) => `${h}:${m} UTC` }
 ```
 
-Rien d'autre à changer dans la logique : elle lit les tables. Les titres et descriptions des tuiles de synthèse
-(`dash.calc`) restent en anglais : la plateforme les lit, et les boutons FR / EN ne les changent pas. Le test « page : aucune langue en dur… » de `libelles.test.mjs`
+Rien d'autre à changer dans la logique : elle lit les tables. Le test « page : aucune langue en dur… » de `libelles.test.mjs`
 fixe la liste des langues (`['en', 'fr']`) : il faut y ajouter le nouveau code. La langue par défaut est celle du navigateur si elle figure dans `LANGUES`
 (son préfixe, `zh-CN` → `zh`), sinon l'anglais.
 

@@ -7,7 +7,7 @@ per day, per working folder, per model and per session, plus an estimate of your
 from the usage percentage the app shows.
 
 It reads only the token counters and timestamps of the Claude Code logs (and, on Windows, the Cowork local ones if present) on your machine, **never the content of your
-conversations** (one exception: the limit banner of the app's own `<synthetic>` messages, to date limit hits), and everything stays on your machine (except what you choose to publish).
+conversations** (one exception: the limit banner of the app's own `<synthetic>` messages, to date limit hits), and everything stays on your machine.
 
 Companion project: [**sonar**](https://github.com/Gh0st113/sonar), a mod for the Code tab of Claude Desktop. Its
 quota log (`~/.claude/sonar/quota-log.jsonl`) gives this dashboard the usage percentage readings it needs to estimate the
@@ -52,11 +52,11 @@ those you write yourself in `readings.json` (see Manual readings below).
 
 ```
 npm install -g conso-tokens
-conso-tokens update     # reads the logs and builds the dashboard data
+conso-tokens update     # reads the logs (~/.claude/projects) and builds the dashboard data
 conso-tokens serve      # opens the local dashboard on http://127.0.0.1:8421/ (100 % offline)
 ```
 
-Update later with `npm update -g conso-tokens`. On Windows, if PowerShell refuses to run `conso-tokens`, type
+No configuration is required: afterwards `conso-tokens serve` alone is enough — the **Refresh** button in the sidebar runs `update` in one click (even on a first launch without running `update` first). Update the package later with `npm update -g conso-tokens`. On Windows, if PowerShell refuses to run `conso-tokens`, type
 `conso-tokens.cmd` instead (see [As a command](#as-a-command-conso-tokens)). Next: [Displaying the dashboard](#displaying-the-dashboard). Already using a clone?
 Read "Moving from a clone to the package" in [As a command](#as-a-command-conso-tokens) first.
 
@@ -90,7 +90,7 @@ conso-tokens aggregate  # same options as node agreger.mjs (--logs, --output, --
 conso-tokens export
 conso-tokens prices     # node maj-tarifs.mjs (--page <file>: read a saved copy of the Pricing page)
 conso-tokens serve      # local dashboard server on http://127.0.0.1:8421/ (--port <n>, --no-open)
-conso-tokens page       # path of the dashboard page and of the export/ folder
+conso-tokens page       # paths of the standalone page/ folder and the export/ folder
 conso-tokens help       # the list of commands (also --help, -h)
 conso-tokens --version  # the installed version (also -v)
 ```
@@ -168,7 +168,7 @@ must be a real `YYYY-MM-DD` day that starts a week of the cycle). With the new f
 ```
 
 - The week of a date uses the reset time of that day: with the default Sunday 10:00 UTC cycle, a reset day belongs to the **new** week, whatever the hour of the cycle.
-- The label is free text: 1 to 40 characters, letters, digits, spaces and `. + -` (no parentheses or `%`, which would make the status sentence ambiguous). Leading and trailing spaces are ignored and `Pro` / `pro` are the same plan. The label **is published on the page**: never put a personal name (employer, client…) in it.
+- The label is free text: 1 to 40 characters, letters, digits, spaces and `. + -` (no parentheses or `%`, which would make the status sentence ambiguous). Leading and trailing spaces are ignored and `Pro` / `pro` are the same plan. The label **is shown on the page**: never put a personal name (employer, client…) in it.
 - A **change** (a label different from the previous entry) makes its week a *change week*. Its cap is computed as usual but marked `plafond indicatif : mêle deux forfaits (A → B)`: the week mixes two limits, so the figure is shown but **never compared** with the other weeks (neither in the plausibility band nor in the cap line of the page). To get a clean cap for that week, declare the reset hour of the change as a precise reset in `resets`: the week is then cut, and the indicative mark stays.
 - Weeks before the first entry have no plan: they form a group of their own in the plausibility band. Without the key, nothing changes.
 - **Team** plans: the limit depends on the seat (Standard or Premium), so write it in the label (`"Team Premium"`). **Enterprise** (usage at API prices) and any plan without a weekly % limit: without a % reading, no cap is estimated; the table shows the amount consumed, as before.
@@ -207,47 +207,34 @@ conso-tokens serve --port 9000 --no-open
 From a clone without `npm link`: `node servir.mjs`.
 
 - Listens strictly on `127.0.0.1` (never exposed on the LAN), with zero external requests (D3.js v7 is bundled locally).
-- Click **Refresh** (top right) to run `aggregate` + `export` locally (`POST /api/update`, strictly guarded by `Host`, `Origin` and `Content-Type` checks plus a read/write lock) and reload all charts in place.
+- Click **Refresh** (in the sidebar) to run `aggregate` + `export` locally (`POST /api/update`, strictly guarded by `Host`, `Origin` and `Content-Type` checks plus a read/write lock), display duration and `CHECKS` status, and reload all charts in place.
 - In static hosting mode (without the local Node server), the Refresh button stays hidden by construction.
 
-### Alternative: claude.ai Dashboard artifact (legacy)
+### Static hosting (nginx / Caddy / TrueNAS)
 
-`page/index.html` also remains compatible with a **claude.ai Dashboard artifact** (opening it directly as a `file://` URL shows no data without the local server or claude.ai):
+`page/` is a standalone static site (HTML5, CSS, ES modules and bundled D3.js v7) using relative paths (`./export/*.json`). You can serve `page/` (excluding `page/package.json` in a clone, which is only needed by Node tests) alongside your `export/` folder from any static HTTP server (nginx, Caddy, TrueNAS… — opening `page/index.html` directly over `file://` does not work because browsers block `fetch` on local files).
 
-1. In the Claude desktop app, open the **Code** tab in this folder.
-2. Ask: *"Create a private Dashboard artifact from `page/index.html`, with the 14 tables of `data/export/` as its
-   datasets, each named after its file"* (not `_tables.json`, which only lists them) (`semaines`, `jours`, `projets`, `modeles`, `sessions`, `types`, `contexte`,
-   `plafondsHebdo`, `plafonds5h`, `pentes`, `reglages`, `resets`, `reconstructions`, `forfaits`).
-3. After each new export: *"Reload the 14 datasets of my dashboard from `data/export/`"*. Each reload stores 14 new
-   files in the artifact and leaves the previous ones unused (an artifact holds at most 5,000 files). To tidy up now and
-   then: *"Delete the files of my dashboard's storage that no dataset points to, keeping those of the last two reloads"*.
-4. After an update of `page/index.html`: *"Republish `page/index.html` on my dashboard and check it"*. Open the
-   dashboard when asked and show each view once (FR, EN, dollars, tokens): claude.ai checks the page while it is open
-   (texts, labels, values shown), and Claude reads the result (`passed`, or the list of faults).
-
-**Upgrading to 0.3.0 or later**: the exports now hold codes and numbers instead of French sentences (the page writes
-the sentences). Republish the page from the new `page/index.html`, then run a new export and reload the 14 datasets.
-The new page still reads old exports, but an old page cannot read the new ones: update the page first.
-
-**After 0.3.2**: the `types` dataset has one row per day with usage and per token type (for the period switch). Same order:
-republish the page first, then reload the datasets; an older page would list every day and type separately.
-
-With the `conso-tokens` command, `conso-tokens page` prints where the page and the `export/` folder are.
-
-Keep the artifact private: whoever opens it can read the files (folder names, costs, sessions).
+- Run `conso-tokens page` to print the locations of `page/` and `export/`.
+- Without the local Node server (`<meta name="conso-local-api" content="1">` is not injected), the **Refresh** button stays hidden by construction.
+- When hosted under a sub-path (e.g. `/conso/`), configure the server to redirect `/conso` → `/conso/` (the trailing slash is required so relative paths like `./export/_tables.json` resolve inside the sub-path).
+- **Security**:
+  - Expose **only** `export/`, **never** the parent folder (`data/` or `~/.conso-tokens/`), which holds `donnees.json`, `archive-appels.json`, `readings.json` and `config.local.json` (including `renameProjects` rules).
+  - Disable directory listing (`autoindex off` in nginx; omit `browse` on Caddy's `file_server`).
+  - Keep access private (LAN or authentication): anyone who can open the page can read the exported JSON tables (folder names, costs, sessions).
+  - Send the same security headers as the local server: `Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; style-src-attr 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, and `Cache-Control: no-store` on `export/*.json`.
 
 ## Adding a language
 
 The page has two languages, French (the reference, the text of the HTML) and English, and the FR / EN buttons are built
 from one table. To add a language (the example below is `zh`, a scenario only: nothing is translated here):
 
-1. In `page/index.html`, `<script id="dico">`: add an entry to `LANGUES`, e.g. the example entry below. The button appears by itself.
-2. Same file, `<script id="libelles">`: add the same key to `PHRASES` (same keys as `fr`: the tables `types`, `tranches`, `causes`, `fils`, and every phrase function).
-3. Same `#dico` script: add a `zh` key to each `DICO` entry (`tr()` texts and `aria-label`s).
-4. Fixed texts of the HTML carry every language themselves: next to each `<span lang="en">…</span>`, add a
-   `<span lang="zh">…</span>` (same class when it has one: `cc-usd` / `cc-jet` are the dollars / tokens variants), and in the
-   `<style>` add `.cc:not(.cc-lang-zh) [lang="zh"]` to the rule that hides the other languages. The platform does not let a
-   script write text outside a drawing (#34): the page only switches classes on `.cc`.
+1. In `page/dico.js`: add an entry to `LANGUES`, e.g. the example entry below. The button appears by itself.
+2. In `page/libelles.js`: add the same key to `PHRASES` (same keys as `fr`: the tables `types`, `tranches`, `causes`, `fils`, and every phrase function).
+3. Back in `page/dico.js`: add a `zh` key to each `DICO` entry (`tr()` texts and `aria-label`s).
+4. Fixed texts in `page/index.html` carry every language themselves: next to each `<span lang="en">…</span>`, add a
+   `<span lang="zh">…</span>` (same class when it has one: `cc-usd` / `cc-jet` are the dollars / tokens variants), and in
+   `page/theme.css` add `.cc:not(.cc-lang-zh) [lang="zh"]` to the rule that hides the other languages. Switching the
+   language only toggles a class on `.cc`.
 5. Run `node --test`: it names what is missing (`zh : phrase « coupee »`, `zh : texte fixe « Conso Claude Code »`, …). A language left incomplete fails the tests.
 
 Example entry (`zh`, an illustration only):
@@ -256,8 +243,7 @@ Example entry (`zh`, an illustration only):
 zh: { locale: 'zh-CN', decimal: '.', sep: ': ', monnaie: n => '$' + n, heureInfo: s => s, heureUTC: (h, m) => `${h}:${m} UTC` }
 ```
 
-Nothing else changes in the logic: it reads the tables. The titles and descriptions of the summary tiles (`dash.calc`)
-stay in English: the platform reads them, and the FR / EN buttons do not change them. The test « page : aucune langue en dur… » in `libelles.test.mjs`
+Nothing else changes in the logic: it reads the tables. The test « page : aucune langue en dur… » in `libelles.test.mjs`
 fixes the list of languages (`['en', 'fr']`): it must list the new code too. The default language is the browser's language if it is in `LANGUES` (its
 prefix, `zh-CN` → `zh`), otherwise `en`.
 

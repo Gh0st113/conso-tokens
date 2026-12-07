@@ -48,20 +48,15 @@ Simulated data, in a copy of the repo without `config.local.json`:
    `type: 'cacheRead'`). It uses one `maintenant` for the whole run. At the end it prints `rapport(controler(...))`
    (`CONTRÔLES : OK` or a list) and, in a clone, a `DÉPÔT` line if the git working tree changed (no such line: nothing
    changed): a data update must not change anything in the repo.
-   Reloading the dashboard after an export (the user keeps a step-by-step procedure for it outside this repo: ask for
-   it before improvising): each `export/<name>.json` is uploaded as an asset of the artifact (one file per call), then
-   one batch `update` of the documents `datasets/<name>` (with `if_version`) sets `source: { kind: "file", url:
-   "/_blob/…" }` and `updated.at`; `update`, never `set` (it would drop the title and description). Assets no dataset
-   points to are harmless but pile up (one per table per reload; an artifact holds at most 5,000 files). Deleting one is
-   irreversible: only with the user's agreement, never one a dataset still points to (re-read `datasets` just before),
-   and keep the previous reload's files as a fallback.
-3. **`page/index.html`** is served locally and 100 % offline by `conso-tokens serve` (`lib/serveur.mjs`) inside an HTML5
-   shell with `page/theme.css` (30 CSS variables), `page/shim-dash.js` (`dash.data` / `calc` / `draw` / `onData` /
-   `colors`), local D3.js v7 (`page/vendor/d3.v7.min.js`) and `<data>/export/*.json`. It also stays compatible with a
-   claude.ai Dashboard artifact during the transition before PR 2 (the top-right Refresh button stays `hidden` unless
-   `window.__CONSO_LOCAL_API__ === true`, set only by `/local-api.js` on the local server). Each table in `export/` is
-   one dataset with the same name. Its `<script id="libelles">` block turns the codes into sentences in French or
-   English (FR / EN buttons; to add a language, see "Adding a language" in `README.md`).
+3. **`page/`** is a standalone static HTML5 dashboard (`page/index.html`, `theme.css`, `theme-init.js`, `dico.js`,
+   `libelles.js`, `donnees.js`, `graphiques.js`, `app.js`, `vendor/d3.v7.min.js`, plus `page/package.json` with
+   `{"type":"module"}` so Node tests can import its ES modules directly). Served locally and 100 % offline by
+   `conso-tokens serve` (`lib/serveur.mjs`) with strict CSP (`script-src 'self'; style-src 'self'; style-src-attr
+   'unsafe-inline'`, no inline `<script>` or `<style>`) and `<meta name="conso-local-api" content="1">` injected before
+   `</head>` so the top-right Refresh button is enabled only on the local server (hidden by construction in static
+   hosting). Each table in `<data>/export/` is fetched over relative paths (`./export/<name>.json`). `page/libelles.js`
+   turns codes into sentences in French or English (FR / EN buttons; to add a language, see "Adding a language" in
+   `README.md`).
 
 ## Module boundaries
 
@@ -99,67 +94,22 @@ run a process. A new module must also be added to `files` in `package.json`, or 
   same list as `ETATS` in the page) and `forfaitDe` (same rule as in the page).
 - `depot.mjs`: the `DÉPÔT` lines (`etatDepot`, runs `git status`).
 - `serveur.mjs`: local `node:http` server (`creerServeur`, `127.0.0.1` only), strict `Host`/`Origin`/`Content-Type`
-  checks, `POST /api/update` RW lock + `X-Conso-Gen` generation header, `/local-api.js` flag for static-mode safety.
-- `page/index.html` is bilingual (FR / EN): each fixed text of the HTML carries every language
-  (`<span lang="fr">…</span><span lang="en">…</span>`, dollars / tokens variants in class `cc-usd` / `cc-jet`), and the
-  page only switches classes on `.cc` (`cc-lang-xx`, `cc-jetons`) that the CSS reads. `#dico` holds `LANGUES` and the
-  texts written by the JS (`DICO`, `tr`, plus the `aria-label`s), `#libelles` the sentences of the codes (`PHRASES`).
-  The artifact platform has three traps a local browser does not show, all checked by `libelles.test.mjs` or by the
-  platform's own check (see "Publishing the page" below):
-  - no backslash anywhere in a `<script>`: the platform drops them (`\'` breaks the whole page, `\d` silently becomes
-    `d`). Use a typographic apostrophe and `[0-9]`.
-  - each `<script>` has its own scope: what two scripts share must go on `window` (`LANGUES`, `LANGUE_PAR_DEFAUT`,
-    `DICO`, `tr`, `jourSemaine` at the end of `#dico`, `libelles` in `#libelles`).
-  - "one writer" (`<meta name="dash-one-writer">`): outside a drawing (`dash.draw(name, fn)`, run by the platform on
-    each `data-draw="name"` element), a script may only add listeners and change `class`, `style`, `hidden`, `aria-*`
-    and form states; any text, element or `data-*` written there is a `stray_write`. A drawing writes in its own
-    element, which the HTML stores empty or `—` (else `not_empty`); to redraw, call `dash.draw(name)` (`CC.redessiner`),
-    never `fn(el)`. A mark (`data-source` + `data-field`, `data-where`) must name the field whose value is shown: when
-    the unit switches, the drawing updates its own `data-field`; a static column gets one `<th>` per unit
-    (`cc-usd` / `cc-jet`).
-
-### Publishing the page
-
-The page is not a file of the artifact: it is the database document `files/index.html` (`{ "text": "<the page>" }`).
-"Republish" means writing that document with `ArtifactData` (or, for a small fix only, `db_str_replace`: see below),
-never an `Artifact` publish (which would make a new page). The artifacts are private and their URLs are not in this
-public repo: ask the user for the real one and the test one (or read them from your memory of this project).
-
-**Check the tool first (December 2026).** Never retype the page: it must reach the database exactly as it is on disk
-(retyped code drifts, and the platform silently drops what it cannot use). Up to Claude Code 2.1.333 the built-in
-`ArtifactData` tool did that (`set` with `file_path`). Since 2.1.334 (December 2-3, 2026) sessions get the
-`claude-artifacts` MCP server instead: its `db_write` takes documents inline only, at most 64 KB per call, and the
-page is larger (anthropics/claude-code#113617, #113722). So first run `ToolSearch` with `select:ArtifactData`:
-
-- Found: follow steps 1 to 7 below.
-- Not found: steps 2, 3, 6 and 7 cannot be done. Do not republish, split or retype the page; tell the user. The one
-  exception is a small fix (a few lines), with the same change in `page/index.html` in the same PR:
-  1. On the test artifact, read `files/index.html` with `db_get` to get its `version`; note the time.
-  2. `db_str_replace` on the field `text`, with `ifVersion` = that version, and `old_str` / `new_str` copied from the
-     `git diff` of `page/index.html`, never retyped; `old_str` long enough to occur exactly once. If it is refused,
-     read again and lengthen `old_str`; never force it.
-  3. Steps 4 and 5. If they fail: fix `page/index.html` in the PR, then back to 1 with the new diff.
-  4. Only after the merge, the same three steps on the real artifact. If anything is refused or fails there, stop and
-     tell the user.
-
-After a change to `page/index.html`, once `node --test` passes (in a worktree, `data/` is empty: the tests on real data
-are skipped, run them in the main clone):
-
-1. Try it first on the test artifact (a second private Dashboard, same 14 datasets from the simulated data of the
-   README), never first on the user's real one.
-2. Read the document (`ArtifactData` `get`, collection `files`, doc `index.html`) to get its `version`; note the time.
-3. Write `{ "text": <page/index.html read as is, CRLF kept> }` to a JSON file in a working folder (scratchpad or
-   `.superpowers/`, never the repo root), e.g. `node -e` with `readFileSync` + `JSON.stringify` + `writeFileSync`, then
-   `ArtifactData` `set` with `file_path` = that file and `if_version` = the version read.
-4. The platform checks the page only while it is open in a browser: ask the user to open it and to show the four views
-   once (FR, EN, dollars, tokens): each view has its own texts and marks.
-5. Read the collection `data/users/me` (documents `check` and `runs`; with the MCP server, `me` is the id `db_whoami`
-   gives: `db_get` on `data/users/<id>/check`, then `…/runs`). `check` is `{ at, status: "passed" }`, or
-   `status: "failed"` with `page: [{ kind, what, where, count }]` (`stray_write`, `not_empty`, `labels_cut`…); `runs`,
-   when present, lists the datasets and, under `marks` / `flagged`, the marks whose shown value differs from the data.
-   An `at` older than your write, or no `check` yet, is the previous page: ask the user to reload, then read again.
-6. `failed` or marks flagged: fix `page/index.html`, `node --test`, back to step 2 on the test artifact.
-7. `passed` on the test artifact: commit, PR; merge only when the user says so; then steps 2 to 5 on the real artifact.
+  checks, `POST /api/update` RW lock + `X-Conso-Gen` generation header, strict CSP (`script-src 'self'`), explicit
+  static asset whitelist (never serves `page/package.json` or `page/vendor/d3.LICENSE`), and `injecterApiLocale`
+  inserting `<meta name="conso-local-api" content="1">` before `</head>` for static-mode safety.
+- `page/` is a standalone modular ES frontend, bilingual (FR / EN) and 100 % offline:
+  - `index.html`: full HTML5 document with no inline `<script>` or `<style>` and no `<meta name="conso-local-api">` on
+    disk; fixed texts carry every language (`<span lang="fr">…</span><span lang="en">…</span>`, dollars / tokens variants
+    in `cc-usd` / `cc-jet`), toggled by classes on `.cc` (`cc-lang-xx`, `cc-jetons`) read by `theme.css`.
+  - `theme.css` + `theme-init.js`: design tokens, layout/component styles and early theme initialization.
+  - `dico.js`: `LANGUES`, `LANGUE_PAR_DEFAUT`, `DICO`, `tr`, `jourSemaine` (UI strings and `aria-label`s).
+  - `libelles.js`: `PHRASES` and code-to-sentence formatters (`ETATS`, `types`, `tranches`, `causes`, `fils`).
+  - `donnees.js`: fetches `./export/*.json` (and triggers `POST /api/update` when `<meta name="conso-local-api"
+    content="1">` is present).
+  - `graphiques.js`: D3.js v7 chart renderers (bundled in `vendor/d3.v7.min.js`).
+  - `app.js`: UI orchestration, filters, language/unit/theme switches and redraws.
+  - `package.json` (`{"type":"module"}`): allows `node --test` to import `page/*.js` as ES modules; never served by
+    `lib/serveur.mjs`.
 
 ## Code style
 
@@ -179,8 +129,9 @@ names); fix it when you touch it, in a change of its own if it is more than form
 
 - `agregats`, `hebdo` and `tables` tests are pure: small hand-written answers or readings, with expected values worked
   out by hand (e.g. 50,000 Opus 5.5 output tokens = $1). Add a case there when you change a rule.
-- `libelles.test.mjs` (root) runs the page's `#libelles` block in `node:vm`: each code must give the exact sentence the
-  screen showed before the codes, and each state of `ETATS_HEBDO` must have one.
+- `libelles.test.mjs` (root) imports `page/libelles.js` and `page/dico.js` directly as ES modules: each code must give
+  the exact sentence expected, each state of `ETATS_HEBDO` must have one, and every language in `LANGUES` must cover
+  every phrase, `DICO` entry and fixed HTML text.
 - `semaine`, `reglages` and `maj-tarifs` tests are pure. `maj-tarifs.test.mjs` breaks a saved copy of the Pricing page
   (`tests-pricing-20261113.md`) in one way per test.
 - `lib/controles.test.mjs` runs on **your real exported data** (`<data>/donnees.json` + `export/`) and breaks one thing
@@ -195,7 +146,7 @@ names); fix it when you touch it, in a change of its own if it is more than form
 - New or renamed table: update `lib/tables.mjs`, the page, `lib/controles.mjs` if it is checked, and the table count/list
   in **both** `README.md` and `README.fr.md`. The two READMEs are kept in sync.
 - New weekly state or field: `lib/hebdo.mjs`, `ETATS_HEBDO` in `lib/controles.mjs`, `ETATS` and its sentence in each
-  language in the page's `#libelles` block, and a case in `libelles.test.mjs`.
+  language in `page/libelles.js`, and a case in `libelles.test.mjs`.
 - New `config.local.json` key: add the validator in `lib/reglages.mjs`, read it in `lib/config.mjs`, add an example to
   `config.exemple.json` and a row to both READMEs.
 - New module in `lib/`: add it to `files` in `package.json`.
