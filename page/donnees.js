@@ -88,7 +88,13 @@ function lireTable(brutes, nom) {
 function deriver(brutes, nom, fn) {
   const table = lireTable(brutes, nom);
   if (!table.ok) return { status: 'error', data: [] };
-  return { status: 'ok', data: fn(table.data) };
+  // Une ligne malformée ne doit faire tomber que cette table dérivée, pas tout le chargement de la page
+  try {
+    return { status: 'ok', data: fn(table.data) };
+  } catch (e) {
+    console.error(`table dérivée de « ${nom} »`, e);
+    return { status: 'error', data: [] };
+  }
 }
 
 // Calcule les 5 tables dérivées (totaux, semCourante, partOpus, grosContexte, ctxPeriodes).
@@ -114,14 +120,11 @@ export function calculerDerives(brutes) {
   });
 
   const partOpus = deriver(brutes, 'modeles', modeles => {
+    const estOpus = r => String(r.modele ?? '').startsWith('Opus');
     const tot = modeles.reduce((s, r) => s + Number(r.cout), 0);
-    const opus = modeles
-      .filter(r => r.modele.startsWith('Opus'))
-      .reduce((s, r) => s + Number(r.cout), 0);
+    const opus = modeles.filter(estOpus).reduce((s, r) => s + Number(r.cout), 0);
     const totJ = modeles.reduce((s, r) => s + Number(r.jetons), 0);
-    const opusJ = modeles
-      .filter(r => r.modele.startsWith('Opus'))
-      .reduce((s, r) => s + Number(r.jetons), 0);
+    const opusJ = modeles.filter(estOpus).reduce((s, r) => s + Number(r.jetons), 0);
     return [{ part: tot ? opus / tot : 0, partJetons: totJ ? opusJ / totJ : 0 }];
   });
 

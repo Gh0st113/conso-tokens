@@ -671,6 +671,9 @@ html, body {
 .cc-chart { position: relative; min-height: 240px; }
 .cc-chart.cc-short { min-height: 180px; }
 .cc-lib-tronque { cursor: help; }
+/* data-absent (traduit par app.js) plutôt qu'un nœud texte : le prochain dessin repart d'un élément vide */
+[data-absent] { display: flex; align-items: center; justify-content: center; }
+[data-absent]::before { content: attr(data-absent); color: var(--color-fg-muted); font-size: 0.9em; }
 
 .cc-legend {
   display: flex;
