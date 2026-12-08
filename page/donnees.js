@@ -8,7 +8,7 @@ const NOMS_INTERDITS = new Set(['__proto__', 'constructor', 'prototype']);
 
 // Liste de repli si export/_tables.json manque (inclut resets et forfaits).
 export const TABLES_DEFAUT = Object.freeze([
-  'contexte', 'forfaits', 'jours', 'modeles', 'pentes', 'plafonds5h', 'plafondsHebdo',
+  'contexte', 'forfaits', 'jours', 'modeles', 'pentes', 'plafonds5h', 'plafondsFable', 'plafondsHebdo',
   'projets', 'reconstructions', 'reglages', 'resets', 'semaines', 'sessions', 'types',
 ]);
 

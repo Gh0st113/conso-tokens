@@ -491,3 +491,35 @@ test('tronquerTexte : laisse les noms courts intacts et tronque au pixel près a
   assert.deepEqual(tronquerTexte('abc', 0, mesurer), { texte: '…', tronque: true });
   assert.deepEqual(tronquerTexte('', 0, mesurer), { texte: '', tronque: false });
 });
+
+test('Fable (#6) : statutFable bilingue, estResetFable et masquage par défaut sur la page', () => {
+  assert.equal(L.estResetFable({ type: 'fable' }), true);
+  assert.equal(L.estResetFable({ type: 'hebdo' }), false);
+  assert.equal(L.estResetFable(null), false);
+
+  const coupee = h({
+    etat: 'projete', pct: 40, coupeePremier: '2026-11-17T12:00', coupeeDepuis: '2026-11-17T12:00',
+  });
+  regler('fr');
+  assert.equal(
+    L.statutFable(coupee),
+    'projeté (40 %) ; coupée par reset Fable le 17/11 12:00 UTC (segment retenu : depuis le 17/11 12:00)',
+  );
+  regler('en');
+  try {
+    assert.equal(
+      L.statutFable(coupee),
+      'projected (40 %); cut by Fable reset on 11/17 12:00 UTC (segment kept: from 11/17 12:00)',
+    );
+  } finally {
+    regler('fr');
+  }
+
+  // La carte Fable et la légende de reset Fable démarrent masquées sur disque (aucun bruit sans données Fable)
+  assert.match(html, /<section class="cc-card" id="plafondFable" hidden>/);
+  assert.match(html, /<span class="cc-reset-fable" hidden>/);
+  assert.deepEqual(
+    [DICO['reset.fable.decl'].fr, DICO['reset.fable.decl'].en],
+    ['reset Fable déclaré', 'declared Fable reset'],
+  );
+});

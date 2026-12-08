@@ -53,6 +53,9 @@ export const PHRASES = {
     coupee: (premier, depuis) => (
       ` ; coupée par reset hebdo le ${premier} UTC (segment retenu : depuis le ${depuis})`
     ),
+    coupeeFable: (premier, depuis) => (
+      ` ; coupée par reset Fable le ${premier} UTC (segment retenu : depuis le ${depuis})`
+    ),
     indicatif: (de, a) => ` ; plafond indicatif : mêle deux forfaits (${de} → ${a})`,
     date: iso => `${iso.slice(8, 10)}/${iso.slice(5, 7)} ${iso.slice(11, 16)}`,
     cinqAtteint: 'atteint',
@@ -105,6 +108,9 @@ export const PHRASES = {
     inconnu: etat => `unknown state (${etat})`,
     coupee: (premier, depuis) => (
       `; cut by weekly reset on ${premier} UTC (segment kept: from ${depuis})`
+    ),
+    coupeeFable: (premier, depuis) => (
+      `; cut by Fable reset on ${premier} UTC (segment kept: from ${depuis})`
     ),
     indicatif: (de, a) => `; indicative cap: mixes two plans (${de} → ${a})`,
     date: iso => `${iso.slice(5, 7)}/${iso.slice(8, 10)} ${iso.slice(11, 16)}`,
@@ -190,6 +196,14 @@ export const libelles = {
     if (!vide(r.indicatifA)) texte += p.indicatif(r.indicatifDe, r.indicatifA);
     return texte;
   },
+  statutFable(r) {
+    if (r.etat === undefined) return r.statut ?? '';
+    const p = langueCourante();
+    let texte = base(r);
+    if (!vide(r.coupeeDepuis)) texte += p.coupeeFable(p.date(r.coupeePremier), p.date(r.coupeeDepuis));
+    return texte;
+  },
+  estResetFable: r => r?.type === 'fable',
   statut5h(r) {
     if (r.etat === undefined) return r.statut ?? '';
     const p = langueCourante();
