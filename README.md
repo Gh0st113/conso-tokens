@@ -175,8 +175,8 @@ CONSO_TOKENS_DIR="$(pwd)/../demo-data" HOME="$(pwd)/../demo-home" node cli.mjs s
 - "API-equivalent" is a comparative order of magnitude, not your actual subscription billing or `/usage` `%`.
 - The weekly cycle (`weeklyReset`, default Sunday 10:00 UTC) applies to the full history; calendar days use `Europe/Paris`.
 - Off-PC usage is inferred from integer percentages (range shown when spotted; no cap if local share < 10 % or range > 25 %).
-- An undeclared limit reset can skew that window's cap (`CONTRÔLES` flags confirmed drops ≥ 3 pts on weekly, Fable
-  weekly and 5-hour windows as probable resets; readings < 10 % are ignored).
+- An undeclared limit reset can skew that window's cap (`CONTRÔLES` flags confirmed drops ≥ 3 pts on weekly and Fable
+  weekly windows as probable resets; readings < 10 % are ignored).
 - Claude Code purges inactive sessions after 30 days by default (`cleanupPeriodDays`): the local archive preserves already-aggregated answers. Advisor tokens are counted from 0.3.1 onward; older archived answers cannot be recomputed.
 - Plan changes (`plans`) apply to the whole transition week (marked indicative and excluded from comparisons).
 

@@ -177,7 +177,7 @@ CONSO_TOKENS_DIR="$(pwd)/../demo-data" HOME="$(pwd)/../demo-home" node cli.mjs s
 - Le cycle hebdo (`weeklyReset`, défaut dimanche 10:00 UTC) s'applique à tout l'historique ; les jours calendaires sont en fuseau `Europe/Paris`.
 - L'usage hors PC est déduit de pourcentages entiers (fourchette si repéré ; pas de plafond si part locale < 10 % ou fourchette > 25 %).
 - Un reset de compteur non déclaré dans `resets` peut fausser le plafond de la fenêtre (`CONTRÔLES` signale les baisses
-  confirmées de ≥ 3 pts sur les fenêtres hebdo, hebdo Fable et 5 h comme « reset probable » ; relevés < 10 % ignorés).
+  confirmées de ≥ 3 pts sur les fenêtres hebdo et hebdo Fable comme « reset probable » ; relevés < 10 % ignorés).
 - Claude Code purge par défaut les sessions inactives après 30 jours (`cleanupPeriodDays`) : l'archive locale conserve les réponses déjà agrégées. Les jetons conseiller (*advisor*) sont comptés depuis la 0.3.1 ; les réponses déjà archivées avant ne peuvent être recalculées.
 - Les changements de forfait (`plans`) s'appliquent à la semaine entière (marquée indicative, exclue des comparaisons).
 
