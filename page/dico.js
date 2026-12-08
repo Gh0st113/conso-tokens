@@ -56,6 +56,7 @@ export const DICO = {
   'rec.fois': { fr: 'fois', en: 'times' },
   'rec.fois1': { fr: 'fois', en: 'time' }, // singulier : « 1 time » en anglais
   'maj.controles': { fr: 'CONTRÔLES', en: 'CHECKS' },
+  'etat.absent': { fr: 'Aucune donnée à afficher', en: 'No data to display' },
   'tip.total': { fr: 'Total', en: 'Total' },
   'tip.cout': { fr: 'Coût', en: 'Cost' },
   'tip.reponses': { fr: 'Réponses', en: 'Replies' },

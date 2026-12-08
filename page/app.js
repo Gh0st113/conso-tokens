@@ -232,15 +232,32 @@ const DESSINS_GRAPHIQUES = [
   'chModeles', 'chReconstr', 'chPlafond', 'chPentes', 'chPlafond5h',
 ];
 
+// Une table absente (404 en hébergement statique) ou un dessin en erreur laisse un graphique vide : on y écrit
+// « Aucune donnée » au lieu de garder le squelette, qui ferait croire à un chargement sans fin.
+const DESSINS_AVEC_ABSENCE = new Set([...DESSINS_GRAPHIQUES, 'chTypes']);
+
+function marquerAbsence(el, absent) {
+  if (!absent) {
+    delete el.dataset.absent;
+    return;
+  }
+  el.classList.remove('dash-skeleton');
+  el.dataset.absent = tr('etat.absent');
+}
+
 function dessinerUn(nom) {
   const fn = DESSINS[nom];
   if (!fn) return;
+  const avecAbsence = DESSINS_AVEC_ABSENCE.has(nom) && etat.charge;
   for (const el of document.querySelectorAll(`[data-draw="${nom}"]`)) {
     try {
       fn(el);
     } catch (e) {
       console.error(nom, e);
+      // Un dessin à moitié fait trompe plus qu'un graphique vide
+      if (avecAbsence) el.replaceChildren();
     }
+    if (avecAbsence) marquerAbsence(el, !el.hasChildNodes());
   }
 }
 
@@ -373,11 +390,19 @@ function etatSourcesDOM(valeur) {
 
 async function chargerDonnees({ rechargement = false } = {}) {
   if (rechargement) etatSourcesDOM('refreshing');
-  const brutes = await chargerLot();
-  const derives = calculerDerives(brutes);
-  etat.tables = { ...brutes, ...derives };
+  try {
+    const brutes = await chargerLot();
+    etat.tables = { ...brutes, ...calculerDerives(brutes) };
+  } catch (e) {
+    // Rechargement : garder les tables déjà affichées et laisser le bouton Actualiser montrer l'erreur.
+    // Premier chargement : sans tables, chaque graphique affiche « Aucune donnée » au lieu d'un squelette figé.
+    if (rechargement) throw e;
+    console.error('chargement des tables', e);
+    etat.tables = {};
+  } finally {
+    etatSourcesDOM(null);
+  }
   etat.charge = true;
-  etatSourcesDOM(null);
   toutRedessiner();
 }
 
