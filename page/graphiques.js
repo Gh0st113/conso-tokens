@@ -75,45 +75,47 @@ export function horsPC(r, ctx) {
   return `≈ ${ctx.dec(r.horsEstime)} ${tr('tip.pts')} ${tr('tip.sur')} ${r.pctFin} %`;
 }
 
-// Largeur minimale par barre pour les graphes larges avec défilement horizontal.
-const largeurGraphe = (el, n, parBarre, m) => Math.max(
+// Avec beaucoup de semaines ou de jours, chaque barre garde `parBarre` px : le graphique défile au lieu de
+// réduire les barres à un trait illisible.
+const largeurGraphe = (el, nbBarres, parBarre, marges) => Math.max(
   el.clientWidth || 600,
-  Math.ceil(m.l + m.r + n * parBarre),
+  Math.ceil(marges.l + marges.r + nbBarres * parBarre),
 );
 
-// Cadre de défilement horizontal ouvert sur la fin (plus récent) + axe vertical cloné fixe à gauche.
-function creerDefilement(el, W, m, H) {
+// Ouvert sur la fin parce que les données récentes intéressent le plus ; l’axe vertical est cloné à gauche
+// pour que les valeurs restent lisibles pendant le défilement.
+function creerDefilement(el, largeurSvg, marges, hauteurSvg) {
   const d3 = globalThis.d3;
-  const box = document.createElement('div');
-  box.className = 'cc-defil';
-  el.append(box);
-  const large = W > (el.clientWidth || 600);
+  const cadre = document.createElement('div');
+  cadre.className = 'cc-defil';
+  el.append(cadre);
+  const large = largeurSvg > (el.clientWidth || 600);
   if (large) {
-    box.addEventListener('scroll', () => {
+    cadre.addEventListener('scroll', () => {
       const tipEl = el.querySelector('.cc-tip');
       if (tipEl) tipEl.hidden = true;
     }, { passive: true });
     requestAnimationFrame(() => {
-      box.scrollLeft = box.scrollWidth;
-      const axe = box.querySelector('svg > g');
+      cadre.scrollLeft = cadre.scrollWidth;
+      const axe = cadre.querySelector('svg > g');
       if (!axe) return;
       const calque = d3.select(el).insert('svg', '.cc-tip')
         .attr('class', 'cc-axe-fixe')
-        .attr('width', m.l + 4)
-        .attr('height', H)
-        .attr('viewBox', `0 0 ${m.l + 4} ${H}`)
+        .attr('width', marges.l + 4)
+        .attr('height', hauteurSvg)
+        .attr('viewBox', `0 0 ${marges.l + 4} ${hauteurSvg}`)
         .attr('aria-hidden', 'true');
       calque.node().append(axe.cloneNode(true));
     });
   }
   const echelle = () => {
-    const svgEl = box.querySelector('svg');
-    return svgEl ? svgEl.getBoundingClientRect().width / W || 1 : 1;
+    const svgEl = cadre.querySelector('svg');
+    return svgEl ? svgEl.getBoundingClientRect().width / largeurSvg || 1 : 1;
   };
   return {
-    box,
-    largeur: large ? W : '100%',
-    x: v => v * echelle() - box.scrollLeft,
+    cadre,
+    largeur: large ? largeurSvg : '100%',
+    x: v => v * echelle() - cadre.scrollLeft,
     y: v => v * echelle(),
   };
 }
@@ -129,10 +131,10 @@ function creerInfobulle(el, ctx) {
   return {
     show(entete, lignes, x, y) {
       tipEl.replaceChildren();
-      const head = document.createElement('div');
-      head.className = 'cc-tip-head';
-      head.textContent = entete;
-      tipEl.append(head);
+      const blocEntete = document.createElement('div');
+      blocEntete.className = 'cc-tip-head';
+      blocEntete.textContent = entete;
+      tipEl.append(blocEntete);
       const sep = LANGUES[ctx.langue].sep;
       for (const [couleur, nom, val] of lignes) {
         const ligne = document.createElement('div');
@@ -145,9 +147,9 @@ function creerInfobulle(el, ctx) {
         tipEl.append(ligne);
       }
       tipEl.hidden = false;
-      const w = tipEl.offsetWidth;
-      const W = el.clientWidth;
-      tipEl.style.left = Math.max(0, Math.min(W - w, x - w / 2)) + 'px';
+      const largeurBulle = tipEl.offsetWidth;
+      const largeurCarte = el.clientWidth;
+      tipEl.style.left = Math.max(0, Math.min(largeurCarte - largeurBulle, x - largeurBulle / 2)) + 'px';
       tipEl.style.top = Math.max(0, y - tipEl.offsetHeight - 8) + 'px';
     },
     hide() {
@@ -156,13 +158,14 @@ function creerInfobulle(el, ctx) {
   };
 }
 
-function stylerAxe(g, axe) {
-  g.call(axe).attr('font-size', null).attr('font-family', null);
-  g.selectAll('text')
+// D3 pose ses propres police et couleurs sur les axes : on les retire pour suivre le thème clair / sombre.
+function stylerAxe(groupe, axe) {
+  groupe.call(axe).attr('font-size', null).attr('font-family', null);
+  groupe.selectAll('text')
     .attr('fill', 'var(--color-fg-muted)')
     .style('font-size', 'var(--cds-font-size-caption)');
-  g.selectAll('.domain').attr('stroke', 'var(--cds-chart-axis)');
-  g.selectAll('.tick line').attr('stroke', 'var(--cds-chart-grid)');
+  groupe.selectAll('.domain').attr('stroke', 'var(--cds-chart-axis)');
+  groupe.selectAll('.tick line').attr('stroke', 'var(--cds-chart-grid)');
 }
 
 // Tronque un libellé SVG au pixel près avec « … » pour éviter qu’un chemin très long n’écrase les barres.
@@ -187,65 +190,67 @@ function dessinerBarresHorizontales(el, rows, cle, val, fmt, couleur, { tronquer
   const d3 = globalThis.d3;
   el.replaceChildren();
   el.classList.remove('dash-skeleton');
-  const W = el.clientWidth || 320;
+  const largeur = el.clientWidth || 320;
   const hauteurLigne = 28;
   const svg = d3.select(el).append('svg').attr('width', '100%');
-  const lab = svg.append('g').selectAll('text').data(rows).join('text')
+  const etiquettes = svg.append('g').selectAll('text').data(rows).join('text')
     .text(d => d[cle])
     .attr('y', (d, i) => i * hauteurLigne + 18)
     .attr('fill', 'var(--color-fg)')
     .style('font-size', 'var(--cds-font-size-caption)');
   let gauche = 0;
-  lab.each(function () { gauche = Math.max(gauche, this.getComputedTextLength()); });
+  etiquettes.each(function () { gauche = Math.max(gauche, this.getComputedTextLength()); });
 
-  const vals = svg.append('g').selectAll('text').data(rows).join('text')
+  const textesValeurs = svg.append('g').selectAll('text').data(rows).join('text')
     .text(d => fmt(d[val]))
     .attr('fill', 'var(--color-fg-muted)')
     .style('font-size', 'var(--cds-font-size-caption)');
   let droite = 0;
-  vals.each(function () { droite = Math.max(droite, this.getComputedTextLength()); });
+  textesValeurs.each(function () { droite = Math.max(droite, this.getComputedTextLength()); });
 
   // Plafonne la colonne libellés (ex. chemins longs) avec « … » + <title> au lieu d’empiler toute la carte.
-  const largDispo = W - droite - 10;
+  const largDispo = largeur - droite - 10;
   const maxGauche = tronquerLibelle && largDispo >= 180
     ? Math.max(96, Math.floor(largDispo * 0.42))
     : null;
   if (maxGauche !== null && gauche > maxGauche) {
     gauche = 0;
-    lab.each(function (d) {
+    etiquettes.each(function (d) {
       const complet = String(d[cle] ?? '');
       const noeud = d3.select(this);
-      const res = tronquerTexte(complet, maxGauche, s => noeud.text(s).node().getComputedTextLength());
-      noeud.text(res.texte).classed('cc-lib-tronque', res.tronque);
+      const coupe = tronquerTexte(complet, maxGauche, s => noeud.text(s).node().getComputedTextLength());
+      noeud.text(coupe.texte).classed('cc-lib-tronque', coupe.tronque);
       gauche = Math.max(gauche, this.getComputedTextLength());
-      if (res.tronque) noeud.insert('title', () => this.firstChild).text(complet);
+      if (coupe.tronque) noeud.insert('title', () => this.firstChild).text(complet);
     });
   }
 
   // Si les libellés laissent moins de 80 px aux barres, ils passent au-dessus au lieu d’être tronqués.
-  const dessus = gauche + 10 + droite + 80 > W;
+  const dessus = gauche + 10 + droite + 80 > largeur;
   gauche = dessus ? 0 : gauche + 10;
   const nbLignes = rows.map(() => 1);
   if (dessus) {
-    lab.each(function (d, i) {
-      if (this.getComputedTextLength() <= W) return;
-      const t = d3.select(this).text(null);
-      const mes = t.append('tspan');
-      const larg = s => mes.text(s).node().getComputedTextLength();
+    etiquettes.each(function (d, i) {
+      if (this.getComputedTextLength() <= largeur) return;
+      const texteSvg = d3.select(this).text(null);
+      // Un tspan temporaire sert à mesurer chaque essai de ligne avec la vraie police.
+      const mesureur = texteSvg.append('tspan');
+      const largeurTexte = s => mesureur.text(s).node().getComputedTextLength();
       const lignes = [''];
       for (const mot of String(d[cle]).split(' ')) {
-        const k = lignes.length - 1;
-        const essai = lignes[k] ? lignes[k] + ' ' + mot : mot;
-        if (larg(essai) <= W) { lignes[k] = essai; continue; }
-        if (lignes[k]) lignes.push('');
+        const rangDerniere = lignes.length - 1;
+        const essai = lignes[rangDerniere] ? lignes[rangDerniere] + ' ' + mot : mot;
+        if (largeurTexte(essai) <= largeur) { lignes[rangDerniere] = essai; continue; }
+        if (lignes[rangDerniere]) lignes.push('');
+        // Un mot plus large que la carte (chemin sans espace) est coupé caractère par caractère.
         for (const c of mot) {
-          const j = lignes.length - 1;
-          if (lignes[j] && larg(lignes[j] + c) > W) lignes.push(c);
-          else lignes[j] += c;
+          const rangCourante = lignes.length - 1;
+          if (lignes[rangCourante] && largeurTexte(lignes[rangCourante] + c) > largeur) lignes.push(c);
+          else lignes[rangCourante] += c;
         }
       }
-      mes.remove();
-      lignes.forEach((l, j) => t.append('tspan').attr('x', 0).attr('dy', j ? 14 : null).text(l));
+      mesureur.remove();
+      lignes.forEach((l, j) => texteSvg.append('tspan').attr('x', 0).attr('dy', j ? 14 : null).text(l));
       nbLignes[i] = lignes.length;
     });
   }
@@ -253,10 +258,13 @@ function dessinerBarresHorizontales(el, rows, cle, val, fmt, couleur, { tronquer
   const debut = [0];
   rows.forEach((d, i) => debut.push(debut[i] + (dessus ? 44 + (nbLignes[i] - 1) * 14 : hauteurLigne)));
   const yBarre = i => debut[i] + (dessus ? 22 + (nbLignes[i] - 1) * 14 : 6);
-  svg.attr('viewBox', `0 0 ${W} ${debut[rows.length] + 4}`);
-  lab.attr('y', (d, i) => debut[i] + (dessus ? 14 : 18));
+  svg.attr('viewBox', `0 0 ${largeur} ${debut[rows.length] + 4}`);
+  etiquettes.attr('y', (d, i) => debut[i] + (dessus ? 14 : 18));
 
-  const x = d3.scaleLinear([0, d3.max(rows, d => d[val]) || 1], [0, Math.max(10, W - gauche - droite - 10)]);
+  const x = d3.scaleLinear(
+    [0, d3.max(rows, d => d[val]) || 1],
+    [0, Math.max(10, largeur - gauche - droite - 10)],
+  );
   svg.append('g').selectAll('rect').data(rows).join('rect')
     .attr('x', gauche)
     .attr('y', (d, i) => yBarre(i))
@@ -264,12 +272,12 @@ function dessinerBarresHorizontales(el, rows, cle, val, fmt, couleur, { tronquer
     .attr('height', 16)
     .attr('rx', 4)
     .attr('fill', typeof couleur === 'function' ? couleur : () => couleur);
-  vals.attr('x', d => gauche + x(d[val]) + 6).attr('y', (d, i) => yBarre(i) + 12);
+  textesValeurs.attr('x', d => gauche + x(d[val]) + 6).attr('y', (d, i) => yBarre(i) + 12);
 }
 
 export function dessinerLegendeSemaines(el, ctx) {
-  const g = ctx.table('semaines');
-  const liste = g.status === 'ok' ? seriesSemaines(g.data, ctx.enJetons()) : [];
+  const tableSemaines = ctx.table('semaines');
+  const liste = tableSemaines.status === 'ok' ? seriesSemaines(tableSemaines.data, ctx.enJetons()) : [];
   el.replaceChildren(...liste.map(([, nom, ci]) => {
     const s = document.createElement('span');
     const p = document.createElement('i');
@@ -279,36 +287,38 @@ export function dessinerLegendeSemaines(el, ctx) {
   }));
 }
 
-// 1. Semaines : barres empilées par modèle.
+// La semaine en cours est dessinée en transparence : son total n’est pas encore définitif.
 export function dessinerSemaines(el, ctx) {
   const d3 = globalThis.d3;
-  const g = ctx.table('semaines');
-  if (g.status !== 'ok') { el.replaceChildren(); return; }
+  const tableSemaines = ctx.table('semaines');
+  if (tableSemaines.status !== 'ok') { el.replaceChildren(); return; }
   el.replaceChildren();
   el.classList.remove('dash-skeleton');
 
-  const rows = g.data.map(r => ({ ...r, usd: Number(r.cout), cout: Number(r[ctx.champ()]) }));
-  const m = { t: 22, r: 32, b: 26, l: 50 };
-  const W = largeurGraphe(el, rows.length, 30, m);
-  const H = 240;
+  const rows = tableSemaines.data.map(r => ({ ...r, usd: Number(r.cout), cout: Number(r[ctx.champ()]) }));
+  const marges = { t: 22, r: 32, b: 26, l: 50 };
+  const largeur = largeurGraphe(el, rows.length, 30, marges);
+  const hauteur = 240;
   const enCours = r => new Date(r.debut + 'T12:00:00Z').getTime() + 7 * JOUR_MS > Date.now();
-  const SERIES = seriesSemaines(g.data, ctx.enJetons());
+  const SERIES = seriesSemaines(tableSemaines.data, ctx.enJetons());
   const pile = d3.stack()
     .keys(SERIES.map(s => ctx.serie(s[0])))
     .value((d, k) => Number(d[k]) || 0)(rows);
-  const x = d3.scaleBand(rows.map(r => r.debut), [m.l, W - m.r]).padding(0.25);
-  const y = d3.scaleLinear([0, d3.max(rows, r => r.cout) * 1.1 || 1], [H - m.b, m.t]).nice();
-  const defil = creerDefilement(el, W, m, H);
-  const svg = d3.select(defil.box).append('svg').attr('width', defil.largeur).attr('viewBox', `0 0 ${W} ${H}`);
+  const x = d3.scaleBand(rows.map(r => r.debut), [marges.l, largeur - marges.r]).padding(0.25);
+  const y = d3.scaleLinear([0, d3.max(rows, r => r.cout) * 1.1 || 1], [hauteur - marges.b, marges.t]).nice();
+  const defil = creerDefilement(el, largeur, marges, hauteur);
+  const svg = d3.select(defil.cadre).append('svg')
+    .attr('width', defil.largeur)
+    .attr('viewBox', `0 0 ${largeur} ${hauteur}`);
 
   stylerAxe(
-    svg.append('g').attr('transform', `translate(${m.l},0)`),
-    d3.axisLeft(y).ticks(5).tickSize(-(W - m.l - m.r)).tickFormat(ctx.fmt),
+    svg.append('g').attr('transform', `translate(${marges.l},0)`),
+    d3.axisLeft(y).ticks(5).tickSize(-(largeur - marges.l - marges.r)).tickFormat(ctx.fmt),
   );
   svg.select('.domain').remove();
-  const pas = Math.ceil(rows.length / Math.max(1, Math.floor((W - m.l) / 60)));
+  const pas = Math.ceil(rows.length / Math.max(1, Math.floor((largeur - marges.l) / 60)));
   stylerAxe(
-    svg.append('g').attr('transform', `translate(0,${H - m.b})`),
+    svg.append('g').attr('transform', `translate(0,${hauteur - marges.b})`),
     d3.axisBottom(x).tickSize(0).tickPadding(8).tickFormat((d, i) => (i % pas ? '' : ctx.jourCourt(d))),
   );
 
@@ -321,7 +331,7 @@ export function dessinerSemaines(el, ctx) {
     .attr('height', d => Math.max(0, y(d[0]) - y(d[1])))
     .attr('fill-opacity', d => (enCours(d.data) ? 0.45 : 1));
 
-  const der = rows[rows.length - 1];
+  const derniere = rows[rows.length - 1];
   svg.append('g').selectAll('text').data(rows.filter(r => r.manque && !enCours(r))).join('text')
     .text(tr('bar.incomplete'))
     .attr('x', r => x(r.debut) + x.bandwidth() / 2)
@@ -329,22 +339,23 @@ export function dessinerSemaines(el, ctx) {
     .attr('text-anchor', 'middle')
     .attr('fill', 'var(--color-warn)')
     .style('font-size', 'var(--cds-font-size-caption)');
-  if (der && enCours(der)) {
+  if (derniere && enCours(derniere)) {
     svg.append('text').text(tr('en.cours'))
-      .attr('x', x(der.debut) + x.bandwidth() / 2)
-      .attr('y', y(der.cout) - 6)
+      .attr('x', x(derniere.debut) + x.bandwidth() / 2)
+      .attr('y', y(derniere.cout) - 6)
       .attr('text-anchor', 'middle')
       .attr('fill', 'var(--color-fg-muted)')
       .style('font-size', 'var(--cds-font-size-caption)');
   }
 
-  const tip = creerInfobulle(el, ctx);
+  const infobulle = creerInfobulle(el, ctx);
   const sep = LANGUES[ctx.langue].sep;
+  // Zones transparentes sur toute la hauteur : l’infobulle répond même au-dessus d’une barre basse.
   svg.append('g').selectAll('rect').data(rows).join('rect')
     .attr('x', r => x(r.debut))
     .attr('width', x.bandwidth())
-    .attr('y', m.t)
-    .attr('height', H - m.t - m.b)
+    .attr('y', marges.t)
+    .attr('height', hauteur - marges.t - marges.b)
     .attr('fill', 'transparent')
     .on('pointermove', (ev, r) => {
       const debutFen = ctx.resetDu(r.debut);
@@ -361,75 +372,84 @@ export function dessinerSemaines(el, ctx) {
       if (ctx.enJetons()) lignes.push([null, tr('tip.cout'), ctx.usd(r.usd)]);
       lignes.push([null, tr('tip.reponses'), ctx.int(r.appels)]);
       if (r.manque) lignes.push([null, null, `${tr('tip.incomplete')}${sep}${r.manque}`]);
-      tip.show(entete, lignes, defil.x(x(r.debut) + x.bandwidth() / 2), defil.y(y(r.cout)));
+      infobulle.show(entete, lignes, defil.x(x(r.debut) + x.bandwidth() / 2), defil.y(y(r.cout)));
     })
-    .on('pointerleave', () => tip.hide());
+    .on('pointerleave', () => infobulle.hide());
 }
 
-// 2. Jours : barres + traits de remise à zéro du cycle et resets hebdo déclarés.
+// Deux sortes de traits : la remise à zéro calculée d’après le cycle (pointillé) et les resets déclarés à la main
+// (plein), qui peuvent tomber à une autre heure.
 export function dessinerJours(el, ctx) {
   const d3 = globalThis.d3;
-  const g = ctx.table('jours');
-  if (g.status !== 'ok') { el.replaceChildren(); return; }
+  const tableJours = ctx.table('jours');
+  if (tableJours.status !== 'ok') { el.replaceChildren(); return; }
   el.replaceChildren();
   el.classList.remove('dash-skeleton');
 
-  const rows = g.data.map(r => ({ ...r, cout: Number(r.cout), v: Number(r[ctx.champ()]) }));
-  const m = { t: 12, r: 8, b: 26, l: 50 };
-  const W = largeurGraphe(el, rows.length, 7, m);
-  const H = 240;
-  const x = d3.scaleBand(rows.map(r => r.jour), [m.l, W - m.r]).padding(0.2);
-  const y = d3.scaleLinear([0, d3.max(rows, r => r.v) * 1.05 || 1], [H - m.b, m.t]).nice();
-  const defil = creerDefilement(el, W, m, H);
-  const svg = d3.select(defil.box).append('svg').attr('width', defil.largeur).attr('viewBox', `0 0 ${W} ${H}`);
+  const rows = tableJours.data.map(r => ({ ...r, cout: Number(r.cout), v: Number(r[ctx.champ()]) }));
+  const marges = { t: 12, r: 8, b: 26, l: 50 };
+  const largeur = largeurGraphe(el, rows.length, 7, marges);
+  const hauteur = 240;
+  const x = d3.scaleBand(rows.map(r => r.jour), [marges.l, largeur - marges.r]).padding(0.2);
+  const y = d3.scaleLinear([0, d3.max(rows, r => r.v) * 1.05 || 1], [hauteur - marges.b, marges.t]).nice();
+  const defil = creerDefilement(el, largeur, marges, hauteur);
+  const svg = d3.select(defil.cadre).append('svg')
+    .attr('width', defil.largeur)
+    .attr('viewBox', `0 0 ${largeur} ${hauteur}`);
 
   stylerAxe(
-    svg.append('g').attr('transform', `translate(${m.l},0)`),
-    d3.axisLeft(y).ticks(5).tickSize(-(W - m.l - m.r)).tickFormat(ctx.fmt),
+    svg.append('g').attr('transform', `translate(${marges.l},0)`),
+    d3.axisLeft(y).ticks(5).tickSize(-(largeur - marges.l - marges.r)).tickFormat(ctx.fmt),
   );
   svg.select('.domain').remove();
 
+  // L’axe des jours n’étiquette que les jours de remise à zéro (un sur `pas` si la place manque) : une date par
+  // jour serait illisible sur des mois d’historique.
   const remiseDe = j => ctx.resetsDuJourParis(j)[0] ?? null;
   const nbRemises = rows.filter(r => remiseDe(r.jour)).length;
-  const pas = Math.max(1, Math.ceil(nbRemises / Math.max(1, Math.floor((W - m.l) / 70))));
-  let n = 0;
+  const pas = Math.max(1, Math.ceil(nbRemises / Math.max(1, Math.floor((largeur - marges.l) / 70))));
+  let rangRemise = 0;
   stylerAxe(
-    svg.append('g').attr('transform', `translate(0,${H - m.b})`),
+    svg.append('g').attr('transform', `translate(0,${hauteur - marges.b})`),
     d3.axisBottom(x).tickSize(0).tickPadding(8)
-      .tickFormat(d => (remiseDe(d) && n++ % pas === 0 ? ctx.jourCourt(d) : '')),
+      .tickFormat(d => (remiseDe(d) && rangRemise++ % pas === 0 ? ctx.jourCourt(d) : '')),
   );
 
   const remises = rows.filter(r => remiseDe(r.jour)).map(r => ({ jour: r.jour, t: remiseDe(r.jour) }));
+  // Le trait tombe à l’heure exacte dans la bande du jour, pas au début de la bande.
   const posReset = o => x(o.jour) + x.step() * ctx.heureParisDec(o.t) / 24;
   svg.append('g').selectAll('line').data(remises).join('line')
     .attr('x1', posReset).attr('x2', posReset)
-    .attr('y1', m.t).attr('y2', H - m.b)
+    .attr('y1', marges.t).attr('y2', hauteur - marges.b)
     .attr('stroke', 'var(--cds-chart-reference)')
     .attr('stroke-width', 1.5)
     .attr('stroke-dasharray', '4 3');
 
-  // Resets précis déclarés (table « resets ») : trait plein à l’heure de Paris.
-  const rs = ctx.table('resets');
-  const precis = rs.status === 'ok'
-    ? rs.data.filter(p => p.quand).map(p => ({ t: new Date(Date.parse(p.quand + ':00Z')), note: p.note || '' }))
+  // Heure de Paris, comme l’axe des jours : un reset déclaré à 23 h UTC tombe le lendemain à Paris.
+  const tableResets = ctx.table('resets');
+  const precis = tableResets.status === 'ok'
+    ? tableResets.data
+      .filter(p => p.quand)
+      .map(p => ({ t: new Date(Date.parse(p.quand + ':00Z')), note: p.note || '' }))
     : [];
   const precisDe = j => precis.filter(p => ctx.jourParis(p.t) === j);
   const dessines = rows.flatMap(r => precisDe(r.jour).map(p => ({ jour: r.jour, t: p.t })));
   svg.append('g').selectAll('line').data(dessines).join('line')
     .attr('x1', posReset).attr('x2', posReset)
-    .attr('y1', m.t).attr('y2', H - m.b)
+    .attr('y1', marges.t).attr('y2', hauteur - marges.b)
     .attr('stroke', 'var(--color-fg)')
     .attr('stroke-width', 1.5);
+  // La légende « reset déclaré » n’apparaît que s’il y a au moins un trait à expliquer.
   document.querySelectorAll('#legJours .cc-reset-precis').forEach(node => {
     node.hidden = !dessines.length;
   });
 
-  // Jours sans journaux (trous déclarés) : bande pleine hauteur.
+  // Jours sans journaux : bande pleine hauteur, pour qu’une barre basse n’y passe pas pour un jour calme.
   svg.append('g').selectAll('rect').data(rows.filter(r => r.manque)).join('rect')
     .attr('x', r => x(r.jour) - x.step() * 0.1)
     .attr('width', x.step())
-    .attr('y', m.t)
-    .attr('height', H - m.t - m.b)
+    .attr('y', marges.t)
+    .attr('height', hauteur - marges.t - marges.b)
     .attr('fill', 'var(--color-warn)')
     .attr('fill-opacity', 0.25);
 
@@ -441,17 +461,17 @@ export function dessinerJours(el, ctx) {
     .attr('rx', 2)
     .attr('fill', couleurSerie(0));
 
-  const tip = creerInfobulle(el, ctx);
+  const infobulle = creerInfobulle(el, ctx);
   const sep = LANGUES[ctx.langue].sep;
   svg.append('g').selectAll('rect').data(rows).join('rect')
     .attr('x', r => x(r.jour) - x.step() * 0.1)
     .attr('width', x.step())
-    .attr('y', m.t)
-    .attr('height', H - m.t - m.b)
+    .attr('y', marges.t)
+    .attr('height', hauteur - marges.t - marges.b)
     .attr('fill', 'transparent')
     .on('pointermove', (ev, r) => {
-      const rem = remiseDe(r.jour);
-      const noteRem = rem ? ` (${tr('remise')} ${tr('mot.a')} ${ctx.heureParis(rem)})` : '';
+      const remise = remiseDe(r.jour);
+      const noteRem = remise ? ` (${tr('remise')} ${tr('mot.a')} ${ctx.heureParis(remise)})` : '';
       const notesPrecis = precisDe(r.jour).map(p => {
         const paren = p.note ? ` (${p.note})` : '';
         return ` ; ${tr('reset.decl')} ${tr('mot.a')} ${ctx.heureTexte(p.t)}${paren}`;
@@ -462,35 +482,36 @@ export function dessinerJours(el, ctx) {
         [null, tr('tip.jetons'), ctx.compact(r.jetons)],
       ];
       if (r.manque) lignes.push([null, null, `${tr('tip.incomplet')}${sep}${r.manque}`]);
-      tip.show(
+      infobulle.show(
         ctx.jourLong(r.jour) + noteRem + notesPrecis,
         lignes,
         defil.x(x(r.jour) + x.bandwidth() / 2),
         defil.y(y(r.v)),
       );
     })
-    .on('pointerleave', () => tip.hide());
+    .on('pointerleave', () => infobulle.hide());
 }
 
-// 3. Types de jetons : part du volume contre part du coût.
+// Part du volume et part du coût côte à côte : un type de jeton peut peser lourd dans l’un et peu dans l’autre
+// (la lecture du cache, par exemple, coûte bien moins par jeton).
 export function dessinerTypes(el, ctx) {
   const d3 = globalThis.d3;
-  const g = ctx.table('types');
+  const tableTypes = ctx.table('types');
   el.replaceChildren();
-  if (g.status !== 'ok') return;
+  if (tableTypes.status !== 'ok') return;
   el.classList.remove('dash-skeleton');
 
   const somme = new Map();
-  for (const r of dansPeriode(g.data, ctx.periode)) {
+  for (const r of dansPeriode(tableTypes.data, ctx.periode)) {
     const code = libelles.codeType(r.type);
-    const t = somme.get(code) ?? { code, jetons: 0, cout: 0 };
-    t.jetons += Number(r.jetons);
-    t.cout += Number(r.cout);
-    somme.set(code, t);
+    const cumul = somme.get(code) ?? { code, jetons: 0, cout: 0 };
+    cumul.jetons += Number(r.jetons);
+    cumul.cout += Number(r.cout);
+    somme.set(code, cumul);
   }
   const rows = [...somme.values()];
-  const tj = d3.sum(rows, r => r.jetons) || 1;
-  const tc = d3.sum(rows, r => r.cout) || 1;
+  const totalJetons = d3.sum(rows, r => r.jetons) || 1;
+  const totalCout = d3.sum(rows, r => r.cout) || 1;
   const sep = LANGUES[ctx.langue].sep;
 
   for (const r of rows) {
@@ -503,37 +524,38 @@ export function dessinerTypes(el, ctx) {
     const bars = document.createElement('div');
     bars.className = 'cc-split-bars';
     const paires = [
-      [tr('mot.jetons'), r.jetons / tj, couleurSerie(4)],
-      [tr('mot.cout'), r.cout / tc, couleurSerie(0)],
+      [tr('mot.jetons'), r.jetons / totalJetons, couleurSerie(4)],
+      [tr('mot.cout'), r.cout / totalCout, couleurSerie(0)],
     ];
-    for (const [nom, part, coul] of paires) {
-      const lib = document.createElement('span');
-      lib.textContent = nom;
+    for (const [nom, part, couleur] of paires) {
+      const etiquette = document.createElement('span');
+      etiquette.textContent = nom;
       const piste = document.createElement('div');
       piste.className = 'cc-bar-track';
       const barre = document.createElement('div');
       barre.className = 'cc-bar';
+      // 0,5 % au minimum : une part presque nulle reste visible comme un trait.
       barre.style.width = Math.max(0.5, part * 100) + '%';
-      barre.style.background = coul;
+      barre.style.background = couleur;
       piste.append(barre);
-      const val = document.createElement('span');
-      val.textContent = ctx.pct(part);
-      val.className = 'cc-num';
-      bars.append(lib, piste, val);
+      const valeur = document.createElement('span');
+      valeur.textContent = ctx.pct(part);
+      valeur.className = 'cc-num';
+      bars.append(etiquette, piste, valeur);
     }
     bloc.append(bars);
     el.append(bloc);
   }
 }
 
-// 4. Taille du contexte à chaque appel.
+// Les tranches de gros contexte sont en couleur critique : ce sont elles que l’objectif de contexte veut limiter.
 export function dessinerContexte(el, ctx) {
-  const g = ctx.table('contexte');
-  if (g.status !== 'ok') { el.replaceChildren(); return; }
+  const tableContexte = ctx.table('contexte');
+  if (tableContexte.status !== 'ok') { el.replaceChildren(); return; }
   const somme = new Map(libelles.TRANCHES.map(t => [t, 0]));
-  for (const r of dansPeriode(g.data, ctx.periode)) {
-    const c = libelles.codeTranche(r.tranche);
-    if (somme.has(c)) somme.set(c, somme.get(c) + Number(r.appels));
+  for (const r of dansPeriode(tableContexte.data, ctx.periode)) {
+    const code = libelles.codeTranche(r.tranche);
+    if (somme.has(code)) somme.set(code, somme.get(code) + Number(r.appels));
   }
   const rows = [...somme].map(([code, appels]) => ({ code, libelle: libelles.tranche(code), appels }));
   const couleurTranche = d => (
@@ -546,33 +568,33 @@ const trierParUnite = (rows, champ) => rows
   .map(r => ({ ...r, v: Number(r[champ]) }))
   .sort((a, b) => b.v - a.v);
 
-// 5. Par dossier de travail.
+// Libellés tronqués : un chemin de dossier peut être assez long pour écraser les barres.
 export function dessinerProjets(el, ctx) {
-  const g = ctx.table('projets');
-  if (g.status !== 'ok') { el.replaceChildren(); return; }
+  const tableProjets = ctx.table('projets');
+  if (tableProjets.status !== 'ok') { el.replaceChildren(); return; }
   const somme = new Map();
-  for (const r of dansPeriode(g.data, ctx.periode)) {
-    const t = somme.get(r.projet) ?? { projet: r.projet, cout: 0, jetons: 0 };
-    t.cout += Number(r.cout);
-    t.jetons += Number(r.jetons);
-    somme.set(r.projet, t);
+  for (const r of dansPeriode(tableProjets.data, ctx.periode)) {
+    const cumul = somme.get(r.projet) ?? { projet: r.projet, cout: 0, jetons: 0 };
+    cumul.cout += Number(r.cout);
+    cumul.jetons += Number(r.jetons);
+    somme.set(r.projet, cumul);
   }
   const rows = trierParUnite([...somme.values()], ctx.champ());
   dessinerBarresHorizontales(el, rows, 'projet', 'v', ctx.fmt, couleurSerie(0), { tronquerLibelle: true });
 }
 
-// 6. Par modèle.
+// Couleurs reprises du graphique des semaines, pour qu’un modèle ait la même couleur partout.
 export function dessinerModeles(el, ctx) {
-  const g = ctx.table('modeles');
-  if (g.status !== 'ok') { el.replaceChildren(); return; }
-  const sem = ctx.table('semaines');
-  const series = sem.status === 'ok' ? seriesSemaines(sem.data, ctx.enJetons()) : [];
+  const tableModeles = ctx.table('modeles');
+  if (tableModeles.status !== 'ok') { el.replaceChildren(); return; }
+  const tableSemaines = ctx.table('semaines');
+  const series = tableSemaines.status === 'ok' ? seriesSemaines(tableSemaines.data, ctx.enJetons()) : [];
   const somme = new Map();
-  for (const r of dansPeriode(g.data, ctx.periode)) {
-    const t = somme.get(r.modele) ?? { modele: r.modele, cout: 0, jetons: 0 };
-    t.cout += Number(r.cout);
-    t.jetons += Number(r.jetons);
-    somme.set(r.modele, t);
+  for (const r of dansPeriode(tableModeles.data, ctx.periode)) {
+    const cumul = somme.get(r.modele) ?? { modele: r.modele, cout: 0, jetons: 0 };
+    cumul.cout += Number(r.cout);
+    cumul.jetons += Number(r.jetons);
+    somme.set(r.modele, cumul);
   }
   const rows = trierParUnite([...somme.values()], ctx.champ());
   dessinerBarresHorizontales(el, rows, 'modele', 'v', ctx.fmt, d => couleurModele(d.modele, series));
@@ -580,25 +602,24 @@ export function dessinerModeles(el, ctx) {
 
 // Somme des reconstructions du cache par fil et par cause sur la période choisie.
 export function calculerSommeReconstructions(ctx) {
-  const g = ctx.table('reconstructions');
-  if (g.status !== 'ok') return null;
+  const tableReconstructions = ctx.table('reconstructions');
+  if (tableReconstructions.status !== 'ok') return null;
   const somme = new Map(libelles.FILS.map(f => [
     f,
     new Map(['total', ...libelles.CAUSES].map(c => [c, { cout: 0, jetons: 0, nombre: 0 }])),
   ]));
-  for (const r of dansPeriode(g.data, ctx.periode)) {
+  for (const r of dansPeriode(tableReconstructions.data, ctx.periode)) {
     const fil = libelles.vide(r.fil) ? 'principal' : r.fil;
-    const t = somme.get(fil)?.get(r.cause);
-    if (t) {
-      t.cout += Number(r.cout);
-      t.jetons += Number(r.jetons);
-      t.nombre += Number(r.nombre);
+    const cumul = somme.get(fil)?.get(r.cause);
+    if (cumul) {
+      cumul.cout += Number(r.cout);
+      cumul.jetons += Number(r.jetons);
+      cumul.nombre += Number(r.nombre);
     }
   }
   return somme;
 }
 
-// 7. Reconstructions du cache.
 export function dessinerReconstructions(el, ctx) {
   const somme = calculerSommeReconstructions(ctx);
   if (!somme) { el.replaceChildren(); return; }
@@ -623,12 +644,14 @@ export function formaterPartReconstructions(ctx) {
   const sep = LANGUES[ctx.langue].sep;
   // Pertes = toutes les causes hors compactage (dont l’écriture du résumé reste inévitable).
   return libelles.FILS.map(fil => {
-    const s = somme.get(fil);
-    const tot = s.get('total')[champ];
-    const perdu = libelles.CAUSES.filter(c => c !== 'compactage').reduce((n, c) => n + s.get(c)[champ], 0);
-    const compact = s.get('compactage')[champ];
-    if (!tot) return `${libelles.fil(fil)}${sep}—`;
-    const partPerdue = `${ctx.fmt(perdu)} ${tr('rec.perdus')} (${ctx.pct(perdu / tot)} ${tr('rec.part')})`;
+    const sommesFil = somme.get(fil);
+    const total = sommesFil.get('total')[champ];
+    const perdu = libelles.CAUSES
+      .filter(c => c !== 'compactage')
+      .reduce((n, c) => n + sommesFil.get(c)[champ], 0);
+    const compact = sommesFil.get('compactage')[champ];
+    if (!total) return `${libelles.fil(fil)}${sep}—`;
+    const partPerdue = `${ctx.fmt(perdu)} ${tr('rec.perdus')} (${ctx.pct(perdu / total)} ${tr('rec.part')})`;
     const partCompact = compact ? ` + ${ctx.fmt(compact)} ${tr('rec.compact')}` : '';
     return `${libelles.fil(fil)}${sep}${partPerdue}${partCompact}`;
   }).join(' · ');
@@ -639,55 +662,59 @@ function couleurFondPointPlafond(r) {
   return libelles.atteint(r) ? 'var(--cc-accent)' : 'var(--color-panel)';
 }
 
-// 8. Plafond hebdo, semaine par semaine.
+// Une semaine de changement de forfait mélange deux plafonds : sa valeur n’est qu’indicative (point pointillé)
+// et la ligne du plafond y est coupée.
 export function dessinerPlafond(el, ctx) {
   const d3 = globalThis.d3;
-  const g = ctx.table('plafondsHebdo');
-  if (g.status !== 'ok') { el.replaceChildren(); return; }
+  const tablePlafonds = ctx.table('plafondsHebdo');
+  if (tablePlafonds.status !== 'ok') { el.replaceChildren(); return; }
   el.replaceChildren();
   el.classList.remove('dash-skeleton');
 
   const enJetons = ctx.enJetons();
-  const num = v => (v == null ? null : Number(v));
-  const fo = ctx.table('forfaits');
-  const entrees = fo.status === 'ok' ? fo.data : [];
+  // Garde null tel quel : Number(null) vaudrait 0 et dessinerait un plafond à zéro.
+  const nombreOuNul = v => (v == null ? null : Number(v));
+  const tableForfaits = ctx.table('forfaits');
+  const entrees = tableForfaits.status === 'ok' ? tableForfaits.data : [];
   const forfaitDe = s => entrees.reduce((f, e) => (e.semaine <= s ? e.forfait : f), '');
-  const chg = new Set(
+  const semainesChangement = new Set(
     entrees.filter(e => e.changement === true || e.changement === 'true').map(e => e.semaine),
   );
 
-  const rows = g.data.map(r => {
-    const consomme = enJetons ? num(r.consommeSortie) ?? 0 : Number(r.consomme);
-    const plafond = num(enJetons ? r.sortie : r.plafond);
+  const rows = tablePlafonds.data.map(r => {
+    const consomme = enJetons ? nombreOuNul(r.consommeSortie) ?? 0 : Number(r.consomme);
+    const plafond = nombreOuNul(enJetons ? r.sortie : r.plafond);
     return {
       ...r,
       usd: Number(r.consomme),
       consomme,
       plafond,
       forfait: forfaitDe(r.semaine),
-      changement: chg.has(r.semaine),
+      changement: semainesChangement.has(r.semaine),
     };
   });
   const aChangement = rows.some(r => r.changement);
   document.querySelectorAll('[data-forfait-legende]').forEach(s => { s.hidden = !aChangement; });
 
-  const m = { t: 22, r: 8, b: 26, l: 50 };
-  const W = largeurGraphe(el, rows.length, 44, m);
-  const H = 240;
-  const x = d3.scaleBand(rows.map(r => r.semaine), [m.l, W - m.r]).padding(0.3);
-  const y = d3.scaleLinear([0, d3.max(rows, r => Math.max(r.consomme, r.plafond ?? 0)) * 1.15 || 1], [H - m.b, m.t])
-    .nice();
-  const defil = creerDefilement(el, W, m, H);
-  const svg = d3.select(defil.box).append('svg').attr('width', defil.largeur).attr('viewBox', `0 0 ${W} ${H}`);
+  const marges = { t: 22, r: 8, b: 26, l: 50 };
+  const largeur = largeurGraphe(el, rows.length, 44, marges);
+  const hauteur = 240;
+  const x = d3.scaleBand(rows.map(r => r.semaine), [marges.l, largeur - marges.r]).padding(0.3);
+  const yMax = d3.max(rows, r => Math.max(r.consomme, r.plafond ?? 0)) * 1.15 || 1;
+  const y = d3.scaleLinear([0, yMax], [hauteur - marges.b, marges.t]).nice();
+  const defil = creerDefilement(el, largeur, marges, hauteur);
+  const svg = d3.select(defil.cadre).append('svg')
+    .attr('width', defil.largeur)
+    .attr('viewBox', `0 0 ${largeur} ${hauteur}`);
 
   stylerAxe(
-    svg.append('g').attr('transform', `translate(${m.l},0)`),
-    d3.axisLeft(y).ticks(5).tickSize(-(W - m.l - m.r)).tickFormat(ctx.fmt),
+    svg.append('g').attr('transform', `translate(${marges.l},0)`),
+    d3.axisLeft(y).ticks(5).tickSize(-(largeur - marges.l - marges.r)).tickFormat(ctx.fmt),
   );
   svg.select('.domain').remove();
-  const pas = Math.ceil(rows.length / Math.max(1, Math.floor((W - m.l) / 60)));
+  const pas = Math.ceil(rows.length / Math.max(1, Math.floor((largeur - marges.l) / 60)));
   stylerAxe(
-    svg.append('g').attr('transform', `translate(0,${H - m.b})`),
+    svg.append('g').attr('transform', `translate(0,${hauteur - marges.b})`),
     d3.axisBottom(x).tickSize(0).tickPadding(8).tickFormat((d, i) => (i % pas ? '' : ctx.jourCourt(d))),
   );
 
@@ -702,13 +729,14 @@ export function dessinerPlafond(el, ctx) {
 
   svg.append('g').selectAll('line').data(rows.filter(r => r.changement)).join('line')
     .attr('x1', r => x(r.semaine)).attr('x2', r => x(r.semaine))
-    .attr('y1', m.t).attr('y2', H - m.b)
+    .attr('y1', marges.t).attr('y2', hauteur - marges.b)
     .attr('stroke', 'var(--color-fg-muted)')
     .attr('stroke-dasharray', '4 3');
 
   // Ligne du plafond : une suite par forfait en trait plein, pont pointillé lors d’un changement de forfait.
-  const pts = rows.filter(r => r.plafond != null);
-  const cx = r => x(r.semaine) + x.bandwidth() / 2;
+  const pointsPlafond = rows.filter(r => r.plafond != null);
+  const centreX = r => x(r.semaine) + x.bandwidth() / 2;
+  // Comparaison sans casse : « Max » et « max » désignent le même forfait.
   const cleForfait = f => String(f ?? '').toLowerCase();
   const suites = [];
   let suite = null;
@@ -717,31 +745,31 @@ export function dessinerPlafond(el, ctx) {
     if (r.plafond == null) continue;
     const forfaitCle = cleForfait(r.forfait);
     if (!suite || suite.forfait !== forfaitCle) {
-      suite = { forfait: forfaitCle, pts: [] };
+      suite = { forfait: forfaitCle, points: [] };
       suites.push(suite);
     }
-    suite.pts.push(r);
+    suite.points.push(r);
   }
   for (const s of suites) {
-    svg.append('path').datum(s.pts)
+    svg.append('path').datum(s.points)
       .attr('fill', 'none')
       .attr('stroke', 'var(--cc-accent)')
       .attr('stroke-width', 2)
       .attr('stroke-linejoin', 'round')
       .attr('stroke-linecap', 'round')
-      .attr('d', d3.line().x(cx).y(r => y(r.plafond)));
+      .attr('d', d3.line().x(centreX).y(r => y(r.plafond)));
   }
 
   const ponts = [];
-  let prec = null;
+  let precedent = null;
   let coupe = false;
   for (const r of rows) {
     if (r.changement) coupe = true;
     if (r.plafond == null) continue;
-    if (prec && (coupe || prec.changement || cleForfait(prec.forfait) !== cleForfait(r.forfait))) {
-      ponts.push([prec, r]);
+    if (precedent && (coupe || precedent.changement || cleForfait(precedent.forfait) !== cleForfait(r.forfait))) {
+      ponts.push([precedent, r]);
     }
-    prec = r;
+    precedent = r;
     coupe = false;
   }
   svg.append('g').selectAll('path').data(ponts).join('path')
@@ -749,10 +777,10 @@ export function dessinerPlafond(el, ctx) {
     .attr('stroke', 'var(--color-fg-muted)')
     .attr('stroke-width', 1.5)
     .attr('stroke-dasharray', '4 3')
-    .attr('d', ([a, b]) => `M${cx(a)},${y(a.plafond)}L${cx(b)},${y(b.plafond)}`);
+    .attr('d', ([a, b]) => `M${centreX(a)},${y(a.plafond)}L${centreX(b)},${y(b.plafond)}`);
 
-  svg.append('g').selectAll('circle').data(pts).join('circle')
-    .attr('cx', cx)
+  svg.append('g').selectAll('circle').data(pointsPlafond).join('circle')
+    .attr('cx', centreX)
     .attr('cy', r => y(r.plafond))
     .attr('r', r => (r.changement ? 6 : 5))
     .attr('fill', couleurFondPointPlafond)
@@ -760,20 +788,20 @@ export function dessinerPlafond(el, ctx) {
     .attr('stroke-width', 2)
     .attr('stroke-dasharray', r => (r.changement ? '5 3' : null));
 
-  svg.append('g').selectAll('text').data(pts).join('text')
+  svg.append('g').selectAll('text').data(pointsPlafond).join('text')
     .text(r => ctx.fmt(r.plafond))
-    .attr('x', cx)
+    .attr('x', centreX)
     .attr('y', r => y(r.plafond) - 10)
     .attr('text-anchor', 'middle')
     .attr('fill', r => (r.changement ? 'var(--color-fg-muted)' : 'var(--color-fg)'))
     .style('font-size', 'var(--cds-font-size-caption)');
 
-  const tip = creerInfobulle(el, ctx);
+  const infobulle = creerInfobulle(el, ctx);
   svg.append('g').selectAll('rect').data(rows).join('rect')
     .attr('x', r => x(r.semaine))
     .attr('width', x.bandwidth())
-    .attr('y', m.t)
-    .attr('height', H - m.t - m.b)
+    .attr('y', marges.t)
+    .attr('height', hauteur - marges.t - marges.b)
     .attr('fill', 'transparent')
     .on('pointermove', (ev, r) => {
       const lignes = [[null, tr('tip.100'), libelles.statutHebdo(r)]];
@@ -786,45 +814,46 @@ export function dessinerPlafond(el, ctx) {
         + (enJetons ? tr('tip.sortie') : '');
       const valPlafond = r.plafond == null ? `${tr('tip.au.moins')} ${ctx.fmt(r.consomme)}` : ctx.fmt(r.plafond);
       lignes.push([null, libPlafond, valPlafond]);
-      tip.show(
+      infobulle.show(
         `${tr('tip.semaine')} ${jourSemaine(r.semaine, ctx.langue)}`,
         lignes,
-        defil.x(cx(r)),
+        defil.x(centreX(r)),
         defil.y(y(Math.max(r.consomme, r.plafond ?? 0))),
       );
     })
-    .on('pointerleave', () => tip.hide());
+    .on('pointerleave', () => infobulle.hide());
 }
 
-// 9. Pentes : un point par intervalle entre deux relevés (plein si ≤ 12 h sans silence).
+// Un point par intervalle entre deux relevés ; plein seulement si l’intervalle fait au plus 12 h sans silence,
+// car une pente mesurée sur plus long ou à travers un silence est moins sûre.
 export function dessinerPentes(el, ctx) {
   const d3 = globalThis.d3;
-  const g = ctx.table('pentes');
-  if (g.status !== 'ok') { el.replaceChildren(); return; }
+  const tablePentes = ctx.table('pentes');
+  if (tablePentes.status !== 'ok') { el.replaceChildren(); return; }
   el.replaceChildren();
   el.classList.remove('dash-skeleton');
 
-  const rows = g.data.map(r => ({
+  const rows = tablePentes.data.map(r => ({
     ...r,
     t: new Date(r.fin + ':00Z'),
     plafond: Number(r.plafond),
     heures: Number(r.heures),
   }));
-  const W = el.clientWidth || 400;
-  const H = 200;
-  const m = { t: 12, r: 12, b: 26, l: 50 };
-  const x = d3.scaleUtc(d3.extent(rows, r => r.t), [m.l, W - m.r]);
-  const y = d3.scaleLinear([0, d3.max(rows, r => r.plafond) * 1.05 || 1], [H - m.b, m.t]).nice();
-  const svg = d3.select(el).append('svg').attr('width', '100%').attr('viewBox', `0 0 ${W} ${H}`);
+  const largeur = el.clientWidth || 400;
+  const hauteur = 200;
+  const marges = { t: 12, r: 12, b: 26, l: 50 };
+  const x = d3.scaleUtc(d3.extent(rows, r => r.t), [marges.l, largeur - marges.r]);
+  const y = d3.scaleLinear([0, d3.max(rows, r => r.plafond) * 1.05 || 1], [hauteur - marges.b, marges.t]).nice();
+  const svg = d3.select(el).append('svg').attr('width', '100%').attr('viewBox', `0 0 ${largeur} ${hauteur}`);
 
   stylerAxe(
-    svg.append('g').attr('transform', `translate(${m.l},0)`),
-    d3.axisLeft(y).ticks(4).tickSize(-(W - m.l - m.r)).tickFormat(ctx.usd),
+    svg.append('g').attr('transform', `translate(${marges.l},0)`),
+    d3.axisLeft(y).ticks(4).tickSize(-(largeur - marges.l - marges.r)).tickFormat(ctx.usd),
   );
   svg.select('.domain').remove();
   stylerAxe(
-    svg.append('g').attr('transform', `translate(0,${H - m.b})`),
-    d3.axisBottom(x).ticks(Math.max(2, Math.floor(W / 90))).tickSize(0).tickPadding(8)
+    svg.append('g').attr('transform', `translate(0,${hauteur - marges.b})`),
+    d3.axisBottom(x).ticks(Math.max(2, Math.floor(largeur / 90))).tickSize(0).tickPadding(8)
       .tickFormat(d => d.toLocaleDateString(ctx.locale(), { day: 'numeric', month: 'short', timeZone: 'UTC' })),
   );
 
@@ -837,7 +866,7 @@ export function dessinerPentes(el, ctx) {
     .attr('stroke-width', 2)
     .attr('stroke-dasharray', r => (silence(r) ? '2 2' : null));
 
-  const tip = creerInfobulle(el, ctx);
+  const infobulle = creerInfobulle(el, ctx);
   const formaterDateHeure = s => new Date(s + ':00Z').toLocaleString(ctx.locale(), {
     timeZone: 'Europe/Paris',
     day: 'numeric',
@@ -845,53 +874,59 @@ export function dessinerPentes(el, ctx) {
     hour: '2-digit',
     minute: '2-digit',
   });
+  // Cercles transparents plus grands que les points : la souris n’a pas à viser 4,5 px.
   svg.append('g').selectAll('circle').data(rows).join('circle')
     .attr('cx', r => x(r.t))
     .attr('cy', r => y(r.plafond))
     .attr('r', 12)
     .attr('fill', 'transparent')
     .on('pointermove', (ev, r) => {
-      const k = el.clientWidth / W;
+      // Le SVG est mis à l’échelle de la carte : on convertit les coordonnées du viewBox en pixels affichés.
+      const echelle = el.clientWidth / largeur;
       const ecartTxt = `${r.ecart} ${tr('tip.points')} ${tr('tip.en')} ${ctx.int(Math.round(r.heures))} h`;
       const lignes = [
         [null, tr('tip.100'), ctx.usd(r.plafond)],
         [null, tr('tip.ecart'), ecartTxt],
       ];
       if (silence(r)) lignes.push([null, tr('tip.releves'), tr('tip.prudence')]);
-      tip.show(`${formaterDateHeure(r.debut)} → ${formaterDateHeure(r.fin)}`, lignes, x(r.t) * k, y(r.plafond) * k);
+      infobulle.show(
+        `${formaterDateHeure(r.debut)} → ${formaterDateHeure(r.fin)}`,
+        lignes,
+        x(r.t) * echelle,
+        y(r.plafond) * echelle,
+      );
     })
-    .on('pointerleave', () => tip.hide());
+    .on('pointerleave', () => infobulle.hide());
 }
 
-// 10. Plafond 5 h : un point par fenêtre pleine ou relevée.
 export function dessinerPlafond5h(el, ctx) {
   const d3 = globalThis.d3;
-  const g = ctx.table('plafonds5h');
-  if (g.status !== 'ok') { el.replaceChildren(); return; }
+  const tablePlafonds5h = ctx.table('plafonds5h');
+  if (tablePlafonds5h.status !== 'ok') { el.replaceChildren(); return; }
   el.replaceChildren();
   el.classList.remove('dash-skeleton');
 
-  const rows = g.data.map(r => ({
+  const rows = tablePlafonds5h.data.map(r => ({
     ...r,
     t: new Date(r.moment + ':00Z'),
     usd: Number(r.plafond),
     plafond: Number(ctx.enJetons() ? r.sortie : r.plafond),
   }));
-  const W = el.clientWidth || 400;
-  const H = 200;
-  const m = { t: 12, r: 12, b: 26, l: 50 };
-  const x = d3.scaleUtc(d3.extent(rows, r => r.t), [m.l, W - m.r]);
-  const y = d3.scaleLinear([0, d3.max(rows, r => r.plafond) * 1.1 || 1], [H - m.b, m.t]).nice();
-  const svg = d3.select(el).append('svg').attr('width', '100%').attr('viewBox', `0 0 ${W} ${H}`);
+  const largeur = el.clientWidth || 400;
+  const hauteur = 200;
+  const marges = { t: 12, r: 12, b: 26, l: 50 };
+  const x = d3.scaleUtc(d3.extent(rows, r => r.t), [marges.l, largeur - marges.r]);
+  const y = d3.scaleLinear([0, d3.max(rows, r => r.plafond) * 1.1 || 1], [hauteur - marges.b, marges.t]).nice();
+  const svg = d3.select(el).append('svg').attr('width', '100%').attr('viewBox', `0 0 ${largeur} ${hauteur}`);
 
   stylerAxe(
-    svg.append('g').attr('transform', `translate(${m.l},0)`),
-    d3.axisLeft(y).ticks(4).tickSize(-(W - m.l - m.r)).tickFormat(ctx.fmt),
+    svg.append('g').attr('transform', `translate(${marges.l},0)`),
+    d3.axisLeft(y).ticks(4).tickSize(-(largeur - marges.l - marges.r)).tickFormat(ctx.fmt),
   );
   svg.select('.domain').remove();
   stylerAxe(
-    svg.append('g').attr('transform', `translate(0,${H - m.b})`),
-    d3.axisBottom(x).ticks(Math.max(2, Math.floor(W / 90))).tickSize(0).tickPadding(8)
+    svg.append('g').attr('transform', `translate(0,${hauteur - marges.b})`),
+    d3.axisBottom(x).ticks(Math.max(2, Math.floor(largeur / 90))).tickSize(0).tickPadding(8)
       .tickFormat(d => d.toLocaleDateString(ctx.locale(), { day: 'numeric', month: 'short', timeZone: 'UTC' })),
   );
 
@@ -903,14 +938,14 @@ export function dessinerPlafond5h(el, ctx) {
     .attr('stroke', couleurSerie(0))
     .attr('stroke-width', 2);
 
-  const tip = creerInfobulle(el, ctx);
+  const infobulle = creerInfobulle(el, ctx);
   svg.append('g').selectAll('circle').data(rows).join('circle')
     .attr('cx', r => x(r.t))
     .attr('cy', r => y(r.plafond))
     .attr('r', 12)
     .attr('fill', 'transparent')
     .on('pointermove', (ev, r) => {
-      const k = el.clientWidth / W;
+      const echelle = el.clientWidth / largeur;
       const entete = r.t.toLocaleString(ctx.locale(), {
         timeZone: 'Europe/Paris',
         day: 'numeric',
@@ -923,17 +958,16 @@ export function dessinerPlafond5h(el, ctx) {
         [null, tr('tip.plafond'), ctx.usd(r.usd)],
         [null, tr('tip.jetons.sortie'), ctx.compact(Number(r.sortie))],
       ];
-      tip.show(entete, lignes, x(r.t) * k, y(r.plafond) * k);
+      infobulle.show(entete, lignes, x(r.t) * echelle, y(r.plafond) * echelle);
     })
-    .on('pointerleave', () => tip.hide());
+    .on('pointerleave', () => infobulle.hide());
 }
 
-// Tableau 1 : plafond hebdo semaine par semaine.
-export function dessinerTablePlafond(tb, ctx) {
-  const g = ctx.table('plafondsHebdo');
-  tb.replaceChildren();
-  if (g.status !== 'ok') return;
-  for (const r of g.data) {
+export function dessinerTablePlafond(corpsTableau, ctx) {
+  const tablePlafonds = ctx.table('plafondsHebdo');
+  corpsTableau.replaceChildren();
+  if (tablePlafonds.status !== 'ok') return;
+  for (const r of tablePlafonds.data) {
     const ligne = document.createElement('tr');
     ligne.dataset.key = r.semaine;
     const cellules = [
@@ -950,19 +984,20 @@ export function dessinerTablePlafond(tb, ctx) {
       if (cls) td.className = cls;
       ligne.append(td);
     }
-    tb.append(ligne);
+    corpsTableau.append(ligne);
   }
 }
 
-// Tableau 2 : 30 sessions les plus coûteuses (triables, pastille colorée par modèle).
-export function dessinerTableSessions(tb, ctx) {
-  const g = ctx.table('sessions');
-  tb.replaceChildren();
-  if (g.status !== 'ok') return;
-  const sem = ctx.table('semaines');
-  const series = sem.status === 'ok' ? seriesSemaines(sem.data, ctx.enJetons()) : [];
+// Les 30 sessions les plus coûteuses sont choisies avant le tri demandé : trier par nom ou par date réordonne
+// ces 30 sans en faire entrer d’autres.
+export function dessinerTableSessions(corpsTableau, ctx) {
+  const tableSessions = ctx.table('sessions');
+  corpsTableau.replaceChildren();
+  if (tableSessions.status !== 'ok') return;
+  const tableSemaines = ctx.table('semaines');
+  const series = tableSemaines.status === 'ok' ? seriesSemaines(tableSemaines.data, ctx.enJetons()) : [];
 
-  const top = dansPeriode(g.data, ctx.periode, 'jourFin')
+  const top = dansPeriode(tableSessions.data, ctx.periode, 'jourFin')
     .slice()
     .sort((a, b) => Number(b.cout) - Number(a.cout))
     .slice(0, 30);
@@ -1002,6 +1037,6 @@ export function dessinerTableSessions(tb, ctx) {
       }
       ligne.append(td);
     }
-    tb.append(ligne);
+    corpsTableau.append(ligne);
   }
 }
