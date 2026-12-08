@@ -117,7 +117,8 @@ const clesJs = [...new Set(cles(/\btr\('([^']+)'\)/g, TOUS_JS_CODE))];
 const corps = html.slice(html.indexOf('<body'));
 const UN = /<span(?: class="cc-(usd|jet)")? lang="(\w+)">([^<]*)<\/span>/g;
 const textesFixes = [...corps.matchAll(/>((?:<span(?: class="cc-(?:usd|jet)")? lang="\w+">[^<]*<\/span>)+)</g)]
-  .map(m => [...m[1].matchAll(UN)].map(s => ({ variante: s[1] ?? '', code: s[2], texte: s[3] })));
+  // Texte tel qu'affiché : un retour à la ligne dans le HTML (règle des 120 caractères) vaut une espace
+  .map(m => [...m[1].matchAll(UN)].map(s => ({ variante: s[1] ?? '', code: s[2], texte: s[3].replace(/\s+/g, ' ') })));
 
 const textesManquants = code => textesFixes.flatMap(t => [...new Set(t.map(s => s.variante))]
   .filter(v => !t.some(s => s.variante === v && s.code === code))
@@ -368,8 +369,9 @@ test('textes fixes (#34) : chaque texte a chaque langue une fois par variante, e
   assert.ok(css.includes('.cc:not(.cc-jetons) .cc-jet, .cc.cc-jetons .cc-usd { display: none; }'), 'CSS des variantes');
   assert.doesNotMatch(corps, / data-t="| data-jet="|data-draw="t"/, 'ancienne forme (data-t, data-jet, dessin « t »)');
   // Sessions : une colonne par unité, chacune avec son repère (data-field) ; une seule visible (#49).
-  assert.match(corps, /<th data-field="cout"[^>]* class="cc-num cc-usd">/);
-  assert.match(corps, /<th data-field="jetons"[^>]* class="cc-num cc-jet">/);
+  // \s avant class : la balise peut être coupée sur deux lignes (règle des 120 caractères, #71)
+  assert.match(corps, /<th data-field="cout"[^>]*\sclass="cc-num cc-usd">/);
+  assert.match(corps, /<th data-field="jetons"[^>]*\sclass="cc-num cc-jet">/);
   assert.ok(
     SOURCES_JS['graphiques.js'].includes("[r.jetons == null ? '' : ctx.compact(r.jetons), 'cc-num cc-jet']"),
     'cellules coût / jetons',
