@@ -2,8 +2,9 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-Local dashboard of Claude Code usage: API-price cost of the logs, per plan week / day / folder / model / session, plus an
-estimate of the weekly plan cap in dollars. **Code, comments, CLI output and commit messages are in French**: keep them so.
+Local dashboard of Claude Code usage: API-price cost of the logs, per plan week / day / folder / model / session, plus
+an estimate of the weekly plan cap in dollars. **Code, comments, CLI output and commit messages are in French**: keep
+them so.
 What the user types or stores has English names (options, files, config keys, `cli.mjs` commands); the old French names
 are still accepted, and giving both forms of one name is an error.
 
@@ -14,13 +15,13 @@ package (the `conso-tokens` command is `cli.mjs`: `update`, `aggregate`, `export
 
 ```
 node agreger.mjs                 # logs → <data>/donnees.json (+ archive-appels.json)
-node exporter.mjs                # donnees.json → <data>/export/*.json (14 tables + _tables.json), then CONTRÔLES / DÉPÔT lines
-node servir.mjs [--port <n>] [--no-open]   # local offline HTTP server on 127.0.0.1 (serves page + export/ + POST /api/update)
+node exporter.mjs                # donnees.json → <data>/export/*.json (14 tables + _tables.json), CONTRÔLES, DÉPÔT
+node servir.mjs [--port <n>] [--no-open]   # offline server on 127.0.0.1: page, export/, POST /api/update
 node --test                      # all tests (lib/*.test.mjs and the root ones)
 node --test lib/semaine.test.mjs # one file
 node --test --test-name-pattern "lireResets" lib/reglages.test.mjs   # one test
 node maj-tarifs.mjs              # rewrite tarifs.json from the official Pricing page (refuses on any doubt)
-node comparer-ccusage.mjs        # optional, clone only (not in `files`): per-day tokens vs pinned ccusage (npx, network)
+node comparer-ccusage.mjs        # optional, clone only (not in `files`): per-day tokens vs pinned ccusage (npx)
 ```
 
 `agreger.mjs` options: `--logs <projects dir>` (repeatable, logs from another PC), `--output <file>`,
@@ -43,8 +44,8 @@ Simulated data, in a copy of the repo without `config.local.json`:
    use `tarifs.json` (built-in `INTEGRES` / `PALIERS_INTEGRES` are only a fallback). Options and file names are checked
    before anything is written. An unreadable archive stops the run: it must never be overwritten with less; it is
    written to a temp file and then renamed.
-2. **`exporter.mjs`** turns `donnees.json` into the dashboard tables: off-PC usage detection (`HORS`), slopes, weekly caps,
-   reset segments, plan-change weeks. Tables hold **codes and numbers, never sentences** (e.g. `etat: 'projete'`,
+2. **`exporter.mjs`** turns `donnees.json` into the dashboard tables: off-PC usage detection (`HORS`), slopes, weekly
+   caps, reset segments, plan-change weeks. Tables hold **codes and numbers, never sentences** (e.g. `etat: 'projete'`,
    `type: 'cacheRead'`). It uses one `maintenant` for the whole run. At the end it prints `rapport(controler(...))`
    (`CONTRÔLES : OK` or a list) and, in a clone, a `DÉPÔT` line if the git working tree changed (no such line: nothing
    changed): a data update must not change anything in the repo.
@@ -60,17 +61,18 @@ Simulated data, in a copy of the repo without `config.local.json`:
 
 ## Module boundaries
 
-The scripts at the root (`agreger`, `exporter`, `maj-tarifs`, `servir`, `comparer-ccusage`, `cli`) only parse options, read and
-write files, and print. Everything else is in `lib/`; only `config`, `tarifs`, `lecture`, `depot` and `serveur` touch the disk or
-run a process. A new module must also be added to `files` in `package.json`, or the npm package breaks.
+The scripts at the root (`agreger`, `exporter`, `maj-tarifs`, `servir`, `comparer-ccusage`, `cli`) only parse options,
+read and write files, and print. Everything else is in `lib/`; only `config`, `tarifs`, `lecture`, `depot` and `serveur`
+touch the disk or run a process. A new module must also be added to `files` in `package.json`, or the npm package
+breaks.
 
-- `config.mjs` is the only reader of `config.local.json`. It maps English keys to the old names (`nomsAnciens`), adds the
-  `config.local.json : …` prefix to errors and exports `DONNEES`, `REMISE_A_ZERO`, `RESETS`, `RESETS_PRECIS`,
+- `config.mjs` is the only reader of `config.local.json`. It maps English keys to the old names (`nomsAnciens`), adds
+  the `config.local.json : …` prefix to errors and exports `DONNEES`, `REMISE_A_ZERO`, `RESETS`, `RESETS_PRECIS`,
   `FORFAITS`, `TROUS`, `nomProjet`, plus `ici` (the package root, not `lib/`), `MODE` (`clone` or `paquet`), `BASE` and
   the two `tarifs.json` paths.
 - `reglages.mjs` holds the pure validators (`lireCycle`, `lireResets`, `lireForfaits`, `choisirBase`,
-  `choisirDossierDonnees`, `nomsAnciens`): it imports nothing and reads no file. This is the canonical API; `semaine.mjs`
-  re-exports `lireCycle` / `CYCLE_DEFAUT` for older imports.
+  `choisirDossierDonnees`, `nomsAnciens`): it imports nothing and reads no file. This is the canonical API;
+  `semaine.mjs` re-exports `lireCycle` / `CYCLE_DEFAUT` for older imports.
 - `semaine.mjs` is the only module that computes plan-week dates (`fabriquer(cycle)` → `debutSemaine`, `instantDebut`).
   The weekly cycle is in UTC (default Sunday 10:00), while calendar days are always Europe/Paris.
 - `temps.mjs`: durations (`JOUR_MS`, `SEMAINE_MS`…), `jourParis`, `parisVersUtc`. Use it instead of writing `864e5` or a
@@ -99,8 +101,8 @@ run a process. A new module must also be added to `files` in `package.json`, or 
   inserting `<meta name="conso-local-api" content="1">` before `</head>` for static-mode safety.
 - `page/` is a standalone modular ES frontend, bilingual (FR / EN) and 100 % offline:
   - `index.html`: full HTML5 document with no inline `<script>` or `<style>` and no `<meta name="conso-local-api">` on
-    disk; fixed texts carry every language (`<span lang="fr">…</span><span lang="en">…</span>`, dollars / tokens variants
-    in `cc-usd` / `cc-jet`), toggled by classes on `.cc` (`cc-lang-xx`, `cc-jetons`) read by `theme.css`.
+    disk; fixed texts carry every language (`<span lang="fr">…</span><span lang="en">…</span>`, dollars / tokens
+    variants in `cc-usd` / `cc-jet`), toggled by classes on `.cc` (`cc-lang-xx`, `cc-jetons`) read by `theme.css`.
   - `theme.css` + `theme-init.js`: design tokens, layout/component styles and early theme initialization.
   - `dico.js`: `LANGUES`, `LANGUE_PAR_DEFAUT`, `DICO`, `tr`, `jourSemaine` (UI strings and `aria-label`s).
   - `libelles.js`: `PHRASES` and code-to-sentence formatters (`ETATS`, `types`, `tranches`, `causes`, `fils`).
@@ -143,8 +145,8 @@ names); fix it when you touch it, in a change of its own if it is more than form
 - New model or price: run `node maj-tarifs.mjs`. To give the model its own chart series, add it to `GROUPES` in
   `lib/tables.mjs`; unknown models already get an automatic series key that the page displays. Fable and Mythos stay
   out of `GROUPES` on purpose: one series per version.
-- New or renamed table: update `lib/tables.mjs`, the page, `lib/controles.mjs` if it is checked, and the table count/list
-  in **both** `README.md` and `README.fr.md`. The two READMEs are kept in sync.
+- New or renamed table: update `lib/tables.mjs`, the page, `lib/controles.mjs` if it is checked, and the table
+  count/list in **both** `README.md` and `README.fr.md`. The two READMEs are kept in sync.
 - New weekly state or field: `lib/hebdo.mjs`, `ETATS_HEBDO` in `lib/controles.mjs`, `ETATS` and its sentence in each
   language in `page/libelles.js`, and a case in `libelles.test.mjs`.
 - New `config.local.json` key: add the validator in `lib/reglages.mjs`, read it in `lib/config.mjs`, add an example to
