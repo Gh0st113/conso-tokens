@@ -95,8 +95,8 @@ const ctx = {
     month: 'long',
     timeZone: 'UTC',
   }),
-  // Réglage absent ou invalide : repli sur le cycle par défaut (dimanche 10:00 UTC, comme lib/semaine.mjs),
-  // signalé par `repli` pour que la page l’indique.
+  // Réglage absent ou invalide : repli sur le cycle par défaut (dimanche 10:00 UTC, comme lib/semaine.mjs)
+  // plutôt que de laisser la page sans dates de cycle.
   cycle() {
     const tableReglages = ctx.table('reglages');
     const reglages = tableReglages.status === 'ok' && tableReglages.data.length ? tableReglages.data[0] : null;
@@ -139,8 +139,8 @@ const ctx = {
     const champs = Object.fromEntries(parties.map(x => [x.type, +x.value]));
     return champs.hour + champs.minute / 60;
   },
-  // Le reset est défini en UTC mais les jours sont ceux de Paris : il peut tomber la veille ou le lendemain
-  // de sa date UTC, d’où les trois jours essayés.
+  // Le reset est défini en UTC mais les jours sont ceux de Paris : tard le soir UTC, il tombe le lendemain à
+  // Paris. D’où l’essai de la date UTC de la veille ; le lendemain est aussi essayé, par symétrie.
   resetsDuJourParis(jour) {
     const cycle = ctx.cycle();
     const resets = [];
@@ -373,8 +373,8 @@ function basculerTheme() {
   synchroniserBoutonTheme();
 }
 
-// Dollars et jetons partagent une colonne et donc une clé de tri, 'cout' : graphiques.js trie ensuite sur la
-// bonne unité, et changer d’unité garde le tri en cours.
+// Les colonnes dollars et jetons (une seule visible selon l’unité) partagent la clé de tri 'cout' :
+// graphiques.js trie ensuite sur la bonne unité, et changer d’unité garde le tri en cours.
 const cleTri = champ => (champ === 'jetons' ? 'cout' : champ);
 
 function trierSessions(th) {
