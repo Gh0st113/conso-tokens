@@ -3,8 +3,8 @@
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
 Local dashboard of Claude Code usage: API-price cost of the logs, per plan week / day / folder / model / session, plus
-an estimate of the weekly plan cap in dollars. **Code, comments, CLI output and commit messages are in French**: keep
-them so.
+an estimate of the weekly plan cap in dollars. **Code, comments and CLI output are in French**: keep them so.
+**Everything git / GitHub is in English**: commit messages, PR titles and descriptions, issues, changelogs, releases.
 What the user types or stores has English names (options, files, config keys, `cli.mjs` commands); the old French names
 are still accepted, and giving both forms of one name is an error.
 
