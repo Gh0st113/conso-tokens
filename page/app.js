@@ -40,7 +40,8 @@ function ecrireStockage(cle, valeur) {
   try { localStorage.setItem(cle, valeur); } catch {}
 }
 
-// Initialisation des préférences (navigateur + localStorage).
+// Un choix enregistré l’emporte sur la langue du navigateur ; une valeur inconnue (ancienne version, langue
+// retirée) est ignorée plutôt que de casser la page.
 const codeNav = (navigator.language || '').toLowerCase().split('-')[0];
 if (Object.hasOwn(LANGUES, codeNav)) etat.langue = codeNav;
 const langueSauvee = lireStockage('cc-langue');
@@ -52,7 +53,8 @@ if (periodeSauvee && PERIODES.includes(periodeSauvee)) etat.periode = periodeSau
 libelles.langue = etat.langue;
 libelles.formats = LANGUES[etat.langue];
 
-// Contexte partagé passé aux fonctions de dessin.
+// Accesseurs plutôt que valeurs copiées : les fonctions de dessin lisent toujours la langue, l’unité et la période
+// du moment, même quand elles sont rappelées plus tard (redimensionnement, infobulle).
 const ctx = {
   get langue() { return etat.langue; },
   get periode() { return etat.periode; },
@@ -93,14 +95,16 @@ const ctx = {
     month: 'long',
     timeZone: 'UTC',
   }),
+  // Réglage absent ou invalide : repli sur le cycle par défaut (dimanche 10:00 UTC, comme lib/semaine.mjs)
+  // plutôt que de laisser la page sans dates de cycle.
   cycle() {
-    const g = ctx.table('reglages');
-    const r = g.status === 'ok' && g.data.length ? g.data[0] : null;
-    if (r && r.jourNum !== '' && r.jourNum != null) {
-      const jourNum = Number(r.jourNum);
-      const heureOk = typeof r.heureUTC === 'string' && /^[0-9]{1,2}:[0-9]{2}$/.test(r.heureUTC);
+    const tableReglages = ctx.table('reglages');
+    const reglages = tableReglages.status === 'ok' && tableReglages.data.length ? tableReglages.data[0] : null;
+    if (reglages && reglages.jourNum !== '' && reglages.jourNum != null) {
+      const jourNum = Number(reglages.jourNum);
+      const heureOk = typeof reglages.heureUTC === 'string' && /^[0-9]{1,2}:[0-9]{2}$/.test(reglages.heureUTC);
       if (Number.isInteger(jourNum) && jourNum >= 0 && jourNum <= 6 && heureOk) {
-        return { jourNum, heureUTC: r.heureUTC, repli: false };
+        return { jourNum, heureUTC: reglages.heureUTC, repli: false };
       }
     }
     return { jourNum: 0, heureUTC: '10:00', repli: true };
@@ -113,8 +117,8 @@ const ctx = {
     return jours[ctx.cycle().jourNum];
   },
   heureUTCTexte() {
-    const [h, m] = ctx.cycle().heureUTC.split(':');
-    return LANGUES[etat.langue].heureUTC(h, m);
+    const [heures, minutes] = ctx.cycle().heureUTC.split(':');
+    return LANGUES[etat.langue].heureUTC(heures, minutes);
   },
   resetDu: jour => new Date(Date.parse(jour + 'T' + ctx.cycle().heureUTC + ':00Z')),
   jourParis: d => d.toLocaleDateString('sv-SE', { timeZone: 'Europe/Paris' }),
@@ -124,6 +128,7 @@ const ctx = {
     minute: '2-digit',
   }),
   heureTexte: d => LANGUES[etat.langue].heureInfo(ctx.heureParis(d)),
+  // Heure de Paris en décimal (14,5 pour 14:30) ; hourCycle h23 évite « 24:00 » à minuit.
   heureParisDec(d) {
     const parties = new Intl.DateTimeFormat('en-GB', {
       timeZone: 'Europe/Paris',
@@ -131,44 +136,49 @@ const ctx = {
       minute: '2-digit',
       hourCycle: 'h23',
     }).formatToParts(d);
-    const p = Object.fromEntries(parties.map(x => [x.type, +x.value]));
-    return p.hour + p.minute / 60;
+    const champs = Object.fromEntries(parties.map(x => [x.type, +x.value]));
+    return champs.hour + champs.minute / 60;
   },
+  // Le reset est défini en UTC mais les jours sont ceux de Paris : tard le soir UTC, il tombe le lendemain à
+  // Paris. D’où l’essai de la date UTC de la veille ; le lendemain est aussi essayé, par symétrie.
   resetsDuJourParis(jour) {
-    const c = ctx.cycle();
-    const out = [];
+    const cycle = ctx.cycle();
+    const resets = [];
     for (const k of [-1, 0, 1]) {
       const jourDecale = new Date(Date.parse(jour + 'T12:00:00Z') + k * JOUR_MS).toISOString().slice(0, 10);
-      const t = ctx.resetDu(jourDecale);
-      if (t.getUTCDay() === c.jourNum && ctx.jourParis(t) === jour) out.push(t);
+      const instant = ctx.resetDu(jourDecale);
+      if (instant.getUTCDay() === cycle.jourNum && ctx.jourParis(instant) === jour) resets.push(instant);
     }
-    return out;
+    return resets;
   },
   prochainReset() {
     const maintenant = Date.now();
     for (let k = 0; k <= 7; k++) {
       const jour = new Date(maintenant + k * JOUR_MS).toISOString().slice(0, 10);
-      const t = ctx.resetDu(jour);
-      if (t.getUTCDay() === ctx.cycle().jourNum && t > maintenant) return t;
+      const instant = ctx.resetDu(jour);
+      if (instant.getUTCDay() === ctx.cycle().jourNum && instant > maintenant) return instant;
     }
     return null;
   },
   objectifContexte() {
-    const g = ctx.table('reglages');
-    const v = g.status === 'ok' && g.data.length ? Number(g.data[0].partMaxContexte) : NaN;
-    return v > 0 && v <= 1 ? v : 0.5;
+    const tableReglages = ctx.table('reglages');
+    const part = tableReglages.status === 'ok' && tableReglages.data.length
+      ? Number(tableReglages.data[0].partMaxContexte)
+      : NaN;
+    return part > 0 && part <= 1 ? part : 0.5;
   },
   ctxLigne() {
-    const g = ctx.table('ctxPeriodes');
-    return g.status === 'ok' ? g.data.find(r => r.periode === etat.periode) : null;
+    const tableCtxPeriodes = ctx.table('ctxPeriodes');
+    return tableCtxPeriodes.status === 'ok' ? tableCtxPeriodes.data.find(r => r.periode === etat.periode) : null;
   },
 };
 
-function dessinTexte(src, champFn, formater) {
+// Tuile texte : la première ligne d’une table, avec un tiret tant qu’elle manque.
+function dessinTexte(nomTable, choisirChamp, formater) {
   return el => {
-    const g = ctx.table(src);
-    const champ = champFn();
-    el.textContent = g.status === 'ok' && g.data.length ? formater(g.data[0][champ]) : '—';
+    const table = ctx.table(nomTable);
+    const champ = choisirChamp();
+    el.textContent = table.status === 'ok' && table.data.length ? formater(table.data[0][champ]) : '—';
   };
 }
 
@@ -182,28 +192,28 @@ const DESSINS = {
   tGros: dessinTexte('grosContexte', () => 'part', ctx.pct),
   objCtx: el => { el.textContent = ctx.pct(ctx.objectifContexte()); },
   ctxPart: el => {
-    const r = ctx.ctxLigne();
-    el.textContent = r && r.appels ? ctx.pct(r.part) : '—';
+    const ligne = ctx.ctxLigne();
+    el.textContent = ligne && ligne.appels ? ctx.pct(ligne.part) : '—';
   },
   ctxObj: el => {
-    const r = ctx.ctxLigne();
+    const ligne = ctx.ctxLigne();
     let etatObj = '';
-    if (r && r.appels) etatObj = r.part < ctx.objectifContexte() ? 'ok' : 'ko';
+    if (ligne && ligne.appels) etatObj = ligne.part < ctx.objectifContexte() ? 'ok' : 'ko';
     el.parentElement?.querySelectorAll('[data-obj]').forEach(s => {
       s.hidden = s.dataset.obj !== etatObj;
     });
   },
   prochain: el => {
-    const r = ctx.prochainReset();
-    el.textContent = r
-      ? `${ctx.jourLong(ctx.jourParis(r))} ${tr('mot.a')} ${ctx.heureParis(r)} ${tr('prochain.heure')}`
+    const reset = ctx.prochainReset();
+    el.textContent = reset
+      ? `${ctx.jourLong(ctx.jourParis(reset))} ${tr('mot.a')} ${ctx.heureParis(reset)} ${tr('prochain.heure')}`
       : '—';
   },
   cycleJour: el => { el.textContent = ctx.jourNom(); },
   heureReset: el => { el.textContent = ctx.heureUTCTexte(); },
   cycleRepli: () => {
-    const g = ctx.table('reglages');
-    const manque = g.status === 'ok' ? !g.data.length : g.status !== 'loading';
+    const tableReglages = ctx.table('reglages');
+    const manque = tableReglages.status === 'ok' ? !tableReglages.data.length : tableReglages.status !== 'loading';
     document.querySelectorAll('[data-repli]').forEach(p => { p.hidden = !manque; });
   },
   recPart: el => { el.textContent = formaterPartReconstructions(ctx); },
@@ -246,12 +256,12 @@ function marquerAbsence(el, absent) {
 }
 
 function dessinerUn(nom) {
-  const fn = DESSINS[nom];
-  if (!fn) return;
+  const dessiner = DESSINS[nom];
+  if (!dessiner) return;
   const avecAbsence = DESSINS_AVEC_ABSENCE.has(nom) && etat.charge;
   for (const el of document.querySelectorAll(`[data-draw="${nom}"]`)) {
     try {
-      fn(el);
+      dessiner(el);
     } catch (e) {
       console.error(nom, e);
       // Un dessin à moitié fait trompe plus qu'un graphique vide
@@ -269,9 +279,11 @@ function toutRedessiner() {
   for (const nom of Object.keys(DESSINS)) dessinerUn(nom);
 }
 
-// Gestion des classes bilingues / unité et des aria-label traduits.
+// Les textes fixes portent toutes les langues et theme.css montre la bonne d’après les classes de `.cc`.
+// Les aria-label n’ont qu’une valeur : on garde celle d’origine du HTML (français) comme repli si le DICO
+// n’a pas la clé.
 const racine = document.querySelector('.cc');
-const frAria = new WeakMap();
+const ariaOrigine = new WeakMap();
 
 function appliquerLibelles() {
   if (!racine) return;
@@ -281,8 +293,8 @@ function appliquerLibelles() {
   racine.classList.toggle('cc-jetons', ctx.enJetons());
   document.documentElement.lang = etat.langue;
   document.querySelectorAll('[data-t-aria]').forEach(el => {
-    if (!frAria.has(el)) frAria.set(el, el.getAttribute('aria-label'));
-    el.setAttribute('aria-label', DICO[el.dataset.tAria]?.[etat.langue] ?? frAria.get(el));
+    if (!ariaOrigine.has(el)) ariaOrigine.set(el, el.getAttribute('aria-label'));
+    el.setAttribute('aria-label', DICO[el.dataset.tAria]?.[etat.langue] ?? ariaOrigine.get(el));
   });
 }
 
@@ -361,7 +373,8 @@ function basculerTheme() {
   synchroniserBoutonTheme();
 }
 
-// Tri du tableau des sessions.
+// Les colonnes dollars et jetons (une seule visible selon l’unité) partagent la clé de tri 'cout' :
+// graphiques.js trie ensuite sur la bonne unité, et changer d’unité garde le tri en cours.
 const cleTri = champ => (champ === 'jetons' ? 'cout' : champ);
 
 function trierSessions(th) {
@@ -415,7 +428,7 @@ function brancherBoutonMaj() {
   const bloc = document.querySelector('.cc-maj');
   const bouton = bloc?.querySelector('[data-maj]');
   if (!bloc || !bouton) return;
-  const prog = bloc.querySelector('[data-maj-prog]');
+  const progression = bloc.querySelector('[data-maj-prog]');
   const zoneEtat = bloc.querySelector('[data-maj-zone]');
   const chronoEl = bloc.querySelector('[data-maj-chrono]');
   const detail = bloc.querySelector('[data-maj-detail]');
@@ -448,16 +461,16 @@ function brancherBoutonMaj() {
       if (controlesDetails.length) {
         const detailsEl = document.createElement('details');
         detailsEl.className = 'cc-maj-controles';
-        const sum = document.createElement('summary');
-        const lib = controles || `${controlesDetails.length}`;
-        sum.textContent = `${tr('maj.controles')}${sep}${lib}`;
+        const sommaire = document.createElement('summary');
+        const nbControles = controles || `${controlesDetails.length}`;
+        sommaire.textContent = `${tr('maj.controles')}${sep}${nbControles}`;
         const ul = document.createElement('ul');
         for (const ligne of controlesDetails) {
           const li = document.createElement('li');
           li.textContent = ligne;
           ul.append(li);
         }
-        detailsEl.append(sum, ul);
+        detailsEl.append(sommaire, ul);
         detail.append(detailsEl);
       } else {
         const pastille = document.createElement('span');
@@ -471,11 +484,11 @@ function brancherBoutonMaj() {
       return;
     }
     if (dernierResultat.issue === 'erreur') {
-      const msg = document.createElement('div');
-      msg.className = 'cc-maj-err-msg';
+      const message = document.createElement('div');
+      message.className = 'cc-maj-err-msg';
       const prefixe = dernierResultat.etape ? `${dernierResultat.etape}${sep}` : '';
-      msg.textContent = `${prefixe}${dernierResultat.message}`;
-      detail.append(msg);
+      message.textContent = `${prefixe}${dernierResultat.message}`;
+      detail.append(message);
       detail.hidden = false;
       return;
     }
@@ -490,7 +503,7 @@ function brancherBoutonMaj() {
     enCours = true;
     bouton.disabled = true;
     bouton.dataset.chargement = 'true';
-    if (prog) prog.hidden = false;
+    if (progression) progression.hidden = false;
     dernierResultat = null;
     afficherDetail();
     afficherEtat('enCours');
@@ -501,25 +514,27 @@ function brancherBoutonMaj() {
     }, 1000);
 
     try {
-      const res = await lancerMaj();
-      if (res.ok) {
+      const reponse = await lancerMaj();
+      if (reponse.ok) {
         await chargerDonnees({ rechargement: true });
         dernierResultat = {
           issue: 'ok',
           dateFin: new Date(),
-          dureeMs: Number.isFinite(Number(res.corps.dureeMs)) ? Number(res.corps.dureeMs) : Date.now() - debutMs,
-          controles: res.corps.controles || 'OK',
-          controlesDetails: Array.isArray(res.corps.controlesDetails) ? res.corps.controlesDetails : [],
+          dureeMs: Number.isFinite(Number(reponse.corps.dureeMs))
+            ? Number(reponse.corps.dureeMs)
+            : Date.now() - debutMs,
+          controles: reponse.corps.controles || 'OK',
+          controlesDetails: Array.isArray(reponse.corps.controlesDetails) ? reponse.corps.controlesDetails : [],
         };
         afficherEtat('ok');
         afficherDetail();
-      } else if (res.codeHttp === 409) {
+      } else if (reponse.codeHttp === 409) {
         afficherEtat('occupe');
       } else {
         dernierResultat = {
           issue: 'erreur',
-          etape: res.corps.etape || '',
-          message: res.corps.message || `HTTP ${res.codeHttp}`,
+          etape: reponse.corps.etape || '',
+          message: reponse.corps.message || `HTTP ${reponse.codeHttp}`,
         };
         afficherEtat('erreur');
         afficherDetail();
@@ -537,12 +552,13 @@ function brancherBoutonMaj() {
       enCours = false;
       bouton.disabled = false;
       delete bouton.dataset.chargement;
-      if (prog) prog.hidden = true;
+      if (progression) progression.hidden = true;
     }
   });
 }
 
-// Redessin des graphiques sur changement de largeur (debounced 150 ms).
+// Un redimensionnement envoie des dizaines d’événements : on attend 150 ms de calme pour ne redessiner qu’une
+// fois, et seulement si la largeur arrondie a changé (une variation de hauteur ne change rien aux graphiques).
 function brancherRedimensionnement() {
   const cible = document.querySelector('.cc-contenu') ?? document.body;
   let derniereLargeur = Math.round(cible.getBoundingClientRect().width);
@@ -557,11 +573,11 @@ function brancherRedimensionnement() {
     }, 150);
   };
   if (typeof ResizeObserver === 'function') {
-    const obs = new ResizeObserver(entrees => {
-      const e = entrees[0];
-      if (e) planifier(e.contentRect.width);
+    const observateur = new ResizeObserver(entrees => {
+      const entree = entrees[0];
+      if (entree) planifier(entree.contentRect.width);
     });
-    obs.observe(cible);
+    observateur.observe(cible);
   } else {
     window.addEventListener('resize', () => planifier(window.innerWidth));
   }
@@ -577,8 +593,8 @@ function brancherScrollspy() {
   if (!sections.length) return;
 
   const activer = id => {
-    for (const [k, lien] of parId) {
-      const actif = k === id;
+    for (const [idSection, lien] of parId) {
+      const actif = idSection === id;
       lien.classList.toggle('cc-nav-actif', actif);
       if (actif) lien.setAttribute('aria-current', 'location');
       else lien.removeAttribute('aria-current');
@@ -587,16 +603,17 @@ function brancherScrollspy() {
   activer(sections[0].id);
 
   const visibles = new Set();
-  const obs = new IntersectionObserver(entrees => {
-    for (const e of entrees) {
-      if (e.isIntersecting) visibles.add(e.target.id);
-      else visibles.delete(e.target.id);
+  // La première section visible dans la bande -15 % / -65 % de la fenêtre est celle que l’on lit.
+  const observateur = new IntersectionObserver(entrees => {
+    for (const entree of entrees) {
+      if (entree.isIntersecting) visibles.add(entree.target.id);
+      else visibles.delete(entree.target.id);
     }
     const premiere = sections.find(s => visibles.has(s.id));
     if (premiere) activer(premiere.id);
   }, { rootMargin: '-15% 0px -65% 0px', threshold: 0 });
 
-  for (const s of sections) obs.observe(s);
+  for (const s of sections) observateur.observe(s);
 }
 
 function demarrer() {
