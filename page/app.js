@@ -1,8 +1,14 @@
 // Contrôleur principal de la page conso-tokens : état (langue, unité, période, thème, tri),
 // chargement des données, rendu des tuiles/graphiques/tableaux, bouton Actualiser, ResizeObserver et scrollspy.
 import { libelles } from './libelles.js';
-import { LANGUES, LANGUE_PAR_DEFAUT, DICO, tr } from './dico.js';
-import { chargerLot, calculerDerives, lancerMaj } from './donnees.js';
+import {
+  LANGUES, LANGUE_PAR_DEFAUT, DICO, tr,
+  jourCourt, jourLong, moisCourt, moisLong, dateCourteUTC, dateHeureParis,
+} from './dico.js';
+import {
+  chargerLot, calculerDerives, lancerMaj,
+  PERIODE_DEFAUT, periodeValide, dernierJourDonnees, anneesDonnees,
+} from './donnees.js';
 import {
   dessinerLegendeSemaines,
   dessinerSemaines,
@@ -21,12 +27,16 @@ import {
 } from './graphiques.js';
 
 const JOUR_MS = 86_400_000;
-const PERIODES = ['7', '30', 'tout'];
+const GRAINS = ['semaines', 'mois'];
+const MOTIF_ANNEE = /^\d{4}$/;
 
 const etat = {
   langue: LANGUE_PAR_DEFAUT,
   unite: 'usd',
-  periode: '30',
+  periode: PERIODE_DEFAUT,
+  grain: 'semaines',
+  annees: [],
+  dernierJour: '',
   tri: { champ: 'cout', sens: -1 },
   tables: {},
   charge: false,
@@ -48,7 +58,9 @@ const langueSauvee = lireStockage('cc-langue');
 if (langueSauvee && Object.hasOwn(LANGUES, langueSauvee)) etat.langue = langueSauvee;
 if (lireStockage('cc-unite') === 'jetons') etat.unite = 'jetons';
 const periodeSauvee = lireStockage('cc-periode');
-if (periodeSauvee && PERIODES.includes(periodeSauvee)) etat.periode = periodeSauvee;
+if (periodeSauvee && periodeValide(periodeSauvee)) etat.periode = periodeSauvee;
+const grainSauve = lireStockage('cc-grain');
+if (grainSauve && GRAINS.includes(grainSauve)) etat.grain = grainSauve;
 
 libelles.langue = etat.langue;
 libelles.formats = LANGUES[etat.langue];
@@ -58,7 +70,9 @@ libelles.formats = LANGUES[etat.langue];
 const ctx = {
   get langue() { return etat.langue; },
   get periode() { return etat.periode; },
+  get grain() { return etat.grain; },
   get tri() { return etat.tri; },
+  dernierJour: () => etat.dernierJour,
   table(nom) {
     if (Object.hasOwn(etat.tables, nom)) return etat.tables[nom];
     return { status: etat.charge ? 'error' : 'loading', data: [] };
@@ -84,17 +98,12 @@ const ctx = {
     maximumFractionDigits: 0,
   }).format(v),
   fmt: v => (etat.unite === 'jetons' ? ctx.compact(v) : ctx.usd(v)),
-  jourCourt: s => new Date(s + 'T12:00:00Z').toLocaleDateString(LANGUES[etat.langue].locale, {
-    day: 'numeric',
-    month: 'short',
-    timeZone: 'UTC',
-  }),
-  jourLong: s => new Date(s + 'T12:00:00Z').toLocaleDateString(LANGUES[etat.langue].locale, {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-    timeZone: 'UTC',
-  }),
+  jourCourt: (s, avecAnnee = false) => jourCourt(s, etat.langue, avecAnnee),
+  jourLong: (s, avecAnnee = false) => jourLong(s, etat.langue, avecAnnee),
+  moisCourt: (m, avecAnnee = false) => moisCourt(m, etat.langue, avecAnnee),
+  moisLong: m => moisLong(m, etat.langue),
+  dateCourteUTC: (d, avecAnnee = false) => dateCourteUTC(d, etat.langue, avecAnnee),
+  dateHeureParis: (d, avecAnnee = false) => dateHeureParis(d, etat.langue, avecAnnee),
   // Réglage absent ou invalide : repli sur le cycle par défaut (dimanche 10:00 UTC, comme lib/semaine.mjs)
   // plutôt que de laisser la page sans dates de cycle.
   cycle() {
@@ -233,6 +242,8 @@ const DESSINS = {
 };
 
 const DESSINS_PERIODE = [
+  'chPlafond', 'tabPlafond', 'chPentes', 'chPlafond5h',
+  'legSemaines', 'chSemaines', 'chJours',
   'chTypes', 'chProjets', 'chModeles', 'chContexte',
   'ctxPart', 'ctxObj', 'chReconstr', 'recPart', 'tabSessions',
 ];
@@ -312,12 +323,56 @@ function construireBoutonsLangues() {
   }));
 }
 
+function construireSelectAnnees() {
+  const multi = etat.annees.length >= 2;
+  document.querySelectorAll('[data-periode-annee]').forEach(sel => {
+    sel.hidden = !multi;
+    const neutre = document.createElement('option');
+    neutre.value = '';
+    neutre.disabled = true;
+    neutre.textContent = tr('periode.annee');
+    const options = etat.annees.map(an => {
+      const opt = document.createElement('option');
+      opt.value = an;
+      opt.textContent = an;
+      return opt;
+    });
+    sel.replaceChildren(neutre, ...options);
+  });
+}
+
+function synchroniserControlesPeriode() {
+  const periode = etat.periode;
+  const estAnnee = MOTIF_ANNEE.test(periode);
+  const clePer = estAnnee ? 'annee' : periode;
+  document.querySelectorAll('[data-periode]').forEach(b => {
+    b.setAttribute('aria-pressed', String(b.dataset.periode === periode));
+  });
+  document.querySelectorAll('[data-periode-annee]').forEach(sel => {
+    const anneeActive = estAnnee && etat.annees.includes(periode);
+    sel.value = anneeActive ? periode : '';
+    if (anneeActive) sel.dataset.actif = 'true';
+    else delete sel.dataset.actif;
+  });
+  document.querySelectorAll('[data-per]').forEach(el => {
+    el.hidden = el.dataset.per !== clePer;
+  });
+  if (estAnnee) {
+    document.querySelectorAll('[data-per-annee]').forEach(el => {
+      el.textContent = periode;
+    });
+  }
+}
+
 function appliquerLangue(code) {
   etat.langue = code;
   libelles.langue = code;
   libelles.formats = LANGUES[code];
   document.querySelectorAll('[data-langue]').forEach(b => {
     b.setAttribute('aria-pressed', String(b.dataset.langue === code));
+  });
+  document.querySelectorAll('[data-periode-annee] option[value=""]').forEach(opt => {
+    opt.textContent = tr('periode.annee');
   });
   appliquerLibelles();
   if (rafraichirDetailsMaj) rafraichirDetailsMaj();
@@ -340,16 +395,23 @@ function choisirUnite(unite) {
   if (etat.charge) toutRedessiner();
 }
 
-function choisirPeriode(periode) {
+function choisirPeriode(periode, { sauver = true } = {}) {
   etat.periode = periode;
-  ecrireStockage('cc-periode', periode);
-  document.querySelectorAll('[data-periode]').forEach(b => {
-    b.setAttribute('aria-pressed', String(b.dataset.periode === periode));
-  });
-  document.querySelectorAll('[data-per]').forEach(el => {
-    el.hidden = el.dataset.per !== periode;
-  });
+  if (sauver) ecrireStockage('cc-periode', periode);
+  synchroniserControlesPeriode();
   if (etat.charge) dessinerListe(DESSINS_PERIODE);
+}
+
+function choisirGrain(grain, { sauver = true } = {}) {
+  etat.grain = grain;
+  if (sauver) ecrireStockage('cc-grain', grain);
+  document.querySelectorAll('[data-grain]').forEach(b => {
+    b.setAttribute('aria-pressed', String(b.dataset.grain === grain));
+  });
+  document.querySelectorAll('[data-grain-texte]').forEach(el => {
+    el.hidden = el.dataset.grainTexte !== grain;
+  });
+  if (etat.charge) dessinerListe(['legSemaines', 'chSemaines']);
 }
 
 // Thème clair / sombre persisté dans localStorage (cohérent avec theme-init.js).
@@ -405,16 +467,26 @@ async function chargerDonnees({ rechargement = false } = {}) {
   if (rechargement) etatSourcesDOM('refreshing');
   try {
     const brutes = await chargerLot();
+    etat.dernierJour = dernierJourDonnees(brutes);
+    etat.annees = anneesDonnees(brutes);
     etat.tables = { ...brutes, ...calculerDerives(brutes) };
   } catch (e) {
     // Rechargement : garder les tables déjà affichées et laisser le bouton Actualiser montrer l'erreur.
     // Premier chargement : sans tables, chaque graphique affiche « Aucune donnée » au lieu d'un squelette figé.
     if (rechargement) throw e;
     console.error('chargement des tables', e);
+    etat.dernierJour = '';
+    etat.annees = [];
     etat.tables = {};
   } finally {
     etatSourcesDOM(null);
   }
+  // Une année mémorisée qui n'existe plus (ou un jeu sur une seule année où le sélecteur est masqué) revient à 90 j.
+  if (MOTIF_ANNEE.test(etat.periode) && (etat.annees.length < 2 || !etat.annees.includes(etat.periode))) {
+    etat.periode = PERIODE_DEFAUT;
+  }
+  construireSelectAnnees();
+  synchroniserControlesPeriode();
   etat.charge = true;
   toutRedessiner();
 }
@@ -624,6 +696,14 @@ function demarrer() {
   document.querySelectorAll('[data-periode]').forEach(b => {
     b.addEventListener('click', () => choisirPeriode(b.dataset.periode));
   });
+  document.querySelectorAll('[data-periode-annee]').forEach(sel => {
+    sel.addEventListener('change', () => {
+      if (sel.value) choisirPeriode(sel.value);
+    });
+  });
+  document.querySelectorAll('[data-grain]').forEach(b => {
+    b.addEventListener('click', () => choisirGrain(b.dataset.grain));
+  });
   document.querySelectorAll('[data-theme-toggle]').forEach(b => {
     b.addEventListener('click', basculerTheme);
   });
@@ -639,9 +719,11 @@ function demarrer() {
 
   synchroniserBoutonTheme();
   window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', synchroniserBoutonTheme);
+  construireSelectAnnees();
   choisirUnite(etat.unite);
+  choisirGrain(etat.grain, { sauver: false });
   appliquerLangue(etat.langue);
-  choisirPeriode(etat.periode);
+  choisirPeriode(etat.periode, { sauver: false });
 
   brancherBoutonMaj();
   brancherRedimensionnement();

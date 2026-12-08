@@ -35,10 +35,13 @@ export const DICO = {
   'unite.aria': { en: 'Display unit' },
   'theme.aria': { en: 'Switch color theme' },
   'periode.aria': { en: 'Period' },
+  'annee.aria': { en: 'Calendar year' },
+  'grain.aria': { en: 'Time granularity' },
   'reset.aria': { en: 'Weekly reset of the plan' },
   'tiles.aria': { en: 'Key figures' },
 
   // Textes du JS (tr) : { fr, en }
+  'periode.annee': { fr: 'Année', en: 'Year' },
   'mot.a': { fr: 'à', en: 'at' },
   'mot.du': { fr: 'Du', en: 'From' },
   'mot.au': { fr: 'au', en: 'to' },
@@ -48,6 +51,7 @@ export const DICO = {
   'reset.decl': { fr: 'reset hebdo déclaré', en: 'declared weekly reset' },
   'en.cours': { fr: 'en cours', en: 'in progress' },
   'bar.incomplete': { fr: 'incomplète', en: 'incomplete' },
+  'bar.incomplet': { fr: 'incomplet', en: 'incomplete' },
   'mot.jetons': { fr: 'jetons', en: 'tokens' },
   'mot.cout': { fr: 'coût', en: 'cost' },
   'rec.part': { fr: 'de l’écriture en cache', en: 'of cache writes' },
@@ -94,8 +98,65 @@ export const DICO = {
 // tr() ne reçoit que des clés écrites en dur : libelles.test.mjs vérifie chaque appel et chaque clé.
 export const tr = (cle, langue = libelles.langue) => DICO[cle][langue] ?? DICO[cle].fr;
 
-// Jour de la semaine (début de cycle, midi UTC) dans la langue : « dim. 15 nov. » / « Sun, Nov 15 ».
-export const jourSemaine = (s, code) => new Date(s + 'T12:00:00Z').toLocaleDateString(
+// Vrai dès que les dates affichées (« AAAA-… ») couvrent au moins 2 années calendaires distinctes.
+export function multiAnnees(dates) {
+  const annees = new Set();
+  for (const d of dates) {
+    const an = String(d ?? '').slice(0, 4);
+    if (/^\d{4}$/.test(an)) annees.add(an);
+  }
+  return annees.size >= 2;
+}
+
+const optAnnee = avecAnnee => (avecAnnee ? { year: 'numeric' } : {});
+
+// Jour court d'axe X (« 15 nov. » / « Nov 15 », ou « 15 nov. 2026 » / « Nov 15, 2026 » sur plusieurs années).
+export const jourCourt = (s, code, avecAnnee = false) => new Date(s + 'T12:00:00Z').toLocaleDateString(
   LANGUES[code].locale,
-  { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' },
+  { day: 'numeric', month: 'short', ...optAnnee(avecAnnee), timeZone: 'UTC' },
+);
+
+// Jour complet (« dimanche 15 novembre » / « Sunday, November 15 », avec l'année si demandée).
+export const jourLong = (s, code, avecAnnee = false) => new Date(s + 'T12:00:00Z').toLocaleDateString(
+  LANGUES[code].locale,
+  { weekday: 'long', day: 'numeric', month: 'long', ...optAnnee(avecAnnee), timeZone: 'UTC' },
+);
+
+// Jour de la semaine (début de cycle, midi UTC) dans la langue : « dim. 15 nov. » / « Sun, Nov 15 ».
+export const jourSemaine = (s, code, avecAnnee = false) => new Date(s + 'T12:00:00Z').toLocaleDateString(
+  LANGUES[code].locale,
+  { weekday: 'short', day: 'numeric', month: 'short', ...optAnnee(avecAnnee), timeZone: 'UTC' },
+);
+
+// Mois court d'axe X (« nov. » / « Nov », ou « nov. 2026 » / « Nov 2026 » sur plusieurs années).
+export const moisCourt = (m, code, avecAnnee = false) => new Date(m + '-15T12:00:00Z').toLocaleDateString(
+  LANGUES[code].locale,
+  { month: 'short', ...optAnnee(avecAnnee), timeZone: 'UTC' },
+);
+
+// Mois complet d'infobulle (« Novembre 2026 » / « November 2026 »).
+export function moisLong(m, code) {
+  const brut = new Date(m + '-15T12:00:00Z').toLocaleDateString(
+    LANGUES[code].locale,
+    { month: 'long', year: 'numeric', timeZone: 'UTC' },
+  );
+  return brut.replace(/^./, c => c.toUpperCase());
+}
+
+// Date courte d'axe temporel continu (UTC) et horodatage d'infobulle (Europe/Paris).
+export const dateCourteUTC = (d, code, avecAnnee = false) => d.toLocaleDateString(
+  LANGUES[code].locale,
+  { day: 'numeric', month: 'short', ...optAnnee(avecAnnee), timeZone: 'UTC' },
+);
+
+export const dateHeureParis = (d, code, avecAnnee = false) => d.toLocaleString(
+  LANGUES[code].locale,
+  {
+    timeZone: 'Europe/Paris',
+    day: 'numeric',
+    month: 'short',
+    ...optAnnee(avecAnnee),
+    hour: '2-digit',
+    minute: '2-digit',
+  },
 );
