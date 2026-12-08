@@ -203,7 +203,9 @@ export function dansPeriode(rows, periode, ref = 'jour', dernierJour) {
 }
 
 // Tables hebdomadaires (`semaines` sur `debut`, `plafondsHebdo` sur `semaine`) : garde les semaines dont la plage
-// de 7 jours [debut, debut + 6 j] chevauche [borneDebut, borneFin].
+// [debut, debut + 6 j] (7 jours UTC) chevauche [borneDebut, borneFin]. Même si une fenêtre de 7 × 24 h touche 8 jours
+// calendaires de Paris, borner à +6 j évite qu'une semaine finissant le 1er janv. matin soit tirée dans la nouvelle
+// année.
 export function semainesDansPeriode(rows, periode, champ = 'debut', dernierJour) {
   if (periode === 'tout' || !rows.length) return rows;
   const ancre = dernierJour !== undefined
@@ -315,7 +317,6 @@ export function calculerDerives(brutes) {
   });
 
   const ctxPeriodes = deriver(brutes, 'contexte', contexte => {
-    for (const r of contexte) void r.jour;
     const dernier = dernierJourDonnees(brutes);
     const periodes = [...PERIODES_FIXES, ...anneesDonnees(brutes)];
     return periodes.map(periode => {
