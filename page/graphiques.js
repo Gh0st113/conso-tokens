@@ -176,21 +176,28 @@ function stylerAxe(groupe, axe) {
   groupe.selectAll('.tick line').attr('stroke', 'var(--cds-chart-grid)');
 }
 
-// Tronque un libellé SVG au pixel près avec « … » pour éviter qu’un chemin très long n’écrase les barres.
+// Tronque un libellé au milieu (~40 % début + « … » + ~60 % fin) pour que deux chemins longs au même préfixe
+// gardent leur fin distinctive tout en tenant dans `largMax` (en pixels SVG ou en nombre de caractères).
 export function tronquerTexte(texte, largMax, mesurer) {
   const brut = String(texte ?? '');
   if (!brut) return { texte: '', tronque: false };
   if (largMax <= 0) return { texte: '…', tronque: true };
   if (mesurer(brut) <= largMax) return { texte: brut, tronque: false };
   const chars = Array.from(brut);
+  const couperMilieu = gardes => {
+    if (gardes <= 0) return '…';
+    const debut = Math.round(gardes * 0.4);
+    const fin = gardes - debut;
+    return `${chars.slice(0, debut).join('')}…${chars.slice(chars.length - fin).join('')}`;
+  };
   let bas = 0;
-  let haut = chars.length;
+  let haut = Math.max(0, chars.length - 1);
   while (bas < haut) {
     const mil = Math.ceil((bas + haut) / 2);
-    if (mesurer(chars.slice(0, mil).join('') + '…') <= largMax) bas = mil;
+    if (mesurer(couperMilieu(mil)) <= largMax) bas = mil;
     else haut = mil - 1;
   }
-  return { texte: chars.slice(0, bas).join('') + '…', tronque: true };
+  return { texte: couperMilieu(bas), tronque: true };
 }
 
 // Barres horizontales : une ligne par élément, libellé à gauche (ou au-dessus sur petit écran), valeur au bout.
@@ -1056,6 +1063,10 @@ export function dessinerTablePlafond(corpsTableau, ctx) {
   }
 }
 
+// Plafond en caractères de la colonne Dossier de #sessions : tient sur une seule ligne sans pousser les chiffres.
+export const MAX_DOSSIER_SESSION = 38;
+const longueurChars = s => Array.from(s).length;
+
 // Les 30 sessions les plus coûteuses sont choisies avant le tri demandé : trier par nom ou par date réordonne
 // ces 30 sans en faire entrer d’autres.
 export function dessinerTableSessions(corpsTableau, ctx) {
@@ -1081,9 +1092,13 @@ export function dessinerTableSessions(corpsTableau, ctx) {
   for (const r of top) {
     const ligne = document.createElement('tr');
     ligne.dataset.key = r.session;
+    const dossier = String(r.projet ?? '');
+    const coupeDossier = tronquerTexte(dossier, MAX_DOSSIER_SESSION, longueurChars);
+    const clsDossier = coupeDossier.tronque ? 'cc-dossier cc-lib-tronque' : 'cc-dossier';
+    const titreDossier = coupeDossier.tronque ? dossier : '';
     const cellules = [
       [r.session, 'cc-mono'],
-      [r.projet],
+      [coupeDossier.texte, clsDossier, null, titreDossier],
       [r.debut, 'cc-hide-narrow cc-muted-cell'],
       [r.modele, 'cc-hide-narrow', couleurModele(r.modele, series)],
       [ctx.int(r.appels), 'cc-num'],
@@ -1091,9 +1106,10 @@ export function dessinerTableSessions(corpsTableau, ctx) {
       [ctx.usd(r.cout), 'cc-num cc-usd'],
       [r.jetons == null ? '' : ctx.compact(r.jetons), 'cc-num cc-jet'],
     ];
-    for (const [val, cls, puceCouleur] of cellules) {
+    for (const [val, cls, puceCouleur, titre] of cellules) {
       const td = document.createElement('td');
       if (cls) td.className = cls;
+      if (titre) td.title = titre;
       if (puceCouleur) {
         const puce = document.createElement('span');
         puce.className = 'cc-modele-puce';

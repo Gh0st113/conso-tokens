@@ -12,7 +12,9 @@ import {
   LANGUES, LANGUE_PAR_DEFAUT, DICO, tr,
   multiAnnees, jourCourt, jourLong, jourSemaine, moisCourt, moisLong, dateCourteUTC, dateHeureParis,
 } from './page/dico.js';
-import { horsPC, tronquerTexte, seriesSemaines } from './page/graphiques.js';
+import {
+  horsPC, tronquerTexte, seriesSemaines, dessinerTableSessions, MAX_DOSSIER_SESSION,
+} from './page/graphiques.js';
 
 const lirePage = nom => readFileSync(new URL(`./page/${nom}`, import.meta.url), 'utf8');
 const html = lirePage('index.html');
@@ -482,15 +484,27 @@ test('tr() : repli sur le français par défaut et sélection explicite', () => 
   assert.equal(tr('tip.semaine', 'en'), 'Week of');
 });
 
-test('tronquerTexte : laisse les noms courts intacts et tronque au pixel près avec « … »', () => {
+test('tronquerTexte (#69) : laisse les noms courts intacts et tronque au milieu (début…fin) sous largMax', () => {
   const mesurer = s => Array.from(s).length * 8;
   assert.deepEqual(tronquerTexte('conso-tokens', 160, mesurer), { texte: 'conso-tokens', tronque: false });
-  const longNom = 'AppData-Local-Claude-Data-claude-scratch-workspaces-1af41673-21ec-4c18';
-  const res = tronquerTexte(longNom, 160, mesurer);
-  assert.equal(res.tronque, true);
-  assert.ok(res.texte.endsWith('…'));
-  assert.ok(mesurer(res.texte) <= 160);
-  assert.equal(res.texte, 'AppData-Local-Claud…');
+  const api = 'Documents-Claude-Code-client-super-long-service-api';
+  const web = 'Documents-Claude-Code-client-super-long-service-web';
+  const resApi = tronquerTexte(api, 160, mesurer);
+  const resWeb = tronquerTexte(web, 160, mesurer);
+  assert.equal(resApi.tronque, true);
+  assert.ok(mesurer(resApi.texte) <= 160);
+  // 20 caractères à 8 px = 160 px : 19 gardés (8 au début, « … », 11 à la fin) → les deux suffixes se distinguent
+  assert.equal(resApi.texte, 'Document…service-api');
+  assert.equal(resWeb.texte, 'Document…service-web');
+  assert.notEqual(resApi.texte, resWeb.texte);
+
+  // Police proportionnelle (lettres larges et fines mêlées) : reste toujours sous largMax
+  const prop = s => Array.from(s).reduce((n, c) => n + (c === 'W' ? 14 : 4), 0);
+  const melange = 'WWWWWWWWWW-milieu-iiiiiiiiii-fin';
+  const resProp = tronquerTexte(melange, 80, prop);
+  assert.equal(resProp.tronque, true);
+  assert.ok(prop(resProp.texte) <= 80);
+
   assert.deepEqual(tronquerTexte('abc', 0, mesurer), { texte: '…', tronque: true });
   assert.deepEqual(tronquerTexte('', 0, mesurer), { texte: '', tronque: false });
 });
@@ -561,4 +575,58 @@ test('axes X et infobulles multi-années (#68) : année ajoutée automatiquement
   assert.doesNotMatch(dateHeureParis(instant, 'en', false), /2026/);
   assert.match(dateHeureParis(instant, 'fr', true), /2026/);
   assert.match(dateHeureParis(instant, 'en', true), /2026/);
+});
+
+test('dessinerTableSessions (#69) : Dossier sur une ligne, tronqué au milieu avec title sur chemin long', () => {
+  assert.match(css, /\.cc-dossier\s*\{\s*white-space:\s*nowrap;\s*\}/);
+  const creerNoeud = tag => ({
+    tag, className: '', title: '', textContent: '', dataset: {}, style: {}, attrs: {}, enfants: [],
+    setAttribute(k, v) { this.attrs[k] = v; },
+    replaceChildren(...n) { this.enfants = [...n]; },
+    append(...n) { this.enfants.push(...n); },
+  });
+  const docAvant = globalThis.document;
+  globalThis.document = { createElement: creerNoeud, createTextNode: texte => ({ texte }) };
+  try {
+    const longA = 'Documents-Claude-Code-organisation-plateforme-service-alpha';
+    const longB = 'Documents-Claude-Code-organisation-plateforme-service-bravo';
+    const court = 'Claude Desktop (scratch)';
+    const donnees = [
+      { session: 's1', projet: longB, jourFin: '2026-11-20', debut: '2026-11-20 10:00', modele: 'Opus 5.5',
+        appels: 10, ctxMax: 80000, cout: 5, jetons: 90000 },
+      { session: 's2', projet: court, jourFin: '2026-11-20', debut: '2026-11-20 11:00', modele: 'Opus 5.5',
+        appels: 8, ctxMax: 50000, cout: 4, jetons: 60000 },
+      { session: 's3', projet: longA, jourFin: '2026-11-20', debut: '2026-11-20 12:00', modele: 'Opus 5.5',
+        appels: 6, ctxMax: 40000, cout: 3, jetons: 45000 },
+    ];
+    const corpsTableau = creerNoeud('tbody');
+    const ctx = {
+      periode: 'tout',
+      // Ancre de période globale (#68) : dernier jour de Paris des données
+      dernierJour: () => '2026-11-20',
+      tri: { champ: 'projet', sens: 1 },
+      enJetons: () => false,
+      champ: () => 'cout',
+      locale: () => 'fr-FR',
+      int: v => String(v),
+      compact: v => String(v),
+      usd: v => `${v} $`,
+      table: nom => (nom === 'sessions' ? { status: 'ok', data: donnees } : { status: 'ok', data: [] }),
+    };
+    dessinerTableSessions(corpsTableau, ctx);
+    // Tri alphabétique sur le nom complet : « Claude Desktop (scratch) », puis …-alpha, puis …-bravo
+    assert.deepEqual(corpsTableau.enfants.map(trEl => trEl.dataset.key), ['s2', 's3', 's1']);
+    const [tdCourt, tdAlpha, tdBravo] = corpsTableau.enfants.map(trEl => trEl.enfants[1]);
+    assert.equal(tdCourt.className, 'cc-dossier');
+    assert.equal(tdCourt.textContent, court);
+    assert.equal(tdCourt.title, '');
+    assert.equal(tdAlpha.className, 'cc-dossier cc-lib-tronque');
+    assert.equal(tdAlpha.title, longA);
+    assert.ok(Array.from(tdAlpha.textContent).length <= MAX_DOSSIER_SESSION);
+    assert.ok(tdAlpha.textContent.includes('…'));
+    assert.ok(tdAlpha.textContent.endsWith('service-alpha'));
+    assert.ok(tdBravo.textContent.endsWith('service-bravo'));
+  } finally {
+    globalThis.document = docAvant;
+  }
 });
