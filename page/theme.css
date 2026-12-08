@@ -665,6 +665,7 @@ html, body {
 }
 
 .cc-mono { font-family: var(--font-mono); font-size: 0.8em; }
+.cc-dossier { white-space: nowrap; }
 .cc-muted-cell { color: var(--color-fg-muted); }
 
 /* Graphiques, légendes et infobulles */

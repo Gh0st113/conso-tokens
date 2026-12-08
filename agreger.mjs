@@ -80,7 +80,7 @@ async function main(argv) {
   const { sansTarif, ...calcul } = agreger({
     appels: archive.appels.values(), limites: archive.limites.values(), compactages: archive.compactages.values(),
     formes: archive.formes.values(), releves, tarifs, paliers,
-    cycle: REMISE_A_ZERO, resets: RESETS, resetsPrecis: RESETS_PRECIS, cache: CACHE,
+    cycle: REMISE_A_ZERO, resets: RESETS, resetsPrecis: RESETS_PRECIS, cache: CACHE, nomProjet,
   });
   writeFileSync(sortie, JSON.stringify({
     genereLe: new Date().toISOString(), lignesUsage: lignes, illisibles, reponsesUniques: archive.appels.size,
