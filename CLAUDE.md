@@ -145,6 +145,8 @@ names); fix it when you touch it, in a change of its own if it is more than form
 - `lib/controles.test.mjs` runs on **your real exported data** (`<data>/donnees.json` + `export/`) and breaks one thing
   per test. Without data every test is skipped, and a test needing more history than you have is skipped, not failed.
   Run `agreger` and then `exporter` first; `CONSO_TOKENS_DIR=<folder> node --test` points it at other data (e.g. demo).
+  The check of the unbroken real data fails only on an `anomalie`; `aVerifier` items may be true, so they are printed
+  as test diagnostics (and by `exporter`), never turned into a failure.
 
 ## Cross-file changes
 
