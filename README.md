@@ -94,6 +94,12 @@ Copy `config.exemple.json` to `config.local.json` (in `~/.conso-tokens/` for the
 
 Use either the English key **or** its legacy French alias, never both.
 
+**Folder names**: Claude Desktop scratch folders (`…-claude…-scratch-workspaces-…`, `…-Temp-claude-…-scratchpad`) are
+grouped under `Claude Desktop (scratch)` by default. `renameProjects` and then `projectPattern` are applied first, so a
+rule of yours can rename them or keep them apart. These rules are applied again at each update to the whole history,
+archived answers included, without rewriting the archive. Long folder names are shortened in the middle (start…end);
+hover a name to see it in full.
+
 **Reset types (`resets`)**: in list form (`[{ "when": "YYYY-MM-DDTHH:MMZ", "type": "…", "note": "…" }]`), `"weekly"`
 (or `"hebdo"`) splits the all-models weekly window into segments, whereas `"fable"` splits the **5-hour session window**
 and the **Fable weekly window** without cutting the all-models weekly cap. On the daily chart, declared `"fable"` resets
