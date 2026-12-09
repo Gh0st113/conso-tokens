@@ -435,7 +435,10 @@ export function dessinerJours(el, ctx) {
   if (tableJours.status !== 'ok') return;
   const brutes = dansPeriode(tableJours.data, ctx.periode, 'jour', ctx.dernierJour());
   if (!brutes.length) {
-    document.querySelectorAll('#legJours .cc-reset-precis').forEach(node => { node.hidden = true; });
+    // Les deux légendes de reset (hebdo et Fable) : sans jour affiché, aucun trait n'est dessiné (relecture DSH)
+    document.querySelectorAll('#legJours .cc-reset-precis, #legJours .cc-reset-fable').forEach(node => {
+      node.hidden = true;
+    });
     return;
   }
   el.classList.remove('dash-skeleton');
