@@ -204,8 +204,8 @@ export function tronquerTexte(texte, largMax, mesurer) {
 function dessinerBarresHorizontales(el, rows, cle, val, fmt, couleur, { tronquerLibelle = false } = {}) {
   const d3 = globalThis.d3;
   el.replaceChildren();
-  if (!rows.length) return;
   el.classList.remove('dash-skeleton');
+  if (!rows.length) return;
   const largeur = el.clientWidth || 320;
   const hauteurLigne = 28;
   const svg = d3.select(el).append('svg').attr('width', '100%');
@@ -321,8 +321,9 @@ export function dessinerSemaines(el, ctx) {
   const d3 = globalThis.d3;
   const { estMois, ok, lignes: brutes, refCouleurs } = lignesTendances(ctx);
   el.replaceChildren();
-  if (!ok || !brutes.length) return;
+  if (!ok) return;
   el.classList.remove('dash-skeleton');
+  if (!brutes.length) return;
 
   const cleDe = r => (estMois ? r.mois : r.debut);
   const rows = brutes.map(r => ({ ...r, cle: cleDe(r), usd: Number(r.cout), cout: Number(r[ctx.champ()]) }));
@@ -433,15 +434,15 @@ export function dessinerJours(el, ctx) {
   const tableJours = ctx.table('jours');
   el.replaceChildren();
   if (tableJours.status !== 'ok') return;
+  el.classList.remove('dash-skeleton');
   const brutes = dansPeriode(tableJours.data, ctx.periode, 'jour', ctx.dernierJour());
   if (!brutes.length) {
     // Les deux légendes de reset (hebdo et Fable) : sans jour affiché, aucun trait n'est dessiné (relecture DSH)
-    document.querySelectorAll('#legJours .cc-reset-precis, #legJours .cc-reset-fable').forEach(node => {
+    globalThis.document?.querySelectorAll('#legJours .cc-reset-precis, #legJours .cc-reset-fable').forEach(node => {
       node.hidden = true;
     });
     return;
   }
-  el.classList.remove('dash-skeleton');
 
   const rows = brutes.map(r => ({ ...r, cout: Number(r.cout), v: Number(r[ctx.champ()]) }));
   const marges = { t: 12, r: 8, b: 26, l: 50 };
@@ -631,6 +632,7 @@ export function dessinerTypes(el, ctx) {
 export function dessinerContexte(el, ctx) {
   const tableContexte = ctx.table('contexte');
   if (tableContexte.status !== 'ok') { el.replaceChildren(); return; }
+  el.classList.remove('dash-skeleton');
   const lignes = dansPeriode(tableContexte.data, ctx.periode, 'jour', ctx.dernierJour());
   if (!lignes.length) { el.replaceChildren(); return; }
   const somme = new Map(libelles.TRANCHES.map(t => [t, 0]));
@@ -703,7 +705,9 @@ export function calculerSommeReconstructions(ctx) {
 
 export function dessinerReconstructions(el, ctx) {
   const somme = calculerSommeReconstructions(ctx);
-  const aDonnees = somme && libelles.FILS.some(f => somme.get(f).get('total').nombre > 0);
+  if (!somme) { el.replaceChildren(); return; }
+  el.classList.remove('dash-skeleton');
+  const aDonnees = libelles.FILS.some(f => somme.get(f).get('total').nombre > 0);
   if (!aDonnees) { el.replaceChildren(); return; }
   const rows = libelles.FILS.flatMap(fil => libelles.CAUSES.map(c => {
     const entree = somme.get(fil).get(c);
@@ -751,12 +755,12 @@ export function dessinerPlafond(el, ctx) {
   const tablePlafonds = ctx.table('plafondsHebdo');
   el.replaceChildren();
   if (tablePlafonds.status !== 'ok') return;
+  el.classList.remove('dash-skeleton');
   const brutes = semainesDansPeriode(tablePlafonds.data, ctx.periode, 'semaine', ctx.dernierJour());
   if (!brutes.length) {
-    document.querySelectorAll('[data-forfait-legende]').forEach(s => { s.hidden = true; });
+    globalThis.document?.querySelectorAll('[data-forfait-legende]').forEach(s => { s.hidden = true; });
     return;
   }
-  el.classList.remove('dash-skeleton');
 
   const enJetons = ctx.enJetons();
   // Garde null tel quel : Number(null) vaudrait 0 et dessinerait un plafond à zéro.
@@ -781,7 +785,7 @@ export function dessinerPlafond(el, ctx) {
     };
   });
   const aChangement = rows.some(r => r.changement);
-  document.querySelectorAll('[data-forfait-legende]').forEach(s => { s.hidden = !aChangement; });
+  globalThis.document?.querySelectorAll('[data-forfait-legende]').forEach(s => { s.hidden = !aChangement; });
 
   const marges = { t: 22, r: 8, b: 26, l: 50 };
   const largeur = largeurGraphe(el, rows.length, 44, marges);
@@ -926,9 +930,9 @@ export function dessinerPentes(el, ctx) {
   const tablePentes = ctx.table('pentes');
   el.replaceChildren();
   if (tablePentes.status !== 'ok') return;
+  el.classList.remove('dash-skeleton');
   const brutes = momentsDansPeriode(tablePentes.data, ctx.periode, 'fin', ctx.dernierJour());
   if (!brutes.length) return;
-  el.classList.remove('dash-skeleton');
 
   const rows = brutes.map(r => ({
     ...r,
@@ -998,9 +1002,9 @@ export function dessinerPlafond5h(el, ctx) {
   const tablePlafonds5h = ctx.table('plafonds5h');
   el.replaceChildren();
   if (tablePlafonds5h.status !== 'ok') return;
+  el.classList.remove('dash-skeleton');
   const brutes = momentsDansPeriode(tablePlafonds5h.data, ctx.periode, 'moment', ctx.dernierJour());
   if (!brutes.length) return;
-  el.classList.remove('dash-skeleton');
 
   const rows = brutes.map(r => ({
     ...r,
@@ -1093,14 +1097,15 @@ export function dessinerPlafondFable(el, ctx) {
   const carte = globalThis.document?.getElementById('plafondFable');
   if (tableFable.status !== 'ok' || !tableFable.data.length) {
     el.replaceChildren();
+    if (tableFable.status === 'ok') el.classList.remove('dash-skeleton');
     if (carte) carte.hidden = true;
     return;
   }
   if (carte) carte.hidden = false;
   el.replaceChildren();
+  el.classList.remove('dash-skeleton');
   const fenetres = fenetresFableDansPeriode(tableFable, ctx);
   if (!fenetres.length) return;
-  el.classList.remove('dash-skeleton');
 
   const enJetons = ctx.enJetons();
   const nombreOuNul = v => (v == null ? null : Number(v));
