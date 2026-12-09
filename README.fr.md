@@ -14,7 +14,7 @@ Il ne lit que les compteurs de jetons et horodatages de `~/.claude/projects` (et
 
 ## Démarrage rapide
 
-**Prérequis** : Node.js 20+ (zéro dépendance) et des journaux Claude Code dans `~/.claude/projects`.
+**Prérequis** : Node.js 22+ (zéro dépendance) et des journaux Claude Code dans `~/.claude/projects`.
 
 ### Via npm (recommandé)
 

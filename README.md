@@ -13,7 +13,7 @@ It reads only token counters and timestamps from `~/.claude/projects` (and, on W
 
 ## Quick start
 
-**Requirements**: Node.js 20+ (zero dependencies) and Claude Code logs in `~/.claude/projects`.
+**Requirements**: Node.js 22+ (zero dependencies) and Claude Code logs in `~/.claude/projects`.
 
 ### With npm (recommended)
 
