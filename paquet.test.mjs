@@ -13,11 +13,13 @@ const paquet = JSON.parse(readFileSync(join(ici, 'package.json'), 'utf8'));
 const fichiers = new Set(paquet.files);
 const versPosix = chemin => chemin.split('\\').join('/');
 
-// Imports relatifs statiques (`from './x.mjs'`), dynamiques (`import('./x.mjs')`) et scripts lancés par nom
-// (`'agreger.mjs'` dans cli.mjs, qui lance chaque sous-commande dans un processus à part).
+// Imports relatifs statiques (`from './x.mjs'`), à effet de bord (`import './x.mjs'`), dynamiques
+// (`import('./x.mjs')`) et scripts lancés par nom (`'agreger.mjs'` dans cli.mjs, qui lance chaque sous-commande dans
+// un processus à part).
 function dependances(fichier) {
   const texte = readFileSync(join(ici, fichier), 'utf8');
-  const cibles = [...texte.matchAll(/(?:from\s+|import\s*\(\s*)['"](\.{1,2}\/[^'"]+)['"]/g)].map(m => m[1]);
+  const motif = /(?:from\s+|import\s*\(\s*|import\s+)['"](\.{1,2}\/[^'"]+)['"]/g;
+  const cibles = [...texte.matchAll(motif)].map(m => m[1]);
   if (fichier === 'cli.mjs') cibles.push(...[...texte.matchAll(/'([\w-]+\.mjs)'/g)].map(m => `./${m[1]}`));
   return cibles.map(cible => versPosix(normalize(join(dirname(fichier), cible))));
 }
@@ -29,7 +31,8 @@ test('paquet : chaque fichier atteint depuis la commande conso-tokens est dans f
     const fichier = aVoir.pop();
     if (vus.has(fichier)) continue;
     vus.add(fichier);
-    aVoir.push(...dependances(fichier).filter(f => f.endsWith('.mjs')));
+    // Tout fichier atteint est vérifié (un JSON importé aussi) ; seuls les .mjs sont lus pour aller plus loin.
+    if (fichier.endsWith('.mjs')) aVoir.push(...dependances(fichier));
   }
   const manquants = [...vus].filter(f => !fichiers.has(f));
   assert.deepEqual(manquants, [], `à ajouter à files dans package.json : ${manquants.join(', ')}`);
