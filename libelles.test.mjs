@@ -14,6 +14,8 @@ import {
 } from './page/dico.js';
 import {
   horsPC, tronquerTexte, seriesSemaines, dessinerTableSessions, MAX_DOSSIER_SESSION, dessinerTablePlafondFable,
+  dessinerPlafond, dessinerPlafondFable, dessinerJours, dessinerSemaines, dessinerPentes, dessinerPlafond5h,
+  dessinerContexte, dessinerProjets, dessinerModeles, dessinerReconstructions,
 } from './page/graphiques.js';
 
 const lirePage = nom => readFileSync(new URL(`./page/${nom}`, import.meta.url), 'utf8');
@@ -691,6 +693,80 @@ test('dessinerTablePlafondFable (#6 + #68) : suit le filtre de période global c
     assert.deepEqual(semainesAffichees('7'), ['2026-11-15T10:00']);
     assert.deepEqual(semainesAffichees('2025'), ['2025-12-28T10:00']);
     assert.deepEqual(semainesAffichees('tout'), ['2025-12-28T10:00', '2026-11-15T10:00']);
+  } finally {
+    globalThis.document = docAvant;
+  }
+});
+
+test('graphiques : dash-skeleton retiré dès status === "ok", même sur une période filtrée vide', () => {
+  const creerZone = () => {
+    const classes = new Set(['cc-chart', 'dash-skeleton']);
+    return {
+      enfants: [],
+      replaceChildren(...n) { this.enfants = [...n]; },
+      classList: {
+        remove: c => classes.delete(c),
+        contains: c => classes.has(c),
+      },
+    };
+  };
+  const carteFable = { hidden: true };
+  const legende = { hidden: false };
+  const docAvant = globalThis.document;
+  globalThis.document = {
+    getElementById: id => (id === 'plafondFable' ? carteFable : null),
+    querySelectorAll: () => [legende],
+  };
+  try {
+    // Tant que la table charge, le squelette reste en place
+    const fonctions = [
+      dessinerPlafond, dessinerPlafondFable, dessinerJours, dessinerSemaines,
+      dessinerPentes, dessinerPlafond5h, dessinerContexte, dessinerProjets,
+      dessinerModeles, dessinerReconstructions,
+    ];
+    for (const fn of fonctions) {
+      const enChargement = creerZone();
+      fn(enChargement, {
+        periode: '7', grain: 'semaines', dernierJour: () => '2026-11-20',
+        table: () => ({ status: 'loading', data: [] }),
+      });
+      assert.equal(enChargement.classList.contains('dash-skeleton'), true, `${fn.name} (loading)`);
+    }
+
+    // Tables chargées avec des lignes anciennes (hors fenêtre « 7 j » ancrée au 2026-11-20)
+    const tablesAnciennes = {
+      plafondsHebdo: [{ semaine: '2025-12-28', consomme: 10, plafond: 50, sortie: 1000 }],
+      plafondsFable: [{ semaine: '2025-12-28', debutFenetre: '2025-12-28T10:00', consomme: 4, plafond: 30 }],
+      jours: [{ jour: '2025-12-28', cout: 5, jetons: 500, appels: 2 }],
+      semaines: [{ debut: '2025-12-28', cout: 5, jetons: 500, appels: 2, opus55: 5, jopus55: 500 }],
+      pentes: [{ debut: '2025-12-28T10:00', fin: '2025-12-28T18:00', plafond: 100, ecart: 10, heures: 8 }],
+      plafonds5h: [{ moment: '2025-12-28T12:00', plafond: 20, sortie: 5000, etat: 'projete', pct: 50 }],
+      contexte: [{ jour: '2025-12-28', tranche: '0-50k', appels: 4 }],
+      projets: [{ jour: '2025-12-28', projet: 'conso-tokens', cout: 5, jetons: 500 }],
+      modeles: [{ jour: '2025-12-28', modele: 'Opus 5.5', cout: 5, jetons: 500 }],
+      reconstructions: [{ jour: '2025-12-28', fil: 'principal', cause: 'total', cout: 1, jetons: 100, nombre: 1 }],
+    };
+    const ctxVide = {
+      periode: '7',
+      grain: 'semaines',
+      dernierJour: () => '2026-11-20',
+      enJetons: () => false,
+      champ: () => 'cout',
+      table: nom => ({ status: 'ok', data: tablesAnciennes[nom] ?? [] }),
+    };
+    for (const fn of fonctions) {
+      const zone = creerZone();
+      fn(zone, ctxVide);
+      assert.equal(zone.classList.contains('dash-skeleton'), false, fn.name);
+    }
+    assert.equal(carteFable.hidden, false);
+    assert.equal(legende.hidden, true);
+
+    // Table Fable vide mais chargée : carte masquée et squelette retiré
+    const zoneSansFable = creerZone();
+    dessinerPlafondFable(zoneSansFable, { ...ctxVide, table: () => ({ status: 'ok', data: [] }) });
+    assert.equal(zoneSansFable.classList.contains('dash-skeleton'), false);
+    assert.equal(carteFable.hidden, true);
   } finally {
     globalThis.document = docAvant;
   }

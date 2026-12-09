@@ -96,11 +96,12 @@ Copiez `config.exemple.json` en `config.local.json` (dans `~/.conso-tokens/` pou
 
 Chaque clé s'écrit en anglais **ou** sous son ancien nom français, pas les deux.
 
-**Noms de dossiers** : les dossiers temporaires de Claude Desktop (`…-claude…-scratch-workspaces-…`,
-`…-Temp-claude-…-scratchpad`) sont regroupés par défaut sous `Claude Desktop (scratch)`. `renameProjects` puis
-`projectPattern` passent avant : une règle à vous peut donc les renommer ou les garder séparés. Ces règles sont
-réappliquées à chaque mise à jour sur tout l'historique, réponses archivées comprises, sans réécrire l'archive. Les noms
-de dossiers trop longs sont raccourcis au milieu (début…fin) ; le nom complet s'affiche au survol.
+**Noms de dossiers** : les dossiers temporaires de Claude Desktop (`…-Claude-…-scratch-workspaces-…` sous `AppData`,
+`Application Support` ou `.config` / `.local/share`, et `…-Temp-claude-…-scratchpad`) sont regroupés par défaut sous
+`Claude Desktop (scratch)`. `renameProjects` puis `projectPattern` passent avant : une règle à vous peut donc les
+renommer ou les garder séparés. Ces règles sont réappliquées à chaque mise à jour sur tout l'historique, réponses
+archivées comprises, sans réécrire l'archive. Les noms de dossiers trop longs sont raccourcis au milieu (début…fin) ;
+le nom complet s'affiche au survol.
 
 **Types de resets (`resets`)** : sous forme de liste (`[{ "when": "AAAA-MM-JJTHH:MMZ", "type": "…", "note": "…" }]`),
 `"weekly"` (ou `"hebdo"`) découpe la semaine tous modèles en segments, tandis que `"fable"` découpe la **fenêtre de
