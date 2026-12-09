@@ -26,7 +26,7 @@ conso-tokens serve      # ouvre le tableau de bord sur http://127.0.0.1:8421/
 
 Aucune configuration n'est requise. Ensuite, `conso-tokens serve` suffit au quotidien : le bouton **Actualiser** de la barre latérale relance `update` en un clic (même dès un premier lancement) et affiche la durée et `CONTRÔLES : OK`.
 
-> Sous Windows, si PowerShell bloque les scripts `.ps1`, utilisez `conso-tokens.cmd`. Mise à jour du paquet : `npm update -g conso-tokens`.
+> Sous Windows, si PowerShell bloque les scripts `.ps1`, utilisez `conso-tokens.cmd`.
 
 ### Depuis un clone GitHub
 
@@ -38,6 +38,13 @@ node cli.mjs serve
 ```
 
 *(Optionnel : `npm link` dans le clone met la commande `conso-tokens` dans le PATH tout en gardant les données dans le clone.)*
+
+### Mettre à jour
+
+- **Via npm** : arrêtez `conso-tokens serve` s'il tourne, lancez `npm install -g conso-tokens@latest`, puis relancez
+  `conso-tokens serve` et cliquez sur **Actualiser** (ou lancez `conso-tokens update`).
+- **Depuis un clone GitHub** : arrêtez `node cli.mjs serve` s'il tourne, lancez `git pull` puis `node cli.mjs update`,
+  et relancez `node cli.mjs serve`.
 
 ## Ce que vous voyez
 
@@ -76,6 +83,37 @@ node cli.mjs serve
 ---
 
 ## Documentation détaillée
+
+<details>
+<summary><strong>Lancer automatiquement en arrière-plan sous Windows</strong> (sans fenêtre ouverte)</summary>
+
+Lancer `conso-tokens serve` dans un terminal classique garde la fenêtre ouverte (la fermer coupe
+`http://127.0.0.1:8421/`). Sous Windows 10/11, `conhost.exe --headless` fait tourner le serveur local en silence, sans
+fenêtre ni icône dans la barre des tâches :
+
+1. Appuyez sur `Win + R`, tapez `shell:startup` puis **Entrée** (ouvre votre dossier *Démarrage* Windows).
+2. Clic droit dans le dossier → **Nouveau** → **Raccourci**.
+3. Collez cette commande comme emplacement (pour l'installation globale via npm) :
+   ```text
+   C:\Windows\System32\conhost.exe --headless cmd.exe /c conso-tokens.cmd serve --no-open
+   ```
+   *(Pour un clone GitHub, remplacez `conso-tokens.cmd serve --no-open` par
+   `node "C:\chemin\vers\conso-tokens\cli.mjs" serve --no-open`.)*
+4. Nommez-le `conso-tokens serve`, cliquez sur **Terminer**, puis double-cliquez dessus une première fois pour le
+   démarrer tout de suite — ouvrez ensuite `http://127.0.0.1:8421/`.
+
+Pour arrêter ce serveur d'arrière-plan avant une mise à jour (ne coupe que le processus `node` à l'écoute sur le port
+`8421`), lancez dans PowerShell :
+
+```powershell
+Get-NetTCPConnection -LocalPort 8421 -State Listen -ErrorAction SilentlyContinue |
+  ForEach-Object { Get-Process -Id $_.OwningProcess -ErrorAction SilentlyContinue } |
+  Where-Object ProcessName -eq 'node' | Stop-Process
+```
+
+Une fois la mise à jour faite, double-cliquez à nouveau sur le raccourci dans `shell:startup`.
+
+</details>
 
 <details>
 <summary><strong>Configuration facultative</strong> — <code>config.local.json</code>, resets, changements de forfait et relevés manuels</summary>

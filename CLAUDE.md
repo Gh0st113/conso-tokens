@@ -178,7 +178,8 @@ names); fix it when you touch it, in a change of its own if it is more than form
    before publishing (e.g. trusted publisher not set up on npmjs.com), fix that setting and use "Re-run jobs" on that
    run ("Re-run" reuses the tagged commit's workflow and files); never move a published tag. Any fix to a tracked file
    (workflow, tests, `package.json`, code) means a new version.
-3. Copy the version's CHANGELOG section (without its heading) to a file in the scratchpad, then
+3. Copy the version's CHANGELOG section (without its heading) to a file in the scratchpad, append an `## Update`
+   block (`npm install -g conso-tokens@1.2.3`, refresh data, and restart `conso-tokens serve` if running), then run
    `gh release create v1.2.3 --title "v1.2.3 — <summary>" --notes-file <that file>`.
-Do not publish from a PC: a local `npm publish` needs a one-time password and can stop half-way without anyone
-noticing (0.5.0 looked published while it was not).
+Do not publish from a PC: a local `npm publish` needs a one-time password, attaches no provenance, and can stop
+half-way without anyone noticing. Always verify publication with `npm view conso-tokens dist-tags.latest`.
