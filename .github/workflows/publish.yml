@@ -10,7 +10,6 @@ on:
 
 permissions:
   contents: read
-  id-token: write
 
 concurrency:
   group: publish
@@ -19,12 +18,16 @@ concurrency:
 jobs:
   publish:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        # Omit registry-url so setup-node does not write a placeholder _authToken into .npmrc ahead of OIDC exchange.
         with:
           node-version: 24
-          registry-url: https://registry.npmjs.org
+          package-manager-cache: false
 
       - name: Use npm 11
         # Trusted publishing needs npm 11.5.1 or later; pinned to the major so a new npm cannot change a release.
@@ -47,6 +50,8 @@ jobs:
           node demo/generer-demo.mjs "$DEMO_HOME"
           HOME="$DEMO_HOME" node agreger.mjs
           HOME="$DEMO_HOME" node exporter.mjs
+          test -s "$CONSO_TOKENS_DIR/data/donnees.json"
+          test -s "$CONSO_TOKENS_DIR/data/export/_tables.json"
           node --test
 
       - name: Publish

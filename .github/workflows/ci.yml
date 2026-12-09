@@ -13,7 +13,7 @@ permissions:
 
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   test:
@@ -28,10 +28,11 @@ jobs:
       run:
         shell: bash
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
         with:
           node-version: ${{ matrix.node }}
+          package-manager-cache: false
 
       - name: Build demo data
         # runner.temp is only available at step level, not in the job env.
@@ -45,10 +46,14 @@ jobs:
           HOME="$DEMO_HOME" USERPROFILE="$DEMO_HOME" node exporter.mjs
 
       - name: Tests
+        # Guard against silent skips in lib/controles.test.mjs if demo output ever goes missing.
         env:
           CONSO_TOKENS_DIR: ${{ runner.temp }}/demo-home/.conso-tokens
-        run: node --test
+        run: |
+          test -s "$CONSO_TOKENS_DIR/data/donnees.json"
+          test -s "$CONSO_TOKENS_DIR/data/export/_tables.json"
+          node --test
 
       - name: Working tree unchanged
-        # A data update must never change the repo (CLAUDE.md, pipeline step 2).
-        run: git diff --exit-code && test -z "$(git status --porcelain)"
+        # A data update must never change the repo or write into git-ignored data/ or donnees/.
+        run: git diff --exit-code && test -z "$(git status --porcelain)" && test ! -e data && test ! -e donnees

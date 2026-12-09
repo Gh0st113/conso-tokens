@@ -11,7 +11,8 @@ are still accepted, and giving both forms of one name is an error.
 ## Commands
 
 Node.js 22+, plain ES modules (`.mjs`), no dependency, no build or lint step. `package.json` publishes the npm package
-(`npm test` = `node --test`, also run by `prepublishOnly`; the `conso-tokens` command is `cli.mjs`: `update`, `aggregate`, `export`, `prices`, `serve`, `page`, `help`).
+(`npm test` = `node --test`, also run by `prepublishOnly`; the `conso-tokens` command is `cli.mjs`: `update`,
+`aggregate`, `export`, `prices`, `serve`, `page`, `help`).
 
 ```
 node agreger.mjs                 # logs → <data>/donnees.json (+ archive-appels.json)
@@ -31,8 +32,10 @@ node comparer-ccusage.mjs        # optional, clone only (not in `files`): per-da
 (git-ignored; template `config.exemple.json`). For the installed npm package, the base folder is `~/.conso-tokens/`
 instead; `CONSO_TOKENS_DIR` replaces it in both cases.
 
-Simulated data, in a copy of the repo without `config.local.json`:
-`node demo/generer-demo.mjs ../demo-home && HOME=../demo-home node agreger.mjs && HOME=../demo-home node exporter.mjs`.
+Simulated data, isolated from your real logs and `config.local.json` (`CONSO_TOKENS_DIR` requires an absolute path or
+`~/…`; `os.homedir()` reads `USERPROFILE` on Windows and `HOME` on Linux/macOS):
+`node demo/generer-demo.mjs ../demo-home`, then run `agreger.mjs` and `exporter.mjs` with `HOME="$PWD/../demo-home"`,
+`USERPROFILE="$PWD/../demo-home"` and `CONSO_TOKENS_DIR="$PWD/../demo-home/.conso-tokens"`.
 
 ## Pipeline
 
@@ -130,10 +133,12 @@ names); fix it when you touch it, in a change of its own if it is more than form
 ## Tests
 
 - GitHub Actions (`.github/workflows/ci.yml`) runs `node --test` on every PR and on `main` (Ubuntu and Windows,
-  Node 22 / 24 / 26), on demo data so the `controles` tests run too, then fails if the working tree changed.
-- `paquet.test.mjs` checks that `files` in `package.json` lists every module the command reaches, every `lib/` module
-  and every page asset the server serves. `style.test.mjs` is a ratchet on lines over 120 characters: per-file ceilings
-  (`PLAFONDS`) that may only go down; lower a ceiling when you shorten lines.
+  Node 22 / 24 / 26), on demo data (asserted non-empty so `controles` cannot skip), then fails if the working tree
+  changed or if git-ignored `data/` or `donnees/` appeared.
+- `paquet.test.mjs` checks that `files` in `package.json` lists every file the command reaches (`tarifs.json`
+  included), every `lib/` module and every page asset the server serves (`ASSETS_STATIQUES`, verified against the
+  `page/index.html` and `page/*.js` graph). `style.test.mjs` is a ratchet on lines over 120 characters: per-file
+  ceilings (`PLAFONDS`) that may only go down; lower a ceiling when you shorten lines.
 
 - `agregats`, `hebdo` and `tables` tests are pure: small hand-written answers or readings, with expected values worked
   out by hand (e.g. 50,000 Opus 5.5 output tokens = $1). Add a case there when you change a rule.
@@ -169,9 +174,10 @@ names); fix it when you touch it, in a change of its own if it is more than form
    "ok merge".
 2. Tag `main` and push the tag: `git tag v1.2.3 <merge commit>`, then `git push origin v1.2.3`.
    `.github/workflows/publish.yml` checks that the tag matches `package.json`, runs the tests on demo data and
-   publishes with npm trusted publishing (no token on any PC, provenance attached). If it fails before publishing
-   (e.g. trusted publisher not set up), fix the cause and use "Re-run jobs" on that run; never move a published tag.
-   A code fix means a new patch version.
+   publishes with npm trusted publishing (no token on any PC, provenance attached). If it fails on an external setting
+   before publishing (e.g. trusted publisher not set up on npmjs.com), fix that setting and use "Re-run jobs" on that
+   run ("Re-run" reuses the tagged commit's workflow and files); never move a published tag. Any fix to a tracked file
+   (workflow, tests, `package.json`, code) means a new version.
 3. Copy the version's CHANGELOG section (without its heading) to a file in the scratchpad, then
    `gh release create v1.2.3 --title "v1.2.3 — <summary>" --notes-file <that file>`.
 Do not publish from a PC: a local `npm publish` needs a one-time password and can stop half-way without anyone
