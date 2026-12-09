@@ -160,3 +160,19 @@ names); fix it when you touch it, in a change of its own if it is more than form
 - New `config.local.json` key: add the validator in `lib/reglages.mjs`, read it in `lib/config.mjs`, add an example to
   `config.exemple.json` and a row to both READMEs.
 - New module in `lib/`: add it to `files` in `package.json`.
+
+## Releasing
+
+1. A PR that bumps `version` in `package.json` and moves the `[Unreleased]` entries of `CHANGELOG.md` under a new
+   `## [1.2.3] - YYYY-MM-DD` heading (English, Keep a Changelog). It also updates the compare links at the bottom:
+   `[Unreleased]` compares from `v1.2.3`, and a new `[1.2.3]` link compares the previous tag with `v1.2.3`. Merge it on
+   "ok merge".
+2. Tag `main` and push the tag: `git tag v1.2.3 <merge commit>`, then `git push origin v1.2.3`.
+   `.github/workflows/publish.yml` checks that the tag matches `package.json`, runs the tests on demo data and
+   publishes with npm trusted publishing (no token on any PC, provenance attached). If it fails before publishing
+   (e.g. trusted publisher not set up), fix the cause and use "Re-run jobs" on that run; never move a published tag.
+   A code fix means a new patch version.
+3. Copy the version's CHANGELOG section (without its heading) to a file in the scratchpad, then
+   `gh release create v1.2.3 --title "v1.2.3 — <summary>" --notes-file <that file>`.
+Do not publish from a PC: a local `npm publish` needs a one-time password and can stop half-way without anyone
+noticing (0.5.0 looked published while it was not).
