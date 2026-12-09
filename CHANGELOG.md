@@ -6,10 +6,9 @@ All notable changes to `conso-tokens` are listed here. The format follows
 
 ## [Unreleased]
 
-### Changed
+## [0.6.0] - 2026-12-09
 
-- Node.js 22 or later is required (`engines` `>=22`): Node 20 is end-of-life and no longer tested.
-- The real-data check fails only on anomalies; "to check" items are shown, not counted as failures.
+> First npm release since `0.4.1`: it also includes everything listed under `0.5.0`.
 
 ### Added
 
@@ -18,7 +17,22 @@ All notable changes to `conso-tokens` are listed here. The format follows
 - Releases are published to npm from GitHub Actions (trusted publishing, with provenance), no token on a PC.
 - This changelog.
 
+### Changed
+
+- **Breaking:** Node.js 22 or later is required (`engines` `>=22`); Node 20 is end-of-life and no longer tested.
+- The real-data check fails only on anomalies; "to check" items are shown, not counted as failures.
+
+### Fixed
+
+- Claude Desktop scratch folders are grouped only under the app's data folders (`AppData`, `Application Support`,
+  `.config`, `.local/share`), so user folders under `~/Documents/claude/…` or `~/.claude/…` with `scratch-workspaces`
+  in their path stay separate (#86).
+- Chart loading skeletons clear once data has loaded, even when the selected period has no rows (#86).
+- The undeclared Fable reset check formats the window start date in the `Europe/Paris` timezone (#86).
+
 ## [0.5.0] - 2026-12-09
+
+> Note: GitHub tag `v0.5.0` only — not published to npm (superseded on npm by `0.6.0`).
 
 ### Added
 
@@ -68,7 +82,8 @@ All notable changes to `conso-tokens` are listed here. The format follows
 0.1.0 to 0.3.2 (2026-11-17 to 2026-11-24): first npm releases (installable `conso-tokens` command, English names,
 advisor tokens counted from 0.3.1). See the git history for details.
 
-[Unreleased]: https://github.com/Gh0st113/conso-tokens/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/Gh0st113/conso-tokens/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/Gh0st113/conso-tokens/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/Gh0st113/conso-tokens/compare/v0.4.1...v0.5.0
 [0.4.1]: https://github.com/Gh0st113/conso-tokens/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/Gh0st113/conso-tokens/releases/tag/v0.4.0
