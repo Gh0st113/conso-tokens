@@ -8,8 +8,13 @@ import { readFileSync } from 'node:fs';
 import { ETATS_HEBDO } from './lib/controles.mjs';
 import { CAUSES, FILS } from './lib/agregats.mjs';
 import { libelles as L, PHRASES } from './page/libelles.js';
-import { LANGUES, LANGUE_PAR_DEFAUT, DICO, tr, jourSemaine } from './page/dico.js';
-import { horsPC, tronquerTexte, dessinerTableSessions, MAX_DOSSIER_SESSION } from './page/graphiques.js';
+import {
+  LANGUES, LANGUE_PAR_DEFAUT, DICO, tr,
+  multiAnnees, jourCourt, jourLong, jourSemaine, moisCourt, moisLong, dateCourteUTC, dateHeureParis,
+} from './page/dico.js';
+import {
+  horsPC, tronquerTexte, seriesSemaines, dessinerTableSessions, MAX_DOSSIER_SESSION,
+} from './page/graphiques.js';
 
 const lirePage = nom => readFileSync(new URL(`./page/${nom}`, import.meta.url), 'utf8');
 const html = lirePage('index.html');
@@ -504,6 +509,74 @@ test('tronquerTexte (#69) : laisse les noms courts intacts et tronque au milieu 
   assert.deepEqual(tronquerTexte('', 0, mesurer), { texte: '', tronque: false });
 });
 
+test('période globale unique en barre haute et bascule Semaines | Mois (#68)', () => {
+  // Un seul groupe [data-periode], dans .cc-topbar-ctrl, défaut sur 90 j ; plus aucun doublon dans les cartes
+  const boutonsPeriode = [...corps.matchAll(/data-periode="([^"]+)"/g)].map(m => m[1]);
+  assert.deepEqual(boutonsPeriode, ['7', '30', '90', '365', 'tout']);
+  assert.match(corps, /data-periode="90" aria-pressed="true"/);
+  assert.match(corps, /<select class="cc-select" data-periode-annee\b[^>]*\bhidden>/);
+
+  const zoneTopbar = corps.slice(corps.indexOf('<div class="cc-topbar-ctrl">'), corps.indexOf('</header>'));
+  assert.equal([...zoneTopbar.matchAll(/data-periode="/g)].length, 5);
+  assert.ok(zoneTopbar.includes('data-periode-annee'));
+
+  const zoneContenu = corps.slice(corps.indexOf('<main class="cc-contenu">'));
+  assert.doesNotMatch(zoneContenu, /data-periode="/);
+
+  // Bascule Semaines | Mois dans #semaines, clé localStorage cc-grain dans app.js
+  const boutonsGrain = [...corps.matchAll(/data-grain="([^"]+)"/g)].map(m => m[1]);
+  assert.deepEqual(boutonsGrain, ['semaines', 'mois']);
+  assert.match(corps, /data-grain="semaines"\s+aria-pressed="true"/);
+  assert.ok(SOURCES_JS['app.js'].includes("'cc-grain'"));
+
+  // Couleurs de séries stables quand une période filtrée n'a qu'un sous-ensemble des modèles du jeu complet
+  const complet = [
+    { opus55: 10, jopus55: 100, m_alpha: 50, jm_alpha: 500, m_beta: 10, jm_beta: 100 },
+  ];
+  const filtre = [
+    { opus55: 0, jopus55: 0, m_alpha: 0, jm_alpha: 0, m_beta: 4, jm_beta: 40 },
+  ];
+  const [, , indiceComplet] = seriesSemaines(complet, false).find(s => s[0] === 'm_beta');
+  const seriesFiltrees = seriesSemaines(filtre, false, complet);
+  assert.equal(seriesFiltrees.length, 1);
+  assert.equal(seriesFiltrees[0][0], 'm_beta');
+  assert.equal(seriesFiltrees[0][2], indiceComplet);
+});
+
+test('axes X et infobulles multi-années (#68) : année ajoutée automatiquement dès 2 années calendaires', () => {
+  assert.equal(multiAnnees(['2026-01-01', '2026-12-31']), false);
+  assert.equal(multiAnnees(['2026-11']), false);
+  assert.equal(multiAnnees(['2025-12-31', '2026-01-01']), true);
+  assert.equal(multiAnnees(['2025-11', '2026-02', '2027-01']), true);
+
+  assert.equal(jourCourt('2026-11-15', 'fr', false), '15 nov.');
+  assert.equal(jourCourt('2026-11-15', 'fr', true), '15 nov. 2026');
+  assert.equal(jourCourt('2026-11-15', 'en', false), 'Nov 15');
+  assert.equal(jourCourt('2026-11-15', 'en', true), 'Nov 15, 2026');
+
+  assert.doesNotMatch(jourLong('2026-11-15', 'fr', false), /2026/);
+  assert.match(jourLong('2026-11-15', 'fr', true), /15 novembre 2026/);
+  assert.match(jourLong('2026-11-15', 'en', true), /November 15, 2026/);
+
+  assert.equal(jourSemaine('2026-11-15', 'fr', true), 'dim. 15 nov. 2026');
+  assert.equal(jourSemaine('2026-11-15', 'en', true), 'Sun, Nov 15, 2026');
+
+  assert.equal(moisCourt('2026-11', 'fr', false), 'nov.');
+  assert.equal(moisCourt('2026-11', 'fr', true), 'nov. 2026');
+  assert.equal(moisCourt('2026-11', 'en', false), 'Nov');
+  assert.equal(moisCourt('2026-11', 'en', true), 'Nov 2026');
+  assert.equal(moisLong('2026-11', 'fr'), 'Novembre 2026');
+  assert.equal(moisLong('2026-11', 'en'), 'November 2026');
+
+  const instant = new Date('2026-11-15T13:30:00Z');
+  assert.doesNotMatch(dateCourteUTC(instant, 'fr', false), /2026/);
+  assert.equal(dateCourteUTC(instant, 'fr', true), '15 nov. 2026');
+  assert.equal(dateCourteUTC(instant, 'en', true), 'Nov 15, 2026');
+  assert.doesNotMatch(dateHeureParis(instant, 'en', false), /2026/);
+  assert.match(dateHeureParis(instant, 'fr', true), /2026/);
+  assert.match(dateHeureParis(instant, 'en', true), /2026/);
+});
+
 test('dessinerTableSessions (#69) : Dossier sur une ligne, tronqué au milieu avec title sur chemin long', () => {
   assert.match(css, /\.cc-dossier\s*\{\s*white-space:\s*nowrap;\s*\}/);
   const creerNoeud = tag => ({
@@ -529,6 +602,8 @@ test('dessinerTableSessions (#69) : Dossier sur une ligne, tronqué au milieu av
     const corpsTableau = creerNoeud('tbody');
     const ctx = {
       periode: 'tout',
+      // Ancre de période globale (#68) : dernier jour de Paris des données
+      dernierJour: () => '2026-11-20',
       tri: { champ: 'projet', sens: 1 },
       enJetons: () => false,
       champ: () => 'cout',

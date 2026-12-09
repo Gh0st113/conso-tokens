@@ -5,10 +5,18 @@ import { libelles } from './libelles.js';
 const JOUR_MS = 86_400_000;
 const NOM_TABLE = /^[a-zA-Z0-9_-]+$/;
 const NOMS_INTERDITS = new Set(['__proto__', 'constructor', 'prototype']);
+const MOTIF_JOUR = /^\d{4}-\d{2}-\d{2}$/;
+const MOTIF_MOIS = /^\d{4}-\d{2}$/;
+const MOTIF_ANNEE = /^\d{4}$/;
+const JOURS_PERIODE = { '7': 7, '30': 30, '90': 90, '365': 365 };
 
-// Liste de repli si export/_tables.json manque (inclut resets et forfaits).
+export const PERIODES_FIXES = Object.freeze(['7', '30', '90', '365', 'tout']);
+export const PERIODE_DEFAUT = '90';
+export const periodeValide = p => PERIODES_FIXES.includes(p) || MOTIF_ANNEE.test(String(p ?? ''));
+
+// Liste de repli si export/_tables.json manque (15 tables, resets et forfaits compris).
 export const TABLES_DEFAUT = Object.freeze([
-  'contexte', 'forfaits', 'jours', 'modeles', 'pentes', 'plafonds5h', 'plafondsHebdo',
+  'contexte', 'forfaits', 'jours', 'modeles', 'mois', 'pentes', 'plafonds5h', 'plafondsHebdo',
   'projets', 'reconstructions', 'reglages', 'resets', 'semaines', 'sessions', 'types',
 ]);
 
@@ -62,18 +70,14 @@ export function chargerLot(fetchFn = fetch) {
   return chargerLotInterne(fetchFn, 0);
 }
 
-// Lignes dont le champ `jour` (AAAA-MM-JJ, heure de Paris) tombe dans la période choisie.
-// Fin de période = max de `ref` (`jour` par défaut, `jourFin` pour les sessions).
-export function dansPeriode(rows, periode, ref = 'jour') {
-  if (periode === 'tout' || !rows.length) return rows;
-  const dernier = rows.reduce((m, r) => {
-    const val = String(r[ref] ?? '');
-    return val > m ? val : m;
-  }, '');
-  const t = Date.parse(dernier + 'T12:00:00Z');
-  if (!Number.isFinite(t)) return rows;
-  const borne = new Date(t - (Number(periode) - 1) * JOUR_MS).toISOString().slice(0, 10);
-  return rows.filter(r => r.jour >= borne);
+// Convertit un instant UTC exporté (« AAAA-MM-JJTHH:MM » sans Z, ou ISO complet) en jour calendaire Europe/Paris.
+export function jourParisMoment(moment) {
+  const brut = String(moment ?? '');
+  if (!brut) return '';
+  const iso = /[zZ]|[+-]\d\d:\d\d$/.test(brut) ? brut : brut + ':00Z';
+  const t = Date.parse(iso);
+  if (!Number.isFinite(t)) return '';
+  return new Date(t).toLocaleDateString('sv-SE', { timeZone: 'Europe/Paris' });
 }
 
 function lireTable(brutes, nom) {
@@ -83,6 +87,182 @@ function lireTable(brutes, nom) {
     return { ok: true, data: entree.data };
   }
   return { ok: false, data: [] };
+}
+
+const TABLES_JOURS = ['jours', 'types', 'contexte', 'projets', 'modeles', 'reconstructions'];
+
+// Tous les jours calendaires de Paris présents dans le jeu de données : servent d'ancre unique aux filtres de période
+// et à la détection des années disponibles, sans jamais élargir silencieusement une table clairsemée.
+function collecterJoursParis(brutes) {
+  const jours = [];
+  const noter = j => {
+    if (typeof j === 'string' && MOTIF_JOUR.test(j)) jours.push(j);
+  };
+  for (const nom of TABLES_JOURS) {
+    for (const r of lireTable(brutes, nom).data) noter(r?.jour);
+  }
+  for (const r of lireTable(brutes, 'sessions').data) {
+    noter(r?.jour);
+    noter(r?.jourFin);
+  }
+  for (const r of lireTable(brutes, 'pentes').data) {
+    noter(jourParisMoment(r?.debut));
+    noter(jourParisMoment(r?.fin));
+  }
+  for (const r of lireTable(brutes, 'plafonds5h').data) {
+    noter(jourParisMoment(r?.moment));
+  }
+  return jours;
+}
+
+function ajouterJoursISO(jour, delta) {
+  const t = Date.parse(jour + 'T12:00:00Z');
+  if (!Number.isFinite(t)) return '';
+  return new Date(t + delta * JOUR_MS).toISOString().slice(0, 10);
+}
+
+function dernierJourDuMois(mois) {
+  const [an, m] = mois.split('-').map(Number);
+  return new Date(Date.UTC(an, m, 0)).toISOString().slice(0, 10);
+}
+
+// Dernier jour calendaire de Paris du jeu de données (repli sur mois ou semaines si seules ces tables sont fournies).
+export function dernierJourDonnees(brutes) {
+  let max = '';
+  for (const j of collecterJoursParis(brutes)) {
+    if (j > max) max = j;
+  }
+  if (max) return max;
+  for (const r of lireTable(brutes, 'mois').data) {
+    const m = r?.mois;
+    if (typeof m === 'string' && MOTIF_MOIS.test(m)) {
+      const fin = dernierJourDuMois(m);
+      if (fin > max) max = fin;
+    }
+  }
+  if (max) return max;
+  for (const [nom, cle] of [['semaines', 'debut'], ['plafondsHebdo', 'semaine']]) {
+    for (const r of lireTable(brutes, nom).data) {
+      const d = r?.[cle];
+      if (typeof d === 'string' && MOTIF_JOUR.test(d)) {
+        const fin = ajouterJoursISO(d, 6);
+        if (fin > max) max = fin;
+      }
+    }
+  }
+  return max;
+}
+
+// Années calendaires distinctes (« AAAA ») couvertes par les jours/mois de Paris du jeu de données, triées.
+export function anneesDonnees(brutes) {
+  const annees = new Set(collecterJoursParis(brutes).map(j => j.slice(0, 4)));
+  for (const r of lireTable(brutes, 'mois').data) {
+    const m = r?.mois;
+    if (typeof m === 'string' && MOTIF_MOIS.test(m)) annees.add(m.slice(0, 4));
+  }
+  if (!annees.size) {
+    for (const [nom, cle] of [['semaines', 'debut'], ['plafondsHebdo', 'semaine']]) {
+      for (const r of lireTable(brutes, nom).data) {
+        const d = r?.[cle];
+        if (typeof d === 'string' && MOTIF_JOUR.test(d)) annees.add(d.slice(0, 4));
+      }
+    }
+  }
+  return [...annees].sort();
+}
+
+// Bornes inclusives [borneDebut, borneFin] (« AAAA-MM-JJ » Paris) de la période, ou null pour « tout ».
+export function bornesPeriode(periode, dernierJour) {
+  if (periode === 'tout') return null;
+  if (MOTIF_ANNEE.test(String(periode ?? ''))) return [`${periode}-01-01`, `${periode}-12-31`];
+  const nbJours = JOURS_PERIODE[periode];
+  if (!nbJours) return null;
+  if (!MOTIF_JOUR.test(String(dernierJour ?? ''))) return null;
+  const debut = ajouterJoursISO(dernierJour, -(nbJours - 1));
+  return debut ? [debut, dernierJour] : null;
+}
+
+// Tables journalières (`ref = 'jour'`) et sessions (`ref = 'jourFin'`) : garde les lignes dans [borneDebut, borneFin].
+// Si `dernierJour` n'est pas fourni, l'ancre est prise sur le maximum de `ref` dans `rows`.
+export function dansPeriode(rows, periode, ref = 'jour', dernierJour) {
+  if (periode === 'tout' || !rows.length) return rows;
+  const ancre = dernierJour !== undefined
+    ? dernierJour
+    : rows.reduce((m, r) => {
+      const val = String(r[ref] ?? '');
+      return val > m ? val : m;
+    }, '');
+  if (JOURS_PERIODE[periode] && !ancre) return [];
+  const bornes = bornesPeriode(periode, ancre);
+  if (!bornes) return rows;
+  const [debut, fin] = bornes;
+  return rows.filter(r => {
+    const val = String(r[ref] ?? r.jour ?? '');
+    return val >= debut && val <= fin;
+  });
+}
+
+// Tables hebdomadaires (`semaines` sur `debut`, `plafondsHebdo` sur `semaine`) : garde les semaines dont la plage
+// [debut, debut + 6 j] (7 jours UTC) chevauche [borneDebut, borneFin]. Même si une fenêtre de 7 × 24 h touche 8 jours
+// calendaires de Paris, borner à +6 j évite qu'une semaine finissant le 1er janv. matin soit tirée dans la nouvelle
+// année.
+export function semainesDansPeriode(rows, periode, champ = 'debut', dernierJour) {
+  if (periode === 'tout' || !rows.length) return rows;
+  const ancre = dernierJour !== undefined
+    ? dernierJour
+    : rows.reduce((m, r) => {
+      const fin = ajouterJoursISO(String(r[champ] ?? ''), 6);
+      return fin > m ? fin : m;
+    }, '');
+  if (JOURS_PERIODE[periode] && !ancre) return [];
+  const bornes = bornesPeriode(periode, ancre);
+  if (!bornes) return rows;
+  const [debut, fin] = bornes;
+  return rows.filter(r => {
+    const semDebut = String(r[champ] ?? '');
+    const semFin = ajouterJoursISO(semDebut, 6);
+    return semFin >= debut && semDebut <= fin;
+  });
+}
+
+// Table mensuelle (`mois` = « AAAA-MM ») : garde les mois chevauchant [borneDebut, borneFin].
+export function moisDansPeriode(rows, periode, dernierJour) {
+  if (periode === 'tout' || !rows.length) return rows;
+  const ancre = dernierJour !== undefined
+    ? dernierJour
+    : rows.reduce((m, r) => {
+      const cle = String(r.mois ?? '');
+      const fin = MOTIF_MOIS.test(cle) ? dernierJourDuMois(cle) : '';
+      return fin > m ? fin : m;
+    }, '');
+  if (JOURS_PERIODE[periode] && !ancre) return [];
+  const bornes = bornesPeriode(periode, ancre);
+  if (!bornes) return rows;
+  const moisDebut = bornes[0].slice(0, 7);
+  const moisFin = bornes[1].slice(0, 7);
+  return rows.filter(r => {
+    const cle = String(r.mois ?? '');
+    return cle >= moisDebut && cle <= moisFin;
+  });
+}
+
+// Tables d'événements (`pentes` sur `fin`, `plafonds5h` sur `moment`) : filtre sur leur jour calendaire Europe/Paris.
+export function momentsDansPeriode(rows, periode, champ, dernierJour) {
+  if (periode === 'tout' || !rows.length) return rows;
+  const ancre = dernierJour !== undefined
+    ? dernierJour
+    : rows.reduce((m, r) => {
+      const j = jourParisMoment(r[champ]);
+      return j > m ? j : m;
+    }, '');
+  if (JOURS_PERIODE[periode] && !ancre) return [];
+  const bornes = bornesPeriode(periode, ancre);
+  if (!bornes) return rows;
+  const [debut, fin] = bornes;
+  return rows.filter(r => {
+    const j = jourParisMoment(r[champ]);
+    return j >= debut && j <= fin;
+  });
 }
 
 function deriver(brutes, nom, fn) {
@@ -137,16 +317,10 @@ export function calculerDerives(brutes) {
   });
 
   const ctxPeriodes = deriver(brutes, 'contexte', contexte => {
-    const dernier = contexte.reduce((m, r) => {
-      const val = String(r.jour);
-      return val > m ? val : m;
-    }, '');
-    const t = Date.parse(dernier + 'T12:00:00Z');
-    return [['7', 7], ['30', 30], ['tout', 0]].map(([periode, nbJours]) => {
-      const borne = nbJours && Number.isFinite(t)
-        ? new Date(t - (nbJours - 1) * JOUR_MS).toISOString().slice(0, 10)
-        : '';
-      const lignes = contexte.filter(r => String(r.jour) >= borne);
+    const dernier = dernierJourDonnees(brutes);
+    const periodes = [...PERIODES_FIXES, ...anneesDonnees(brutes)];
+    return periodes.map(periode => {
+      const lignes = dansPeriode(contexte, periode, 'jour', dernier);
       const tot = lignes.reduce((s, r) => s + Number(r.appels), 0);
       const gros = lignes
         .filter(r => libelles.GROS.includes(libelles.codeTranche(r.tranche)))
