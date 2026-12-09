@@ -41,7 +41,10 @@ node cli.mjs serve
 
 ## Ce que vous voyez
 
-- **Plafond hebdo & fenêtres de 5 h** : prix de 100 % du forfait (atteint, projeté ou en fourchette), évolution semaine par semaine, pentes entre relevés et détection de l'usage **hors PC** (claude.ai, téléphone, Cowork distant).
+- **Plafond hebdo, plafond Fable & fenêtres de 5 h** : prix de 100 % du forfait (atteint, projeté ou en fourchette),
+  évolution semaine par semaine, pentes entre relevés, détection de l'usage **hors PC** (claude.ai, téléphone, Cowork
+  distant) et carte **Plafond hebdo Fable** affichée dès que les journaux, sonar ou `readings.json` remontent une
+  limite hebdo Fable.
 - **Coûts & jetons** : par semaine de forfait ou mois calendaire (empilé par modèle, conseiller / *advisor* inclus),
   par jour, par dossier de travail, par modèle et top 30 des sessions les plus coûteuses — bascule **dollars / jetons**
   et filtre global **7 j / 30 j / 90 j / 1 an / année / tout**.
@@ -56,7 +59,7 @@ node cli.mjs serve
 
 | Commande | Rôle |
 |---|---|
-| `conso-tokens update` | Agrège les journaux puis exporte les 15 tables + `_tables.json` et `CONTRÔLES` |
+| `conso-tokens update` | Agrège les journaux puis exporte les 16 tables + `_tables.json` et `CONTRÔLES` |
 | `conso-tokens serve` | Lance le serveur local sur `127.0.0.1:8421` (`--port <n>`, `--no-open`) |
 | `conso-tokens aggregate` | Lit les journaux → `donnees.json` (`--logs <dir>`, `--output <file>`, `--quota-log <file>`) |
 | `conso-tokens export` | Génère `export/*.json` depuis `donnees.json` + contrôles |
@@ -85,7 +88,7 @@ Copiez `config.exemple.json` en `config.local.json` (dans `~/.conso-tokens/` pou
 | `projectPattern` *(motifProjet)* | Regex dont le groupe 1 extrait le nom court du dossier depuis les journaux |
 | `renameProjects` *(renommerProjets)* | `[[regex, nom], …]` appliqués en priorité (ex. masquer un nom sensible) |
 | `weeklyReset` *(remiseAZero)* | Jour et heure UTC du reset hebdo : `{ "day": "monday", "hourUTC": "08:00" }` (défaut : dimanche 10:00 UTC) |
-| `resets` | Resets de limite utilisés : `{ "AAAA-MM-JJ": "note" }` (semaine entière) ou `[{ "when": "AAAA-MM-JJTHH:MMZ", "type": "weekly", "note": "…" }]` (découpe exacte en segments) |
+| `resets` | Resets utilisés : `{ "AAAA-MM-JJ": "note" }` ou `[{ "when": "…Z", "type": "weekly" \| "fable" }]` |
 | `gaps` *(trous)* | Périodes connues sans journaux : `[["AAAA-MM-JJ", "AAAA-MM-JJ", "raison"]]` |
 | `plans` *(forfaits)* | Changements de forfait déclarés à la main : `{ "2026-01-04": "Pro", "2026-01-13": "Max 5x" }` (libellé affiché sur la page, semaine de changement marquée indicative) |
 | `cache` | Reconstructions du cache pour `main` et `subagents` : `{ "main": { "ttl": "auto", "minWrite": 20000 }, "subagents": { "ttl": "auto", "minWrite": 10000 } }` (`ttl` : `auto`, `5m` ou `1h`) |
@@ -93,10 +96,23 @@ Copiez `config.exemple.json` en `config.local.json` (dans `~/.conso-tokens/` pou
 
 Chaque clé s'écrit en anglais **ou** sous son ancien nom français, pas les deux.
 
-**Relevés à la main (`readings.json` / `releves.json`)** dans le dossier des données (facultatif, si vous n'utilisez pas sonar ; valeurs `< 10 %` ignorées) :
+**Types de resets (`resets`)** : sous forme de liste (`[{ "when": "AAAA-MM-JJTHH:MMZ", "type": "…", "note": "…" }]`),
+`"weekly"` (ou `"hebdo"`) découpe la semaine tous modèles en segments, tandis que `"fable"` découpe la **fenêtre de
+5 h** et la **fenêtre hebdo Fable** sans toucher au plafond hebdo tous modèles. Sur le graphe par jour, les resets
+`"fable"` déclarés apparaissent avec un trait pointillé accent distinct.
+
+**Relevés à la main (`readings.json` / `releves.json`)** dans le dossier des données (facultatif, sans sonar ; valeurs
+`< 10 %` ignorées ; `fable` et `fableReset` facultatifs) :
 
 ```json
-[{ "ts": "2026-01-07T18:30:00Z", "hebdo": 42, "hebdoReset": "2026-01-11T10:00:00Z", "cinqH": 15, "cinqHReset": "2026-01-07T21:00:00Z" }]
+[
+  {
+    "ts": "2026-01-07T18:30:00Z",
+    "hebdo": 42, "hebdoReset": "2026-01-11T10:00:00Z",
+    "cinqH": 15, "cinqHReset": "2026-01-07T21:00:00Z",
+    "fable": 25, "fableReset": "2026-01-11T10:00:00Z"
+  }
+]
 ```
 
 </details>
@@ -164,7 +180,8 @@ CONSO_TOKENS_DIR="$(pwd)/../demo-data" HOME="$(pwd)/../demo-home" node cli.mjs s
 - L'« équivalent API » est un ordre de grandeur comparatif, pas la facturation réelle du forfait ni le `%` exact de `/usage`.
 - Le cycle hebdo (`weeklyReset`, défaut dimanche 10:00 UTC) s'applique à tout l'historique ; les jours calendaires sont en fuseau `Europe/Paris`.
 - L'usage hors PC est déduit de pourcentages entiers (fourchette si repéré ; pas de plafond si part locale < 10 % ou fourchette > 25 %).
-- Un reset de compteur non déclaré dans `resets` peut fausser le plafond de la semaine (`CONTRÔLES` signale les baisses confirmées de ≥ 3 pts comme « reset probable » ; relevés < 10 % ignorés).
+- Un reset de compteur non déclaré dans `resets` peut fausser le plafond de la fenêtre (`CONTRÔLES` signale les baisses
+  confirmées de ≥ 3 pts sur les fenêtres hebdo et hebdo Fable comme « reset probable » ; relevés < 10 % ignorés).
 - Claude Code purge par défaut les sessions inactives après 30 jours (`cleanupPeriodDays`) : l'archive locale conserve les réponses déjà agrégées. Les jetons conseiller (*advisor*) sont comptés depuis la 0.3.1 ; les réponses déjà archivées avant ne peuvent être recalculées.
 - Les changements de forfait (`plans`) s'appliquent à la semaine entière (marquée indicative, exclue des comparaisons).
 

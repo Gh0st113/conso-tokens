@@ -40,7 +40,9 @@ node cli.mjs serve
 
 ## What you get
 
-- **Weekly cap & 5-hour windows**: price of 100 % of the plan (reached, projected or range), week-by-week history, slopes between readings, and **off-PC usage** detection (claude.ai, phone, remote Cowork).
+- **Weekly cap, Fable cap & 5-hour windows**: price of 100 % of the plan (reached, projected or range), week-by-week
+  history, slopes between readings, **off-PC usage** detection (claude.ai, phone, remote Cowork), plus a **Fable weekly
+  cap** card shown automatically whenever the logs, sonar or `readings.json` report Fable weekly limits.
 - **Cost & tokens**: per plan week or calendar month (stacked by model, advisor tokens included), per day, per work
   folder, per model, and top 30 costliest sessions — **dollars / tokens** toggle and global **7 d / 30 d / 90 d / 1 yr
   / year / all** period filter.
@@ -55,7 +57,7 @@ node cli.mjs serve
 
 | Command | Purpose |
 |---|---|
-| `conso-tokens update` | Aggregates logs then exports the 15 tables + `_tables.json` and consistency checks |
+| `conso-tokens update` | Aggregates logs then exports the 16 tables + `_tables.json` and consistency checks |
 | `conso-tokens serve` | Starts the local server on `127.0.0.1:8421` (`--port <n>`, `--no-open`) |
 | `conso-tokens aggregate` | Reads logs → `donnees.json` (`--logs <dir>`, `--output <file>`, `--quota-log <file>`) |
 | `conso-tokens export` | Generates `export/*.json` from `donnees.json` + checks |
@@ -84,7 +86,7 @@ Copy `config.exemple.json` to `config.local.json` (in `~/.conso-tokens/` for the
 | `projectPattern` *(motifProjet)* | Regex whose group 1 extracts a short folder name from log paths |
 | `renameProjects` *(renommerProjets)* | `[[regex, name], …]` applied first (e.g. mask sensitive folder names) |
 | `weeklyReset` *(remiseAZero)* | Weekly reset day & UTC time: `{ "day": "monday", "hourUTC": "08:00" }` (default: Sunday 10:00 UTC) |
-| `resets` | Used limit resets: `{ "YYYY-MM-DD": "note" }` (full week) or `[{ "when": "YYYY-MM-DDTHH:MMZ", "type": "weekly", "note": "…" }]` (exact segment split) |
+| `resets` | Used resets: `{ "YYYY-MM-DD": "note" }` or `[{ "when": "…Z", "type": "weekly" \| "fable" }]` |
 | `gaps` *(trous)* | Known missing-log periods: `[["YYYY-MM-DD", "YYYY-MM-DD", "reason"]]` |
 | `plans` *(forfaits)* | Manual plan changes: `{ "2026-01-04": "Pro", "2026-01-13": "Max 5x" }` (label shown on the page; transition week marked indicative) |
 | `cache` | Cache rebuild rules for `main` and `subagents`: `{ "main": { "ttl": "auto", "minWrite": 20000 }, "subagents": { "ttl": "auto", "minWrite": 10000 } }` (`ttl`: `auto`, `5m` or `1h`) |
@@ -92,10 +94,23 @@ Copy `config.exemple.json` to `config.local.json` (in `~/.conso-tokens/` for the
 
 Use either the English key **or** its legacy French alias, never both.
 
-**Manual readings (`readings.json` / `releves.json`)** in the data folder (optional, without sonar; values `< 10 %` ignored):
+**Reset types (`resets`)**: in list form (`[{ "when": "YYYY-MM-DDTHH:MMZ", "type": "…", "note": "…" }]`), `"weekly"`
+(or `"hebdo"`) splits the all-models weekly window into segments, whereas `"fable"` splits the **5-hour session window**
+and the **Fable weekly window** without cutting the all-models weekly cap. On the daily chart, declared `"fable"` resets
+are drawn with a separate dashed accent rule.
+
+**Manual readings (`readings.json` / `releves.json`)** in the data folder (optional, without sonar; `< 10 %` ignored;
+`fable` and `fableReset` optional):
 
 ```json
-[{ "ts": "2026-01-07T18:30:00Z", "hebdo": 42, "hebdoReset": "2026-01-11T10:00:00Z", "cinqH": 15, "cinqHReset": "2026-01-07T21:00:00Z" }]
+[
+  {
+    "ts": "2026-01-07T18:30:00Z",
+    "hebdo": 42, "hebdoReset": "2026-01-11T10:00:00Z",
+    "cinqH": 15, "cinqHReset": "2026-01-07T21:00:00Z",
+    "fable": 25, "fableReset": "2026-01-11T10:00:00Z"
+  }
+]
 ```
 
 </details>
@@ -163,7 +178,8 @@ CONSO_TOKENS_DIR="$(pwd)/../demo-data" HOME="$(pwd)/../demo-home" node cli.mjs s
 - "API-equivalent" is a comparative order of magnitude, not your actual subscription billing or `/usage` `%`.
 - The weekly cycle (`weeklyReset`, default Sunday 10:00 UTC) applies to the full history; calendar days use `Europe/Paris`.
 - Off-PC usage is inferred from integer percentages (range shown when spotted; no cap if local share < 10 % or range > 25 %).
-- An undeclared limit reset can skew that week's cap (`CONTRÔLES` flags confirmed drops ≥ 3 pts as probable resets; readings < 10 % are ignored).
+- An undeclared limit reset can skew that window's cap (`CONTRÔLES` flags confirmed drops ≥ 3 pts on weekly and Fable
+  weekly windows as probable resets; readings < 10 % are ignored).
 - Claude Code purges inactive sessions after 30 days by default (`cleanupPeriodDays`): the local archive preserves already-aggregated answers. Advisor tokens are counted from 0.3.1 onward; older archived answers cannot be recomputed.
 - Plan changes (`plans`) apply to the whole transition week (marked indicative and excluded from comparisons).
 

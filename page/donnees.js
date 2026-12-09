@@ -14,9 +14,9 @@ export const PERIODES_FIXES = Object.freeze(['7', '30', '90', '365', 'tout']);
 export const PERIODE_DEFAUT = '90';
 export const periodeValide = p => PERIODES_FIXES.includes(p) || MOTIF_ANNEE.test(String(p ?? ''));
 
-// Liste de repli si export/_tables.json manque (15 tables, resets et forfaits compris).
+// Liste de repli si export/_tables.json manque (16 tables, resets et forfaits compris).
 export const TABLES_DEFAUT = Object.freeze([
-  'contexte', 'forfaits', 'jours', 'modeles', 'mois', 'pentes', 'plafonds5h', 'plafondsHebdo',
+  'contexte', 'forfaits', 'jours', 'modeles', 'mois', 'pentes', 'plafonds5h', 'plafondsFable', 'plafondsHebdo',
   'projets', 'reconstructions', 'reglages', 'resets', 'semaines', 'sessions', 'types',
 ]);
 

@@ -20,9 +20,11 @@ import {
   dessinerReconstructions,
   formaterPartReconstructions,
   dessinerPlafond,
+  dessinerPlafondFable,
   dessinerPentes,
   dessinerPlafond5h,
   dessinerTablePlafond,
+  dessinerTablePlafondFable,
   dessinerTableSessions,
 } from './graphiques.js';
 
@@ -235,14 +237,16 @@ const DESSINS = {
   chModeles: el => dessinerModeles(el, ctx),
   chReconstr: el => dessinerReconstructions(el, ctx),
   chPlafond: el => dessinerPlafond(el, ctx),
+  chPlafondFable: el => dessinerPlafondFable(el, ctx),
   chPentes: el => dessinerPentes(el, ctx),
   chPlafond5h: el => dessinerPlafond5h(el, ctx),
   tabPlafond: tb => dessinerTablePlafond(tb, ctx),
+  tabPlafondFable: tb => dessinerTablePlafondFable(tb, ctx),
   tabSessions: tb => dessinerTableSessions(tb, ctx),
 };
 
 const DESSINS_PERIODE = [
-  'chPlafond', 'tabPlafond', 'chPentes', 'chPlafond5h',
+  'chPlafond', 'tabPlafond', 'chPlafondFable', 'tabPlafondFable', 'chPentes', 'chPlafond5h',
   'legSemaines', 'chSemaines', 'chJours',
   'chTypes', 'chProjets', 'chModeles', 'chContexte',
   'ctxPart', 'ctxObj', 'chReconstr', 'recPart', 'tabSessions',
@@ -250,7 +254,7 @@ const DESSINS_PERIODE = [
 
 const DESSINS_GRAPHIQUES = [
   'chSemaines', 'chJours', 'chContexte', 'chProjets',
-  'chModeles', 'chReconstr', 'chPlafond', 'chPentes', 'chPlafond5h',
+  'chModeles', 'chReconstr', 'chPlafond', 'chPlafondFable', 'chPentes', 'chPlafond5h',
 ];
 
 // Une table absente (404 en hébergement statique) ou un dessin en erreur laisse un graphique vide : on y écrit

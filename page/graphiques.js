@@ -426,8 +426,8 @@ export function dessinerSemaines(el, ctx) {
     .on('pointerleave', () => infobulle.hide());
 }
 
-// Deux sortes de traits : la remise à zéro calculée d’après le cycle (pointillé) et les resets déclarés à la main
-// (plein), qui peuvent tomber à une autre heure.
+// Trois sortes de traits : la remise à zéro calculée d’après le cycle (pointillé gris), les resets hebdo déclarés à la
+// main (plein) et les resets Fable déclarés à la main (pointillé accent).
 export function dessinerJours(el, ctx) {
   const d3 = globalThis.d3;
   const tableJours = ctx.table('jours');
@@ -435,7 +435,10 @@ export function dessinerJours(el, ctx) {
   if (tableJours.status !== 'ok') return;
   const brutes = dansPeriode(tableJours.data, ctx.periode, 'jour', ctx.dernierJour());
   if (!brutes.length) {
-    document.querySelectorAll('#legJours .cc-reset-precis').forEach(node => { node.hidden = true; });
+    // Les deux légendes de reset (hebdo et Fable) : sans jour affiché, aucun trait n'est dessiné (relecture DSH)
+    document.querySelectorAll('#legJours .cc-reset-precis, #legJours .cc-reset-fable').forEach(node => {
+      node.hidden = true;
+    });
     return;
   }
   el.classList.remove('dash-skeleton');
@@ -491,18 +494,32 @@ export function dessinerJours(el, ctx) {
   const precis = tableResets.status === 'ok'
     ? tableResets.data
       .filter(p => p.quand)
-      .map(p => ({ t: new Date(Date.parse(p.quand + ':00Z')), note: p.note || '' }))
+      .map(p => ({
+        t: new Date(Date.parse(p.quand + ':00Z')),
+        fable: libelles.estResetFable(p),
+        note: p.note || '',
+      }))
     : [];
   const precisDe = j => precis.filter(p => ctx.jourParis(p.t) === j);
-  const dessines = rows.flatMap(r => precisDe(r.jour).map(p => ({ jour: r.jour, t: p.t })));
-  svg.append('g').selectAll('line').data(dessines).join('line')
+  const dessinesHebdo = rows.flatMap(r => precisDe(r.jour).filter(p => !p.fable).map(p => ({ jour: r.jour, t: p.t })));
+  const dessinesFable = rows.flatMap(r => precisDe(r.jour).filter(p => p.fable).map(p => ({ jour: r.jour, t: p.t })));
+  svg.append('g').selectAll('line').data(dessinesHebdo).join('line')
     .attr('x1', posReset).attr('x2', posReset)
     .attr('y1', marges.t).attr('y2', hauteur - marges.b)
     .attr('stroke', 'var(--color-fg)')
     .attr('stroke-width', 1.5);
-  // La légende « reset déclaré » n’apparaît que s’il y a au moins un trait à expliquer.
-  document.querySelectorAll('#legJours .cc-reset-precis').forEach(node => {
-    node.hidden = !dessines.length;
+  svg.append('g').selectAll('line').data(dessinesFable).join('line')
+    .attr('x1', posReset).attr('x2', posReset)
+    .attr('y1', marges.t).attr('y2', hauteur - marges.b)
+    .attr('stroke', 'var(--cc-accent)')
+    .attr('stroke-width', 1.5)
+    .attr('stroke-dasharray', '6 3');
+  // Chaque légende de reset déclaré n’apparaît que s’il y a au moins un trait de ce type à expliquer.
+  globalThis.document?.querySelectorAll('#legJours .cc-reset-precis').forEach(node => {
+    node.hidden = !dessinesHebdo.length;
+  });
+  globalThis.document?.querySelectorAll('#legJours .cc-reset-fable').forEach(node => {
+    node.hidden = !dessinesFable.length;
   });
 
   // Jours sans journaux : bande pleine hauteur, pour qu’une barre basse n’y passe pas pour un jour calme.
@@ -535,7 +552,8 @@ export function dessinerJours(el, ctx) {
       const noteRem = remise ? ` (${tr('remise')} ${tr('mot.a')} ${ctx.heureParis(remise)})` : '';
       const notesPrecis = precisDe(r.jour).map(p => {
         const paren = p.note ? ` (${p.note})` : '';
-        return ` ; ${tr('reset.decl')} ${tr('mot.a')} ${ctx.heureTexte(p.t)}${paren}`;
+        const lib = p.fable ? tr('reset.fable.decl') : tr('reset.decl');
+        return ` ; ${lib} ${tr('mot.a')} ${ctx.heureTexte(p.t)}${paren}`;
       }).join('');
       const lignes = [
         [null, tr('tip.cout'), ctx.usd(r.cout)],
@@ -1050,6 +1068,154 @@ export function dessinerTablePlafond(corpsTableau, ctx) {
       [libelles.statutHebdo(r)],
       [ctx.usd(Number(r.consomme)), 'cc-num'],
       [horsPC(r, ctx), 'cc-num'],
+      [r.plafond == null ? '' : ctx.usd(Number(r.plafond)), 'cc-num'],
+      [r.sortie == null ? '' : ctx.compact(Number(r.sortie)), 'cc-num cc-hide-narrow'],
+    ];
+    for (const [val, cls] of cellules) {
+      const td = document.createElement('td');
+      td.textContent = val;
+      if (cls) td.className = cls;
+      ligne.append(td);
+    }
+    corpsTableau.append(ligne);
+  }
+}
+
+// Fenêtres Fable de la période choisie (#68), comme #plafond : filtre franc sur la date d'ouverture de la fenêtre
+const fenetresFableDansPeriode = (tableFable, ctx) =>
+  semainesDansPeriode(tableFable.data, ctx.periode, 'semaine', ctx.dernierJour());
+
+// Plafond hebdo Fable : la carte entière reste masquée tant qu’aucune fenêtre Fable n’est remontée par les sources.
+// Une période sans fenêtre Fable laisse la carte visible mais vide : la masquer ferait croire à l'absence de données.
+export function dessinerPlafondFable(el, ctx) {
+  const d3 = globalThis.d3;
+  const tableFable = ctx.table('plafondsFable');
+  const carte = globalThis.document?.getElementById('plafondFable');
+  if (tableFable.status !== 'ok' || !tableFable.data.length) {
+    el.replaceChildren();
+    if (carte) carte.hidden = true;
+    return;
+  }
+  if (carte) carte.hidden = false;
+  el.replaceChildren();
+  const fenetres = fenetresFableDansPeriode(tableFable, ctx);
+  if (!fenetres.length) return;
+  el.classList.remove('dash-skeleton');
+
+  const enJetons = ctx.enJetons();
+  const nombreOuNul = v => (v == null ? null : Number(v));
+  const rows = fenetres.map((r, i) => {
+    const consomme = enJetons ? nombreOuNul(r.consommeSortie) ?? 0 : Number(r.consomme);
+    const plafond = nombreOuNul(enJetons ? r.sortie : r.plafond);
+    return {
+      ...r,
+      cleBande: r.debutFenetre || `${r.semaine}-${i}`,
+      usd: Number(r.consomme),
+      consomme,
+      plafond,
+    };
+  });
+  const parCle = new Map(rows.map(r => [r.cleBande, r]));
+
+  const marges = { t: 22, r: 8, b: 26, l: 50 };
+  const largeur = largeurGraphe(el, rows.length, 44, marges);
+  const hauteur = 200;
+  const x = d3.scaleBand(rows.map(r => r.cleBande), [marges.l, largeur - marges.r]).padding(0.3);
+  const yMax = d3.max(rows, r => Math.max(r.consomme, r.plafond ?? 0)) * 1.15 || 1;
+  const y = d3.scaleLinear([0, yMax], [hauteur - marges.b, marges.t]).nice();
+  const defil = creerDefilement(el, largeur, marges, hauteur);
+  const svg = d3.select(defil.cadre).append('svg')
+    .attr('width', defil.largeur)
+    .attr('viewBox', `0 0 ${largeur} ${hauteur}`);
+
+  stylerAxe(
+    svg.append('g').attr('transform', `translate(${marges.l},0)`),
+    d3.axisLeft(y).ticks(4).tickSize(-(largeur - marges.l - marges.r)).tickFormat(ctx.fmt),
+  );
+  svg.select('.domain').remove();
+  // Année sur l'axe et dans l'infobulle dès que la plage affichée couvre deux années civiles (#68)
+  const multi = multiAnnees(rows.map(r => r.semaine));
+  const largTick = multi ? 86 : 60;
+  const pas = Math.ceil(rows.length / Math.max(1, Math.floor((largeur - marges.l) / largTick)));
+  const jourDeCle = cle => parCle.get(cle)?.semaine ?? cle.slice(0, 10);
+  stylerAxe(
+    svg.append('g').attr('transform', `translate(0,${hauteur - marges.b})`),
+    d3.axisBottom(x).tickSize(0).tickPadding(8)
+      .tickFormat((cle, i) => (i % pas ? '' : ctx.jourCourt(jourDeCle(cle), multi))),
+  );
+
+  svg.append('g').selectAll('rect').data(rows).join('rect')
+    .attr('x', r => x(r.cleBande))
+    .attr('width', x.bandwidth())
+    .attr('y', r => y(r.consomme))
+    .attr('height', r => Math.max(0, y(0) - y(r.consomme)))
+    .attr('rx', 3)
+    .attr('fill', 'var(--cc-accent)')
+    .attr('fill-opacity', 0.38);
+
+  const pointsPlafond = rows.filter(r => r.plafond != null);
+  const centreX = r => x(r.cleBande) + x.bandwidth() / 2;
+  if (pointsPlafond.length > 1) {
+    svg.append('path').datum(pointsPlafond)
+      .attr('fill', 'none')
+      .attr('stroke', 'var(--cc-accent)')
+      .attr('stroke-width', 2)
+      .attr('stroke-linejoin', 'round')
+      .attr('stroke-linecap', 'round')
+      .attr('d', d3.line().x(centreX).y(r => y(r.plafond)));
+  }
+
+  svg.append('g').selectAll('circle').data(pointsPlafond).join('circle')
+    .attr('cx', centreX)
+    .attr('cy', r => y(r.plafond))
+    .attr('r', 5)
+    .attr('fill', r => (libelles.atteint(r) ? 'var(--cc-accent)' : 'var(--color-panel)'))
+    .attr('stroke', 'var(--cc-accent)')
+    .attr('stroke-width', 2);
+
+  svg.append('g').selectAll('text').data(pointsPlafond).join('text')
+    .text(r => ctx.fmt(r.plafond))
+    .attr('x', centreX)
+    .attr('y', r => y(r.plafond) - 10)
+    .attr('text-anchor', 'middle')
+    .attr('fill', 'var(--color-fg)')
+    .style('font-size', 'var(--cds-font-size-caption)');
+
+  const infobulle = creerInfobulle(el, ctx);
+  svg.append('g').selectAll('rect').data(rows).join('rect')
+    .attr('x', r => x(r.cleBande))
+    .attr('width', x.bandwidth())
+    .attr('y', marges.t)
+    .attr('height', hauteur - marges.t - marges.b)
+    .attr('fill', 'transparent')
+    .on('pointermove', (ev, r) => {
+      const lignes = [[null, tr('tip.100.fable'), libelles.statutFable(r)]];
+      lignes.push([null, enJetons ? tr('tip.consomme.sortie') : tr('tip.consomme'), ctx.fmt(r.consomme)]);
+      if (enJetons) lignes.push([null, tr('tip.consomme.usd'), ctx.usd(r.usd)]);
+      const libPlafond = tr('tip.plafond') + (enJetons ? tr('tip.sortie') : '');
+      const valPlafond = r.plafond == null ? `${tr('tip.au.moins')} ${ctx.fmt(r.consomme)}` : ctx.fmt(r.plafond);
+      lignes.push([null, libPlafond, valPlafond]);
+      infobulle.show(
+        `${tr('tip.fenetre.fable')} ${jourSemaine(r.semaine, ctx.langue, multi)}`,
+        lignes,
+        defil.x(centreX(r)),
+        defil.y(y(Math.max(r.consomme, r.plafond ?? 0))),
+      );
+    })
+    .on('pointerleave', () => infobulle.hide());
+}
+
+export function dessinerTablePlafondFable(corpsTableau, ctx) {
+  const tableFable = ctx.table('plafondsFable');
+  corpsTableau.replaceChildren();
+  if (tableFable.status !== 'ok' || !tableFable.data.length) return;
+  for (const r of fenetresFableDansPeriode(tableFable, ctx)) {
+    const ligne = document.createElement('tr');
+    ligne.dataset.key = r.debutFenetre || r.semaine;
+    const cellules = [
+      [r.semaine],
+      [libelles.statutFable(r)],
+      [ctx.usd(Number(r.consomme)), 'cc-num'],
       [r.plafond == null ? '' : ctx.usd(Number(r.plafond)), 'cc-num'],
       [r.sortie == null ? '' : ctx.compact(Number(r.sortie)), 'cc-num cc-hide-narrow'],
     ];

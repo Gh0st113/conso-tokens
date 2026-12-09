@@ -13,7 +13,7 @@ import {
   multiAnnees, jourCourt, jourLong, jourSemaine, moisCourt, moisLong, dateCourteUTC, dateHeureParis,
 } from './page/dico.js';
 import {
-  horsPC, tronquerTexte, seriesSemaines, dessinerTableSessions, MAX_DOSSIER_SESSION,
+  horsPC, tronquerTexte, seriesSemaines, dessinerTableSessions, MAX_DOSSIER_SESSION, dessinerTablePlafondFable,
 } from './page/graphiques.js';
 
 const lirePage = nom => readFileSync(new URL(`./page/${nom}`, import.meta.url), 'utf8');
@@ -509,6 +509,38 @@ test('tronquerTexte (#69) : laisse les noms courts intacts et tronque au milieu 
   assert.deepEqual(tronquerTexte('', 0, mesurer), { texte: '', tronque: false });
 });
 
+test('Fable (#6) : statutFable bilingue, estResetFable et masquage par défaut sur la page', () => {
+  assert.equal(L.estResetFable({ type: 'fable' }), true);
+  assert.equal(L.estResetFable({ type: 'hebdo' }), false);
+  assert.equal(L.estResetFable(null), false);
+
+  const coupee = h({
+    etat: 'projete', pct: 40, coupeePremier: '2026-11-17T12:00', coupeeDepuis: '2026-11-17T12:00',
+  });
+  regler('fr');
+  assert.equal(
+    L.statutFable(coupee),
+    'projeté (40 %) ; coupée par reset Fable le 17/11 12:00 UTC (segment retenu : depuis le 17/11 12:00)',
+  );
+  regler('en');
+  try {
+    assert.equal(
+      L.statutFable(coupee),
+      'projected (40 %); cut by Fable reset on 11/17 12:00 UTC (segment kept: from 11/17 12:00)',
+    );
+  } finally {
+    regler('fr');
+  }
+
+  // La carte Fable et la légende de reset Fable démarrent masquées sur disque (aucun bruit sans données Fable)
+  assert.match(html, /<section class="cc-card" id="plafondFable" hidden>/);
+  assert.match(html, /<span class="cc-reset-fable" hidden>/);
+  assert.deepEqual(
+    [DICO['reset.fable.decl'].fr, DICO['reset.fable.decl'].en],
+    ['reset Fable déclaré', 'declared Fable reset'],
+  );
+});
+
 test('période globale unique en barre haute et bascule Semaines | Mois (#68)', () => {
   // Un seul groupe [data-periode], dans .cc-topbar-ctrl, défaut sur 90 j ; plus aucun doublon dans les cartes
   const boutonsPeriode = [...corps.matchAll(/data-periode="([^"]+)"/g)].map(m => m[1]);
@@ -626,6 +658,39 @@ test('dessinerTableSessions (#69) : Dossier sur une ligne, tronqué au milieu av
     assert.ok(tdAlpha.textContent.includes('…'));
     assert.ok(tdAlpha.textContent.endsWith('service-alpha'));
     assert.ok(tdBravo.textContent.endsWith('service-bravo'));
+  } finally {
+    globalThis.document = docAvant;
+  }
+});
+
+test('dessinerTablePlafondFable (#6 + #68) : suit le filtre de période global comme #plafond', () => {
+  const creerNoeud = tag => ({
+    tag, className: '', textContent: '', dataset: {}, enfants: [],
+    replaceChildren(...n) { this.enfants = [...n]; },
+    append(...n) { this.enfants.push(...n); },
+  });
+  const docAvant = globalThis.document;
+  globalThis.document = { createElement: creerNoeud };
+  try {
+    // Deux fenêtres Fable : une fin 2025, une à la fin des données (dernier jour de Paris : 20/11/2026)
+    const fenetres = [
+      { semaine: '2025-12-28', debutFenetre: '2025-12-28T10:00', statut: '', consomme: 4, plafond: null, sortie: null },
+      { semaine: '2026-11-15', debutFenetre: '2026-11-15T10:00', statut: '', consomme: 6, plafond: 30, sortie: 9000 },
+    ];
+    const semainesAffichees = periode => {
+      const corps = creerNoeud('tbody');
+      dessinerTablePlafondFable(corps, {
+        periode,
+        dernierJour: () => '2026-11-20',
+        table: () => ({ status: 'ok', data: fenetres }),
+        usd: v => `${v} $`,
+        compact: v => String(v),
+      });
+      return corps.enfants.map(ligne => ligne.dataset.key);
+    };
+    assert.deepEqual(semainesAffichees('7'), ['2026-11-15T10:00']);
+    assert.deepEqual(semainesAffichees('2025'), ['2025-12-28T10:00']);
+    assert.deepEqual(semainesAffichees('tout'), ['2025-12-28T10:00', '2026-11-15T10:00']);
   } finally {
     globalThis.document = docAvant;
   }

@@ -90,10 +90,10 @@
             </span><span lang="en">, against </span></span><b data-draw="semPrec">—</b><span><span lang="fr"> la semaine
             précédente.</span><span lang="en"> the previous week.</span></span></p>
           <p class="cc-jet cc-muted"><span lang="fr">Jetons = entrée + écriture et lecture du cache + sortie ; la
-            relecture du cache en fait plus de 90 %, la courbe suit donc surtout la longueur des sessions. Les deux
+            relecture du cache en fait plus de 90 %, la courbe suit donc surtout la longueur des sessions. Les
             plafonds passent en jetons de sortie ; les pentes restent en dollars.</span><span lang="en">Tokens = input +
             cache write and read + output; cache reads make up over 90 %, so the curve mostly follows session length.
-            The two caps switch to output tokens; the slopes stay in dollars.</span></p>
+            The caps switch to output tokens; the slopes stay in dollars.</span></p>
         </div>
 
         <div class="cc-topbar-ctrl">
@@ -308,6 +308,46 @@
           </section>
         </div>
 
+        <section class="cc-card" id="plafondFable" hidden>
+          <div class="cc-titre">
+            <h2><span lang="fr">Plafond hebdo Fable</span><span lang="en">Fable weekly cap</span></h2>
+            <span class="cc-seg" role="group" data-t-aria="unite.aria" aria-label="Unité d'affichage"><button
+              type="button" data-unite="usd"
+              aria-pressed="true"><span lang="fr">dollars</span><span lang="en">dollars</span></button><button
+              type="button" data-unite="jetons"
+              aria-pressed="false"><span lang="fr">jetons</span><span lang="en">tokens</span></button></span>
+          </div>
+          <p class="cc-muted"><span class="cc-jet"><span lang="fr">En vue jetons : barre et point en jetons de sortie
+            Fable, le tableau garde les deux unités. </span><span lang="en">Tokens view: bar and dot in Fable output
+            tokens; the table keeps both units. </span></span><span><span lang="fr">Barre : appels Fable consommés sur
+            ce PC (réponses principales et conseiller). Point plein : limite hebdo Fable atteinte ; point creux :
+            projection depuis le dernier relevé du % hebdo Fable.</span><span lang="en">Bar: Fable calls used on this
+            PC (main replies and advisor). Solid dot: Fable weekly limit reached; hollow dot: projection from the last
+            Fable weekly % reading.</span></span></p>
+          <div class="cc-legend">
+            <span><i class="cc-sw-doux"></i><span><span lang="fr">consommé Fable (ce PC)</span><span lang="en">Fable
+              used (this PC)</span></span></span>
+            <span><i class="cc-sw" data-i="0"></i><span><span lang="fr">plafond atteint</span><span lang="en">cap
+              reached</span></span></span>
+            <span><i class="cc-hollow"></i><span><span lang="fr">plafond projeté</span><span lang="en">projected
+              cap</span></span></span>
+          </div>
+          <div class="cc-chart cc-short dash-skeleton" data-draw="chPlafondFable"></div>
+          <div class="cc-table-box">
+            <table>
+              <thead><tr>
+                <th><span lang="fr">Fenêtre dès le</span><span lang="en">Window from</span></th>
+                <th><span lang="fr">100 % Fable</span><span lang="en">100 % Fable</span></th>
+                <th class="cc-num"><span lang="fr">Consommé Fable</span><span lang="en">Fable used</span></th>
+                <th class="cc-num"><span lang="fr">Plafond en $</span><span lang="en">Cap in $</span></th>
+                <th class="cc-num cc-hide-narrow"><span lang="fr">Plafond en jetons de sortie</span><span lang="en">Cap
+                  in output tokens</span></th>
+              </tr></thead>
+              <tbody data-draw="tabPlafondFable"></tbody>
+            </table>
+          </div>
+        </section>
+
         <section class="cc-card" id="semaines">
           <div class="cc-titre">
             <h2>
@@ -372,6 +412,8 @@
               reset (</span></span><span data-draw="cycleJour">—</span> <span data-draw="heureReset">—</span>)</span>
             <span class="cc-reset-precis" hidden><i class="cc-rule-plein"></i><span><span lang="fr">reset hebdo
               déclaré</span><span lang="en">declared weekly reset</span></span></span>
+            <span class="cc-reset-fable" hidden><i class="cc-rule-fable"></i><span><span lang="fr">reset Fable
+              déclaré</span><span lang="en">declared Fable reset</span></span></span>
           </div>
           <div class="cc-chart dash-skeleton" data-draw="chJours"></div>
         </section>

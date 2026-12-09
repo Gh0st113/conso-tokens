@@ -561,7 +561,7 @@ html, body {
 
 .cc-contenu > *, .cc-card > *, .cc-grid > *, .cc-section > * { min-width: 0; }
 
-#synthese, #plafond, #semaines, #jours, #repartition, #sessions, #methode {
+#synthese, #plafond, #plafondFable, #semaines, #jours, #repartition, #sessions, #methode {
   scroll-margin-top: 76px;
 }
 
@@ -751,6 +751,13 @@ html, body {
   width: 14px;
   height: 0;
   border-top: 2px solid var(--color-fg);
+  border-radius: 0;
+}
+
+.cc-legend .cc-rule-fable {
+  width: 14px;
+  height: 0;
+  border-top: 2px dashed var(--cc-accent);
   border-radius: 0;
 }
 
