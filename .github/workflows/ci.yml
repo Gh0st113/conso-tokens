@@ -50,8 +50,8 @@ jobs:
         env:
           CONSO_TOKENS_DIR: ${{ runner.temp }}/demo-home/.conso-tokens
         run: |
-          test -s "$CONSO_TOKENS_DIR/donnees.json"
-          test -s "$CONSO_TOKENS_DIR/export/_tables.json"
+          test -s "$CONSO_TOKENS_DIR/data/donnees.json"
+          test -s "$CONSO_TOKENS_DIR/data/export/_tables.json"
           node --test
 
       - name: Working tree unchanged

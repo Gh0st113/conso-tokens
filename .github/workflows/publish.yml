@@ -50,8 +50,8 @@ jobs:
           node demo/generer-demo.mjs "$DEMO_HOME"
           HOME="$DEMO_HOME" node agreger.mjs
           HOME="$DEMO_HOME" node exporter.mjs
-          test -s "$CONSO_TOKENS_DIR/donnees.json"
-          test -s "$CONSO_TOKENS_DIR/export/_tables.json"
+          test -s "$CONSO_TOKENS_DIR/data/donnees.json"
+          test -s "$CONSO_TOKENS_DIR/data/export/_tables.json"
           node --test
 
       - name: Publish
