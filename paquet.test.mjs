@@ -14,14 +14,16 @@ const fichiers = new Set(paquet.files);
 const versPosix = chemin => chemin.split('\\').join('/');
 
 // Imports relatifs statiques (`from './x.mjs'`), à effet de bord (`import './x.mjs'`), dynamiques
-// (`import('./x.mjs')`) et scripts lancés par nom (`'agreger.mjs'` dans cli.mjs, qui lance chaque sous-commande dans
-// un processus à part).
+// (`import('./x.mjs')`), fichiers à la racine du paquet (`ici` / `dossierCode`) lus ou lancés par `join(...)` et
+// scripts lancés par nom dans cli.mjs. Commentaires retirés pour ignorer les exemples cités en documentation.
 function dependances(fichier) {
-  const texte = readFileSync(join(ici, fichier), 'utf8');
+  const code = readFileSync(join(ici, fichier), 'utf8').replace(/\/\*[\s\S]*?\*\/|^\s*\/\/.*$/gm, '');
   const motif = /(?:from\s+|import\s*\(\s*|import\s+)['"](\.{1,2}\/[^'"]+)['"]/g;
-  const cibles = [...texte.matchAll(motif)].map(m => m[1]);
-  if (fichier === 'cli.mjs') cibles.push(...[...texte.matchAll(/'([\w-]+\.mjs)'/g)].map(m => `./${m[1]}`));
-  return cibles.map(cible => versPosix(normalize(join(dirname(fichier), cible))));
+  const relatifs = [...code.matchAll(motif)].map(m => versPosix(normalize(join(dirname(fichier), m[1]))));
+  const racines = [...code.matchAll(/join\(\s*(?:ici|dossierCode)\s*,\s*['"]([\w./-]+\.(?:mjs|js|json))['"]\s*\)/g)]
+    .map(m => versPosix(normalize(m[1])));
+  if (fichier === 'cli.mjs') racines.push(...[...code.matchAll(/'([\w-]+\.mjs)'/g)].map(m => m[1]));
+  return [...relatifs, ...racines];
 }
 
 test('paquet : chaque fichier atteint depuis la commande conso-tokens est dans files', () => {
@@ -31,8 +33,8 @@ test('paquet : chaque fichier atteint depuis la commande conso-tokens est dans f
     const fichier = aVoir.pop();
     if (vus.has(fichier)) continue;
     vus.add(fichier);
-    // Tout fichier atteint est vérifié (un JSON importé aussi) ; seuls les .mjs sont lus pour aller plus loin.
-    if (fichier.endsWith('.mjs')) aVoir.push(...dependances(fichier));
+    // Tout fichier atteint est vérifié (tarifs.json compris) ; seuls les modules JS sont lus pour aller plus loin.
+    if (fichier.endsWith('.mjs') || fichier.endsWith('.js')) aVoir.push(...dependances(fichier));
   }
   const manquants = [...vus].filter(f => !fichiers.has(f));
   assert.deepEqual(manquants, [], `à ajouter à files dans package.json : ${manquants.join(', ')}`);
@@ -44,8 +46,24 @@ test('paquet : chaque module de lib/ (hors tests) est dans files', () => {
   assert.deepEqual(manquants, [], `à ajouter à files dans package.json : ${manquants.join(', ')}`);
 });
 
-test('paquet : la page et chaque fichier servi par le serveur sont dans files', () => {
-  const page = ['page/index.html', ...[...ASSETS_STATIQUES.values()].map(a => `page/${versPosix(a.fichier)}`)];
+test('paquet : la page et chaque fichier servi par le serveur sont dans files et couvrent le graphe de page/', () => {
+  const servis = new Set([...ASSETS_STATIQUES.values()].map(a => versPosix(a.fichier)));
+  const html = readFileSync(join(ici, 'page/index.html'), 'utf8');
+  const initiaux = [...html.matchAll(/\b(?:href|src)="([^"#?:]+)"/g)].map(m => versPosix(normalize(m[1])));
+  const atteints = new Set();
+  const aVoir = [...initiaux];
+  while (aVoir.length) {
+    const rel = aVoir.pop();
+    if (atteints.has(rel)) continue;
+    atteints.add(rel);
+    if (rel.endsWith('.js') && !rel.startsWith('vendor/')) {
+      aVoir.push(...dependances(`page/${rel}`).map(c => c.replace(/^page\//, '')));
+    }
+  }
+  const nonServis = [...atteints].filter(rel => !servis.has(rel));
+  assert.deepEqual(nonServis, [], `à ajouter à ASSETS_STATIQUES dans lib/serveur.mjs : ${nonServis.join(', ')}`);
+
+  const page = ['page/index.html', ...[...servis].map(f => `page/${f}`)];
   const manquants = page.filter(f => !fichiers.has(f));
   assert.deepEqual(manquants, [], `à ajouter à files dans package.json : ${manquants.join(', ')}`);
 });
