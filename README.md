@@ -25,7 +25,7 @@ conso-tokens serve      # opens the dashboard on http://127.0.0.1:8421/
 
 No configuration is required. Afterwards `conso-tokens serve` alone is enough: the **Refresh** button in the sidebar runs `update` in one click (even on a first launch) and shows duration and `CHECKS: OK`.
 
-> On Windows, if PowerShell blocks `.ps1` scripts, run `conso-tokens.cmd`. Update the package later with `npm update -g conso-tokens`.
+> On Windows, if PowerShell blocks `.ps1` scripts, run `conso-tokens.cmd`.
 
 ### From a GitHub clone
 
@@ -37,6 +37,13 @@ node cli.mjs serve
 ```
 
 *(Optional: `npm link` inside the clone adds `conso-tokens` to your PATH while keeping data in the clone.)*
+
+### Updating
+
+- **npm**: stop `conso-tokens serve` if running, run `npm install -g conso-tokens@latest`, then start
+  `conso-tokens serve` again and click **Refresh** (or run `conso-tokens update`).
+- **GitHub clone**: stop `node cli.mjs serve` if running, run `git pull` and `node cli.mjs update`, then start
+  `node cli.mjs serve` again.
 
 ## What you get
 
@@ -74,6 +81,36 @@ node cli.mjs serve
 ---
 
 ## Detailed documentation
+
+<details>
+<summary><strong>Run automatically in the background on Windows</strong> (no open terminal window)</summary>
+
+Running `conso-tokens serve` in a normal terminal keeps that window open (closing it stops `http://127.0.0.1:8421/`).
+On Windows 10/11, `conhost.exe --headless` runs the local server silently with no window or taskbar icon:
+
+1. Press `Win + R`, type `shell:startup` and press **Enter** (opens your personal Windows *Startup* folder).
+2. Right-click inside the folder → **New** → **Shortcut**.
+3. Paste this command as the location (for the global npm install):
+   ```text
+   C:\Windows\System32\conhost.exe --headless cmd.exe /c conso-tokens.cmd serve --no-open
+   ```
+   *(For a GitHub clone, replace `conso-tokens.cmd serve --no-open` with
+   `node "C:\path\to\conso-tokens\cli.mjs" serve --no-open`.)*
+4. Name it `conso-tokens serve`, click **Finish**, and double-click it once to start it right away — then open
+   `http://127.0.0.1:8421/`.
+
+To stop the background server before an update (stops only the `node` process listening on port `8421`), run in
+PowerShell:
+
+```powershell
+Get-NetTCPConnection -LocalPort 8421 -State Listen -ErrorAction SilentlyContinue |
+  ForEach-Object { Get-Process -Id $_.OwningProcess -ErrorAction SilentlyContinue } |
+  Where-Object ProcessName -eq 'node' | Stop-Process
+```
+
+After updating, double-click the shortcut in `shell:startup` again.
+
+</details>
 
 <details>
 <summary><strong>Optional configuration</strong> — <code>config.local.json</code>, resets, plan changes and manual readings</summary>

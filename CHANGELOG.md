@@ -8,8 +8,6 @@ All notable changes to `conso-tokens` are listed here. The format follows
 
 ## [0.6.0] - 2026-12-09
 
-> First npm release since `0.4.1`: it also includes everything listed under `0.5.0`.
-
 ### Added
 
 - Continuous integration on GitHub Actions: tests on Ubuntu and Windows with Node 22, 24 and 26, on demo data.
@@ -31,8 +29,6 @@ All notable changes to `conso-tokens` are listed here. The format follows
 - The undeclared Fable reset check formats the window start date in the `Europe/Paris` timezone (#86).
 
 ## [0.5.0] - 2026-12-09
-
-> Note: GitHub tag `v0.5.0` only — not published to npm (superseded on npm by `0.6.0`).
 
 ### Added
 
