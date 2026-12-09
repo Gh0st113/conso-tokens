@@ -27,9 +27,6 @@ jobs:
     defaults:
       run:
         shell: bash
-    env:
-      DEMO_HOME: ${{ runner.temp }}/demo-home
-      CONSO_TOKENS_DIR: ${{ runner.temp }}/demo-home/.conso-tokens
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -37,13 +34,19 @@ jobs:
           node-version: ${{ matrix.node }}
 
       - name: Build demo data
+        # runner.temp is only available at step level, not in the job env.
         # HOME on Linux, USERPROFILE on Windows: os.homedir() reads one or the other.
+        env:
+          DEMO_HOME: ${{ runner.temp }}/demo-home
+          CONSO_TOKENS_DIR: ${{ runner.temp }}/demo-home/.conso-tokens
         run: |
           node demo/generer-demo.mjs "$DEMO_HOME"
           HOME="$DEMO_HOME" USERPROFILE="$DEMO_HOME" node agreger.mjs
           HOME="$DEMO_HOME" USERPROFILE="$DEMO_HOME" node exporter.mjs
 
       - name: Tests
+        env:
+          CONSO_TOKENS_DIR: ${{ runner.temp }}/demo-home/.conso-tokens
         run: node --test
 
       - name: Working tree unchanged
