@@ -1,0 +1,51 @@
+# Tests on every pull request and on main, on the two systems the tool runs on and on the maintained Node lines.
+# The checks in lib/controles.test.mjs need exported data: the repo's demo generator provides it, so they run here
+# instead of being skipped.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Node ${{ matrix.node }} on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        node: [22, 24, 26]
+    defaults:
+      run:
+        shell: bash
+    env:
+      DEMO_HOME: ${{ runner.temp }}/demo-home
+      CONSO_TOKENS_DIR: ${{ runner.temp }}/demo-home/.conso-tokens
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+
+      - name: Build demo data
+        # HOME on Linux, USERPROFILE on Windows: os.homedir() reads one or the other.
+        run: |
+          node demo/generer-demo.mjs "$DEMO_HOME"
+          HOME="$DEMO_HOME" USERPROFILE="$DEMO_HOME" node agreger.mjs
+          HOME="$DEMO_HOME" USERPROFILE="$DEMO_HOME" node exporter.mjs
+
+      - name: Tests
+        run: node --test
+
+      - name: Working tree unchanged
+        # A data update must never change the repo (CLAUDE.md, pipeline step 2).
+        run: git diff --exit-code && test -z "$(git status --porcelain)"

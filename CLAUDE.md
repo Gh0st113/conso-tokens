@@ -10,8 +10,8 @@ are still accepted, and giving both forms of one name is an error.
 
 ## Commands
 
-Node.js 20+, plain ES modules (`.mjs`), no dependency, no build or lint step. `package.json` only publishes the npm
-package (the `conso-tokens` command is `cli.mjs`: `update`, `aggregate`, `export`, `prices`, `serve`, `page`, `help`).
+Node.js 22+, plain ES modules (`.mjs`), no dependency, no build or lint step. `package.json` publishes the npm package
+(`npm test` = `node --test`, also run by `prepublishOnly`; the `conso-tokens` command is `cli.mjs`: `update`, `aggregate`, `export`, `prices`, `serve`, `page`, `help`).
 
 ```
 node agreger.mjs                 # logs → <data>/donnees.json (+ archive-appels.json)
@@ -128,6 +128,12 @@ names); fix it when you touch it, in a change of its own if it is more than form
 - **One module, one role**: see "Module boundaries" above; a new role gets its own module in `lib/`.
 
 ## Tests
+
+- GitHub Actions (`.github/workflows/ci.yml`) runs `node --test` on every PR and on `main` (Ubuntu and Windows,
+  Node 22 / 24 / 26), on demo data so the `controles` tests run too, then fails if the working tree changed.
+- `paquet.test.mjs` checks that `files` in `package.json` lists every module the command reaches, every `lib/` module
+  and every page asset the server serves. `style.test.mjs` is a ratchet on lines over 120 characters: per-file ceilings
+  (`PLAFONDS`) that may only go down; lower a ceiling when you shorten lines.
 
 - `agregats`, `hebdo` and `tables` tests are pure: small hand-written answers or readings, with expected values worked
   out by hand (e.g. 50,000 Opus 5.5 output tokens = $1). Add a case there when you change a rule.
