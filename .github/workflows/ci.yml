@@ -56,4 +56,4 @@ jobs:
 
       - name: Working tree unchanged
         # A data update must never change the repo or write into git-ignored data/ or donnees/.
-        run: test -z "$(git status --porcelain)" && test ! -e data && test ! -e donnees
+        run: git diff --exit-code && test -z "$(git status --porcelain)" && test ! -e data && test ! -e donnees

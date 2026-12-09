@@ -32,10 +32,10 @@ node comparer-ccusage.mjs        # optional, clone only (not in `files`): per-da
 (git-ignored; template `config.exemple.json`). For the installed npm package, the base folder is `~/.conso-tokens/`
 instead; `CONSO_TOKENS_DIR` replaces it in both cases.
 
-Simulated data, isolated from your real logs and `config.local.json` (`USERPROFILE` is what `os.homedir()` reads on
-Windows; `HOME` on Linux/macOS):
-`node demo/generer-demo.mjs ../demo-home`, then run `agreger.mjs` and `exporter.mjs` with `HOME=../demo-home`,
-`USERPROFILE=../demo-home` and `CONSO_TOKENS_DIR=../demo-home/.conso-tokens`.
+Simulated data, isolated from your real logs and `config.local.json` (`CONSO_TOKENS_DIR` requires an absolute path or
+`~/…`; `os.homedir()` reads `USERPROFILE` on Windows and `HOME` on Linux/macOS):
+`node demo/generer-demo.mjs ../demo-home`, then run `agreger.mjs` and `exporter.mjs` with `HOME="$PWD/../demo-home"`,
+`USERPROFILE="$PWD/../demo-home"` and `CONSO_TOKENS_DIR="$PWD/../demo-home/.conso-tokens"`.
 
 ## Pipeline
 
@@ -133,10 +133,12 @@ names); fix it when you touch it, in a change of its own if it is more than form
 ## Tests
 
 - GitHub Actions (`.github/workflows/ci.yml`) runs `node --test` on every PR and on `main` (Ubuntu and Windows,
-  Node 22 / 24 / 26), on demo data so the `controles` tests run too, then fails if the working tree changed.
-- `paquet.test.mjs` checks that `files` in `package.json` lists every module the command reaches, every `lib/` module
-  and every page asset the server serves. `style.test.mjs` is a ratchet on lines over 120 characters: per-file ceilings
-  (`PLAFONDS`) that may only go down; lower a ceiling when you shorten lines.
+  Node 22 / 24 / 26), on demo data (asserted non-empty so `controles` cannot skip), then fails if the working tree
+  changed or if git-ignored `data/` or `donnees/` appeared.
+- `paquet.test.mjs` checks that `files` in `package.json` lists every file the command reaches (`tarifs.json`
+  included), every `lib/` module and every page asset the server serves (`ASSETS_STATIQUES`, verified against the
+  `page/index.html` and `page/*.js` graph). `style.test.mjs` is a ratchet on lines over 120 characters: per-file
+  ceilings (`PLAFONDS`) that may only go down; lower a ceiling when you shorten lines.
 
 - `agregats`, `hebdo` and `tables` tests are pure: small hand-written answers or readings, with expected values worked
   out by hand (e.g. 50,000 Opus 5.5 output tokens = $1). Add a case there when you change a rule.
