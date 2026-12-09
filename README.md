@@ -2,7 +2,8 @@
 
 **English** · [Français](README.fr.md)
 
-A **100 % local, offline** dashboard for your Claude Code usage: API-equivalent cost by plan week, day, folder, model and session, cache rebuilds, context size, and an estimate of your **weekly plan cap** in dollars.
+A **100 % local, offline** dashboard for your Claude Code usage: API-equivalent cost by plan week, calendar month, day,
+folder, model and session, cache rebuilds, context size, and an estimate of your **weekly plan cap** in dollars.
 
 It reads only token counters and timestamps from `~/.claude/projects` (and, on Windows, local Cowork history if present), **never your conversation content** (except `<synthetic>` limit banners to date hit limits). Zero npm dependencies, no cloud account, bilingual **EN / FR** UI with **dark and light** themes.
 
@@ -42,7 +43,9 @@ node cli.mjs serve
 - **Weekly cap, Fable cap & 5-hour windows**: price of 100 % of the plan (reached, projected or range), week-by-week
   history, slopes between readings, **off-PC usage** detection (claude.ai, phone, remote Cowork), plus a **Fable weekly
   cap** card shown automatically whenever the logs, sonar or `readings.json` report Fable weekly limits.
-- **Cost & tokens**: per plan week (stacked by model, advisor tokens included), per day, per work folder, per model, and top 30 costliest sessions — **dollars / tokens** toggle and **7 d / 30 d / all** filters.
+- **Cost & tokens**: per plan week or calendar month (stacked by model, advisor tokens included), per day, per work
+  folder, per model, and top 30 costliest sessions — **dollars / tokens** toggle and global **7 d / 30 d / 90 d / 1 yr
+  / year / all** period filter.
 - **Context & cache health**: volume vs cost split (cache read/write, output, input), share of calls > 150k tokens (configurable goal), and **cache rebuild** causes (compaction, pause, model or tool changes).
 - **Consistency checks**: run automatically after every export (`CONTRÔLES : OK` or exact list of items to check).
 
@@ -54,7 +57,7 @@ node cli.mjs serve
 
 | Command | Purpose |
 |---|---|
-| `conso-tokens update` | Aggregates logs then exports the 15 tables + `_tables.json` and consistency checks |
+| `conso-tokens update` | Aggregates logs then exports the 16 tables + `_tables.json` and consistency checks |
 | `conso-tokens serve` | Starts the local server on `127.0.0.1:8421` (`--port <n>`, `--no-open`) |
 | `conso-tokens aggregate` | Reads logs → `donnees.json` (`--logs <dir>`, `--output <file>`, `--quota-log <file>`) |
 | `conso-tokens export` | Generates `export/*.json` from `donnees.json` + checks |

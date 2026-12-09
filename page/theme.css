@@ -518,6 +518,36 @@ html, body {
 
 .cc-btn:disabled { opacity: 0.55; cursor: wait; }
 
+.cc-select {
+  font: inherit;
+  font-size: var(--cds-font-size-caption);
+  font-weight: 500;
+  padding: 5px 8px;
+  border: 1px solid var(--color-border-line);
+  border-radius: var(--cds-radius-sm);
+  background: var(--color-panel);
+  color: var(--color-fg-muted);
+  cursor: pointer;
+  transition: border-color 140ms ease, background 140ms ease, color 140ms ease;
+}
+
+.cc-select:hover {
+  border-color: var(--cds-border);
+  color: var(--color-fg);
+  background: var(--cc-surface-subtle);
+}
+
+.cc-select[data-actif="true"] {
+  border-color: var(--cc-accent);
+  background: var(--cc-accent);
+  color: var(--cc-accent-fg);
+}
+
+.cc-select option {
+  background: var(--color-panel);
+  color: var(--color-fg);
+}
+
 /* Contenu principal */
 .cc-contenu {
   width: 100%;
@@ -665,6 +695,7 @@ html, body {
 }
 
 .cc-mono { font-family: var(--font-mono); font-size: 0.8em; }
+.cc-dossier { white-space: nowrap; }
 .cc-muted-cell { color: var(--color-fg-muted); }
 
 /* Graphiques, légendes et infobulles */

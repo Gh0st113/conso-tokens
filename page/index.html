@@ -97,6 +97,16 @@
         </div>
 
         <div class="cc-topbar-ctrl">
+          <span class="cc-seg" role="group" data-t-aria="periode.aria" aria-label="Période"><button type="button"
+            data-periode="7" aria-pressed="false"><span lang="fr">7 j</span><span lang="en">7 d</span></button><button
+            type="button" data-periode="30" aria-pressed="false"><span lang="fr">30 j</span><span lang="en">30
+            d</span></button><button type="button" data-periode="90" aria-pressed="true"><span lang="fr">90
+            j</span><span lang="en">90 d</span></button><button type="button" data-periode="365"
+            aria-pressed="false"><span lang="fr">1 an</span><span lang="en">1 yr</span></button><button type="button"
+            data-periode="tout"
+            aria-pressed="false"><span lang="fr">tout</span><span lang="en">all</span></button></span>
+          <select class="cc-select" data-periode-annee data-t-aria="annee.aria" aria-label="Année calendaire"
+            hidden></select>
           <span class="cc-seg" id="langues" role="group" data-t-aria="langue.aria"
             aria-label="Langue d'affichage"></span>
           <span class="cc-seg" role="group" data-t-aria="unite.aria" aria-label="Unité d'affichage"><button
@@ -190,7 +200,9 @@
                 Cowork, claude.ai, phone). Rule: between two readings more than an hour apart, a rise of at least 1
                 point with less than $0.50 spent on this PC per point of rise is counted as off PC (rise − local cost ÷
                 $2.44). Because % is rounded down to whole numbers, each period is worth ±1 point: the status then gives
-                the cap as a </span></span><strong><span lang="fr">fourchette</span><span lang="en">range</span></strong><span><span lang="fr">
+                the cap as a
+                </span></span><strong><span lang="fr">fourchette</span><span lang="en">range</span></strong><span
+                ><span lang="fr">
                 (pas de point si la fourchette dépasse 25 % du plafond ou si la part locale est sous 10
                 %).</span><span lang="en"> (no dot if the range exceeds 25 % of the cap or if the local share is under
                 10 %).</span></span></p>
@@ -338,21 +350,44 @@
 
         <section class="cc-card" id="semaines">
           <div class="cc-titre">
-            <h2><span class="cc-usd" lang="fr">Coût par semaine de forfait</span><span class="cc-jet" lang="fr">Jetons
-              par semaine de forfait</span><span class="cc-usd" lang="en">Cost per plan
-              week</span><span class="cc-jet" lang="en">Tokens per plan week</span></h2>
-            <span class="cc-seg" role="group" data-t-aria="unite.aria" aria-label="Unité d'affichage"><button
-              type="button" data-unite="usd"
-              aria-pressed="true"><span lang="fr">dollars</span><span lang="en">dollars</span></button><button
-              type="button" data-unite="jetons"
-              aria-pressed="false"><span lang="fr">jetons</span><span lang="en">tokens</span></button></span>
+            <h2>
+              <span data-grain-texte="semaines"><span class="cc-usd" lang="fr">Coût par semaine de
+                forfait</span><span class="cc-jet" lang="fr">Jetons par semaine de
+                forfait</span><span class="cc-usd" lang="en">Cost per plan
+                week</span><span class="cc-jet" lang="en">Tokens per plan week</span></span>
+              <span data-grain-texte="mois" hidden><span class="cc-usd" lang="fr">Coût par mois
+                calendaire</span><span class="cc-jet" lang="fr">Jetons par mois
+                calendaire</span><span class="cc-usd" lang="en">Cost per calendar
+                month</span><span class="cc-jet" lang="en">Tokens per calendar month</span></span>
+            </h2>
+            <span class="cc-ctrl">
+              <span class="cc-seg" role="group" data-t-aria="grain.aria" aria-label="Découpage temporel"><button
+                type="button" data-grain="semaines"
+                aria-pressed="true"><span lang="fr">Semaines</span><span lang="en">Weeks</span></button><button
+                type="button" data-grain="mois"
+                aria-pressed="false"><span lang="fr">Mois</span><span lang="en">Months</span></button></span>
+              <span class="cc-seg" role="group" data-t-aria="unite.aria" aria-label="Unité d'affichage"><button
+                type="button" data-unite="usd"
+                aria-pressed="true"><span lang="fr">dollars</span><span lang="en">dollars</span></button><button
+                type="button" data-unite="jetons"
+                aria-pressed="false"><span lang="fr">jetons</span><span lang="en">tokens</span></button></span>
+            </span>
           </div>
-          <p class="cc-muted"><span class="cc-usd" lang="fr">Équivalent API en dollars, par modèle. La dernière barre,
-            plus claire, est la semaine en cours.</span><span class="cc-jet" lang="fr">Jetons consommés, par modèle. La
-            dernière barre, plus claire, est la semaine en cours.</span><span class="cc-usd" lang="en">API-equivalent in
-            dollars, per model. The last bar, lighter, is the week in
-            progress.</span><span class="cc-jet" lang="en">Tokens used, per model. The last bar, lighter, is the week in
-            progress.</span></p>
+          <p class="cc-muted">
+            <span data-grain-texte="semaines"><span class="cc-usd" lang="fr">Équivalent API en dollars, par modèle. La
+              dernière barre, plus claire, est la semaine en cours.</span><span class="cc-jet" lang="fr">Jetons
+              consommés, par modèle. La dernière barre, plus claire, est la semaine en
+              cours.</span><span class="cc-usd" lang="en">API-equivalent in dollars, per model. The last bar, lighter,
+              is the week in progress.</span><span class="cc-jet" lang="en">Tokens used, per model. The last bar,
+              lighter, is the week in progress.</span></span>
+            <span data-grain-texte="mois" hidden><span class="cc-usd" lang="fr">Équivalent API en dollars, par modèle
+              (mois à l'heure de Paris). La dernière barre, plus claire, est le mois en
+              cours.</span><span class="cc-jet" lang="fr">Jetons consommés, par modèle (mois à l'heure de Paris). La
+              dernière barre, plus claire, est le mois en cours.</span><span class="cc-usd" lang="en">API-equivalent in
+              dollars, per model (Paris calendar month). The last bar, lighter, is the month in
+              progress.</span><span class="cc-jet" lang="en">Tokens used, per model (Paris calendar month). The last
+              bar, lighter, is the month in progress.</span></span>
+          </p>
           <div class="cc-legend" id="legSemaines" data-draw="legSemaines"></div>
           <div class="cc-chart dash-skeleton" data-draw="chSemaines"></div>
         </section>
@@ -386,11 +421,6 @@
         <section class="cc-section" id="repartition">
           <div class="cc-section-head">
             <h2><span lang="fr">Répartition détaillée</span><span lang="en">Detailed breakdown</span></h2>
-            <span class="cc-seg" role="group" data-t-aria="periode.aria" aria-label="Période"><button type="button"
-              data-periode="7" aria-pressed="false"><span lang="fr">7 j</span><span lang="en">7 d</span></button><button
-              type="button" data-periode="30" aria-pressed="true"><span lang="fr">30 j</span><span lang="en">30
-              d</span></button><button type="button" data-periode="tout"
-              aria-pressed="false"><span lang="fr">tout</span><span lang="en">all</span></button></span>
           </div>
 
           <div class="cc-grid">
@@ -419,10 +449,15 @@
               <p class="cc-muted"><span><span lang="fr">Nombre d'appels selon le contexte envoyé (cache compris),
                 </span><span lang="en">Number of calls by context sent (cache included), </span></span><span
                 data-per="7" hidden><span lang="fr">sur les 7 derniers jours de données</span><span lang="en">over the
-                last 7 days of data</span></span><span data-per="30"><span lang="fr">sur les 30 derniers jours de
-                données</span><span lang="en">over the last 30 days of data</span></span><span data-per="tout"
+                last 7 days of data</span></span><span data-per="30" hidden><span lang="fr">sur les 30 derniers jours de
+                données</span><span lang="en">over the last 30 days of data</span></span><span
+                data-per="90"><span lang="fr">sur les 90 derniers jours de données</span><span lang="en">over the last
+                90 days of data</span></span><span data-per="365" hidden><span lang="fr">sur les 365 derniers jours de
+                données</span><span lang="en">over the last 365 days of data</span></span><span data-per="tout"
                 hidden><span lang="fr">depuis le début des données</span><span lang="en">since the start of the
-                data</span></span><span><span lang="fr">. Au-delà de 150k, chaque message coûte
+                data</span></span><span data-per="annee"
+                hidden><span><span lang="fr">en </span><span lang="en">in </span></span><span
+                data-per-annee></span></span><span><span lang="fr">. Au-delà de 150k, chaque message coûte
                 cher.</span><span lang="en">. Above 150k, each message is costly.</span></span></p>
               <p><span><span lang="fr">Sur cette période : </span><span lang="en">Over this period: </span></span><b
                 data-draw="ctxPart">—</b><span><span lang="fr"> des appels au-delà de 150k </span><span lang="en"> of
@@ -449,11 +484,16 @@
                 consommés</span><span class="cc-usd" lang="en">API-equivalent in
                 dollars</span><span class="cc-jet" lang="en">Tokens used</span></span>, <span data-per="7"
                 hidden><span lang="fr">sur les 7 derniers jours de données</span><span lang="en">over the last 7 days of
-                data</span></span><span data-per="30"><span lang="fr">sur les 30 derniers jours de
-                données</span><span lang="en">over the last 30 days of data</span></span><span data-per="tout"
+                data</span></span><span data-per="30" hidden><span lang="fr">sur les 30 derniers jours de
+                données</span><span lang="en">over the last 30 days of data</span></span><span
+                data-per="90"><span lang="fr">sur les 90 derniers jours de données</span><span lang="en">over the last
+                90 days of data</span></span><span data-per="365" hidden><span lang="fr">sur les 365 derniers jours de
+                données</span><span lang="en">over the last 365 days of data</span></span><span data-per="tout"
                 hidden><span lang="fr">depuis le début des données</span><span lang="en">since the start of the
-                data</span></span><span><span lang="fr"> (jours en heure de Paris).</span><span lang="en"> (days in
-                Paris time).</span></span></p>
+                data</span></span><span data-per="annee"
+                hidden><span><span lang="fr">en </span><span lang="en">in </span></span><span
+                data-per-annee></span></span><span><span lang="fr"> (jours en heure de Paris).</span><span lang="en">
+                (days in Paris time).</span></span></p>
               <div class="cc-chart cc-short dash-skeleton" data-draw="chProjets"></div>
             </section>
 
@@ -471,10 +511,15 @@
                 consommés</span><span class="cc-usd" lang="en">API-equivalent in
                 dollars</span><span class="cc-jet" lang="en">Tokens used</span></span>, <span data-per="7"
                 hidden><span lang="fr">sur les 7 derniers jours de données</span><span lang="en">over the last 7 days of
-                data</span></span><span data-per="30"><span lang="fr">sur les 30 derniers jours de
-                données</span><span lang="en">over the last 30 days of data</span></span><span data-per="tout"
+                data</span></span><span data-per="30" hidden><span lang="fr">sur les 30 derniers jours de
+                données</span><span lang="en">over the last 30 days of data</span></span><span
+                data-per="90"><span lang="fr">sur les 90 derniers jours de données</span><span lang="en">over the last
+                90 days of data</span></span><span data-per="365" hidden><span lang="fr">sur les 365 derniers jours de
+                données</span><span lang="en">over the last 365 days of data</span></span><span data-per="tout"
                 hidden><span lang="fr">depuis le début des données</span><span lang="en">since the start of the
-                data</span></span>.</p>
+                data</span></span><span data-per="annee"
+                hidden><span><span lang="fr">en </span><span lang="en">in </span></span><span
+                data-per-annee></span></span>.</p>
               <div class="cc-chart cc-short dash-skeleton" data-draw="chModeles"></div>
             </section>
 
@@ -491,10 +536,15 @@
                 contexte (moins de la moitié relue), par cause, </span><span lang="en">Replies that had to write most of
                 their context to the cache again (less than half read back), by cause, </span></span><span data-per="7"
                 hidden><span lang="fr">sur les 7 derniers jours de données</span><span lang="en">over the last 7 days of
-                data</span></span><span data-per="30"><span lang="fr">sur les 30 derniers jours de
-                données</span><span lang="en">over the last 30 days of data</span></span><span data-per="tout"
+                data</span></span><span data-per="30" hidden><span lang="fr">sur les 30 derniers jours de
+                données</span><span lang="en">over the last 30 days of data</span></span><span
+                data-per="90"><span lang="fr">sur les 90 derniers jours de données</span><span lang="en">over the last
+                90 days of data</span></span><span data-per="365" hidden><span lang="fr">sur les 365 derniers jours de
+                données</span><span lang="en">over the last 365 days of data</span></span><span data-per="tout"
                 hidden><span lang="fr">depuis le début des données</span><span lang="en">since the start of the
-                data</span></span>.</p>
+                data</span></span><span data-per="annee"
+                hidden><span><span lang="fr">en </span><span lang="en">in </span></span><span
+                data-per-annee></span></span>.</p>
               <details class="cc-aide">
                 <summary><span lang="fr">Comment les causes sont classées</span><span lang="en">How causes are
                   classified</span></summary>
@@ -526,25 +576,24 @@
           <div class="cc-titre">
             <h2><span lang="fr">Les 30 sessions les plus coûteuses</span><span lang="en">The 30 costliest
               sessions</span></h2>
-            <span class="cc-ctrl">
-              <span class="cc-seg" role="group" data-t-aria="periode.aria" aria-label="Période"><button type="button"
-                data-periode="7" aria-pressed="false"><span lang="fr">7 j</span><span lang="en">7
-                d</span></button><button type="button" data-periode="30" aria-pressed="true"><span lang="fr">30
-                j</span><span lang="en">30 d</span></button><button type="button" data-periode="tout"
-                aria-pressed="false"><span lang="fr">tout</span><span lang="en">all</span></button></span>
-              <span class="cc-seg" role="group" data-t-aria="unite.aria" aria-label="Unité d'affichage"><button
-                type="button" data-unite="usd"
-                aria-pressed="true"><span lang="fr">dollars</span><span lang="en">dollars</span></button><button
-                type="button" data-unite="jetons"
-                aria-pressed="false"><span lang="fr">jetons</span><span lang="en">tokens</span></button></span>
-            </span>
+            <span class="cc-seg" role="group" data-t-aria="unite.aria" aria-label="Unité d'affichage"><button
+              type="button" data-unite="usd"
+              aria-pressed="true"><span lang="fr">dollars</span><span lang="en">dollars</span></button><button
+              type="button" data-unite="jetons"
+              aria-pressed="false"><span lang="fr">jetons</span><span lang="en">tokens</span></button></span>
           </div>
-          <p class="cc-muted"><span data-per="7" hidden><span lang="fr">Sessions commencées dans les 7 derniers jours de
-            données.</span><span lang="en">Sessions started in the last 7 days of data.</span></span><span
-            data-per="30"><span lang="fr">Sessions commencées dans les 30 derniers jours de
-            données.</span><span lang="en">Sessions started in the last 30 days of data.</span></span><span
+          <p class="cc-muted"><span data-per="7" hidden><span lang="fr">Sessions actives dans les 7 derniers jours de
+            données.</span><span lang="en">Sessions active in the last 7 days of data.</span></span><span data-per="30"
+            hidden><span lang="fr">Sessions actives dans les 30 derniers jours de
+            données.</span><span lang="en">Sessions active in the last 30 days of data.</span></span><span
+            data-per="90"><span lang="fr">Sessions actives dans les 90 derniers jours de
+            données.</span><span lang="en">Sessions active in the last 90 days of data.</span></span><span
+            data-per="365" hidden><span lang="fr">Sessions actives dans les 365 derniers jours de
+            données.</span><span lang="en">Sessions active in the last 365 days of data.</span></span><span
             data-per="tout" hidden><span lang="fr">Toutes les sessions depuis le début des
-            données.</span><span lang="en">All sessions since the start of the data.</span></span>
+            données.</span><span lang="en">All sessions since the start of the data.</span></span><span
+            data-per="annee" hidden><span><span lang="fr">Sessions actives en </span><span lang="en">Sessions active in
+            </span></span><span data-per-annee></span>.</span>
             <span><span lang="fr">Identifiant court de la session, dossier, début (heure UTC), contexte maximal atteint
             dans la conversation principale. Cliquer un en-tête pour trier, un 2e clic inverse
             l'ordre.</span><span lang="en">Short session ID, folder, start (UTC time), highest context reached in the

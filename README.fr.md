@@ -2,7 +2,9 @@
 
 [English](README.md) · **Français**
 
-Tableau de bord **100 % local et hors ligne** pour suivre votre usage de Claude Code : coût équivalent API par semaine de forfait, jour, dossier, modèle et session, reconstructions du cache, taille du contexte et estimation du **plafond hebdo** en dollars.
+Tableau de bord **100 % local et hors ligne** pour suivre votre usage de Claude Code : coût équivalent API par semaine
+de forfait, mois calendaire, jour, dossier, modèle et session, reconstructions du cache, taille du contexte et
+estimation du **plafond hebdo** en dollars.
 
 Il ne lit que les compteurs de jetons et horodatages de `~/.claude/projects` (et, sous Windows, l'historique Cowork local si présent), **jamais le contenu de vos conversations** (sauf le bandeau de limite `<synthetic>` pour dater les limites atteintes). Aucune dépendance npm, aucun compte cloud, interface bilingue **FR / EN** en thème **sombre ou clair**.
 
@@ -43,7 +45,9 @@ node cli.mjs serve
   évolution semaine par semaine, pentes entre relevés, détection de l'usage **hors PC** (claude.ai, téléphone, Cowork
   distant) et carte **Plafond hebdo Fable** affichée dès que les journaux, sonar ou `readings.json` remontent une
   limite hebdo Fable.
-- **Coûts & jetons** : par semaine de forfait (empilé par modèle, conseiller / *advisor* inclus), par jour, par dossier de travail, par modèle et top 30 des sessions les plus coûteuses — bascule **dollars / jetons** et filtres **7 j / 30 j / tout**.
+- **Coûts & jetons** : par semaine de forfait ou mois calendaire (empilé par modèle, conseiller / *advisor* inclus),
+  par jour, par dossier de travail, par modèle et top 30 des sessions les plus coûteuses — bascule **dollars / jetons**
+  et filtre global **7 j / 30 j / 90 j / 1 an / année / tout**.
 - **Santé du contexte & du cache** : répartition volume vs coût (lecture/écriture cache, sortie, entrée), part des appels > 150k jetons (objectif réglable) et causes des **reconstructions du cache** (compactage, pause, changement de modèle ou d'outils).
 - **Contrôles de cohérence** : vérifiés automatiquement après chaque export (`CONTRÔLES : OK` ou détail des points à vérifier).
 
@@ -55,7 +59,7 @@ node cli.mjs serve
 
 | Commande | Rôle |
 |---|---|
-| `conso-tokens update` | Agrège les journaux puis exporte les 15 tables + `_tables.json` et `CONTRÔLES` |
+| `conso-tokens update` | Agrège les journaux puis exporte les 16 tables + `_tables.json` et `CONTRÔLES` |
 | `conso-tokens serve` | Lance le serveur local sur `127.0.0.1:8421` (`--port <n>`, `--no-open`) |
 | `conso-tokens aggregate` | Lit les journaux → `donnees.json` (`--logs <dir>`, `--output <file>`, `--quota-log <file>`) |
 | `conso-tokens export` | Génère `export/*.json` depuis `donnees.json` + contrôles |

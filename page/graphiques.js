@@ -1,8 +1,8 @@
 // Graphiques D3 et tableaux de conso-tokens (9 graphiques + 2 tableaux).
 // Utilise globalThis.d3 (vendor/d3.v7.min.js) et les variables CSS --cc-serie-0..7 directement dans SVG.
 import { libelles } from './libelles.js';
-import { LANGUES, tr, jourSemaine } from './dico.js';
-import { dansPeriode } from './donnees.js';
+import { LANGUES, tr, jourSemaine, multiAnnees } from './dico.js';
+import { dansPeriode, semainesDansPeriode, moisDansPeriode, momentsDansPeriode } from './donnees.js';
 
 const JOUR_MS = 86_400_000;
 const NB_SERIES = 8;
@@ -27,16 +27,25 @@ export function nomSerie(cle) {
     .replace(/^./, x => x.toUpperCase());
 }
 
-// Rend [clé, nom, indiceCouleur]. La couleur suit le rang dans l’ordre complet (séries vides comprises)
-// afin de rester stable quel que soit l’unité ou l’apparition d’un nouveau modèle.
-export function seriesSemaines(rows, enJetons) {
-  const usd = new Map();
-  const jet = new Map();
+// Rend [clé, nom, indiceCouleur]. La couleur suit le rang dans l’ordre complet (`rowsCouleurs`, séries vides
+// comprises) afin de rester stable quel que soit l’unité, la période ou le découpage Semaines / Mois.
+export function seriesSemaines(rows, enJetons, rowsCouleurs = rows) {
+  const usdOrdre = new Map();
+  const jetOrdre = new Map();
+  for (const r of rowsCouleurs) {
+    for (const k of Object.keys(r)) {
+      if (('j' + k) in r) {
+        usdOrdre.set(k, (usdOrdre.get(k) ?? 0) + (Number(r[k]) || 0));
+        jetOrdre.set(k, (jetOrdre.get(k) ?? 0) + (Number(r['j' + k]) || 0));
+      }
+    }
+  }
+  const vu = new Map();
   for (const r of rows) {
     for (const k of Object.keys(r)) {
       if (('j' + k) in r) {
-        usd.set(k, (usd.get(k) ?? 0) + (Number(r[k]) || 0));
-        jet.set(k, (jet.get(k) ?? 0) + (Number(r['j' + k]) || 0));
+        const cleVal = enJetons ? 'j' + k : k;
+        vu.set(k, (vu.get(k) ?? 0) + (Number(r[cleVal]) || 0));
       }
     }
   }
@@ -44,14 +53,13 @@ export function seriesSemaines(rows, enJetons) {
     const i = ORDRE_SERIES.findIndex(s => s[0] === c);
     return i < 0 ? Infinity : i;
   };
-  const ordre = [...usd.keys()].sort((a, b) => (
+  const ordre = [...usdOrdre.keys()].sort((a, b) => (
     rang(a) - rang(b)
-    || usd.get(b) - usd.get(a)
-    || jet.get(b) - jet.get(a)
+    || usdOrdre.get(b) - usdOrdre.get(a)
+    || jetOrdre.get(b) - jetOrdre.get(a)
     || (a < b ? -1 : 1)
   ));
-  const vu = enJetons ? jet : usd;
-  return ordre.map((c, i) => [c, nomSerie(c), i]).filter(([c]) => vu.get(c) > 0);
+  return ordre.map((c, i) => [c, nomSerie(c), i]).filter(([c]) => (vu.get(c) ?? 0) > 0);
 }
 
 // Associe un nom de modèle affiché (« Opus 5.5 », « Sonnet 5.5 », « Opus 4.6 ») à sa couleur de série.
@@ -168,27 +176,35 @@ function stylerAxe(groupe, axe) {
   groupe.selectAll('.tick line').attr('stroke', 'var(--cds-chart-grid)');
 }
 
-// Tronque un libellé SVG au pixel près avec « … » pour éviter qu’un chemin très long n’écrase les barres.
+// Tronque un libellé au milieu (~40 % début + « … » + ~60 % fin) pour que deux chemins longs au même préfixe
+// gardent leur fin distinctive tout en tenant dans `largMax` (en pixels SVG ou en nombre de caractères).
 export function tronquerTexte(texte, largMax, mesurer) {
   const brut = String(texte ?? '');
   if (!brut) return { texte: '', tronque: false };
   if (largMax <= 0) return { texte: '…', tronque: true };
   if (mesurer(brut) <= largMax) return { texte: brut, tronque: false };
   const chars = Array.from(brut);
+  const couperMilieu = gardes => {
+    if (gardes <= 0) return '…';
+    const debut = Math.round(gardes * 0.4);
+    const fin = gardes - debut;
+    return `${chars.slice(0, debut).join('')}…${chars.slice(chars.length - fin).join('')}`;
+  };
   let bas = 0;
-  let haut = chars.length;
+  let haut = Math.max(0, chars.length - 1);
   while (bas < haut) {
     const mil = Math.ceil((bas + haut) / 2);
-    if (mesurer(chars.slice(0, mil).join('') + '…') <= largMax) bas = mil;
+    if (mesurer(couperMilieu(mil)) <= largMax) bas = mil;
     else haut = mil - 1;
   }
-  return { texte: chars.slice(0, bas).join('') + '…', tronque: true };
+  return { texte: couperMilieu(bas), tronque: true };
 }
 
 // Barres horizontales : une ligne par élément, libellé à gauche (ou au-dessus sur petit écran), valeur au bout.
 function dessinerBarresHorizontales(el, rows, cle, val, fmt, couleur, { tronquerLibelle = false } = {}) {
   const d3 = globalThis.d3;
   el.replaceChildren();
+  if (!rows.length) return;
   el.classList.remove('dash-skeleton');
   const largeur = el.clientWidth || 320;
   const hauteurLigne = 28;
@@ -275,9 +291,22 @@ function dessinerBarresHorizontales(el, rows, cle, val, fmt, couleur, { tronquer
   textesValeurs.attr('x', d => gauche + x(d[val]) + 6).attr('y', (d, i) => yBarre(i) + 12);
 }
 
+function lignesTendances(ctx) {
+  const estMois = ctx.grain === 'mois';
+  const tableActive = ctx.table(estMois ? 'mois' : 'semaines');
+  if (tableActive.status !== 'ok') return { estMois, ok: false, lignes: [], refCouleurs: [] };
+  const dernier = ctx.dernierJour();
+  const lignes = estMois
+    ? moisDansPeriode(tableActive.data, ctx.periode, dernier)
+    : semainesDansPeriode(tableActive.data, ctx.periode, 'debut', dernier);
+  const tableSem = ctx.table('semaines');
+  const refCouleurs = tableSem.status === 'ok' && tableSem.data.length ? tableSem.data : tableActive.data;
+  return { estMois, ok: true, lignes, refCouleurs };
+}
+
 export function dessinerLegendeSemaines(el, ctx) {
-  const tableSemaines = ctx.table('semaines');
-  const liste = tableSemaines.status === 'ok' ? seriesSemaines(tableSemaines.data, ctx.enJetons()) : [];
+  const { ok, lignes, refCouleurs } = lignesTendances(ctx);
+  const liste = ok ? seriesSemaines(lignes, ctx.enJetons(), refCouleurs) : [];
   el.replaceChildren(...liste.map(([, nom, ci]) => {
     const s = document.createElement('span');
     const p = document.createElement('i');
@@ -287,24 +316,29 @@ export function dessinerLegendeSemaines(el, ctx) {
   }));
 }
 
-// La semaine en cours est dessinée en transparence : son total n’est pas encore définitif.
+// La semaine ou le mois en cours est dessiné en transparence : son total n’est pas encore définitif.
 export function dessinerSemaines(el, ctx) {
   const d3 = globalThis.d3;
-  const tableSemaines = ctx.table('semaines');
-  if (tableSemaines.status !== 'ok') { el.replaceChildren(); return; }
+  const { estMois, ok, lignes: brutes, refCouleurs } = lignesTendances(ctx);
   el.replaceChildren();
+  if (!ok || !brutes.length) return;
   el.classList.remove('dash-skeleton');
 
-  const rows = tableSemaines.data.map(r => ({ ...r, usd: Number(r.cout), cout: Number(r[ctx.champ()]) }));
+  const cleDe = r => (estMois ? r.mois : r.debut);
+  const rows = brutes.map(r => ({ ...r, cle: cleDe(r), usd: Number(r.cout), cout: Number(r[ctx.champ()]) }));
   const marges = { t: 22, r: 32, b: 26, l: 50 };
-  const largeur = largeurGraphe(el, rows.length, 30, marges);
+  const parBarre = estMois ? 42 : 30;
+  const largeur = largeurGraphe(el, rows.length, parBarre, marges);
   const hauteur = 240;
-  const enCours = r => new Date(r.debut + 'T12:00:00Z').getTime() + 7 * JOUR_MS > Date.now();
-  const SERIES = seriesSemaines(tableSemaines.data, ctx.enJetons());
+  const moisActuel = ctx.jourParis(new Date()).slice(0, 7);
+  const enCours = estMois
+    ? r => r.mois === moisActuel
+    : r => new Date(r.debut + 'T12:00:00Z').getTime() + 7 * JOUR_MS > Date.now();
+  const SERIES = seriesSemaines(brutes, ctx.enJetons(), refCouleurs);
   const pile = d3.stack()
     .keys(SERIES.map(s => ctx.serie(s[0])))
     .value((d, k) => Number(d[k]) || 0)(rows);
-  const x = d3.scaleBand(rows.map(r => r.debut), [marges.l, largeur - marges.r]).padding(0.25);
+  const x = d3.scaleBand(rows.map(r => r.cle), [marges.l, largeur - marges.r]).padding(0.25);
   const y = d3.scaleLinear([0, d3.max(rows, r => r.cout) * 1.1 || 1], [hauteur - marges.b, marges.t]).nice();
   const defil = creerDefilement(el, largeur, marges, hauteur);
   const svg = d3.select(defil.cadre).append('svg')
@@ -316,32 +350,38 @@ export function dessinerSemaines(el, ctx) {
     d3.axisLeft(y).ticks(5).tickSize(-(largeur - marges.l - marges.r)).tickFormat(ctx.fmt),
   );
   svg.select('.domain').remove();
-  const pas = Math.ceil(rows.length / Math.max(1, Math.floor((largeur - marges.l) / 60)));
+  const multi = multiAnnees(rows.map(r => r.cle));
+  let largTick = 60;
+  if (estMois) largTick = multi ? 72 : 52;
+  else if (multi) largTick = 86;
+  const pas = Math.ceil(rows.length / Math.max(1, Math.floor((largeur - marges.l) / largTick)));
+  const formaterTick = d => (estMois ? ctx.moisCourt(d, multi) : ctx.jourCourt(d, multi));
   stylerAxe(
     svg.append('g').attr('transform', `translate(0,${hauteur - marges.b})`),
-    d3.axisBottom(x).tickSize(0).tickPadding(8).tickFormat((d, i) => (i % pas ? '' : ctx.jourCourt(d))),
+    d3.axisBottom(x).tickSize(0).tickPadding(8).tickFormat((d, i) => (i % pas ? '' : formaterTick(d))),
   );
 
   svg.append('g').selectAll('g').data(pile).join('g')
     .attr('fill', (d, i) => couleurSerie(SERIES[i][2]))
     .selectAll('rect').data(d => d).join('rect')
-    .attr('x', d => x(d.data.debut))
+    .attr('x', d => x(d.data.cle))
     .attr('width', x.bandwidth())
     .attr('y', d => y(d[1]))
     .attr('height', d => Math.max(0, y(d[0]) - y(d[1])))
     .attr('fill-opacity', d => (enCours(d.data) ? 0.45 : 1));
 
   const derniere = rows[rows.length - 1];
+  const motBarreIncomp = estMois ? tr('bar.incomplet') : tr('bar.incomplete');
   svg.append('g').selectAll('text').data(rows.filter(r => r.manque && !enCours(r))).join('text')
-    .text(tr('bar.incomplete'))
-    .attr('x', r => x(r.debut) + x.bandwidth() / 2)
+    .text(motBarreIncomp)
+    .attr('x', r => x(r.cle) + x.bandwidth() / 2)
     .attr('y', r => y(r.cout) - 6)
     .attr('text-anchor', 'middle')
     .attr('fill', 'var(--color-warn)')
     .style('font-size', 'var(--cds-font-size-caption)');
   if (derniere && enCours(derniere)) {
     svg.append('text').text(tr('en.cours'))
-      .attr('x', x(derniere.debut) + x.bandwidth() / 2)
+      .attr('x', x(derniere.cle) + x.bandwidth() / 2)
       .attr('y', y(derniere.cout) - 6)
       .attr('text-anchor', 'middle')
       .attr('fill', 'var(--color-fg-muted)')
@@ -350,18 +390,27 @@ export function dessinerSemaines(el, ctx) {
 
   const infobulle = creerInfobulle(el, ctx);
   const sep = LANGUES[ctx.langue].sep;
+  const motTipIncomp = estMois ? tr('tip.incomplet') : tr('tip.incomplete');
   // Zones transparentes sur toute la hauteur : l’infobulle répond même au-dessus d’une barre basse.
   svg.append('g').selectAll('rect').data(rows).join('rect')
-    .attr('x', r => x(r.debut))
+    .attr('x', r => x(r.cle))
     .attr('width', x.bandwidth())
     .attr('y', marges.t)
     .attr('height', hauteur - marges.t - marges.b)
     .attr('fill', 'transparent')
     .on('pointermove', (ev, r) => {
-      const debutFen = ctx.resetDu(r.debut);
-      const finFen = new Date(debutFen.getTime() + 7 * JOUR_MS);
-      const entete = `${tr('mot.du')} ${ctx.jourLong(ctx.jourParis(debutFen))} ${ctx.heureParis(debutFen)} `
-        + `${tr('mot.au')} ${ctx.jourLong(ctx.jourParis(finFen))} ${ctx.heureParis(finFen)} ${tr('paris')}`;
+      let entete;
+      if (estMois) {
+        entete = ctx.moisLong(r.mois);
+      } else {
+        const debutFen = ctx.resetDu(r.debut);
+        const finFen = new Date(debutFen.getTime() + 7 * JOUR_MS);
+        const jDeb = ctx.jourParis(debutFen);
+        const jFin = ctx.jourParis(finFen);
+        const multiTip = multi || multiAnnees([jDeb, jFin]);
+        entete = `${tr('mot.du')} ${ctx.jourLong(jDeb, multiTip)} ${ctx.heureParis(debutFen)} `
+          + `${tr('mot.au')} ${ctx.jourLong(jFin, multiTip)} ${ctx.heureParis(finFen)} ${tr('paris')}`;
+      }
       const seriesActives = SERIES
         .filter(([c]) => Number(r[ctx.serie(c)]) > 0)
         .map(([c, n, ci]) => [couleurSerie(ci), n, ctx.fmt(Number(r[ctx.serie(c)]))]);
@@ -371,8 +420,8 @@ export function dessinerSemaines(el, ctx) {
       ];
       if (ctx.enJetons()) lignes.push([null, tr('tip.cout'), ctx.usd(r.usd)]);
       lignes.push([null, tr('tip.reponses'), ctx.int(r.appels)]);
-      if (r.manque) lignes.push([null, null, `${tr('tip.incomplete')}${sep}${r.manque}`]);
-      infobulle.show(entete, lignes, defil.x(x(r.debut) + x.bandwidth() / 2), defil.y(y(r.cout)));
+      if (r.manque) lignes.push([null, null, `${motTipIncomp}${sep}${r.manque}`]);
+      infobulle.show(entete, lignes, defil.x(x(r.cle) + x.bandwidth() / 2), defil.y(y(r.cout)));
     })
     .on('pointerleave', () => infobulle.hide());
 }
@@ -382,11 +431,16 @@ export function dessinerSemaines(el, ctx) {
 export function dessinerJours(el, ctx) {
   const d3 = globalThis.d3;
   const tableJours = ctx.table('jours');
-  if (tableJours.status !== 'ok') { el.replaceChildren(); return; }
   el.replaceChildren();
+  if (tableJours.status !== 'ok') return;
+  const brutes = dansPeriode(tableJours.data, ctx.periode, 'jour', ctx.dernierJour());
+  if (!brutes.length) {
+    document.querySelectorAll('#legJours .cc-reset-precis').forEach(node => { node.hidden = true; });
+    return;
+  }
   el.classList.remove('dash-skeleton');
 
-  const rows = tableJours.data.map(r => ({ ...r, cout: Number(r.cout), v: Number(r[ctx.champ()]) }));
+  const rows = brutes.map(r => ({ ...r, cout: Number(r.cout), v: Number(r[ctx.champ()]) }));
   const marges = { t: 12, r: 8, b: 26, l: 50 };
   const largeur = largeurGraphe(el, rows.length, 7, marges);
   const hauteur = 240;
@@ -404,15 +458,22 @@ export function dessinerJours(el, ctx) {
   svg.select('.domain').remove();
 
   // L’axe des jours n’étiquette que les jours de remise à zéro (un sur `pas` si la place manque) : une date par
-  // jour serait illisible sur des mois d’historique.
+  // jour serait illisible sur des mois d’historique. Si une fenêtre courte n’en croise aucune, repli sur `pasJours`.
+  const multi = multiAnnees(rows.map(r => r.jour));
+  const largTick = multi ? 95 : 70;
+  const maxTicks = Math.max(1, Math.floor((largeur - marges.l) / largTick));
   const remiseDe = j => ctx.resetsDuJourParis(j)[0] ?? null;
   const nbRemises = rows.filter(r => remiseDe(r.jour)).length;
-  const pas = Math.max(1, Math.ceil(nbRemises / Math.max(1, Math.floor((largeur - marges.l) / 70))));
+  const pas = Math.max(1, Math.ceil(nbRemises / maxTicks));
+  const pasJours = Math.max(1, Math.ceil(rows.length / maxTicks));
   let rangRemise = 0;
+  const formaterJour = (d, i) => {
+    if (nbRemises > 0) return remiseDe(d) && rangRemise++ % pas === 0 ? ctx.jourCourt(d, multi) : '';
+    return i % pasJours === 0 ? ctx.jourCourt(d, multi) : '';
+  };
   stylerAxe(
     svg.append('g').attr('transform', `translate(0,${hauteur - marges.b})`),
-    d3.axisBottom(x).tickSize(0).tickPadding(8)
-      .tickFormat(d => (remiseDe(d) && rangRemise++ % pas === 0 ? ctx.jourCourt(d) : '')),
+    d3.axisBottom(x).tickSize(0).tickPadding(8).tickFormat(formaterJour),
   );
 
   const remises = rows.filter(r => remiseDe(r.jour)).map(r => ({ jour: r.jour, t: remiseDe(r.jour) }));
@@ -498,7 +559,7 @@ export function dessinerJours(el, ctx) {
       ];
       if (r.manque) lignes.push([null, null, `${tr('tip.incomplet')}${sep}${r.manque}`]);
       infobulle.show(
-        ctx.jourLong(r.jour) + noteRem + notesPrecis,
+        ctx.jourLong(r.jour, multi) + noteRem + notesPrecis,
         lignes,
         defil.x(x(r.jour) + x.bandwidth() / 2),
         defil.y(y(r.v)),
@@ -517,7 +578,7 @@ export function dessinerTypes(el, ctx) {
   el.classList.remove('dash-skeleton');
 
   const somme = new Map();
-  for (const r of dansPeriode(tableTypes.data, ctx.periode)) {
+  for (const r of dansPeriode(tableTypes.data, ctx.periode, 'jour', ctx.dernierJour())) {
     const code = libelles.codeType(r.type);
     const cumul = somme.get(code) ?? { code, jetons: 0, cout: 0 };
     cumul.jetons += Number(r.jetons);
@@ -567,8 +628,10 @@ export function dessinerTypes(el, ctx) {
 export function dessinerContexte(el, ctx) {
   const tableContexte = ctx.table('contexte');
   if (tableContexte.status !== 'ok') { el.replaceChildren(); return; }
+  const lignes = dansPeriode(tableContexte.data, ctx.periode, 'jour', ctx.dernierJour());
+  if (!lignes.length) { el.replaceChildren(); return; }
   const somme = new Map(libelles.TRANCHES.map(t => [t, 0]));
-  for (const r of dansPeriode(tableContexte.data, ctx.periode)) {
+  for (const r of lignes) {
     const code = libelles.codeTranche(r.tranche);
     if (somme.has(code)) somme.set(code, somme.get(code) + Number(r.appels));
   }
@@ -588,7 +651,7 @@ export function dessinerProjets(el, ctx) {
   const tableProjets = ctx.table('projets');
   if (tableProjets.status !== 'ok') { el.replaceChildren(); return; }
   const somme = new Map();
-  for (const r of dansPeriode(tableProjets.data, ctx.periode)) {
+  for (const r of dansPeriode(tableProjets.data, ctx.periode, 'jour', ctx.dernierJour())) {
     const cumul = somme.get(r.projet) ?? { projet: r.projet, cout: 0, jetons: 0 };
     cumul.cout += Number(r.cout);
     cumul.jetons += Number(r.jetons);
@@ -605,7 +668,7 @@ export function dessinerModeles(el, ctx) {
   const tableSemaines = ctx.table('semaines');
   const series = tableSemaines.status === 'ok' ? seriesSemaines(tableSemaines.data, ctx.enJetons()) : [];
   const somme = new Map();
-  for (const r of dansPeriode(tableModeles.data, ctx.periode)) {
+  for (const r of dansPeriode(tableModeles.data, ctx.periode, 'jour', ctx.dernierJour())) {
     const cumul = somme.get(r.modele) ?? { modele: r.modele, cout: 0, jetons: 0 };
     cumul.cout += Number(r.cout);
     cumul.jetons += Number(r.jetons);
@@ -623,7 +686,7 @@ export function calculerSommeReconstructions(ctx) {
     f,
     new Map(['total', ...libelles.CAUSES].map(c => [c, { cout: 0, jetons: 0, nombre: 0 }])),
   ]));
-  for (const r of dansPeriode(tableReconstructions.data, ctx.periode)) {
+  for (const r of dansPeriode(tableReconstructions.data, ctx.periode, 'jour', ctx.dernierJour())) {
     const fil = libelles.vide(r.fil) ? 'principal' : r.fil;
     const cumul = somme.get(fil)?.get(r.cause);
     if (cumul) {
@@ -637,7 +700,8 @@ export function calculerSommeReconstructions(ctx) {
 
 export function dessinerReconstructions(el, ctx) {
   const somme = calculerSommeReconstructions(ctx);
-  if (!somme) { el.replaceChildren(); return; }
+  const aDonnees = somme && libelles.FILS.some(f => somme.get(f).get('total').nombre > 0);
+  if (!aDonnees) { el.replaceChildren(); return; }
   const rows = libelles.FILS.flatMap(fil => libelles.CAUSES.map(c => {
     const entree = somme.get(fil).get(c);
     const nombre = entree.nombre;
@@ -682,8 +746,13 @@ function couleurFondPointPlafond(r) {
 export function dessinerPlafond(el, ctx) {
   const d3 = globalThis.d3;
   const tablePlafonds = ctx.table('plafondsHebdo');
-  if (tablePlafonds.status !== 'ok') { el.replaceChildren(); return; }
   el.replaceChildren();
+  if (tablePlafonds.status !== 'ok') return;
+  const brutes = semainesDansPeriode(tablePlafonds.data, ctx.periode, 'semaine', ctx.dernierJour());
+  if (!brutes.length) {
+    document.querySelectorAll('[data-forfait-legende]').forEach(s => { s.hidden = true; });
+    return;
+  }
   el.classList.remove('dash-skeleton');
 
   const enJetons = ctx.enJetons();
@@ -696,7 +765,7 @@ export function dessinerPlafond(el, ctx) {
     entrees.filter(e => e.changement === true || e.changement === 'true').map(e => e.semaine),
   );
 
-  const rows = tablePlafonds.data.map(r => {
+  const rows = brutes.map(r => {
     const consomme = enJetons ? nombreOuNul(r.consommeSortie) ?? 0 : Number(r.consomme);
     const plafond = nombreOuNul(enJetons ? r.sortie : r.plafond);
     return {
@@ -727,10 +796,12 @@ export function dessinerPlafond(el, ctx) {
     d3.axisLeft(y).ticks(5).tickSize(-(largeur - marges.l - marges.r)).tickFormat(ctx.fmt),
   );
   svg.select('.domain').remove();
-  const pas = Math.ceil(rows.length / Math.max(1, Math.floor((largeur - marges.l) / 60)));
+  const multi = multiAnnees(rows.map(r => r.semaine));
+  const largTick = multi ? 86 : 60;
+  const pas = Math.ceil(rows.length / Math.max(1, Math.floor((largeur - marges.l) / largTick)));
   stylerAxe(
     svg.append('g').attr('transform', `translate(0,${hauteur - marges.b})`),
-    d3.axisBottom(x).tickSize(0).tickPadding(8).tickFormat((d, i) => (i % pas ? '' : ctx.jourCourt(d))),
+    d3.axisBottom(x).tickSize(0).tickPadding(8).tickFormat((d, i) => (i % pas ? '' : ctx.jourCourt(d, multi))),
   );
 
   svg.append('g').selectAll('rect').data(rows).join('rect')
@@ -830,7 +901,7 @@ export function dessinerPlafond(el, ctx) {
       const valPlafond = r.plafond == null ? `${tr('tip.au.moins')} ${ctx.fmt(r.consomme)}` : ctx.fmt(r.plafond);
       lignes.push([null, libPlafond, valPlafond]);
       infobulle.show(
-        `${tr('tip.semaine')} ${jourSemaine(r.semaine, ctx.langue)}`,
+        `${tr('tip.semaine')} ${jourSemaine(r.semaine, ctx.langue, multi)}`,
         lignes,
         defil.x(centreX(r)),
         defil.y(y(Math.max(r.consomme, r.plafond ?? 0))),
@@ -839,25 +910,35 @@ export function dessinerPlafond(el, ctx) {
     .on('pointerleave', () => infobulle.hide());
 }
 
+function etendueUtc(rows) {
+  const [min, max] = globalThis.d3.extent(rows, r => r.t);
+  if (min.getTime() < max.getTime()) return [min, max];
+  return [new Date(min.getTime() - 12 * 36e5), new Date(max.getTime() + 12 * 36e5)];
+}
+
 // Un point par intervalle entre deux relevés ; plein seulement si l’intervalle fait au plus 12 h sans silence,
 // car une pente mesurée sur plus long ou à travers un silence est moins sûre.
 export function dessinerPentes(el, ctx) {
   const d3 = globalThis.d3;
   const tablePentes = ctx.table('pentes');
-  if (tablePentes.status !== 'ok') { el.replaceChildren(); return; }
   el.replaceChildren();
+  if (tablePentes.status !== 'ok') return;
+  const brutes = momentsDansPeriode(tablePentes.data, ctx.periode, 'fin', ctx.dernierJour());
+  if (!brutes.length) return;
   el.classList.remove('dash-skeleton');
 
-  const rows = tablePentes.data.map(r => ({
+  const rows = brutes.map(r => ({
     ...r,
+    tDebut: new Date(r.debut + ':00Z'),
     t: new Date(r.fin + ':00Z'),
     plafond: Number(r.plafond),
     heures: Number(r.heures),
   }));
+  const multi = multiAnnees(rows.flatMap(r => [r.debut, r.fin, ctx.jourParis(r.tDebut), ctx.jourParis(r.t)]));
   const largeur = el.clientWidth || 400;
   const hauteur = 200;
   const marges = { t: 12, r: 12, b: 26, l: 50 };
-  const x = d3.scaleUtc(d3.extent(rows, r => r.t), [marges.l, largeur - marges.r]);
+  const x = d3.scaleUtc(etendueUtc(rows), [marges.l, largeur - marges.r]);
   const y = d3.scaleLinear([0, d3.max(rows, r => r.plafond) * 1.05 || 1], [hauteur - marges.b, marges.t]).nice();
   const svg = d3.select(el).append('svg').attr('width', '100%').attr('viewBox', `0 0 ${largeur} ${hauteur}`);
 
@@ -866,10 +947,11 @@ export function dessinerPentes(el, ctx) {
     d3.axisLeft(y).ticks(4).tickSize(-(largeur - marges.l - marges.r)).tickFormat(ctx.usd),
   );
   svg.select('.domain').remove();
+  const largTick = multi ? 115 : 90;
   stylerAxe(
     svg.append('g').attr('transform', `translate(0,${hauteur - marges.b})`),
-    d3.axisBottom(x).ticks(Math.max(2, Math.floor(largeur / 90))).tickSize(0).tickPadding(8)
-      .tickFormat(d => d.toLocaleDateString(ctx.locale(), { day: 'numeric', month: 'short', timeZone: 'UTC' })),
+    d3.axisBottom(x).ticks(Math.max(2, Math.floor(largeur / largTick))).tickSize(0).tickPadding(8)
+      .tickFormat(d => ctx.dateCourteUTC(d, multi)),
   );
 
   svg.append('g').selectAll('circle').data(rows).join('circle')
@@ -882,13 +964,6 @@ export function dessinerPentes(el, ctx) {
     .attr('stroke-dasharray', r => (silence(r) ? '2 2' : null));
 
   const infobulle = creerInfobulle(el, ctx);
-  const formaterDateHeure = s => new Date(s + ':00Z').toLocaleString(ctx.locale(), {
-    timeZone: 'Europe/Paris',
-    day: 'numeric',
-    month: 'short',
-    hour: '2-digit',
-    minute: '2-digit',
-  });
   // Cercles transparents plus grands que les points : la souris n’a pas à viser 4,5 px.
   svg.append('g').selectAll('circle').data(rows).join('circle')
     .attr('cx', r => x(r.t))
@@ -904,8 +979,9 @@ export function dessinerPentes(el, ctx) {
         [null, tr('tip.ecart'), ecartTxt],
       ];
       if (silence(r)) lignes.push([null, tr('tip.releves'), tr('tip.prudence')]);
+      const multiTip = multi || ctx.jourParis(r.tDebut).slice(0, 4) !== ctx.jourParis(r.t).slice(0, 4);
       infobulle.show(
-        `${formaterDateHeure(r.debut)} → ${formaterDateHeure(r.fin)}`,
+        `${ctx.dateHeureParis(r.tDebut, multiTip)} → ${ctx.dateHeureParis(r.t, multiTip)}`,
         lignes,
         x(r.t) * echelle,
         y(r.plafond) * echelle,
@@ -917,20 +993,23 @@ export function dessinerPentes(el, ctx) {
 export function dessinerPlafond5h(el, ctx) {
   const d3 = globalThis.d3;
   const tablePlafonds5h = ctx.table('plafonds5h');
-  if (tablePlafonds5h.status !== 'ok') { el.replaceChildren(); return; }
   el.replaceChildren();
+  if (tablePlafonds5h.status !== 'ok') return;
+  const brutes = momentsDansPeriode(tablePlafonds5h.data, ctx.periode, 'moment', ctx.dernierJour());
+  if (!brutes.length) return;
   el.classList.remove('dash-skeleton');
 
-  const rows = tablePlafonds5h.data.map(r => ({
+  const rows = brutes.map(r => ({
     ...r,
     t: new Date(r.moment + ':00Z'),
     usd: Number(r.plafond),
     plafond: Number(ctx.enJetons() ? r.sortie : r.plafond),
   }));
+  const multi = multiAnnees(rows.flatMap(r => [r.moment, ctx.jourParis(r.t)]));
   const largeur = el.clientWidth || 400;
   const hauteur = 200;
   const marges = { t: 12, r: 12, b: 26, l: 50 };
-  const x = d3.scaleUtc(d3.extent(rows, r => r.t), [marges.l, largeur - marges.r]);
+  const x = d3.scaleUtc(etendueUtc(rows), [marges.l, largeur - marges.r]);
   const y = d3.scaleLinear([0, d3.max(rows, r => r.plafond) * 1.1 || 1], [hauteur - marges.b, marges.t]).nice();
   const svg = d3.select(el).append('svg').attr('width', '100%').attr('viewBox', `0 0 ${largeur} ${hauteur}`);
 
@@ -939,10 +1018,11 @@ export function dessinerPlafond5h(el, ctx) {
     d3.axisLeft(y).ticks(4).tickSize(-(largeur - marges.l - marges.r)).tickFormat(ctx.fmt),
   );
   svg.select('.domain').remove();
+  const largTick = multi ? 115 : 90;
   stylerAxe(
     svg.append('g').attr('transform', `translate(0,${hauteur - marges.b})`),
-    d3.axisBottom(x).ticks(Math.max(2, Math.floor(largeur / 90))).tickSize(0).tickPadding(8)
-      .tickFormat(d => d.toLocaleDateString(ctx.locale(), { day: 'numeric', month: 'short', timeZone: 'UTC' })),
+    d3.axisBottom(x).ticks(Math.max(2, Math.floor(largeur / largTick))).tickSize(0).tickPadding(8)
+      .tickFormat(d => ctx.dateCourteUTC(d, multi)),
   );
 
   svg.append('g').selectAll('circle').data(rows).join('circle')
@@ -961,13 +1041,7 @@ export function dessinerPlafond5h(el, ctx) {
     .attr('fill', 'transparent')
     .on('pointermove', (ev, r) => {
       const echelle = el.clientWidth / largeur;
-      const entete = r.t.toLocaleString(ctx.locale(), {
-        timeZone: 'Europe/Paris',
-        day: 'numeric',
-        month: 'short',
-        hour: '2-digit',
-        minute: '2-digit',
-      });
+      const entete = ctx.dateHeureParis(r.t, multi);
       const lignes = [
         [null, '', libelles.statut5h(r)],
         [null, tr('tip.plafond'), ctx.usd(r.usd)],
@@ -982,7 +1056,8 @@ export function dessinerTablePlafond(corpsTableau, ctx) {
   const tablePlafonds = ctx.table('plafondsHebdo');
   corpsTableau.replaceChildren();
   if (tablePlafonds.status !== 'ok') return;
-  for (const r of tablePlafonds.data) {
+  const lignes = semainesDansPeriode(tablePlafonds.data, ctx.periode, 'semaine', ctx.dernierJour());
+  for (const r of lignes) {
     const ligne = document.createElement('tr');
     ligne.dataset.key = r.semaine;
     const cellules = [
@@ -1003,7 +1078,12 @@ export function dessinerTablePlafond(corpsTableau, ctx) {
   }
 }
 
+// Fenêtres Fable de la période choisie (#68), comme #plafond : filtre franc sur la date d'ouverture de la fenêtre
+const fenetresFableDansPeriode = (tableFable, ctx) =>
+  semainesDansPeriode(tableFable.data, ctx.periode, 'semaine', ctx.dernierJour());
+
 // Plafond hebdo Fable : la carte entière reste masquée tant qu’aucune fenêtre Fable n’est remontée par les sources.
+// Une période sans fenêtre Fable laisse la carte visible mais vide : la masquer ferait croire à l'absence de données.
 export function dessinerPlafondFable(el, ctx) {
   const d3 = globalThis.d3;
   const tableFable = ctx.table('plafondsFable');
@@ -1015,11 +1095,13 @@ export function dessinerPlafondFable(el, ctx) {
   }
   if (carte) carte.hidden = false;
   el.replaceChildren();
+  const fenetres = fenetresFableDansPeriode(tableFable, ctx);
+  if (!fenetres.length) return;
   el.classList.remove('dash-skeleton');
 
   const enJetons = ctx.enJetons();
   const nombreOuNul = v => (v == null ? null : Number(v));
-  const rows = tableFable.data.map((r, i) => {
+  const rows = fenetres.map((r, i) => {
     const consomme = enJetons ? nombreOuNul(r.consommeSortie) ?? 0 : Number(r.consomme);
     const plafond = nombreOuNul(enJetons ? r.sortie : r.plafond);
     return {
@@ -1048,11 +1130,15 @@ export function dessinerPlafondFable(el, ctx) {
     d3.axisLeft(y).ticks(4).tickSize(-(largeur - marges.l - marges.r)).tickFormat(ctx.fmt),
   );
   svg.select('.domain').remove();
-  const pas = Math.ceil(rows.length / Math.max(1, Math.floor((largeur - marges.l) / 60)));
+  // Année sur l'axe et dans l'infobulle dès que la plage affichée couvre deux années civiles (#68)
+  const multi = multiAnnees(rows.map(r => r.semaine));
+  const largTick = multi ? 86 : 60;
+  const pas = Math.ceil(rows.length / Math.max(1, Math.floor((largeur - marges.l) / largTick)));
+  const jourDeCle = cle => parCle.get(cle)?.semaine ?? cle.slice(0, 10);
   stylerAxe(
     svg.append('g').attr('transform', `translate(0,${hauteur - marges.b})`),
     d3.axisBottom(x).tickSize(0).tickPadding(8)
-      .tickFormat((cle, i) => (i % pas ? '' : ctx.jourCourt(parCle.get(cle)?.semaine ?? cle.slice(0, 10)))),
+      .tickFormat((cle, i) => (i % pas ? '' : ctx.jourCourt(jourDeCle(cle), multi))),
   );
 
   svg.append('g').selectAll('rect').data(rows).join('rect')
@@ -1107,7 +1193,7 @@ export function dessinerPlafondFable(el, ctx) {
       const valPlafond = r.plafond == null ? `${tr('tip.au.moins')} ${ctx.fmt(r.consomme)}` : ctx.fmt(r.plafond);
       lignes.push([null, libPlafond, valPlafond]);
       infobulle.show(
-        `${tr('tip.fenetre.fable')} ${jourSemaine(r.semaine, ctx.langue)}`,
+        `${tr('tip.fenetre.fable')} ${jourSemaine(r.semaine, ctx.langue, multi)}`,
         lignes,
         defil.x(centreX(r)),
         defil.y(y(Math.max(r.consomme, r.plafond ?? 0))),
@@ -1120,7 +1206,7 @@ export function dessinerTablePlafondFable(corpsTableau, ctx) {
   const tableFable = ctx.table('plafondsFable');
   corpsTableau.replaceChildren();
   if (tableFable.status !== 'ok' || !tableFable.data.length) return;
-  for (const r of tableFable.data) {
+  for (const r of fenetresFableDansPeriode(tableFable, ctx)) {
     const ligne = document.createElement('tr');
     ligne.dataset.key = r.debutFenetre || r.semaine;
     const cellules = [
@@ -1140,6 +1226,10 @@ export function dessinerTablePlafondFable(corpsTableau, ctx) {
   }
 }
 
+// Plafond en caractères de la colonne Dossier de #sessions : tient sur une seule ligne sans pousser les chiffres.
+export const MAX_DOSSIER_SESSION = 38;
+const longueurChars = s => Array.from(s).length;
+
 // Les 30 sessions les plus coûteuses sont choisies avant le tri demandé : trier par nom ou par date réordonne
 // ces 30 sans en faire entrer d’autres.
 export function dessinerTableSessions(corpsTableau, ctx) {
@@ -1149,7 +1239,7 @@ export function dessinerTableSessions(corpsTableau, ctx) {
   const tableSemaines = ctx.table('semaines');
   const series = tableSemaines.status === 'ok' ? seriesSemaines(tableSemaines.data, ctx.enJetons()) : [];
 
-  const top = dansPeriode(tableSessions.data, ctx.periode, 'jourFin')
+  const top = dansPeriode(tableSessions.data, ctx.periode, 'jourFin', ctx.dernierJour())
     .slice()
     .sort((a, b) => Number(b.cout) - Number(a.cout))
     .slice(0, 30);
@@ -1165,9 +1255,13 @@ export function dessinerTableSessions(corpsTableau, ctx) {
   for (const r of top) {
     const ligne = document.createElement('tr');
     ligne.dataset.key = r.session;
+    const dossier = String(r.projet ?? '');
+    const coupeDossier = tronquerTexte(dossier, MAX_DOSSIER_SESSION, longueurChars);
+    const clsDossier = coupeDossier.tronque ? 'cc-dossier cc-lib-tronque' : 'cc-dossier';
+    const titreDossier = coupeDossier.tronque ? dossier : '';
     const cellules = [
       [r.session, 'cc-mono'],
-      [r.projet],
+      [coupeDossier.texte, clsDossier, null, titreDossier],
       [r.debut, 'cc-hide-narrow cc-muted-cell'],
       [r.modele, 'cc-hide-narrow', couleurModele(r.modele, series)],
       [ctx.int(r.appels), 'cc-num'],
@@ -1175,9 +1269,10 @@ export function dessinerTableSessions(corpsTableau, ctx) {
       [ctx.usd(r.cout), 'cc-num cc-usd'],
       [r.jetons == null ? '' : ctx.compact(r.jetons), 'cc-num cc-jet'],
     ];
-    for (const [val, cls, puceCouleur] of cellules) {
+    for (const [val, cls, puceCouleur, titre] of cellules) {
       const td = document.createElement('td');
       if (cls) td.className = cls;
+      if (titre) td.title = titre;
       if (puceCouleur) {
         const puce = document.createElement('span');
         puce.className = 'cc-modele-puce';
