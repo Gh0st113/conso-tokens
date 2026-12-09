@@ -94,8 +94,9 @@ Copy `config.exemple.json` to `config.local.json` (in `~/.conso-tokens/` for the
 
 Use either the English key **or** its legacy French alias, never both.
 
-**Folder names**: Claude Desktop scratch folders (`…-claude…-scratch-workspaces-…`, `…-Temp-claude-…-scratchpad`) are
-grouped under `Claude Desktop (scratch)` by default. `renameProjects` and then `projectPattern` are applied first, so a
+**Folder names**: Claude Desktop scratch folders (`…-Claude-…-scratch-workspaces-…` under `AppData`,
+`Application Support` or `.config` / `.local/share`, and `…-Temp-claude-…-scratchpad`) are grouped under
+`Claude Desktop (scratch)` by default. `renameProjects` and then `projectPattern` are applied first, so a
 rule of yours can rename them or keep them apart. These rules are applied again at each update to the whole history,
 archived answers included, without rewriting the archive. Long folder names are shortened in the middle (start…end);
 hover a name to see it in full.
