@@ -152,3 +152,14 @@ names); fix it when you touch it, in a change of its own if it is more than form
 - New `config.local.json` key: add the validator in `lib/reglages.mjs`, read it in `lib/config.mjs`, add an example to
   `config.exemple.json` and a row to both READMEs.
 - New module in `lib/`: add it to `files` in `package.json`.
+
+## Releasing
+
+1. A PR that bumps `version` in `package.json` and moves the `[Unreleased]` entries of `CHANGELOG.md` under the
+   new version (English, Keep a Changelog). Merge it on "ok merge".
+2. Tag `main` and push the tag: `git tag v1.2.3 <merge commit>`, then `git push origin v1.2.3`.
+   `.github/workflows/publish.yml` checks that the tag matches `package.json`, runs the tests on demo data and
+   publishes with npm trusted publishing (no token on any PC, provenance attached).
+3. `gh release create v1.2.3 --notes-file <the CHANGELOG section>`.
+Do not publish from a PC: a local `npm publish` needs a one-time password and can stop half-way without anyone
+noticing (0.5.0 looked published while it was not).

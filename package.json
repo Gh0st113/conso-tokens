@@ -38,6 +38,7 @@
     "page/graphiques.js",
     "page/app.js",
     "page/vendor/d3.v7.min.js",
-    "page/vendor/d3.LICENSE"
+    "page/vendor/d3.LICENSE",
+    "CHANGELOG.md"
   ]
 }
