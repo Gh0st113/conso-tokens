@@ -6,6 +6,8 @@ All notable changes to `conso-tokens` are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.6.1] - 2026-12-10
+
 ### Fixed
 
 - The dashboard Refresh button failed with "Délai dépassé (aggregate)" once enough history had built up: summing the
@@ -86,7 +88,8 @@ All notable changes to `conso-tokens` are listed here. The format follows
 0.1.0 to 0.3.2 (2026-11-17 to 2026-11-24): first npm releases (installable `conso-tokens` command, English names,
 advisor tokens counted from 0.3.1). See the git history for details.
 
-[Unreleased]: https://github.com/Gh0st113/conso-tokens/compare/v0.6.0...HEAD
+[Unreleased]: https://github.com/Gh0st113/conso-tokens/compare/v0.6.1...HEAD
+[0.6.1]: https://github.com/Gh0st113/conso-tokens/compare/v0.6.0...v0.6.1
 [0.6.0]: https://github.com/Gh0st113/conso-tokens/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/Gh0st113/conso-tokens/compare/v0.4.1...v0.5.0
 [0.4.1]: https://github.com/Gh0st113/conso-tokens/compare/v0.4.0...v0.4.1
