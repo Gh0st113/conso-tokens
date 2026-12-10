@@ -6,6 +6,14 @@ All notable changes to `conso-tokens` are listed here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- The dashboard Refresh button failed with "Délai dépassé (aggregate)" once enough history had built up: summing the
+  answers of each sonar reading's window scanned every answer and re-parsed its date, so `aggregate` grew as
+  readings × answers (about 100 s for 2,800 readings and 35,000 answers, against the server's 120 s limit). Dates are
+  now parsed once and window bounds found by binary search; on real data `aggregate` went from 109 s to 13 s with
+  byte-identical output.
+
 ## [0.6.0] - 2026-12-09
 
 ### Added
