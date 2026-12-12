@@ -1,4 +1,4 @@
-// Règle des 120 caractères (CLAUDE.md, « Code style ») en cliquet : les lignes trop longues d'avant la règle sont
+// Règle des 120 caractères (AGENTS.md, « Code style ») en cliquet : les lignes trop longues d'avant la règle sont
 // comptées ici par fichier et ne peuvent que diminuer. Un fichier qui en gagne, ou un nouveau fichier qui en a, échoue.
 // Après avoir raccourci des lignes, baisser le plafond du fichier (le test le demande) pour ne pas les laisser revenir.
 // Comptage en caractères (points de code), pas en octets : « … » ou « é » comptent pour 1.
