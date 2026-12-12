@@ -47,8 +47,9 @@ Simulated data, isolated from your real logs and `config.local.json`: `demo/gene
    use `tarifs.json` (built-in `INTEGRES` / `PALIERS_INTEGRES` are only a fallback). Options and file names are checked
    before anything is written. An unreadable archive stops the run: it must never be overwritten with less; it is
    written to a temp file and then renamed.
-2. **`exporter.mjs`** turns `donnees.json` into the dashboard tables. Tables hold **codes and numbers, never sentences**
-   (e.g. `etat: 'projete'`, `type: 'cacheRead'`). It uses one `maintenant` for the whole run. At the end it prints
+2. **`exporter.mjs`** turns `donnees.json` into the dashboard tables (what it computes: `docs/ARCHITECTURE.md`).
+   Tables hold **codes and numbers, never sentences** (e.g. `etat: 'projete'`, `type: 'cacheRead'`). It uses one
+   `maintenant` for the whole run. At the end it prints
    `rapport(controler(...))` (`CONTRÔLES : OK` or a list) and, in a clone, a `DÉPÔT` line if the git working tree
    changed (no such line: nothing changed): a data update must not change anything in the repo.
 3. **`page/`** is a standalone, bilingual (FR / EN), 100 % offline ES-module dashboard served by `conso-tokens serve`
