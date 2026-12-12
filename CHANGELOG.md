@@ -6,6 +6,12 @@ All notable changes to `conso-tokens` are listed here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- Agent guidance moved from `CLAUDE.md` to `AGENTS.md` (read by Codex, Gemini and other agents; `CLAUDE.md` now only
+  imports it) and slimmed down: per-module detail moved to `docs/ARCHITECTURE.md`, the release procedure to
+  `docs/RELEASING.md`. Documentation only: the npm package is unchanged.
+
 ## [0.6.1] - 2026-12-10
 
 ### Fixed
