@@ -31,6 +31,7 @@
     "lib/serveur.mjs",
     "tarifs.json",
     "config.exemple.json",
+    "demo/generer-demo.mjs",
     "page/index.html",
     "page/theme.css",
     "page/theme-init.js",

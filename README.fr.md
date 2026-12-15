@@ -67,7 +67,7 @@ node cli.mjs serve
 | Commande | Rôle |
 |---|---|
 | `conso-tokens update` | Agrège les journaux puis exporte les 16 tables + `_tables.json` et `CONTRÔLES` (`--full` pour tout relire) |
-| `conso-tokens serve` | Lance le serveur local sur `127.0.0.1:8421` (`--port <n>`, `--no-open`, `--update-timeout <secondes>`) |
+| `conso-tokens serve` | Lance le serveur local sur `127.0.0.1:8421` (`--port <n>`, `--no-open`, `--update-timeout <secondes>`, `--demo`) |
 | `conso-tokens aggregate` | Lit les journaux → `donnees.json` (`--logs <dir>`, `--output <file>`, `--quota-log <file>`, `--full`) |
 | `conso-tokens export` | Génère `export/*.json` depuis `donnees.json` + contrôles |
 | `conso-tokens prices` | Met à jour `tarifs.json` depuis la page Pricing officielle (`--page <fichier>`) |
@@ -191,7 +191,15 @@ le nom complet s'affiche au survol.
 <details>
 <summary><strong>Essayer avec des données simulées</strong></summary>
 
-`demo/generer-demo.mjs` crée 8 semaines fictives (graine fixe) avec un journal sonar simulé (~180 $ de plafond). À lancer dans un dossier temporaire isolé via `CONSO_TOKENS_DIR` pour ne pas toucher à vos données :
+La méthode la plus directe pour explorer le tableau de bord sans toucher à vos vrais journaux ni à `config.local.json` est `--demo` :
+
+```bash
+conso-tokens serve --demo        # paquet npm (ou : node cli.mjs serve --demo dans un clone)
+```
+
+Cette commande génère 8 semaines fictives (graine fixe) avec un journal sonar simulé (~180 $ de plafond) dans un dossier temporaire isolé, sert le tableau en local (le bouton **Actualiser** reste fonctionnel sur la démo), puis supprime le dossier temporaire à l'arrêt.
+
+Pour générer et inspecter les fichiers simulés manuellement dans un dossier de votre choix, lancez `demo/generer-demo.mjs` directement via `CONSO_TOKENS_DIR` :
 
 ```powershell
 # PowerShell

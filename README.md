@@ -65,7 +65,7 @@ node cli.mjs serve
 | Command | Purpose |
 |---|---|
 | `conso-tokens update` | Aggregates logs then exports the 16 tables + `_tables.json` and consistency checks (`--full` to re-read all logs) |
-| `conso-tokens serve` | Starts the local server on `127.0.0.1:8421` (`--port <n>`, `--no-open`, `--update-timeout <seconds>`) |
+| `conso-tokens serve` | Starts the local server on `127.0.0.1:8421` (`--port <n>`, `--no-open`, `--update-timeout <seconds>`, `--demo`) |
 | `conso-tokens aggregate` | Reads logs → `donnees.json` (`--logs <dir>`, `--output <file>`, `--quota-log <file>`, `--full`) |
 | `conso-tokens export` | Generates `export/*.json` from `donnees.json` + checks |
 | `conso-tokens prices` | Updates `tarifs.json` from Anthropic's official Pricing page (`--page <file>`) |
@@ -188,7 +188,15 @@ are drawn with a separate dashed accent rule.
 <details>
 <summary><strong>Try with simulated data</strong></summary>
 
-`demo/generer-demo.mjs` creates 8 fake weeks (fixed seed) and a matching sonar log (~$180 weekly cap). Run in an isolated temp folder via `CONSO_TOKENS_DIR` so your real data stays untouched:
+The fastest way to explore the dashboard without touching your real logs or `config.local.json` is `--demo`:
+
+```bash
+conso-tokens serve --demo        # npm install (or: node cli.mjs serve --demo in a clone)
+```
+
+It generates 8 fake weeks (fixed seed) and a matching sonar log (~$180 weekly cap) in an isolated temporary folder, serves the dashboard locally (the **Refresh** button stays functional on the demo data), and removes the temporary folder on exit.
+
+To generate and inspect the simulated files manually in a folder of your choice, run `demo/generer-demo.mjs` directly via `CONSO_TOKENS_DIR`:
 
 ```powershell
 # PowerShell
