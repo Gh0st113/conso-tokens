@@ -6,6 +6,11 @@ All notable changes to `conso-tokens` are listed here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- Aggregation preserves usage history when a log cannot be read or an update overlaps another run. Archive and data
+  files are written atomically; invalid arguments and subcommand help no longer start an update.
+
 ### Changed
 
 - Agent guidance moved from `CLAUDE.md` to `AGENTS.md` (read by Codex, Gemini and other agents; `CLAUDE.md` now only

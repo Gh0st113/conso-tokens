@@ -39,7 +39,9 @@ const lancer = (nom, args) => {
 
 const [cmdSaisi, ...args] = process.argv.slice(2);
 const cmd = Object.hasOwn(NOM_ANGLAIS, cmdSaisi ?? '') ? NOM_ANGLAIS[cmdSaisi] : cmdSaisi;
-if (Object.hasOwn(SCRIPTS, cmd ?? '')) process.exitCode = lancer(SCRIPTS[cmd], args);
+const avecAide = args.includes('--help') || args.includes('-h');
+if (avecAide && (Object.hasOwn(SCRIPTS, cmd ?? '') || cmd === 'maj' || cmd === 'page')) console.log(AIDE);
+else if (Object.hasOwn(SCRIPTS, cmd ?? '')) process.exitCode = lancer(SCRIPTS[cmd], args);
 else if (cmd === 'maj') {
   // exporter lit toujours donnees.json du dossier des données : un --output ailleurs lui ferait exporter l'ancien
   if (args.includes('--sortie') || args.includes('--output')) {

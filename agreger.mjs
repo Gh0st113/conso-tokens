@@ -7,12 +7,10 @@
 //     (son option quotaLogPath)
 // L'archive (archive-appels.json, dans le dossier des données) garde les compteurs de chaque réponse déjà vue : Claude
 // Code efface les journaux non modifiés depuis cleanupPeriodDays jours (30 par défaut).
-import { existsSync, statSync, writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { existsSync, realpathSync, statSync } from 'node:fs';
+import { basename, dirname, join, resolve } from 'node:path';
 import { homedir } from 'node:os';
-import {
-  DONNEES, BASE, MODE, TARIFS_ECRITS, TARIFS_LIVRES, REMISE_A_ZERO, RESETS, RESETS_PRECIS, CACHE, nomProjet,
-} from './lib/config.mjs';
+import { avecVerrouAgregation, ecrireAtomique } from './lib/ecriture.mjs';
 import { chargerTarifs } from './lib/tarifs.mjs';
 import {
   racinesCowork, lister, lireArchive, ecrireArchive, lireJournaux, choisirFichierReleves, lireRelevesManuels,
@@ -20,42 +18,38 @@ import {
 } from './lib/lecture.mjs';
 import { agreger } from './lib/agregats.mjs';
 
-// Valeur qui suit l'option (nom anglais, ou son ancien nom français), defaut si elle est absente. Les deux noms
-// ensemble : erreur.
-function valeurDe(argv, [nouveau, ancien], defaut) {
-  const n = argv.indexOf(nouveau), a = argv.indexOf(ancien);
-  if (n > 0 && a > 0) throw new Error(`${nouveau} et ${ancien} : deux noms de la même option, n'en garder qu'un`);
-  const i = Math.max(n, a);
-  return i > 0 ? argv[i + 1] : defaut;
-}
-// Dossiers --logs (ou --journaux), chacun vérifié ; sans doublon, ni le dossier par défaut (déjà lu)
-function dossiersEnPlus(argv, racine) {
-  const dossiers = argv.flatMap((v, i) => {
-    if (v !== '--logs' && v !== '--journaux') return [];
-    const r = argv[i + 1];
-    if (!r || r.startsWith('--')) throw new Error(`${v} : il manque le dossier`);
-    if (!statSync(r, { throwIfNoEntry: false })?.isDirectory()) throw new Error(`${v} : dossier introuvable : ${r}`);
-    return [resolve(r)];
-  });
-  return [...new Set(dossiers)].filter(r => r !== resolve(racine));
-}
+const OPTIONS = new Map([
+  ['--output', 'sortie'], ['--sortie', 'sortie'],
+  ['--logs', 'journaux'], ['--journaux', 'journaux'],
+  ['--quota-log', 'journalQuota'], ['--journal-quota', 'journalQuota'],
+]);
 
-async function main(argv) {
-  const racine = join(homedir(), '.claude', 'projects');
-  const cowork = racinesCowork(homedir());
-  // Options et fichier des relevés contrôlés ici, avant toute écriture de l'archive
-  const sortie = valeurDe(argv, ['--output', '--sortie'], join(DONNEES, 'donnees.json'));
-  const journalQuota = valeurDe(argv, ['--quota-log', '--journal-quota'],
-    join(homedir(), '.claude', 'sonar', 'quota-log.jsonl'));
-  const enPlus = dossiersEnPlus(argv, racine);
-  const fichierArchive = join(DONNEES, 'archive-appels.json');
-  const fichierReleves = choisirFichierReleves(DONNEES);
-  if (!existsSync(racine) && !enPlus.length && !cowork.length) {
-    console.error(`Aucun journal Claude Code dans ${racine} : lancer d'abord une session Claude Code, `
-      + 'ou indiquer --logs <dossier>.');
-    process.exit(1);
+function lireOptions(argv) {
+  const options = { journaux: [] }, formes = new Map();
+  for (let i = 0; i < argv.length; i++) {
+    const nom = argv[i], cle = OPTIONS.get(nom);
+    if (!cle) throw new Error(`option inconnue « ${nom} »`);
+    const valeur = argv[++i];
+    if (!valeur || valeur.startsWith('-')) throw new Error(`${nom} attend une valeur`);
+    const precedente = formes.get(cle);
+    if (precedente && (cle !== 'journaux' || precedente !== nom))
+      throw new Error(`${nom} et ${precedente} : une seule forme de l'option est acceptée`);
+    formes.set(cle, nom);
+    if (cle === 'journaux') {
+      if (!statSync(valeur, { throwIfNoEntry: false })?.isDirectory())
+        throw new Error(`${nom} : dossier introuvable : ${valeur}`);
+      options.journaux.push(resolve(valeur));
+    } else {
+      options[cle] = valeur;
+    }
   }
+  return options;
+}
 
+async function agregerSousVerrou({ racine, cowork, sortie, journalQuota, enPlus, fichierArchive }, {
+  DONNEES, BASE, MODE, TARIFS_ECRITS, TARIFS_LIVRES, REMISE_A_ZERO, RESETS, RESETS_PRECIS, CACHE, nomProjet,
+}) {
+  const fichierReleves = choisirFichierReleves(DONNEES);
   const { tarifs, paliers } = chargerTarifs([TARIFS_ECRITS, TARIFS_LIVRES]);
   const archive = lireArchive(fichierArchive);
   // Paquet npm, premier passage : l'archive d'un clone éventuel n'est pas reprise d'elle-même
@@ -67,12 +61,17 @@ async function main(argv) {
   }
   const dejaArchives = archive.appels.size;
 
+  let cheminsIllisibles = 0;
+  const signaler = (chemin, erreur) => {
+    cheminsIllisibles++;
+    console.error(`ATTENTION : ${basename(chemin)} illisible, ignoré (${erreur.code ?? erreur.name})`);
+  };
   const fichiers = [
-    ...(existsSync(racine) ? lister(racine) : []).map(f => ({ f, racine, cowork: false })),
-    ...enPlus.flatMap(r => lister(r).map(f => ({ f, racine: r, cowork: false }))),
-    ...cowork.flatMap(r => lister(r).map(f => ({ f, racine: r, cowork: true }))),
+    ...(existsSync(racine) ? lister(racine, signaler) : []).map(f => ({ f, racine, cowork: false })),
+    ...enPlus.flatMap(r => lister(r, signaler).map(f => ({ f, racine: r, cowork: false }))),
+    ...cowork.flatMap(r => lister(r, signaler).map(f => ({ f, racine: r, cowork: true }))),
   ];
-  const { lignes, illisibles } = await lireJournaux(fichiers, archive, nomProjet);
+  const { lignes, illisibles } = await lireJournaux(fichiers, archive, nomProjet, signaler);
   ecrireArchive(fichierArchive, archive);
 
   const sonar = lireSonar(journalQuota);
@@ -82,7 +81,7 @@ async function main(argv) {
     formes: archive.formes.values(), releves, tarifs, paliers,
     cycle: REMISE_A_ZERO, resets: RESETS, resetsPrecis: RESETS_PRECIS, cache: CACHE, nomProjet,
   });
-  writeFileSync(sortie, JSON.stringify({
+  ecrireAtomique(sortie, JSON.stringify({
     genereLe: new Date().toISOString(), lignesUsage: lignes, illisibles, reponsesUniques: archive.appels.size,
     reset: { jour: REMISE_A_ZERO.jour, heureUTC: REMISE_A_ZERO.heureUTC, fuseau: 'UTC' }, tarifs, paliers,
     ...calcul,
@@ -92,10 +91,49 @@ async function main(argv) {
     + `${calcul.sessions.length} sessions, ${sonar.length} relevés sonar -> ${sortie}`);
   console.log(`archive : ${dejaArchives} réponses déjà connues, ${archive.appels.size - dejaArchives} nouvelles `
     + `-> ${fichierArchive}`);
+  if (cheminsIllisibles) console.error(`ATTENTION : ${cheminsIllisibles} journal(aux) ou dossier(s) illisible(s)`);
   if (sansTarif.length) {
     console.log(`ATTENTION : modèle(s) sans tarif, comptés à 0 $ : ${sansTarif.join(', ')} `
       + '→ relancer node maj-tarifs.mjs, sinon les ajouter à INTEGRES (lib/tarifs.mjs)');
   }
 }
 
-await main(process.argv);
+async function main(argv) {
+  if (argv.includes('--help') || argv.includes('-h')) {
+    console.log('Usage : conso-tokens aggregate [--logs <dossier>]… [--output <fichier>] [--quota-log <fichier>]');
+    return 0;
+  }
+  let options;
+  try { options = lireOptions(argv); }
+  catch (erreur) { console.error(`agrégation : ${erreur.message}`); return 2; }
+
+  const racine = join(homedir(), '.claude', 'projects');
+  const cowork = racinesCowork(homedir());
+  const enPlus = [...new Set(options.journaux)].filter(r => r !== resolve(racine));
+  if (!existsSync(racine) && !enPlus.length && !cowork.length) {
+    console.error(`Aucun journal Claude Code dans ${racine} : lancer d'abord une session Claude Code, `
+      + 'ou indiquer --logs <dossier>.');
+    return 1;
+  }
+  try {
+    // La configuration crée le dossier des données : ne l'importer qu'après avoir validé les arguments.
+    const config = await import('./lib/config.mjs');
+    const { DONNEES } = config;
+    const sortie = resolve(options.sortie ?? join(DONNEES, 'donnees.json'));
+    const journalQuota = options.journalQuota ?? join(homedir(), '.claude', 'sonar', 'quota-log.jsonl');
+    const fichierArchive = join(DONNEES, 'archive-appels.json');
+    const dansDonnees = realpathSync(dirname(sortie)) === realpathSync(DONNEES);
+    if (dansDonnees && ['archive-appels.json', 'aggregate.lock'].includes(basename(sortie).toLowerCase()))
+      throw new Error('--output ne peut pas viser le fichier de l’archive ou du verrou');
+    if (statSync(sortie, { throwIfNoEntry: false })?.isDirectory())
+      throw new Error(`--output doit désigner un fichier : ${sortie}`);
+    await avecVerrouAgregation(DONNEES, () =>
+      agregerSousVerrou({ racine, cowork, sortie, journalQuota, enPlus, fichierArchive }, config));
+    return 0;
+  } catch (erreur) {
+    console.error(`agrégation : ${erreur.message}`);
+    return 1;
+  }
+}
+
+process.exitCode = await main(process.argv.slice(2));

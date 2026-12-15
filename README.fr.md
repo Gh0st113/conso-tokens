@@ -165,6 +165,9 @@ le nom complet s'affiche au survol.
 <details>
 <summary><strong>Dossier des données, multi-PC, migration clone → paquet & tests</strong></summary>
 
+- **Mises à jour simultanées** : un seul passage d'agrégation tient `aggregate.lock` dans le dossier des données.
+  Après un arrêt brutal, ne retirer ce fichier qu'après avoir vérifié qu'aucune mise à jour n'est en cours.
+  Les journaux illisibles sont signalés sans bloquer l'archive des autres ; `conso-tokens update --help` ne lance rien.
 - **Emplacement des données** : dans `data/` à la racine d'un clone (ou `donnees/` existant), ou dans `~/.conso-tokens/` avec le paquet npm. La variable `CONSO_TOKENS_DIR` (chemin absolu ou `~/…`) surcharge ce dossier.
 - **Passer d'un clone au paquet npm** : *avant* le premier `conso-tokens update`, copiez `config.local.json`, `data/` (qui contient `archive-appels.json`, précieux pour les journaux déjà purgés par Claude Code après 30 jours) et éventuellement `tarifs.json` dans `~/.conso-tokens/`.
 - **Journaux d'un autre PC** : `conso-tokens aggregate --logs <chemin/.claude/projects>` (répétable).

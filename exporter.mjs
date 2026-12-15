@@ -1,7 +1,7 @@
 // Transforme donnees.json (sortie d'agreger.mjs) en tables JSON pour le tableau de bord (dossier export/), puis
 // affiche la ligne CONTRÔLES et, pour un clone, une ligne DÉPÔT si le dépôt a changé.
 // Usage : node exporter.mjs
-import { readFileSync, writeFileSync, renameSync, mkdirSync } from 'node:fs';
+import { readFileSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { DONNEES, RESETS, RESETS_PRECIS, FORFAITS, TROUS, REMISE_A_ZERO, OBJECTIF_CONTEXTE, ici, MODE }
   from './lib/config.mjs';
@@ -10,12 +10,7 @@ import { construireTables, formatAncien } from './lib/tables.mjs';
 import { controler, rapport } from './lib/controles.mjs';
 import { etatDepot } from './lib/depot.mjs';
 
-// Écriture dans un fichier temporaire puis renommage : un lecteur (ex. serveur local) ne voit jamais un JSON tronqué
-const ecrireAtomique = (chemin, texte) => {
-  const tmp = `${chemin}.${process.pid}.tmp`;
-  writeFileSync(tmp, texte);
-  renameSync(tmp, chemin);
-};
+import { ecrireAtomique } from './lib/ecriture.mjs';
 
 function main() {
   const donnees = JSON.parse(readFileSync(join(DONNEES, 'donnees.json'), 'utf8'));

@@ -22,6 +22,7 @@
     "lib/temps.mjs",
     "lib/tarifs.mjs",
     "lib/lecture.mjs",
+    "lib/ecriture.mjs",
     "lib/agregats.mjs",
     "lib/hebdo.mjs",
     "lib/tables.mjs",

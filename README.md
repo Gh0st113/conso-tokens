@@ -162,6 +162,9 @@ are drawn with a separate dashed accent rule.
 <details>
 <summary><strong>Data folder, multi-PC logs, clone → package migration & tests</strong></summary>
 
+- **Concurrent updates**: one aggregate run can hold `aggregate.lock` in the data folder. If a run stopped abruptly,
+  remove that file only after confirming that no CLI or dashboard update is running. Unreadable logs are reported
+  without blocking the archive of other logs. Use `conso-tokens update --help` to see options without running it.
 - **Data location**: `data/` inside a clone (or existing `donnees/`), or `~/.conso-tokens/` when installed via npm. `CONSO_TOKENS_DIR` (absolute path or `~/…`) overrides both.
 - **Moving from a clone to the npm package**: *before* running `conso-tokens update`, copy `config.local.json`, `data/` (which holds `archive-appels.json` preserving answers purged by Claude Code after 30 days) and optionally `tarifs.json` into `~/.conso-tokens/`.
 - **Logs from another PC**: `conso-tokens aggregate --logs <path/.claude/projects>` (repeatable).

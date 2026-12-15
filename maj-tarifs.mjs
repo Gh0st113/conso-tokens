@@ -4,7 +4,8 @@
 // Écrit [entrée, sortie, lecture cache] par modèle (même forme que INTEGRES de lib/tarifs.mjs) et les paliers « prompts over N tokens ».
 // Au moindre doute (colonne inconnue, prix illisible, doublon, palier non reconnu, écriture cache hors 1,25 × / 2 ×,
 // que calcule lib/tarifs.mjs) : erreur, code de retour 1, et l'ancien tarifs.json reste en place (relu par DeepSeek le 13/11).
-import { readFileSync, writeFileSync, renameSync, existsSync, mkdirSync } from 'node:fs';
+import { readFileSync, existsSync, mkdirSync } from 'node:fs';
+import { ecrireAtomique } from './lib/ecriture.mjs';
 import { join, dirname, resolve, relative, isAbsolute } from 'node:path';
 import { homedir } from 'node:os';
 import { fileURLToPath } from 'node:url';
@@ -85,8 +86,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   }
   const partis = Object.keys(avant).filter(m => !tarifs[m]);
   for (const m of partis) tarifs[m] = avant[m];
-  writeFileSync(sortie + '.tmp', JSON.stringify({ source: URL_PAGE, luLe: new Date().toISOString(), tarifs, paliers }, null, 1));
-  renameSync(sortie + '.tmp', sortie);
+  ecrireAtomique(sortie, JSON.stringify({ source: URL_PAGE, luLe: new Date().toISOString(), tarifs, paliers }, null, 1));
   console.log(`${Object.keys(tarifs).length} modèles, ${Object.keys(paliers).length} palier(s) -> ${sortie}`);
   console.log(Object.entries(tarifs).map(([m, [e, s, l]]) => `  ${m} : ${e} / ${s} / ${l}`).join('\n'));
   if (partis.length) console.log(`Info : absents de la page, ancien tarif gardé : ${partis.join(', ')}`);

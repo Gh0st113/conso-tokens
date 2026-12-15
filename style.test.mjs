@@ -22,7 +22,7 @@ const PLAFONDS = {
   'lib/config.mjs': 2,
   'lib/controles.mjs': 2,
   'lib/controles.test.mjs': 1,
-  'lib/lecture.mjs': 2,
+  'lib/lecture.mjs': 1,
   'lib/lecture.test.mjs': 7,
   'lib/reglages.mjs': 6,
   'lib/reglages.test.mjs': 4,
