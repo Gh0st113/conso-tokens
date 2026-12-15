@@ -948,15 +948,24 @@ test('cache Intl (#101) : formateurs dico.js et app.js mis en cache par langue/f
   let nbNf = 0;
   let nbDtf = 0;
 
-  // Vérification des sorties avant espionnage (chauffe aussi les clés déjà testées)
+  // Vérification des sorties et préchauffage autonome de chaque clé avant espionnage (test exécutable isolément)
   assert.equal(LANGUES.fr.monnaie(12345), Number(12345).toLocaleString('fr-FR') + ' $');
   assert.equal(LANGUES.en.monnaie(12345), '$' + Number(12345).toLocaleString('en-US'));
   assert.equal(jourCourt('2026-11-15', 'fr', false), '15 nov.');
   assert.equal(jourCourt('2026-11-15', 'en', true), 'Nov 15, 2026');
+  assert.match(jourLong('2026-11-15', 'fr', true), /15 novembre 2026/);
+  assert.equal(jourSemaine('2026-11-15', 'fr', true), 'dim. 15 nov. 2026');
+  assert.equal(moisCourt('2026-11', 'en', true), 'Nov 2026');
   assert.equal(moisLong('2026-11', 'fr'), 'Novembre 2026');
   assert.equal(moisLong('2026-11', 'en'), 'November 2026');
   assert.equal(dateCourteUTC(instant, 'fr', true), '15 nov. 2026');
   assert.equal(dateCourteUTC(instant, 'en', false), 'Nov 15');
+  assert.equal(
+    dateHeureParis(instant, 'fr', true, 'Europe/Paris'),
+    instant.toLocaleString('fr-FR', {
+      timeZone: 'Europe/Paris', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit',
+    }),
+  );
 
   const verifierCtx = code => {
     etatApp.langue = code;
@@ -1068,6 +1077,7 @@ test('app.js (#101) : distinction erreur vs vide, bannière Réessayer, traducti
   const docAvant = globalThis.document;
   const d3Avant = globalThis.d3;
   const langueAvant = etatApp.langue;
+  const grainAvant = etatApp.grain;
   const chargeAvant = etatApp.charge;
   const tablesAvant = etatApp.tables;
   const dernierAvant = etatApp.dernierJour;
@@ -1081,9 +1091,14 @@ test('app.js (#101) : distinction erreur vs vide, bannière Réessayer, traducti
   zoneJours.classList.add('dash-skeleton');
   const zoneTypes = creerEl('div', { dataset: { draw: 'chTypes' } });
   zoneTypes.classList.add('dash-skeleton');
+  const zoneSemaines = creerEl('div', { dataset: { draw: 'chSemaines' } });
+  zoneSemaines.classList.add('dash-skeleton');
   const btnMaj = creerEl('button');
+  const etatMajErreur = creerEl('span', { hidden: true, dataset: { majEtat: 'erreur' } });
+  const etatMajOk = creerEl('span', { hidden: true, dataset: { majEtat: 'ok' } });
   const blocMaj = creerEl('div', { hidden: true });
   blocMaj._boutonMaj = btnMaj;
+  blocMaj.querySelectorAll = sel => (sel === '[data-maj-etat]' ? [etatMajErreur, etatMajOk] : []);
 
   const docFake = {
     documentElement: { lang: 'fr' },
@@ -1100,8 +1115,11 @@ test('app.js (#101) : distinction erreur vs vide, bannière Réessayer, traducti
       if (sel === '[data-reessayer]') return [btnReessayer];
       if (sel === '[data-draw="chJours"]') return [zoneJours];
       if (sel === '[data-draw="chTypes"]') return [zoneTypes];
-      if (sel === '[data-draw]') return [zoneJours, zoneTypes];
-      if (sel === '[data-absent]') return [zoneJours, zoneTypes].filter(el => el.dataset.absent !== undefined);
+      if (sel === '[data-draw="chSemaines"]') return [zoneSemaines];
+      if (sel === '[data-draw]') return [zoneJours, zoneTypes, zoneSemaines];
+      if (sel === '[data-absent]') {
+        return [zoneJours, zoneTypes, zoneSemaines].filter(el => el.dataset.absent !== undefined);
+      }
       return [];
     },
   };
@@ -1227,11 +1245,123 @@ test('app.js (#101) : distinction erreur vs vide, bannière Réessayer, traducti
     dessinerUn('chJours');
     assert.equal(zoneJours.dataset.erreur, '1');
     assert.equal(zoneJours.dataset.absent, 'Impossible de charger les données');
+
+    // 8) Rejet de chargerLotFn() au 1er chargement : bannière visible, etat.erreur et squelette retiré
+    etatApp.charge = false;
+    zoneJours.classList.add('dash-skeleton');
+    delete zoneJours.dataset.absent;
+    delete zoneJours.dataset.erreur;
+    await chargerDonnees({
+      rechargement: false,
+      chargerLotFn: async () => { throw new Error('réseau coupé'); },
+    });
+    assert.equal(etatApp.charge, true);
+    assert.equal(banniere.hidden, false);
+    assert.equal(btnReessayer.disabled, false);
+    assert.equal(zoneJours.classList.contains('dash-skeleton'), false);
+    assert.equal(zoneJours.dataset.erreur, '1');
+    assert.equal(zoneJours.dataset.absent, 'Impossible de charger les données');
+
+    // 9) Échec de lancerMajFn() pendant chargement initial en vol : pas de blocage sur dash-skeleton
+    const btnMajEchec = creerEl('button');
+    blocMaj._boutonMaj = btnMajEchec;
+    etatApp.charge = false;
+    etatApp.dernierJour = '';
+    etatApp.tables = {};
+    banniere.hidden = true;
+    zoneJours.classList.add('dash-skeleton');
+    zoneJours.dataset.dashSourceState = 'refreshing';
+    let resoudreInitEchec;
+    const pInitEchec = chargerDonnees({
+      rechargement: false,
+      chargerLotFn: () => new Promise(r => { resoudreInitEchec = r; }),
+    });
+    brancherBoutonMaj({
+      lancerMajFn: async () => ({ ok: false, codeHttp: 500, corps: { message: 'panne serveur' } }),
+      chargerLotFn: async () => ({
+        jours: { status: 'error', data: [] },
+        types: { status: 'error', data: [] },
+      }),
+    });
+    const pMajEchec = btnMajEchec.cliquer();
+    // Le chargement initial arrive en retard : ignoré
+    resoudreInitEchec({ jours: { status: 'ok', data: [{ jour: '2024-01-01', cout: 1 }] } });
+    await pInitEchec;
+    await pMajEchec;
+    assert.equal(etatApp.charge, true);
+    assert.equal(etatApp.dernierJour, '');
+    assert.equal(zoneJours.classList.contains('dash-skeleton'), false);
+    assert.equal(zoneJours.dataset.dashSourceState, undefined);
+    assert.equal(banniere.hidden, false);
+    assert.equal(zoneJours.dataset.erreur, '1');
+    assert.equal(etatMajErreur.hidden, false);
+    assert.equal(btnReessayer.disabled, false);
+
+    // 9b) Rejet de lancerMajFn() pendant chargement initial en vol : sort également du squelette
+    const btnMajRejet = creerEl('button');
+    blocMaj._boutonMaj = btnMajRejet;
+    etatApp.charge = false;
+    banniere.hidden = true;
+    zoneJours.classList.add('dash-skeleton');
+    brancherBoutonMaj({
+      lancerMajFn: async () => { throw new Error('réseau coupé'); },
+      chargerLotFn: async () => ({
+        jours: { status: 'ok', data: [] },
+        types: { status: 'ok', data: [] },
+      }),
+    });
+    await btnMajRejet.cliquer();
+    assert.equal(etatApp.charge, true);
+    assert.equal(zoneJours.classList.contains('dash-skeleton'), false);
+    assert.equal(banniere.hidden, true);
+    assert.equal(zoneJours.dataset.erreur, undefined);
+    assert.equal(zoneJours.dataset.absent, 'Aucune donnée à afficher');
+
+    // 10) Cas jumeau : lancerMajFn() ok mais rechargement tout en erreur alors que !etat.charge
+    const btnMajReloadKo = creerEl('button');
+    blocMaj._boutonMaj = btnMajReloadKo;
+    etatApp.charge = false;
+    banniere.hidden = true;
+    zoneJours.classList.add('dash-skeleton');
+    brancherBoutonMaj({
+      lancerMajFn: async () => ({ ok: true, codeHttp: 200, corps: { ok: true, controles: 'OK' } }),
+      chargerLotFn: async () => ({
+        jours: { status: 'error', data: [] },
+        types: { status: 'error', data: [] },
+      }),
+    });
+    await btnMajReloadKo.cliquer();
+    assert.equal(etatApp.charge, true);
+    assert.equal(zoneJours.classList.contains('dash-skeleton'), false);
+    assert.equal(banniere.hidden, false);
+    assert.equal(zoneJours.dataset.erreur, '1');
+    assert.equal(etatMajErreur.hidden, false);
+    assert.equal(etatMajOk.hidden, true);
+
+    // 11) Grain 'mois' sur chSemaines : distingue mois en erreur vs mois ok vide même si semaines est ok
+    etatApp.charge = true;
+    etatApp.grain = 'mois';
+    etatApp.tables = {
+      semaines: { status: 'ok', data: [{ debut: '2026-11-15', cout: 5, jetons: 50, appels: 1 }] },
+      mois: { status: 'error', data: [] },
+    };
+    dessinerUn('chSemaines');
+    assert.equal(zoneSemaines.dataset.erreur, '1');
+    assert.equal(zoneSemaines.dataset.absent, 'Impossible de charger les données');
+
+    etatApp.tables = {
+      semaines: { status: 'ok', data: [{ debut: '2026-11-15', cout: 5, jetons: 50, appels: 1 }] },
+      mois: { status: 'ok', data: [] },
+    };
+    dessinerUn('chSemaines');
+    assert.equal(zoneSemaines.dataset.erreur, undefined);
+    assert.equal(zoneSemaines.dataset.absent, 'Aucune donnée à afficher');
   } finally {
     console.error = consoleErrAvant;
     globalThis.d3 = d3Avant;
     globalThis.document = docAvant;
     etatApp.langue = langueAvant;
+    etatApp.grain = grainAvant;
     etatApp.charge = chargeAvant;
     etatApp.tables = tablesAvant;
     etatApp.dernierJour = dernierAvant;

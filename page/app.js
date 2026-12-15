@@ -547,6 +547,18 @@ function synchroniserBoutonReessayer(desactive) {
   });
 }
 
+function afficherEchecInitial() {
+  etat.dernierJour = '';
+  etat.annees = [];
+  etat.tables = {};
+  synchroniserBanniereErreur(true);
+  synchroniserFuseau();
+  construireSelectAnnees();
+  synchroniserControlesPeriode();
+  etat.charge = true;
+  toutRedessiner();
+}
+
 async function chargerDonnees({ rechargement = false, chargerLotFn = chargerLot } = {}) {
   const monSeq = ++seqChargement;
   synchroniserBoutonReessayer(true);
@@ -564,9 +576,12 @@ async function chargerDonnees({ rechargement = false, chargerLotFn = chargerLot 
     etat.tables = { ...brutes, ...calculerDerives(brutes) };
   } catch (e) {
     if (monSeq !== seqChargement) return;
-    // Rechargement : garder les tables déjà affichées et laisser le bouton Actualiser montrer l'erreur.
-    // Premier chargement : sans tables, chaque graphique affiche l'erreur au lieu d'un squelette figé.
-    if (rechargement) throw e;
+    // Rechargement avec données déjà affichées : garder les tables et laisser Actualiser montrer l'erreur.
+    // Sans données encore affichées : sortir des squelettes et afficher la bannière avant de remonter l'erreur.
+    if (rechargement) {
+      if (!etat.charge) afficherEchecInitial();
+      throw e;
+    }
     console.error('chargement des tables', e);
     erreurLot = true;
     etat.dernierJour = '';
@@ -676,7 +691,7 @@ function brancherBoutonMaj({ lancerMajFn = lancerMaj, chargerLotFn = chargerLot 
     if (majEnCours) return;
     majEnCours = true;
     // Invalide tout chargement encore en vol (ex. démarrage) avant de lancer /api/update.
-    ++seqChargement;
+    const seqMaj = ++seqChargement;
     bouton.disabled = true;
     bouton.dataset.chargement = 'true';
     synchroniserBoutonReessayer(true);
@@ -730,7 +745,12 @@ function brancherBoutonMaj({ lancerMajFn = lancerMaj, chargerLotFn = chargerLot 
       bouton.disabled = false;
       delete bouton.dataset.chargement;
       if (progression) progression.hidden = true;
+      if (seqMaj === seqChargement) etatSourcesDOM(null);
       synchroniserBoutonReessayer(false);
+    }
+    // Si Actualiser a invalidé le chargement initial avant d'échouer, relancer un chargement pour sortir du squelette.
+    if (!etat.charge) {
+      await chargerDonnees({ rechargement: false, chargerLotFn });
     }
   });
 }
