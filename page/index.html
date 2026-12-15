@@ -39,10 +39,11 @@
           <details class="cc-aide">
             <summary><span lang="fr">Détails du cycle</span><span lang="en">Cycle details</span></summary>
             <div class="cc-aide-corps">
-              <p><span lang="fr">Le cycle dure exactement 7 × 24 h et ne suit pas le changement d'heure de Paris. Heure
-                lue dans l'appli (/usage) ; réglable dans </span><span lang="en">The cycle lasts exactly 7 × 24 h and
-                ignores Paris daylight saving time. Time read in the app (/usage); adjustable in
-                </span><code>config.local.json</code><span><span lang="fr"> (clé </span><span lang="en"> (key
+              <p><span><span lang="fr">Le cycle dure exactement 7 × 24 h et ne suit pas le changement d'heure (fuseau
+                </span><span lang="en">The cycle lasts exactly 7 × 24 h and ignores daylight saving time (time zone
+                </span></span><span data-fuseau>Europe/Paris</span><span><span lang="fr">). Heure lue dans l'appli
+                (/usage) ; réglable dans </span><span lang="en">). Time read in the app (/usage); adjustable in
+                </span></span><code>config.local.json</code><span><span lang="fr"> (clé </span><span lang="en"> (key
                 </span></span><code>remiseAZero</code><span><span lang="fr">). Chaque barre hebdomadaire couvre une
                 fenêtre de forfait ; sur le graphe par jour, les traits pointillés marquent ces remises à zéro. Ces
                 fenêtres ne comptent que ce PC (Claude Code et, sous Windows, Cowork local jusqu'à fin octobre 2026),
@@ -380,13 +381,13 @@
               cours.</span><span class="cc-usd" lang="en">API-equivalent in dollars, per model. The last bar, lighter,
               is the week in progress.</span><span class="cc-jet" lang="en">Tokens used, per model. The last bar,
               lighter, is the week in progress.</span></span>
-            <span data-grain-texte="mois" hidden><span class="cc-usd" lang="fr">Équivalent API en dollars, par modèle
-              (mois à l'heure de Paris). La dernière barre, plus claire, est le mois en
-              cours.</span><span class="cc-jet" lang="fr">Jetons consommés, par modèle (mois à l'heure de Paris). La
-              dernière barre, plus claire, est le mois en cours.</span><span class="cc-usd" lang="en">API-equivalent in
-              dollars, per model (Paris calendar month). The last bar, lighter, is the month in
-              progress.</span><span class="cc-jet" lang="en">Tokens used, per model (Paris calendar month). The last
-              bar, lighter, is the month in progress.</span></span>
+            <span data-grain-texte="mois" hidden><span><span class="cc-usd" lang="fr">Équivalent API en dollars, par
+              modèle (mois calendaire, fuseau </span><span class="cc-jet" lang="fr">Jetons consommés, par modèle (mois
+              calendaire, fuseau </span><span class="cc-usd" lang="en">API-equivalent in dollars, per model (calendar
+              month, time zone </span><span class="cc-jet" lang="en">Tokens used, per model (calendar month, time zone
+              </span></span><span data-fuseau>Europe/Paris</span><span><span lang="fr">). La dernière barre, plus
+              claire, est le mois en cours.</span><span lang="en">). The last bar, lighter, is the month in
+              progress.</span></span></span>
           </p>
           <div class="cc-legend" id="legSemaines" data-draw="legSemaines"></div>
           <div class="cc-chart dash-skeleton" data-draw="chSemaines"></div>
@@ -403,10 +404,11 @@
               type="button" data-unite="jetons"
               aria-pressed="false"><span lang="fr">jetons</span><span lang="en">tokens</span></button></span>
           </div>
-          <p class="cc-muted"><span class="cc-usd" lang="fr">Équivalent API en dollars, jour calendaire à l'heure de
-            Paris.</span><span class="cc-jet" lang="fr">Jetons consommés, jour calendaire à l'heure de
-            Paris.</span><span class="cc-usd" lang="en">API-equivalent in dollars, calendar day in Paris
-            time.</span><span class="cc-jet" lang="en">Tokens used, calendar day in Paris time.</span></p>
+          <p class="cc-muted"><span><span class="cc-usd" lang="fr">Équivalent API en dollars, jour calendaire (fuseau
+            </span><span class="cc-jet" lang="fr">Jetons consommés, jour calendaire (fuseau
+            </span><span class="cc-usd" lang="en">API-equivalent in dollars, calendar day (time zone
+            </span><span class="cc-jet" lang="en">Tokens used, calendar day (time zone </span></span><span
+            data-fuseau>Europe/Paris</span>).</p>
           <div class="cc-legend" id="legJours">
             <span><i class="cc-rule"></i><span><span lang="fr">remise à zéro du forfait (</span><span lang="en">plan
               reset (</span></span><span data-draw="cycleJour">—</span> <span data-draw="heureReset">—</span>)</span>
@@ -492,8 +494,8 @@
                 hidden><span lang="fr">depuis le début des données</span><span lang="en">since the start of the
                 data</span></span><span data-per="annee"
                 hidden><span><span lang="fr">en </span><span lang="en">in </span></span><span
-                data-per-annee></span></span><span><span lang="fr"> (jours en heure de Paris).</span><span lang="en">
-                (days in Paris time).</span></span></p>
+                data-per-annee></span></span><span><span lang="fr"> (jours, fuseau </span><span lang="en"> (days, time
+                zone </span></span><span data-fuseau>Europe/Paris</span>).</p>
               <div class="cc-chart cc-short dash-skeleton" data-draw="chProjets"></div>
             </section>
 

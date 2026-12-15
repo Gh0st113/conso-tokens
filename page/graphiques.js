@@ -410,8 +410,9 @@ export function dessinerSemaines(el, ctx) {
         const jDeb = ctx.jourParis(debutFen);
         const jFin = ctx.jourParis(finFen);
         const multiTip = multi || multiAnnees([jDeb, jFin]);
+        const fuseau = ctx.fuseau ? ctx.fuseau() : 'Europe/Paris';
         entete = `${tr('mot.du')} ${ctx.jourLong(jDeb, multiTip)} ${ctx.heureParis(debutFen)} `
-          + `${tr('mot.au')} ${ctx.jourLong(jFin, multiTip)} ${ctx.heureParis(finFen)} ${tr('paris')}`;
+          + `${tr('mot.au')} ${ctx.jourLong(jFin, multiTip)} ${ctx.heureParis(finFen)} (${fuseau})`;
       }
       const seriesActives = SERIES
         .filter(([c]) => Number(r[ctx.serie(c)]) > 0)
@@ -932,7 +933,7 @@ export function dessinerPentes(el, ctx) {
   el.replaceChildren();
   if (tablePentes.status !== 'ok') return;
   el.classList.remove('dash-skeleton');
-  const brutes = momentsDansPeriode(tablePentes.data, ctx.periode, 'fin', ctx.dernierJour());
+  const brutes = momentsDansPeriode(tablePentes.data, ctx.periode, 'fin', ctx.dernierJour(), ctx.fuseau?.());
   if (!brutes.length) return;
 
   const rows = brutes.map(r => ({
@@ -1004,7 +1005,7 @@ export function dessinerPlafond5h(el, ctx) {
   el.replaceChildren();
   if (tablePlafonds5h.status !== 'ok') return;
   el.classList.remove('dash-skeleton');
-  const brutes = momentsDansPeriode(tablePlafonds5h.data, ctx.periode, 'moment', ctx.dernierJour());
+  const brutes = momentsDansPeriode(tablePlafonds5h.data, ctx.periode, 'moment', ctx.dernierJour(), ctx.fuseau?.());
   if (!brutes.length) return;
 
   const rows = brutes.map(r => ({

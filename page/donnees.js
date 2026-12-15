@@ -3,6 +3,7 @@
 import { libelles } from './libelles.js';
 
 const JOUR_MS = 86_400_000;
+const FUSEAU_DEFAUT = 'Europe/Paris';
 const NOM_TABLE = /^[a-zA-Z0-9_-]+$/;
 const NOMS_INTERDITS = new Set(['__proto__', 'constructor', 'prototype']);
 const MOTIF_JOUR = /^\d{4}-\d{2}-\d{2}$/;
@@ -70,14 +71,48 @@ export function chargerLot(fetchFn = fetch) {
   return chargerLotInterne(fetchFn, 0);
 }
 
-// Convertit un instant UTC exporté (« AAAA-MM-JJTHH:MM » sans Z, ou ISO complet) en jour calendaire Europe/Paris.
-export function jourParisMoment(moment) {
+const cacheFuseaux = new Map();
+const formateursJour = new Map();
+
+function normaliserFuseau(valeur) {
+  if (typeof valeur !== 'string') return FUSEAU_DEFAUT;
+  const brut = valeur.trim();
+  if (!brut) return FUSEAU_DEFAUT;
+  if (cacheFuseaux.has(brut)) return cacheFuseaux.get(brut);
+  let valide = FUSEAU_DEFAUT;
+  try {
+    valide = new Intl.DateTimeFormat('en-GB', { timeZone: brut }).resolvedOptions().timeZone;
+  } catch {
+    valide = FUSEAU_DEFAUT;
+  }
+  cacheFuseaux.set(brut, valide);
+  return valide;
+}
+
+function formateurJour(fuseau) {
+  const cible = normaliserFuseau(fuseau);
+  let f = formateursJour.get(cible);
+  if (!f) {
+    f = new Intl.DateTimeFormat('sv-SE', { timeZone: cible });
+    formateursJour.set(cible, f);
+  }
+  return f;
+}
+
+// Fuseau calendaire du jeu de données (lu dans reglages[0].timeZone, repli sur Europe/Paris si absent ou invalide).
+export function fuseauDonnees(brutes) {
+  const reglages = lireTable(brutes, 'reglages').data[0];
+  return normaliserFuseau(reglages?.timeZone);
+}
+
+// Convertit un instant UTC exporté (« AAAA-MM-JJTHH:MM » sans Z, ou ISO complet) en jour calendaire du fuseau donné.
+export function jourParisMoment(moment, fuseau = FUSEAU_DEFAUT) {
   const brut = String(moment ?? '');
   if (!brut) return '';
   const iso = /[zZ]|[+-]\d\d:\d\d$/.test(brut) ? brut : brut + ':00Z';
   const t = Date.parse(iso);
   if (!Number.isFinite(t)) return '';
-  return new Date(t).toLocaleDateString('sv-SE', { timeZone: 'Europe/Paris' });
+  return formateurJour(fuseau).format(new Date(t));
 }
 
 function lireTable(brutes, nom) {
@@ -91,9 +126,9 @@ function lireTable(brutes, nom) {
 
 const TABLES_JOURS = ['jours', 'types', 'contexte', 'projets', 'modeles', 'reconstructions'];
 
-// Tous les jours calendaires de Paris présents dans le jeu de données : servent d'ancre unique aux filtres de période
+// Tous les jours calendaires présents dans le jeu de données : servent d'ancre unique aux filtres de période
 // et à la détection des années disponibles, sans jamais élargir silencieusement une table clairsemée.
-function collecterJoursParis(brutes) {
+function collecterJoursParis(brutes, fuseau = fuseauDonnees(brutes)) {
   const jours = [];
   const noter = j => {
     if (typeof j === 'string' && MOTIF_JOUR.test(j)) jours.push(j);
@@ -106,11 +141,11 @@ function collecterJoursParis(brutes) {
     noter(r?.jourFin);
   }
   for (const r of lireTable(brutes, 'pentes').data) {
-    noter(jourParisMoment(r?.debut));
-    noter(jourParisMoment(r?.fin));
+    noter(jourParisMoment(r?.debut, fuseau));
+    noter(jourParisMoment(r?.fin, fuseau));
   }
   for (const r of lireTable(brutes, 'plafonds5h').data) {
-    noter(jourParisMoment(r?.moment));
+    noter(jourParisMoment(r?.moment, fuseau));
   }
   return jours;
 }
@@ -126,10 +161,10 @@ function dernierJourDuMois(mois) {
   return new Date(Date.UTC(an, m, 0)).toISOString().slice(0, 10);
 }
 
-// Dernier jour calendaire de Paris du jeu de données (repli sur mois ou semaines si seules ces tables sont fournies).
-export function dernierJourDonnees(brutes) {
+// Dernier jour calendaire du jeu de données (repli sur mois ou semaines si seules ces tables sont fournies).
+export function dernierJourDonnees(brutes, fuseau = fuseauDonnees(brutes)) {
   let max = '';
-  for (const j of collecterJoursParis(brutes)) {
+  for (const j of collecterJoursParis(brutes, fuseau)) {
     if (j > max) max = j;
   }
   if (max) return max;
@@ -153,9 +188,9 @@ export function dernierJourDonnees(brutes) {
   return max;
 }
 
-// Années calendaires distinctes (« AAAA ») couvertes par les jours/mois de Paris du jeu de données, triées.
-export function anneesDonnees(brutes) {
-  const annees = new Set(collecterJoursParis(brutes).map(j => j.slice(0, 4)));
+// Années calendaires distinctes (« AAAA ») couvertes par les jours/mois du jeu de données, triées.
+export function anneesDonnees(brutes, fuseau = fuseauDonnees(brutes)) {
+  const annees = new Set(collecterJoursParis(brutes, fuseau).map(j => j.slice(0, 4)));
   for (const r of lireTable(brutes, 'mois').data) {
     const m = r?.mois;
     if (typeof m === 'string' && MOTIF_MOIS.test(m)) annees.add(m.slice(0, 4));
@@ -246,13 +281,13 @@ export function moisDansPeriode(rows, periode, dernierJour) {
   });
 }
 
-// Tables d'événements (`pentes` sur `fin`, `plafonds5h` sur `moment`) : filtre sur leur jour calendaire Europe/Paris.
-export function momentsDansPeriode(rows, periode, champ, dernierJour) {
+// Tables d'événements (`pentes` sur `fin`, `plafonds5h` sur `moment`) : filtre sur leur jour calendaire.
+export function momentsDansPeriode(rows, periode, champ, dernierJour, fuseau = FUSEAU_DEFAUT) {
   if (periode === 'tout' || !rows.length) return rows;
   const ancre = dernierJour !== undefined
     ? dernierJour
     : rows.reduce((m, r) => {
-      const j = jourParisMoment(r[champ]);
+      const j = jourParisMoment(r[champ], fuseau);
       return j > m ? j : m;
     }, '');
   if (JOURS_PERIODE[periode] && !ancre) return [];
@@ -260,7 +295,7 @@ export function momentsDansPeriode(rows, periode, champ, dernierJour) {
   if (!bornes) return rows;
   const [debut, fin] = bornes;
   return rows.filter(r => {
-    const j = jourParisMoment(r[champ]);
+    const j = jourParisMoment(r[champ], fuseau);
     return j >= debut && j <= fin;
   });
 }

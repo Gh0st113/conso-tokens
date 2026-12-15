@@ -31,15 +31,16 @@ package breaks.
 
 - `config.mjs` is the only reader of `config.local.json`. It maps English keys to the old names (`nomsAnciens`), adds
   the `config.local.json : …` prefix to errors and exports `DONNEES`, `REMISE_A_ZERO`, `RESETS`, `RESETS_PRECIS`,
-  `FORFAITS`, `TROUS`, `nomProjet`, plus `ici` (the package root, not `lib/`), `MODE` (`clone` or `paquet`), `BASE` and
-  the two `tarifs.json` paths.
-- `reglages.mjs` holds the pure validators (`lireCycle`, `lireResets`, `lireForfaits`, `choisirBase`,
+  `FORFAITS`, `TROUS`, `FUSEAU`, `nomProjet`, plus `ici` (the package root, not `lib/`), `MODE` (`clone` or `paquet`),
+  `BASE` and the two `tarifs.json` paths.
+- `reglages.mjs` holds the pure validators (`lireCycle`, `lireResets`, `lireForfaits`, `lireFuseau`, `choisirBase`,
   `choisirDossierDonnees`, `nomsAnciens`): it imports nothing and reads no file. This is the canonical API;
   `semaine.mjs` re-exports `lireCycle` / `CYCLE_DEFAUT` for older imports.
 - `semaine.mjs` is the only module that computes plan-week dates (`fabriquer(cycle)` → `debutSemaine`, `instantDebut`).
-  The weekly cycle is in UTC (default Sunday 10:00), while calendar days are always Europe/Paris.
-- `temps.mjs`: durations (`JOUR_MS`, `SEMAINE_MS`…), `jourParis`, `parisVersUtc`. Use it instead of writing `864e5` or a
-  new Paris-date formatter.
+  The weekly cycle is in UTC (default Sunday 10:00), while calendar days use the configured `timeZone` (default
+  `Europe/Paris`).
+- `temps.mjs`: durations (`JOUR_MS`, `SEMAINE_MS`…), `jourParis`, `parisVersUtc`, `dateHeureParisVersUtc`
+  (parameterized by `fuseau = 'Europe/Paris'`). Use it instead of writing `864e5` or a new date formatter.
 - `tarifs.mjs`: built-in prices, `chargerTarifs` (reads `tarifs.json`), `couts(appel)`.
 - `lecture.mjs` is everything `agreger.mjs` reads: logs (`lireJournaux`, the only code that opens them, so the "never
   conversation content" rule lives there), archive (`lireArchive` / `ecrireArchive`), the readings file

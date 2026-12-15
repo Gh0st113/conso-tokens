@@ -2,6 +2,7 @@
   "dataDir": "~/conso-tokens-donnees",
   "renameProjects": [["projet-a-masquer", "masqué"]],
   "weeklyReset": { "day": "sunday", "hourUTC": "10:00" },
+  "timeZone": "Europe/Paris",
   "resets": [
     { "when": "2026-01-06T19:30Z", "type": "weekly", "note": "reset hebdo tous modèles (exemple)" },
     { "when": "2026-01-08T14:15Z", "type": "fable", "note": "reset Fable : 5 h + hebdo Fable (exemple)" }

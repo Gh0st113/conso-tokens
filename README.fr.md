@@ -126,6 +126,7 @@ Copiez `config.exemple.json` en `config.local.json` (dans `~/.conso-tokens/` pou
 | `projectPattern` *(motifProjet)* | Regex dont le groupe 1 extrait le nom court du dossier depuis les journaux |
 | `renameProjects` *(renommerProjets)* | `[[regex, nom], …]` appliqués en priorité (ex. masquer un nom sensible) |
 | `weeklyReset` *(remiseAZero)* | Jour et heure UTC du reset hebdo : `{ "day": "monday", "hourUTC": "08:00" }` (défaut : dimanche 10:00 UTC) |
+| `timeZone` | Fuseau horaire des jours calendaires (nom IANA, ex. `"America/New_York"`, `"Asia/Tokyo"` ; défaut `"Europe/Paris"`) |
 | `resets` | Resets utilisés : `{ "AAAA-MM-JJ": "note" }` ou `[{ "when": "…Z", "type": "weekly" \| "fable" }]` |
 | `gaps` *(trous)* | Périodes connues sans journaux : `[["AAAA-MM-JJ", "AAAA-MM-JJ", "raison"]]` |
 | `plans` *(forfaits)* | Changements de forfait déclarés à la main : `{ "2026-01-04": "Pro", "2026-01-13": "Max 5x" }` (libellé affiché sur la page, semaine de changement marquée indicative) |
@@ -223,7 +224,7 @@ CONSO_TOKENS_DIR="$(pwd)/../demo-data" HOME="$(pwd)/../demo-home" node cli.mjs s
 <summary><strong>Limites méthodologiques connues</strong></summary>
 
 - L'« équivalent API » est un ordre de grandeur comparatif, pas la facturation réelle du forfait ni le `%` exact de `/usage`.
-- Le cycle hebdo (`weeklyReset`, défaut dimanche 10:00 UTC) s'applique à tout l'historique ; les jours calendaires sont en fuseau `Europe/Paris`.
+- Le cycle hebdo (`weeklyReset`, défaut dimanche 10:00 UTC) s'applique à tout l'historique ; les jours calendaires utilisent `timeZone` (défaut `Europe/Paris`).
 - L'usage hors PC est déduit de pourcentages entiers (fourchette si repéré ; pas de plafond si part locale < 10 % ou fourchette > 25 %).
 - Un reset de compteur non déclaré dans `resets` peut fausser le plafond de la fenêtre (`CONTRÔLES` signale les baisses
   confirmées de ≥ 3 pts sur les fenêtres hebdo et hebdo Fable comme « reset probable » ; relevés < 10 % ignorés).

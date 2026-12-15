@@ -45,8 +45,6 @@ export const DICO = {
   'mot.a': { fr: 'à', en: 'at' },
   'mot.du': { fr: 'Du', en: 'From' },
   'mot.au': { fr: 'au', en: 'to' },
-  'paris': { fr: '(Paris)', en: '(Paris)' },
-  'prochain.heure': { fr: '(heure de Paris)', en: '(Paris time)' },
   'remise': { fr: 'remise à zéro', en: 'reset' },
   'reset.decl': { fr: 'reset hebdo déclaré', en: 'declared weekly reset' },
   'reset.fable.decl': { fr: 'reset Fable déclaré', en: 'declared Fable reset' },
@@ -146,16 +144,16 @@ export function moisLong(m, code) {
   return brut.replace(/^./, c => c.toUpperCase());
 }
 
-// Date courte d'axe temporel continu (UTC) et horodatage d'infobulle (Europe/Paris).
+// Date courte d'axe temporel continu (UTC) et horodatage d'infobulle dans le fuseau configuré.
 export const dateCourteUTC = (d, code, avecAnnee = false) => d.toLocaleDateString(
   LANGUES[code].locale,
   { day: 'numeric', month: 'short', ...optAnnee(avecAnnee), timeZone: 'UTC' },
 );
 
-export const dateHeureParis = (d, code, avecAnnee = false) => d.toLocaleString(
+export const dateHeureParis = (d, code, avecAnnee = false, fuseau = 'Europe/Paris') => d.toLocaleString(
   LANGUES[code].locale,
   {
-    timeZone: 'Europe/Paris',
+    timeZone: fuseau,
     day: 'numeric',
     month: 'short',
     ...optAnnee(avecAnnee),

@@ -5,6 +5,7 @@ import { readFileSync, mkdirSync, realpathSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { fabriquer, lireCycle } from './lib/semaine.mjs';
+import { FUSEAU_DEFAUT, lireFuseau } from './lib/reglages.mjs';
 import { construireTables, formatAncien } from './lib/tables.mjs';
 import { controler, rapport } from './lib/controles.mjs';
 import { etatDepot } from './lib/depot.mjs';
@@ -38,6 +39,21 @@ export function cycleIncompatible(donnees, cycle) {
   return `${enregistre.jour} ${enregistre.heureUTC} UTC`;
 }
 
+// Retourne le fuseau enregistré dans donnees.json s'il diffère de la config actuelle, null sinon.
+// Un ancien donnees.json sans champ timeZone a été agrégé en Europe/Paris.
+export function fuseauIncompatible(donnees, fuseau) {
+  const brut = donnees?.timeZone;
+  let enregistre;
+  try {
+    enregistre = lireFuseau(brut === undefined ? FUSEAU_DEFAUT : brut);
+  } catch {
+    return String(brut);
+  }
+  const attendu = lireFuseau(fuseau);
+  if (enregistre === attendu) return null;
+  return enregistre;
+}
+
 async function main(argv) {
   let opts;
   try {
@@ -53,7 +69,7 @@ async function main(argv) {
 
   // Import dynamique après --help : config.mjs crée DONNEES sur le disque dès son chargement
   const {
-    DONNEES, RESETS, RESETS_PRECIS, FORFAITS, TROUS, REMISE_A_ZERO, OBJECTIF_CONTEXTE, ici, MODE,
+    DONNEES, RESETS, RESETS_PRECIS, FORFAITS, TROUS, REMISE_A_ZERO, OBJECTIF_CONTEXTE, FUSEAU, ici, MODE,
   } = await import('./lib/config.mjs');
 
   const donnees = JSON.parse(readFileSync(join(DONNEES, 'donnees.json'), 'utf8'));
@@ -71,6 +87,14 @@ async function main(argv) {
     );
     process.exit(1);
   }
+  const ancienFuseau = fuseauIncompatible(donnees, FUSEAU);
+  if (ancienFuseau) {
+    console.error(
+      `ERREUR : donnees.json a été agrégé avec un autre fuseau horaire (${ancienFuseau} ≠ ${FUSEAU}) : `
+      + 'relancer conso-tokens aggregate ou conso-tokens update',
+    );
+    process.exit(1);
+  }
 
   const sortie = join(DONNEES, 'export');
   mkdirSync(sortie, { recursive: true });
@@ -80,7 +104,7 @@ async function main(argv) {
 
   const { tables, series, inconnus } = construireTables(donnees, {
     cycle: REMISE_A_ZERO, resets: RESETS, resetsPrecis: RESETS_PRECIS, forfaits: FORFAITS, trous: TROUS, maintenant,
-    objectifContexte: OBJECTIF_CONTEXTE,
+    objectifContexte: OBJECTIF_CONTEXTE, fuseau: FUSEAU,
   });
   for (const [nom, rows] of Object.entries(tables)) {
     ecrireAtomique(join(sortie, `${nom}.json`), JSON.stringify(rows));
@@ -94,7 +118,7 @@ async function main(argv) {
 
   // Les contrôles n'empêchent pas l'export (code de retour 0) ; la ligne « CONTRÔLES : … » est à citer telle quelle
   const { debutSemaine } = fabriquer(REMISE_A_ZERO);
-  console.log(rapport(controler(donnees, tables, { maintenant, groupes: series, debutSemaine })));
+  console.log(rapport(controler(donnees, tables, { maintenant, groupes: series, debutSemaine, fuseau: FUSEAU })));
   // Paquet installé : pas de dépôt à protéger, et git -C remonterait au dépôt d'un projet hôte
   if (MODE === 'clone') for (const ligne of etatDepot(ici)) console.log(ligne);
 }
