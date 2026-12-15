@@ -617,13 +617,25 @@
             </span></span><span data-per-annee></span>.</span><span data-per="perso"
             hidden><span><span lang="fr">Sessions actives </span><span lang="en">Sessions active </span></span><span
             data-per-perso-long></span>.</span>
-            <span><span lang="fr">Identifiant court de la session, dossier, début (heure UTC), contexte maximal atteint
-            dans la conversation principale. Cliquer un en-tête pour trier, un 2e clic inverse
-            l'ordre.</span><span lang="en">Short session ID, folder, start (UTC time), highest context reached in the
-            main conversation. Click a header to sort; a second click reverses the order.</span></span> <span
+            <span><span lang="fr">Identifiant court de la session, dossier, début (heure UTC), jetons des sous-agents et
+            contexte maximal de la conversation principale. Filtrez ci-dessous ou cliquez un dossier ci-dessus ; cliquer
+            un en-tête trie, un 2e clic inverse l'ordre.</span><span lang="en">Short session ID, folder, start (UTC
+            time), subagent tokens and highest context in the main conversation. Filter below or click a folder above;
+            click a header to sort, a second click reverses the order.</span></span> <span
             class="cc-jet"><span lang="fr">Les 30 retenues restent les plus chères en dollars ; la dernière colonne
             donne leurs jetons, sous-agents compris.</span><span lang="en">The 30 kept are still the costliest in
             dollars; the last column gives their tokens, subagents included.</span></span></p>
+          <div class="cc-sessions-outils">
+            <input type="search" class="cc-input cc-sessions-recherche" data-sessions-recherche
+              data-t-aria="sessions.recherche.aria" aria-label="Rechercher une session">
+            <select class="cc-select" data-sessions-projet data-t-aria="sessions.projet.aria"
+              aria-label="Filtrer par dossier"></select>
+            <select class="cc-select" data-sessions-modele data-t-aria="sessions.modele.aria"
+              aria-label="Filtrer par modèle"></select>
+            <span class="cc-muted cc-sessions-compte" data-sessions-compte></span>
+            <button type="button" class="cc-btn cc-sessions-reset" data-sessions-reset
+              hidden><span lang="fr">Effacer</span><span lang="en">Clear</span></button>
+          </div>
           <div class="cc-table-box">
             <table>
               <thead><tr>
@@ -637,6 +649,8 @@
                   class="cc-hide-narrow"><span lang="fr">Modèle principal</span><span lang="en">Main model</span></th>
                 <th data-field="appels" data-tri="desc" tabindex="0" aria-sort="none"
                   class="cc-num"><span lang="fr">Appels</span><span lang="en">Calls</span></th>
+                <th data-field="sousAgents" data-tri="desc" tabindex="0" aria-sort="none"
+                  class="cc-num cc-hide-narrow"><span lang="fr">Sous-agents</span><span lang="en">Subagents</span></th>
                 <th data-field="ctxMax" data-tri="desc" tabindex="0" aria-sort="none"
                   class="cc-num"><span lang="fr">Contexte max</span><span lang="en">Max context</span></th>
                 <th data-field="cout" data-tri="desc" tabindex="0" aria-sort="descending"

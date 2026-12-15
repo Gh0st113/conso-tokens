@@ -19,13 +19,15 @@ import {
 import {
   horsPC, tronquerTexte, seriesSemaines, filtrerSeriesActives, libelleFois, causesPertes,
   forfaitLigne, suitesEtPontsPlafond, formaterPartReconstructions, cellulesSession,
+  filtrerSessions, formaterCompteSessions, modelesSansTarif,
   dessinerTablePlafond, dessinerTableSessions, MAX_DOSSIER_SESSION, dessinerTablePlafondFable,
-  dessinerPlafond, dessinerPlafondFable, dessinerJours, dessinerSemaines, dessinerPentes, dessinerPlafond5h,
-  dessinerContexte, dessinerProjets, dessinerModeles, dessinerReconstructions,
+  dessinerPlafond, dessinerPlafondFable, dessinerJours, dessinerSemaines, dessinerLegendeSemaines,
+  dessinerPentes, dessinerPlafond5h, dessinerContexte, dessinerProjets, dessinerModeles, dessinerReconstructions,
 } from './page/graphiques.js';
 import {
   etat as etatApp, ctx as ctxApp, DESSINS_PERIODE, aErreurLot, dessinerUn, appliquerLibelles,
   appliquerLangue, choisirPeriode, chargerDonnees, brancherBoutonMaj, brancherPanneauDates,
+  brancherFiltresSessions, choisirProjetSessions, reinitialiserFiltreSessions,
 } from './page/app.js';
 
 const lirePage = nom => readFileSync(new URL(`./page/${nom}`, import.meta.url), 'utf8');
@@ -1908,6 +1910,405 @@ test('#104 : plage personnalisée Dates…, panneau repliable, 9 repères perso,
     etatApp.tables = tablesAvant;
     etatApp.premierJour = premierAvant;
     etatApp.dernierJour = dernierAvant;
+    regler('fr');
+  }
+});
+
+test('#103 : filtrerSessions, colonne Sous-agents, outils #sessions, clic #projets et pastille sans tarif', () => {
+  // 1) Structure HTML et CSS : colonne sousAgents, barre d'outils sans placeholder figé, classes narrow et barres
+  const zoneSessions = corps.slice(corps.indexOf('<section class="cc-card" id="sessions">'));
+  assert.match(zoneSessions, /data-field="appels"[\s\S]*data-field="sousAgents"[^>]*class="cc-num cc-hide-narrow"/);
+  assert.match(zoneSessions, /class="cc-sessions-outils"/);
+  assert.match(zoneSessions, /data-sessions-recherche[^>]*data-t-aria="sessions\.recherche\.aria"/);
+  assert.doesNotMatch(zoneSessions, /\bplaceholder="/, 'le placeholder doit être renseigné par appliquerLibelles()');
+  assert.match(zoneSessions, /data-sessions-projet[^>]*data-t-aria="sessions\.projet\.aria"/);
+  assert.match(zoneSessions, /data-sessions-modele[^>]*data-t-aria="sessions\.modele\.aria"/);
+  assert.match(zoneSessions, /data-sessions-compte/);
+  assert.match(
+    zoneSessions,
+    /data-sessions-reset\s+hidden><span lang="fr">Effacer<\/span><span lang="en">Clear<\/span>/,
+  );
+  assert.match(css, /\.cc \.cc-only-narrow\s*\{\s*display:\s*none;\s*\}/);
+  const bloc520 = css.slice(css.indexOf('@media (max-width: 520px)'));
+  assert.match(bloc520, /\.cc \.cc-only-narrow\s*\{\s*display:\s*inline-block;\s*\}/);
+  assert.match(css, /\.cc-barre-cliquable\s*\{/);
+  assert.match(css, /rect\.cc-barre-active\s*\{/);
+  assert.match(css, /\.cc-barre-attenuee\s*\{/);
+
+  // 2) filtrerSessions : filtre AVANT la coupe aux 30, tri sousAgents, conservation de sélection absente
+  const trenteCinq = Array.from({ length: 35 }, (_, i) => ({
+    session: `sess-${String(i).padStart(2, '0')}`,
+    projet: i === 34 ? 'projet-cible' : 'projet-commun',
+    jourFin: '2026-11-20',
+    debut: `2026-11-20 ${String(i % 24).padStart(2, '0')}:00`,
+    modele: i === 34 ? 'Haiku 5.5' : 'Opus 5.5',
+    appels: 10 + i,
+    sousAgents: i === 34 ? 42000 : i * 100,
+    ctxMax: 50000,
+    cout: 100 - i,
+    jetons: 100000 - i * 1000,
+  }));
+  const sansFiltre = filtrerSessions(trenteCinq, {
+    periode: 'tout', dernierJour: '2026-11-20',
+    filtre: { texte: '', projet: '', modele: '' }, tri: { champ: 'cout', sens: -1 },
+  });
+  assert.equal(sansFiltre.affichees.length, 30);
+  assert.equal(sansFiltre.totalFiltre, 35);
+  assert.equal(sansFiltre.totalPeriode, 35);
+  assert.equal(sansFiltre.filtreActif, false);
+  assert.deepEqual(sansFiltre.projets, ['projet-cible', 'projet-commun']);
+  assert.deepEqual(sansFiltre.modeles, ['Haiku 5.5', 'Opus 5.5']);
+  assert.ok(!sansFiltre.affichees.some(s => s.session === 'sess-34'));
+
+  // Session 34 hors top 30 global mais trouvée quand on filtre par dossier ou texte
+  const parProjet = filtrerSessions(trenteCinq, {
+    periode: 'tout', dernierJour: '2026-11-20',
+    filtre: { texte: '', projet: 'projet-cible', modele: '' }, tri: { champ: 'cout', sens: -1 },
+  });
+  assert.deepEqual(parProjet.affichees.map(s => s.session), ['sess-34']);
+  assert.equal(parProjet.totalFiltre, 1);
+  assert.equal(parProjet.filtreActif, true);
+
+  const parTexte = filtrerSessions(trenteCinq, {
+    periode: 'tout', dernierJour: '2026-11-20',
+    filtre: { texte: 'HAIKU', projet: '', modele: '' }, tri: { champ: 'cout', sens: -1 },
+  });
+  assert.deepEqual(parTexte.affichees.map(s => s.session), ['sess-34']);
+
+  // Tri numérique sur sousAgents (descendant)
+  const triSa = filtrerSessions(trenteCinq.slice(32), {
+    periode: 'tout', dernierJour: '2026-11-20',
+    filtre: { texte: '', projet: '', modele: '' }, tri: { champ: 'sousAgents', sens: -1 },
+  });
+  assert.deepEqual(triSa.affichees.map(s => s.session), ['sess-34', 'sess-33', 'sess-32']);
+
+  // Sélection absente de la période conservée dans projets/modeles pour afficher 0 et pouvoir effacer
+  const selectionAbsente = filtrerSessions(trenteCinq.slice(0, 2), {
+    periode: 'tout', dernierJour: '2026-11-20',
+    filtre: { texte: '', projet: 'ancien-dossier', modele: 'Ancien Modèle' },
+  });
+  assert.equal(selectionAbsente.affichees.length, 0);
+  assert.ok(selectionAbsente.projets.includes('ancien-dossier'));
+  assert.ok(selectionAbsente.modeles.includes('Ancien Modèle'));
+
+  // formaterCompteSessions FR / EN
+  const ctxInt = { int: v => String(v) };
+  regler('fr');
+  assert.equal(formaterCompteSessions(sansFiltre, ctxInt), '30 / 35 sessions');
+  assert.equal(formaterCompteSessions(parProjet, ctxInt), '1 / 35 sessions');
+  assert.equal(formaterCompteSessions(selectionAbsente, ctxInt), '0 / 2 sessions');
+  regler('en');
+  assert.equal(formaterCompteSessions({
+    affichees: [{}], totalFiltre: 1, totalPeriode: 1, filtreActif: false,
+  }, ctxInt), '1 session');
+  regler('fr');
+
+  // 3) cellulesSession : colonne sousAgents à l'indice 5 (« — » si 0, compact sinon)
+  const ctxCell = { int: v => String(v), compact: v => `${Math.round(v / 1000)}k`, usd: v => `${v} $` };
+  const cellZero = cellulesSession({
+    session: 's0', projet: 'p', debut: '2026-11-20 10:00', modele: 'Opus 5.5',
+    appels: 3, sousAgents: 0, ctxMax: 40000, cout: 2, jetons: 50000,
+  }, ctxCell, []);
+  const cellAvec = cellulesSession({
+    session: 's1', projet: 'p', debut: '2026-11-20 10:00', modele: 'Opus 5.5',
+    appels: 3, sousAgents: 12000, ctxMax: 40000, cout: 2, jetons: 50000,
+  }, ctxCell, []);
+  assert.deepEqual(cellZero[5], ['—', 'cc-num cc-hide-narrow']);
+  assert.deepEqual(cellAvec[5], ['12k', 'cc-num cc-hide-narrow']);
+
+  // 4) Rendu DOM : #sessions (badges sans tarif + outils + état vide + FR/EN), #legSemaines, #modeles et clic #projets
+  const creerNoeud = tag => {
+    const classes = new Set();
+    const ecouteurs = new Map();
+    return {
+      tag,
+      className: '',
+      title: '',
+      textContent: '',
+      placeholder: '',
+      value: '',
+      hidden: false,
+      clientWidth: 420,
+      dataset: {},
+      style: {},
+      attrs: {},
+      enfants: [],
+      scrollCalls: [],
+      classList: {
+        add: c => classes.add(c),
+        remove: c => classes.delete(c),
+        toggle: (c, f) => (f ? classes.add(c) : classes.delete(c)),
+        contains: c => classes.has(c),
+      },
+      setAttribute(k, v) { this.attrs[k] = String(v); },
+      getAttribute(k) { return this.attrs[k] ?? null; },
+      hasChildNodes() { return this.enfants.length > 0; },
+      replaceChildren(...n) { this.enfants = [...n]; },
+      append(...n) { this.enfants.push(...n); },
+      scrollIntoView(opts) { this.scrollCalls.push(opts); },
+      addEventListener(type, fn) {
+        const liste = ecouteurs.get(type) ?? [];
+        liste.push(fn);
+        ecouteurs.set(type, liste);
+      },
+      declencher(type, ev = {}) {
+        for (const fn of ecouteurs.get(type) ?? []) fn({ preventDefault() {}, ...ev });
+      },
+    };
+  };
+
+  const creerD3Barres = tous => {
+    const creerSel = (noeuds = []) => {
+      const sel = {
+        noeuds,
+        append(tag) {
+          const n = {
+            tag, attrs: {}, styles: {}, classes: new Set(), handlers: {}, txt: '',
+            getComputedTextLength: () => 40,
+          };
+          tous.push(n);
+          return creerSel([n]);
+        },
+        selectAll() { return sel; },
+        data(arr) {
+          const copies = arr.map(d => ({
+            tag: '', attrs: {}, styles: {}, classes: new Set(), handlers: {}, txt: '', __datum: d,
+            getComputedTextLength: () => 40,
+          }));
+          tous.push(...copies);
+          return creerSel(copies);
+        },
+        join(tag) {
+          noeuds.forEach(n => { n.tag = tag; });
+          return sel;
+        },
+        attr(k, v) {
+          noeuds.forEach((n, i) => { n.attrs[k] = typeof v === 'function' ? v(n.__datum, i) : v; });
+          return sel;
+        },
+        style(k, v) {
+          noeuds.forEach((n, i) => { n.styles[k] = typeof v === 'function' ? v(n.__datum, i) : v; });
+          return sel;
+        },
+        text(v) {
+          noeuds.forEach((n, i) => { n.txt = typeof v === 'function' ? v(n.__datum, i) : v; });
+          return sel;
+        },
+        classed(nom, val) {
+          noeuds.forEach((n, i) => {
+            const actif = typeof val === 'function' ? val(n.__datum, i) : Boolean(val);
+            if (actif) n.classes.add(nom);
+            else n.classes.delete(nom);
+          });
+          return sel;
+        },
+        on(type, fn) {
+          noeuds.forEach(n => { n.handlers[type] = fn; });
+          return sel;
+        },
+        each(fn) {
+          noeuds.forEach((n, i) => fn.call(n, n.__datum, i));
+          return sel;
+        },
+      };
+      return sel;
+    };
+    return {
+      max: (arr, fn) => Math.max(...arr.map(fn)),
+      scaleLinear: () => v => Number(v),
+      select: () => creerSel([]),
+    };
+  };
+
+  const docAvant = globalThis.document;
+  const d3Avant = globalThis.d3;
+  const winAvant = globalThis.window;
+  const langueAvant = etatApp.langue;
+  const uniteAvant = etatApp.unite;
+  const periodeAvant = etatApp.periode;
+  const chargeAvant = etatApp.charge;
+  const tablesAvant = etatApp.tables;
+  const dernierAvant = etatApp.dernierJour;
+  const filtreAvant = etatApp.filtreSessions;
+
+  const inputRecherche = creerNoeud('input');
+  const selProjet = creerNoeud('select');
+  const selModele = creerNoeud('select');
+  const spanCompte = creerNoeud('span');
+  const btnReset = creerNoeud('button');
+  btnReset.hidden = true;
+  const tbodySessions = creerNoeud('tbody');
+  const sectionSessions = creerNoeud('section');
+  const zoneProjets = creerNoeud('div');
+  const zoneModeles = creerNoeud('div');
+  const legSemaines = creerNoeud('div');
+
+  const tousNoeudsSvg = [];
+  globalThis.d3 = creerD3Barres(tousNoeudsSvg);
+  globalThis.window = { matchMedia: () => ({ matches: true }) };
+  globalThis.document = {
+    documentElement: { lang: 'fr' },
+    createElement: creerNoeud,
+    createTextNode: texte => ({ texte }),
+    getElementById: id => (id === 'sessions' ? sectionSessions : null),
+    querySelector: () => null,
+    querySelectorAll(sel) {
+      if (sel === '[data-sessions-recherche]') return [inputRecherche];
+      if (sel === '[data-sessions-projet]') return [selProjet];
+      if (sel === '[data-sessions-modele]') return [selModele];
+      if (sel === '[data-sessions-compte]') return [spanCompte];
+      if (sel === '[data-sessions-reset]') return [btnReset];
+      if (sel === '[data-draw="tabSessions"]') return [tbodySessions];
+      if (sel === '[data-draw="chProjets"]') return [zoneProjets];
+      if (sel === '[data-draw="chModeles"]') return [zoneModeles];
+      if (sel === '[data-draw="legSemaines"]') return [legSemaines];
+      return [];
+    },
+  };
+
+  try {
+    regler('fr');
+    etatApp.langue = 'fr';
+    etatApp.unite = 'usd';
+    etatApp.periode = 'tout';
+    etatApp.charge = true;
+    etatApp.dernierJour = '2026-11-20';
+    etatApp.filtreSessions = { texte: '', projet: '', modele: '' };
+    etatApp.tables = {
+      semaines: {
+        status: 'ok',
+        data: [{
+          debut: '2026-11-15', cout: 10, appels: 5, jetons: 60000,
+          opus55: 10, jopus55: 50000, m_claude_futur: 0, jm_claude_futur: 10000,
+        }],
+      },
+      projets: {
+        status: 'ok',
+        data: [
+          { jour: '2026-11-20', projet: 'alpha', cout: 10, jetons: 50000 },
+          { jour: '2026-11-20', projet: 'beta', cout: 2, jetons: 10000 },
+        ],
+      },
+      modeles: {
+        status: 'ok',
+        data: [
+          { jour: '2026-11-20', modele: 'Opus 5.5', cout: 10, appels: 3, jetons: 50000, sansTarif: false },
+          { jour: '2026-11-20', modele: 'Claude Futur', cout: 0, appels: 2, jetons: 10000, sansTarif: true },
+        ],
+      },
+      sessions: {
+        status: 'ok',
+        data: [
+          {
+            session: 's-opus', projet: 'alpha', jourFin: '2026-11-20', debut: '2026-11-20 10:00',
+            modele: 'Opus 5.5', appels: 3, sousAgents: 4000, ctxMax: 50000, cout: 10, jetons: 50000, sansTarif: false,
+          },
+          {
+            session: 's-futur', projet: 'beta', jourFin: '2026-11-20', debut: '2026-11-20 11:00',
+            modele: 'Claude Futur', appels: 2, sousAgents: 0, ctxMax: 20000, cout: 0, jetons: 10000, sansTarif: true,
+          },
+        ],
+      },
+    };
+
+    assert.deepEqual([...modelesSansTarif(ctxApp)], ['Claude Futur']);
+
+    // Placeholder FR puis EN via appliquerLibelles()
+    appliquerLibelles();
+    assert.equal(inputRecherche.placeholder, 'Filtrer (ID, dossier, modèle…)');
+
+    // Légende #legSemaines en vue dollars (coût 0 $) : le modèle sans tarif reste affiché avec la pastille
+    dessinerLegendeSemaines(legSemaines, ctxApp);
+    assert.equal(legSemaines.enfants.length, 2);
+    const entreeSansTarifFr = legSemaines.enfants[1];
+    assert.equal(entreeSansTarifFr.enfants[1], 'Claude futur');
+    assert.equal(entreeSansTarifFr.enfants[2].tag, 'b');
+    assert.equal(entreeSansTarifFr.enfants[2].className, 'cc-pastille cc-ko cc-sans-tarif');
+    assert.equal(entreeSansTarifFr.enfants[2].textContent, 'sans tarif');
+
+    // Carte #modeles : mention « sans tarif » en FR
+    tousNoeudsSvg.length = 0;
+    dessinerModeles(zoneModeles, ctxApp);
+    const libModelesFr = tousNoeudsSvg
+      .filter(n => n.tag === 'text' && n.attrs.fill === 'var(--color-fg)')
+      .map(n => n.txt);
+    assert.deepEqual(libModelesFr, ['Opus 5.5', 'Claude Futur · sans tarif']);
+
+    // Tableau #sessions : badges dans Modèle principal ET dans Session (cc-only-narrow) pour s-futur
+    brancherFiltresSessions();
+    dessinerTableSessions(tbodySessions, ctxApp);
+    assert.equal(spanCompte.textContent, '2 sessions');
+    assert.equal(btnReset.hidden, true);
+    const ligneFuturFr = tbodySessions.enfants.find(r => r.dataset.key === 's-futur');
+    const badgeSessionFr = ligneFuturFr.enfants[0].enfants.find(e => e.tag === 'span');
+    const badgeModeleFr = ligneFuturFr.enfants[3].enfants.find(e => e.className?.includes('cc-sans-tarif'));
+    assert.equal(badgeSessionFr.className, 'cc-pastille cc-ko cc-sans-tarif cc-only-narrow');
+    assert.equal(badgeSessionFr.textContent, 'sans tarif');
+    assert.equal(badgeModeleFr.className, 'cc-pastille cc-ko cc-sans-tarif');
+    assert.equal(badgeModeleFr.textContent, 'sans tarif');
+
+    // Bascule EN : placeholder, #legSemaines, #modeles et badges #sessions passent en anglais
+    appliquerLangue('en');
+    assert.equal(inputRecherche.placeholder, 'Filter (ID, folder, model…)');
+    dessinerLegendeSemaines(legSemaines, ctxApp);
+    assert.equal(legSemaines.enfants[1].enfants[2].textContent, 'no price');
+    tousNoeudsSvg.length = 0;
+    dessinerModeles(zoneModeles, ctxApp);
+    assert.ok(tousNoeudsSvg.some(n => n.txt === 'Claude Futur · no price'));
+    dessinerTableSessions(tbodySessions, ctxApp);
+    const ligneFuturEn = tbodySessions.enfants.find(r => r.dataset.key === 's-futur');
+    const badgeModeleEn = ligneFuturEn.enfants[3].enfants.find(e => e.className?.includes('cc-sans-tarif'));
+    assert.equal(badgeModeleEn.textContent, 'no price');
+
+    // Clic sur une barre de #projets → filtre #sessions, scrollIntoView (reduced motion -> auto), active/atténue
+    tousNoeudsSvg.length = 0;
+    dessinerProjets(zoneProjets, ctxApp);
+    const rectsProj = tousNoeudsSvg.filter(n => n.tag === 'rect');
+    assert.equal(rectsProj.length, 2);
+    assert.equal(rectsProj[0].attrs.role, 'button');
+    assert.equal(rectsProj[0].attrs.tabindex, '0');
+    rectsProj[1].handlers.click({}, rectsProj[1].__datum);
+    assert.equal(etatApp.filtreSessions.projet, 'beta');
+    assert.deepEqual(tbodySessions.enfants.map(r => r.dataset.key), ['s-futur']);
+    assert.equal(btnReset.hidden, false);
+    assert.deepEqual(sectionSessions.scrollCalls, [{ behavior: 'auto', block: 'start' }]);
+
+    // Re-rendu de #projets : beta actif, alpha atténué
+    tousNoeudsSvg.length = 0;
+    dessinerProjets(zoneProjets, ctxApp);
+    const rectsApres = tousNoeudsSvg.filter(n => n.tag === 'rect');
+    assert.match(rectsApres.find(n => n.__datum.projet === 'beta').attrs.class, /cc-barre-active/);
+    assert.match(rectsApres.find(n => n.__datum.projet === 'alpha').attrs.class, /cc-barre-attenuee/);
+
+    // 2e clic clavier (Enter) sur le même dossier → retire le filtre sans re-défiler
+    const rectBeta = rectsApres.find(n => n.__datum.projet === 'beta');
+    rectBeta.handlers.keydown({ key: 'Enter', preventDefault() {} }, rectBeta.__datum);
+    assert.equal(etatApp.filtreSessions.projet, '');
+    assert.equal(tbodySessions.enfants.length, 2);
+    assert.equal(sectionSessions.scrollCalls.length, 1);
+
+    // Filtre texte sans résultat → ligne colspan="9" en EN, puis Effacer réinitialise tout
+    inputRecherche.value = 'introuvable-xyz';
+    inputRecherche.declencher('input');
+    assert.equal(tbodySessions.enfants.length, 1);
+    assert.equal(tbodySessions.enfants[0].enfants[0].attrs.colspan, '9');
+    assert.equal(tbodySessions.enfants[0].enfants[0].textContent, 'No session matches this filter.');
+
+    reinitialiserFiltreSessions();
+    assert.deepEqual(etatApp.filtreSessions, { texte: '', projet: '', modele: '' });
+    assert.equal(tbodySessions.enfants.length, 2);
+    assert.equal(btnReset.hidden, true);
+  } finally {
+    globalThis.document = docAvant;
+    globalThis.d3 = d3Avant;
+    globalThis.window = winAvant;
+    etatApp.langue = langueAvant;
+    etatApp.unite = uniteAvant;
+    etatApp.periode = periodeAvant;
+    etatApp.charge = chargeAvant;
+    etatApp.tables = tablesAvant;
+    etatApp.dernierJour = dernierAvant;
+    etatApp.filtreSessions = filtreAvant;
     regler('fr');
   }
 });

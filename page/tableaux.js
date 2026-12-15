@@ -1,7 +1,11 @@
 // Tableaux HTML du tableau de bord : plafonds hebdo, plafonds Fable et 30 sessions les plus coûteuses.
 import { libelles } from './libelles.js';
-import { dansPeriode, semainesDansPeriode } from './donnees.js';
-import { MAX_DOSSIER_SESSION, cellulesSession, horsPC, seriesSemaines } from './graphiques-calcul.js';
+import { tr } from './dico.js';
+import { semainesDansPeriode } from './donnees.js';
+import {
+  MAX_DOSSIER_SESSION, cellulesSession, estSansTarif, filtrerSessions,
+  formaterCompteSessions, horsPC, modelesSansTarif, seriesSemaines,
+} from './graphiques-calcul.js';
 
 export { MAX_DOSSIER_SESSION };
 
@@ -53,32 +57,83 @@ export function dessinerTablePlafondFable(corpsTableau, ctx) {
   }
 }
 
-// Les 30 sessions les plus coûteuses sont choisies avant le tri demandé : trier par nom ou par date réordonne
-// ces 30 sans en faire entrer d’autres.
+function remplirSelectFiltre(sel, libelleTous, valeurs, valeurCourante) {
+  const optTous = document.createElement('option');
+  optTous.value = '';
+  optTous.textContent = libelleTous;
+  const options = valeurs.map(v => {
+    const opt = document.createElement('option');
+    opt.value = v;
+    opt.textContent = v;
+    return opt;
+  });
+  sel.replaceChildren(optTous, ...options);
+  sel.value = valeurCourante;
+  if (valeurCourante) sel.dataset.actif = 'true';
+  else delete sel.dataset.actif;
+}
+
+function synchroniserOutilsSessions(res, filtre, ctx) {
+  const doc = globalThis.document;
+  if (!doc?.querySelectorAll) return;
+  for (const sel of doc.querySelectorAll('[data-sessions-projet]')) {
+    remplirSelectFiltre(sel, tr('sessions.projet.tous'), res.projets, filtre.projet);
+  }
+  for (const sel of doc.querySelectorAll('[data-sessions-modele]')) {
+    remplirSelectFiltre(sel, tr('sessions.modele.tous'), res.modeles, filtre.modele);
+  }
+  for (const input of doc.querySelectorAll('[data-sessions-recherche]')) {
+    if (input.value !== filtre.texte) input.value = filtre.texte;
+  }
+  const compte = formaterCompteSessions(res, ctx);
+  for (const el of doc.querySelectorAll('[data-sessions-compte]')) {
+    el.textContent = compte;
+  }
+  for (const btn of doc.querySelectorAll('[data-sessions-reset]')) {
+    btn.hidden = !res.filtreActif;
+  }
+}
+
+// Les filtres s’appliquent avant la coupe aux 30 plus coûteuses ; le tri demandé réordonne ces <= 30 lignes.
 export function dessinerTableSessions(corpsTableau, ctx) {
   const tableSessions = ctx.table('sessions');
   corpsTableau.replaceChildren();
   if (tableSessions.status !== 'ok') return;
   const tableSemaines = ctx.table('semaines');
   const series = tableSemaines.status === 'ok' ? seriesSemaines(tableSemaines.data, ctx.enJetons()) : [];
+  const sansTarifSet = modelesSansTarif(ctx);
+  const filtre = {
+    texte: String(ctx.filtreSessions?.texte ?? ''),
+    projet: String(ctx.filtreSessions?.projet ?? ''),
+    modele: String(ctx.filtreSessions?.modele ?? ''),
+  };
+  const res = filtrerSessions(tableSessions.data, {
+    periode: ctx.periode,
+    dernierJour: ctx.dernierJour(),
+    filtre,
+    tri: ctx.tri,
+    champCout: ctx.champ(),
+    locale: ctx.locale(),
+  });
+  synchroniserOutilsSessions(res, filtre, ctx);
 
-  const top = dansPeriode(tableSessions.data, ctx.periode, 'jourFin', ctx.dernierJour())
-    .slice()
-    .sort((a, b) => Number(b.cout) - Number(a.cout))
-    .slice(0, 30);
-  const champ = ctx.tri.champ === 'cout' ? ctx.champ() : ctx.tri.champ;
-  const estNombre = ['appels', 'ctxMax', 'cout', 'jetons'].includes(champ);
-  const comparer = (a, b) => (
-    estNombre
-      ? Number(a[champ] ?? 0) - Number(b[champ] ?? 0)
-      : String(a[champ] ?? '').localeCompare(String(b[champ] ?? ''), ctx.locale())
-  );
-  top.sort((a, b) => comparer(a, b) * ctx.tri.sens);
+  if (res.filtreActif && !res.affichees.length && tableSessions.data.length) {
+    const ligne = document.createElement('tr');
+    const td = document.createElement('td');
+    td.setAttribute('colspan', '9');
+    td.className = 'cc-muted cc-sessions-vide';
+    td.textContent = tr('sessions.aucune');
+    ligne.append(td);
+    corpsTableau.append(ligne);
+    return;
+  }
 
-  for (const r of top) {
+  for (const r of res.affichees) {
     const ligne = document.createElement('tr');
     ligne.dataset.key = r.session;
-    for (const [val, cls, puceCouleur, titre] of cellulesSession(r, ctx, series)) {
+    const nonTarife = estSansTarif(r) || sansTarifSet.has(r.modele);
+    const cellules = cellulesSession(r, ctx, series);
+    cellules.forEach(([val, cls, puceCouleur, titre], indice) => {
       const td = document.createElement('td');
       if (cls) td.className = cls;
       if (titre) td.title = titre;
@@ -88,11 +143,23 @@ export function dessinerTableSessions(corpsTableau, ctx) {
         puce.style.background = puceCouleur;
         puce.setAttribute('aria-hidden', 'true');
         td.append(puce, document.createTextNode(val));
+        if (nonTarife) {
+          const pastille = document.createElement('span');
+          pastille.className = 'cc-pastille cc-ko cc-sans-tarif';
+          pastille.textContent = tr('modele.sansTarif');
+          td.append(pastille);
+        }
+      } else if (indice === 0 && nonTarife) {
+        td.append(document.createTextNode(val));
+        const pastille = document.createElement('span');
+        pastille.className = 'cc-pastille cc-ko cc-sans-tarif cc-only-narrow';
+        pastille.textContent = tr('modele.sansTarif');
+        td.append(pastille);
       } else {
         td.textContent = val;
       }
       ligne.append(td);
-    }
+    });
     corpsTableau.append(ligne);
   }
 }
