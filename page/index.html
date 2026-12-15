@@ -12,9 +12,19 @@
 <body>
   <div class="cc cc-lang-fr">
     <aside class="cc-sidebar">
-      <div class="cc-brand">
-        <h1 id="titre"><span lang="fr">Conso Claude Code</span><span lang="en">Claude Code usage</span></h1>
-        <span class="cc-badge"><span lang="fr">100 % local</span><span lang="en">100 % local</span></span>
+      <div class="cc-sidebar-entete">
+        <div class="cc-brand">
+          <h1 id="titre"><span lang="fr">Conso Claude Code</span><span lang="en">Claude Code usage</span></h1>
+          <span class="cc-badge"><span lang="fr">100 % local</span><span lang="en">100 % local</span></span>
+        </div>
+        <div class="cc-prefs">
+          <span class="cc-seg" id="langues" role="group" data-t-aria="langue.aria"
+            aria-label="Langue d'affichage"></span>
+          <button type="button" class="cc-btn" data-theme-toggle data-t-aria="theme.aria" aria-label="Changer de thème"
+            aria-pressed="false"><span
+            class="cc-theme-sombre"><span lang="fr">Sombre</span><span lang="en">Dark</span></span><span
+            class="cc-theme-clair"><span lang="fr">Clair</span><span lang="en">Light</span></span></button>
+        </div>
       </div>
 
       <nav class="cc-nav" data-t-aria="nav.aria" aria-label="Sections du tableau de bord">
@@ -108,17 +118,18 @@
             aria-pressed="false"><span lang="fr">tout</span><span lang="en">all</span></button></span>
           <select class="cc-select" data-periode-annee data-t-aria="annee.aria" aria-label="Année calendaire"
             hidden></select>
-          <span class="cc-seg" id="langues" role="group" data-t-aria="langue.aria"
-            aria-label="Langue d'affichage"></span>
           <span class="cc-seg" role="group" data-t-aria="unite.aria" aria-label="Unité d'affichage"><button
             type="button" data-unite="usd"
             aria-pressed="true"><span lang="fr">dollars</span><span lang="en">dollars</span></button><button
             type="button" data-unite="jetons"
             aria-pressed="false"><span lang="fr">jetons</span><span lang="en">tokens</span></button></span>
-          <button type="button" class="cc-btn" data-theme-toggle data-t-aria="theme.aria" aria-label="Changer de thème"
-            aria-pressed="false"><span
-            class="cc-theme-sombre"><span lang="fr">Sombre</span><span lang="en">Dark</span></span><span
-            class="cc-theme-clair"><span lang="fr">Clair</span><span lang="en">Light</span></span></button>
+          <button type="button" class="cc-btn cc-btn-accent cc-maj-compact" data-maj data-t-aria="maj.aria"
+            aria-label="Actualiser" hidden>
+            <svg class="cc-maj-ico" viewBox="0 0 16 16" aria-hidden="true">
+              <path d="M13.5 8a5.5 5.5 0 1 1-1.4-3.65"></path>
+              <path d="M13.5 2.5v2.8h-2.8"></path>
+            </svg>
+          </button>
         </div>
       </header>
 
@@ -132,10 +143,15 @@
 
         <section class="cc-tiles" id="synthese" data-t-aria="tiles.aria" aria-label="Chiffres clés">
           <div class="cc-tile">
-            <span class="cc-muted"><span class="cc-usd" lang="fr">Équivalent API, depuis le
-              début</span><span class="cc-jet" lang="fr">Jetons, depuis le
-              début</span><span class="cc-usd" lang="en">API-equivalent, since the
-              start</span><span class="cc-jet" lang="en">Tokens, since the start</span></span>
+            <span class="cc-muted"><span><span class="cc-usd" lang="fr">Équivalent
+              API</span><span class="cc-jet" lang="fr">Jetons
+              consommés</span><span class="cc-usd" lang="en">API-equivalent</span><span class="cc-jet" lang="en">Tokens
+              used</span></span> <span data-per="7" hidden><span lang="fr">· 7 j</span><span lang="en">· 7
+              d</span></span><span data-per="30" hidden><span lang="fr">· 30 j</span><span lang="en">· 30
+              d</span></span><span data-per="90"><span lang="fr">· 90 j</span><span lang="en">· 90 d</span></span><span
+              data-per="365" hidden><span lang="fr">· 1 an</span><span lang="en">· 1 yr</span></span><span
+              data-per="tout" hidden><span lang="fr">· depuis le début</span><span lang="en">· since the
+              start</span></span><span data-per="annee" hidden>· <span data-per-annee></span></span></span>
             <span class="cc-big" data-draw="tCout">—</span>
             <span class="cc-muted"><span class="cc-usd" lang="fr">ce que coûterait la même conso à
               l'API</span><span class="cc-jet" lang="fr">cache compris, relu à chaque
@@ -143,24 +159,41 @@
               API</span><span class="cc-jet" lang="en">cache included, read again at each message</span></span>
           </div>
           <div class="cc-tile">
-            <span class="cc-muted"><span lang="fr">Réponses de Claude, depuis le début</span><span lang="en">Claude
-              replies, since the start</span></span>
+            <span class="cc-muted"><span><span lang="fr">Réponses de Claude</span><span lang="en">Claude
+              replies</span></span> <span data-per="7" hidden><span lang="fr">· 7 j</span><span lang="en">· 7
+              d</span></span><span data-per="30" hidden><span lang="fr">· 30 j</span><span lang="en">· 30
+              d</span></span><span data-per="90"><span lang="fr">· 90 j</span><span lang="en">· 90 d</span></span><span
+              data-per="365" hidden><span lang="fr">· 1 an</span><span lang="en">· 1 yr</span></span><span
+              data-per="tout" hidden><span lang="fr">· depuis le début</span><span lang="en">· since the
+              start</span></span><span data-per="annee" hidden>· <span data-per-annee></span></span></span>
             <span class="cc-big" data-draw="tAppels">—</span>
             <span class="cc-muted"><span lang="fr">appels au modèle, sous-agents compris</span><span lang="en">model
               calls, subagents included</span></span>
           </div>
           <div class="cc-tile">
-            <span class="cc-muted"><span class="cc-usd" lang="fr">Part d'Opus dans le
+            <span class="cc-muted"><span><span class="cc-usd" lang="fr">Part d'Opus dans le
               coût</span><span class="cc-jet" lang="fr">Part d'Opus dans les
               jetons</span><span class="cc-usd" lang="en">Share of Opus in the
-              cost</span><span class="cc-jet" lang="en">Share of Opus in the tokens</span></span>
+              cost</span><span class="cc-jet" lang="en">Share of Opus in the tokens</span></span> <span
+              data-per="7" hidden><span lang="fr">· 7 j</span><span lang="en">· 7 d</span></span><span
+              data-per="30" hidden><span lang="fr">· 30 j</span><span lang="en">· 30 d</span></span><span
+              data-per="90"><span lang="fr">· 90 j</span><span lang="en">· 90 d</span></span><span
+              data-per="365" hidden><span lang="fr">· 1 an</span><span lang="en">· 1 yr</span></span><span
+              data-per="tout" hidden><span lang="fr">· depuis le début</span><span lang="en">· since the
+              start</span></span><span data-per="annee" hidden>· <span data-per-annee></span></span></span>
             <span class="cc-big" data-draw="tOpus">—</span>
             <span class="cc-muted"><span lang="fr">tous les modèles Opus</span><span lang="en">all Opus
               models</span></span>
           </div>
           <div class="cc-tile">
-            <span class="cc-muted"><span lang="fr">Appels avec plus de 150k de contexte</span><span lang="en">Calls with
-              more than 150k of context</span></span>
+            <span class="cc-muted"><span><span lang="fr">Appels avec plus de 150k de
+              contexte</span><span lang="en">Calls with more than 150k of context</span></span> <span
+              data-per="7" hidden><span lang="fr">· 7 j</span><span lang="en">· 7 d</span></span><span
+              data-per="30" hidden><span lang="fr">· 30 j</span><span lang="en">· 30 d</span></span><span
+              data-per="90"><span lang="fr">· 90 j</span><span lang="en">· 90 d</span></span><span
+              data-per="365" hidden><span lang="fr">· 1 an</span><span lang="en">· 1 yr</span></span><span
+              data-per="tout" hidden><span lang="fr">· depuis le début</span><span lang="en">· since the
+              start</span></span><span data-per="annee" hidden>· <span data-per-annee></span></span></span>
             <span class="cc-big" data-draw="tGros">—</span>
             <span class="cc-muted"><span><span lang="fr">repère : moins de </span><span lang="en">benchmark: under
               </span></span><span data-draw="objCtx">—</span></span>
@@ -171,11 +204,6 @@
           <div class="cc-titre">
             <h2><span lang="fr">Plafond hebdo, semaine par semaine</span><span lang="en">Weekly cap, week by
               week</span></h2>
-            <span class="cc-seg" role="group" data-t-aria="unite.aria" aria-label="Unité d'affichage"><button
-              type="button" data-unite="usd"
-              aria-pressed="true"><span lang="fr">dollars</span><span lang="en">dollars</span></button><button
-              type="button" data-unite="jetons"
-              aria-pressed="false"><span lang="fr">jetons</span><span lang="en">tokens</span></button></span>
           </div>
           <p class="cc-muted"><span class="cc-jet"><span lang="fr">En vue jetons : barre et point en jetons de sortie
             (réponses et réflexion), le tableau garde les deux unités. </span><span lang="en">Tokens view: bar and dot
@@ -239,7 +267,8 @@
                 <th><span lang="fr">Semaine dès le</span><span lang="en">Week from</span></th>
                 <th><span lang="fr">100 % hebdo</span><span lang="en">100 % weekly</span></th>
                 <th class="cc-num"><span lang="fr">Consommé</span><span lang="en">Used</span></th>
-                <th class="cc-num"><span lang="fr">Hors PC (repéré)</span><span lang="en">Off PC (spotted)</span></th>
+                <th class="cc-num cc-hide-narrow"><span lang="fr">Hors PC (repéré)</span><span lang="en">Off PC
+                  (spotted)</span></th>
                 <th class="cc-num"><span lang="fr">Plafond en $</span><span lang="en">Cap in $</span></th>
                 <th class="cc-num cc-hide-narrow"><span lang="fr">Plafond en jetons de sortie</span><span lang="en">Cap
                   in output tokens</span></th>
@@ -294,11 +323,6 @@
             <div class="cc-titre">
               <h2><span lang="fr">Plafond des fenêtres de 5 h</span><span lang="en">Cap of the 5-hour
                 windows</span></h2>
-              <span class="cc-seg" role="group" data-t-aria="unite.aria" aria-label="Unité d'affichage"><button
-                type="button" data-unite="usd"
-                aria-pressed="true"><span lang="fr">dollars</span><span lang="en">dollars</span></button><button
-                type="button" data-unite="jetons"
-                aria-pressed="false"><span lang="fr">jetons</span><span lang="en">tokens</span></button></span>
             </div>
             <p class="cc-muted"><span class="cc-jet"><span lang="fr">En vue jetons : jetons de sortie au même moment ;
               l'infobulle garde les dollars. </span><span lang="en">Tokens view: output tokens at the same moment; the
@@ -319,11 +343,6 @@
         <section class="cc-card" id="plafondFable" hidden>
           <div class="cc-titre">
             <h2><span lang="fr">Plafond hebdo Fable</span><span lang="en">Fable weekly cap</span></h2>
-            <span class="cc-seg" role="group" data-t-aria="unite.aria" aria-label="Unité d'affichage"><button
-              type="button" data-unite="usd"
-              aria-pressed="true"><span lang="fr">dollars</span><span lang="en">dollars</span></button><button
-              type="button" data-unite="jetons"
-              aria-pressed="false"><span lang="fr">jetons</span><span lang="en">tokens</span></button></span>
           </div>
           <p class="cc-muted"><span class="cc-jet"><span lang="fr">En vue jetons : barre et point en jetons de sortie
             Fable, le tableau garde les deux unités. </span><span lang="en">Tokens view: bar and dot in Fable output
@@ -374,11 +393,6 @@
                 aria-pressed="true"><span lang="fr">Semaines</span><span lang="en">Weeks</span></button><button
                 type="button" data-grain="mois"
                 aria-pressed="false"><span lang="fr">Mois</span><span lang="en">Months</span></button></span>
-              <span class="cc-seg" role="group" data-t-aria="unite.aria" aria-label="Unité d'affichage"><button
-                type="button" data-unite="usd"
-                aria-pressed="true"><span lang="fr">dollars</span><span lang="en">dollars</span></button><button
-                type="button" data-unite="jetons"
-                aria-pressed="false"><span lang="fr">jetons</span><span lang="en">tokens</span></button></span>
             </span>
           </div>
           <p class="cc-muted">
@@ -405,11 +419,6 @@
             <h2><span class="cc-usd" lang="fr">Coût par jour</span><span class="cc-jet" lang="fr">Jetons par
               jour</span><span class="cc-usd" lang="en">Cost per day</span><span class="cc-jet" lang="en">Tokens per
               day</span></h2>
-            <span class="cc-seg" role="group" data-t-aria="unite.aria" aria-label="Unité d'affichage"><button
-              type="button" data-unite="usd"
-              aria-pressed="true"><span lang="fr">dollars</span><span lang="en">dollars</span></button><button
-              type="button" data-unite="jetons"
-              aria-pressed="false"><span lang="fr">jetons</span><span lang="en">tokens</span></button></span>
           </div>
           <p class="cc-muted"><span><span class="cc-usd" lang="fr">Équivalent API en dollars, jour calendaire (fuseau
             </span><span class="cc-jet" lang="fr">Jetons consommés, jour calendaire (fuseau
@@ -482,11 +491,6 @@
             <section class="cc-card" id="projets">
               <div class="cc-titre">
                 <h2><span lang="fr">Par dossier de travail</span><span lang="en">By work folder</span></h2>
-                <span class="cc-seg" role="group" data-t-aria="unite.aria" aria-label="Unité d'affichage"><button
-                  type="button" data-unite="usd"
-                  aria-pressed="true"><span lang="fr">dollars</span><span lang="en">dollars</span></button><button
-                  type="button" data-unite="jetons"
-                  aria-pressed="false"><span lang="fr">jetons</span><span lang="en">tokens</span></button></span>
               </div>
               <p class="cc-muted"><span><span class="cc-usd" lang="fr">Équivalent API en
                 dollars</span><span class="cc-jet" lang="fr">Jetons
@@ -509,11 +513,6 @@
             <section class="cc-card" id="modeles">
               <div class="cc-titre">
                 <h2><span lang="fr">Par modèle</span><span lang="en">By model</span></h2>
-                <span class="cc-seg" role="group" data-t-aria="unite.aria" aria-label="Unité d'affichage"><button
-                  type="button" data-unite="usd"
-                  aria-pressed="true"><span lang="fr">dollars</span><span lang="en">dollars</span></button><button
-                  type="button" data-unite="jetons"
-                  aria-pressed="false"><span lang="fr">jetons</span><span lang="en">tokens</span></button></span>
               </div>
               <p class="cc-muted"><span><span class="cc-usd" lang="fr">Équivalent API en
                 dollars</span><span class="cc-jet" lang="fr">Jetons
@@ -535,11 +534,6 @@
             <section class="cc-card cc-span-2" id="reconstructions">
               <div class="cc-titre">
                 <h2><span lang="fr">Reconstructions du cache</span><span lang="en">Cache rebuilds</span></h2>
-                <span class="cc-seg" role="group" data-t-aria="unite.aria" aria-label="Unité d'affichage"><button
-                  type="button" data-unite="usd"
-                  aria-pressed="true"><span lang="fr">dollars</span><span lang="en">dollars</span></button><button
-                  type="button" data-unite="jetons"
-                  aria-pressed="false"><span lang="fr">jetons</span><span lang="en">tokens</span></button></span>
               </div>
               <p class="cc-muted"><span><span lang="fr">Réponses ayant dû réécrire en cache la plus grande part de leur
                 contexte (moins de la moitié relue), par cause, </span><span lang="en">Replies that had to write most of
@@ -585,11 +579,6 @@
           <div class="cc-titre">
             <h2><span lang="fr">Les 30 sessions les plus coûteuses</span><span lang="en">The 30 costliest
               sessions</span></h2>
-            <span class="cc-seg" role="group" data-t-aria="unite.aria" aria-label="Unité d'affichage"><button
-              type="button" data-unite="usd"
-              aria-pressed="true"><span lang="fr">dollars</span><span lang="en">dollars</span></button><button
-              type="button" data-unite="jetons"
-              aria-pressed="false"><span lang="fr">jetons</span><span lang="en">tokens</span></button></span>
           </div>
           <p class="cc-muted"><span data-per="7" hidden><span lang="fr">Sessions actives dans les 7 derniers jours de
             données.</span><span lang="en">Sessions active in the last 7 days of data.</span></span><span data-per="30"

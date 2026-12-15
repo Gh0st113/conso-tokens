@@ -18,13 +18,13 @@ import {
 import {
   horsPC, tronquerTexte, seriesSemaines, filtrerSeriesActives, libelleFois, causesPertes,
   forfaitLigne, suitesEtPontsPlafond, formaterPartReconstructions, cellulesSession,
-  dessinerTableSessions, MAX_DOSSIER_SESSION, dessinerTablePlafondFable,
+  dessinerTablePlafond, dessinerTableSessions, MAX_DOSSIER_SESSION, dessinerTablePlafondFable,
   dessinerPlafond, dessinerPlafondFable, dessinerJours, dessinerSemaines, dessinerPentes, dessinerPlafond5h,
   dessinerContexte, dessinerProjets, dessinerModeles, dessinerReconstructions,
 } from './page/graphiques.js';
 import {
-  etat as etatApp, ctx as ctxApp, aErreurLot, dessinerUn, appliquerLibelles,
-  chargerDonnees, brancherBoutonMaj,
+  etat as etatApp, ctx as ctxApp, DESSINS_PERIODE, aErreurLot, dessinerUn, appliquerLibelles,
+  choisirPeriode, chargerDonnees, brancherBoutonMaj,
 } from './page/app.js';
 
 const lirePage = nom => readFileSync(new URL(`./page/${nom}`, import.meta.url), 'utf8');
@@ -989,16 +989,17 @@ test('fuseau dynamique (#98) : dateHeureParis paramétré et 4 repères data-fus
   assert.equal(DICO['prochain.heure'], undefined);
 });
 
-test('CSS et HTML (#101) : #plafondFable sous 960 px, bannière bilingue et clés etat.erreur / etat.absent', () => {
-  // #plafondFable doit avoir le même scroll-margin-top sous 960 px que les autres ancres
+test('CSS et HTML (#101) : #plafondFable, bannière bilingue et clés etat.erreur / etat.absent', () => {
+  // #plafondFable partage la même règle scroll-margin-top dynamique (--sticky-h) que les autres ancres
+  const motifScroll = new RegExp(
+    '#synthese,\\s*#plafond,\\s*#plafondFable,\\s*#semaines,\\s*#jours,\\s*#repartition,\\s*#sessions,\\s*#methode'
+      + '\\s*\\{\\s*scroll-margin-top:\\s*calc\\(var\\(--sticky-h\\)\\s*\\+\\s*12px\\);',
+  );
+  assert.match(css, motifScroll);
   const debutMedia = css.indexOf('@media (max-width: 960px)');
   assert.ok(debutMedia >= 0, 'règle @media (max-width: 960px) introuvable');
   const blocMedia = css.slice(debutMedia, css.indexOf('@media (max-width: 520px)', debutMedia));
-  const motifScroll = new RegExp(
-    '#synthese,\\s*#plafond,\\s*#plafondFable,\\s*#semaines,\\s*#jours,\\s*#repartition,\\s*#sessions,\\s*#methode'
-      + '\\s*\\{\\s*scroll-margin-top:\\s*150px;',
-  );
-  assert.match(blocMedia, motifScroll);
+  assert.doesNotMatch(blocMedia, /scroll-margin-top:\s*150px;/);
   assert.match(css, /\.cc-erreur-lot\s*\{/);
   assert.match(css, /\[data-absent\]\[data-erreur="1"\]::before/);
 
@@ -1441,6 +1442,214 @@ test('app.js (#101) : distinction erreur vs vide, bannière Réessayer, traducti
     globalThis.document = docAvant;
     etatApp.langue = langueAvant;
     etatApp.grain = grainAvant;
+    etatApp.charge = chargeAvant;
+    etatApp.tables = tablesAvant;
+    etatApp.dernierJour = dernierAvant;
+    etatApp.annees = anneesAvant;
+    regler('fr');
+  }
+});
+
+test('#121 : barre sticky compacte, bascule unité globale unique et KPI synchronisés sur la période', async () => {
+  // 1) Un seul groupe [data-unite] (dollars | jetons) dans toute la page, dans .cc-topbar-ctrl (0 dans main/aside)
+  const boutonsUnite = [...corps.matchAll(/data-unite="([^"]+)"/g)].map(m => m[1]);
+  assert.deepEqual(boutonsUnite, ['usd', 'jetons']);
+  const zoneContenu = corps.slice(corps.indexOf('<main class="cc-contenu">'));
+  assert.doesNotMatch(zoneContenu, /data-unite="/, 'aucune bascule data-unite dans <main class="cc-contenu">');
+  assert.match(zoneContenu, /en dollars\s+seulement/);
+  assert.match(zoneContenu, /in dollars\s+only/);
+
+  // 2) Préférences (#langues + thème) dans .cc-sidebar-entete/.cc-prefs ; filtres + bouton compact [data-maj] en topbar
+  const zoneSidebar = corps.slice(corps.indexOf('<aside class="cc-sidebar">'), corps.indexOf('</aside>'));
+  const zoneTopbarCtrl = corps.slice(corps.indexOf('<div class="cc-topbar-ctrl">'), corps.indexOf('</header>'));
+  assert.match(zoneSidebar, /<div class="cc-sidebar-entete">/);
+  assert.match(zoneSidebar, /<div class="cc-prefs">/);
+  assert.ok(zoneSidebar.includes('id="langues"'));
+  assert.ok(zoneSidebar.includes('data-theme-toggle'));
+  assert.doesNotMatch(zoneSidebar, /data-unite="/);
+  assert.equal([...zoneTopbarCtrl.matchAll(/data-unite="/g)].length, 2);
+  assert.ok(!zoneTopbarCtrl.includes('id="langues"'));
+  assert.ok(!zoneTopbarCtrl.includes('data-theme-toggle'));
+  assert.match(zoneTopbarCtrl, /class="cc-btn cc-btn-accent cc-maj-compact"[^>]*data-maj[^>]*data-t-aria="maj\.aria"/);
+  assert.equal([...corps.matchAll(/\bdata-maj(?![-\w])/g)].length, 2);
+  assert.equal(DICO['maj.aria']?.en, 'Refresh');
+  assert.match(zoneContenu, /<th class="cc-num cc-hide-narrow"><span lang="fr">Hors PC \(repéré\)<\/span>/);
+
+  // 3) CSS : --sticky-h, --ctrl-h, flexbox/contents sous 960 px, z-index: 1 sur th, prefers-reduced-motion
+  assert.match(css, /--sticky-h:\s*76px;/);
+  assert.match(css, /--ctrl-h:\s*45px;/);
+  assert.match(css, /\.cc-sidebar-entete\s*\{\s*display:\s*contents;\s*\}/);
+  assert.match(css, /\.cc-prefs\s*\{[^}]*order:\s*3;/s);
+  assert.match(css, /\.cc th\s*\{[^}]*z-index:\s*1;/s);
+  assert.match(css, /@media \(prefers-reduced-motion: reduce\)\s*\{[^}]*html\s*\{\s*scroll-behavior:\s*auto;\s*\}/s);
+  const bloc960 = css.slice(css.indexOf('@media (max-width: 960px)'), css.indexOf('@media (max-width: 520px)'));
+  assert.match(bloc960, /\.cc\s*\{\s*display:\s*flex;\s*flex-direction:\s*column;\s*\}/);
+  assert.match(bloc960, /\.cc-sidebar,\s*\.cc-main,\s*\.cc-topbar\s*\{\s*display:\s*contents;\s*\}/);
+  assert.match(bloc960, /\.cc-topbar-ctrl\s*\{[^}]*position:\s*sticky;\s*top:\s*0;/s);
+  assert.match(bloc960, /\.cc-nav\s*\{[^}]*position:\s*sticky;\s*top:\s*var\(--ctrl-h\);/s);
+  assert.match(bloc960, /\.cc-maj \.cc-maj-btn\s*\{\s*display:\s*none;\s*\}/);
+  assert.match(bloc960, /\.cc-maj:not\(\[data-maj-actif\]\)\s*\{\s*display:\s*none;\s*\}/);
+
+  // 4) DESSINS_PERIODE met à jour les 4 KPI (#synthese) lors d'un changement de période
+  for (const nom of ['tCout', 'tAppels', 'tOpus', 'tGros']) {
+    assert.ok(DESSINS_PERIODE.includes(nom), `${nom} doit être dans DESSINS_PERIODE`);
+  }
+
+  const creerNoeud = (attrs = {}) => {
+    const ecouteurs = new Map();
+    return {
+      hidden: Boolean(attrs.hidden),
+      disabled: false,
+      className: '',
+      textContent: '',
+      value: '',
+      dataset: { ...(attrs.dataset ?? {}) },
+      enfants: [],
+      attrs: { ...attrs },
+      replaceChildren(...n) { this.enfants = [...n]; },
+      append(...n) { this.enfants.push(...n); },
+      setAttribute(k, v) { this.attrs[k] = String(v); },
+      addEventListener(type, fn) {
+        const liste = ecouteurs.get(type) ?? [];
+        liste.push(fn);
+        ecouteurs.set(type, liste);
+      },
+      async cliquer() {
+        for (const fn of ecouteurs.get('click') ?? []) await fn();
+      },
+      querySelector(sel) {
+        if (sel === '[data-maj]') return this._boutonMaj ?? null;
+        return null;
+      },
+      querySelectorAll() { return []; },
+    };
+  };
+
+  const docAvant = globalThis.document;
+  const langueAvant = etatApp.langue;
+  const uniteAvant = etatApp.unite;
+  const periodeAvant = etatApp.periode;
+  const chargeAvant = etatApp.charge;
+  const tablesAvant = etatApp.tables;
+  const dernierAvant = etatApp.dernierJour;
+  const anneesAvant = etatApp.annees;
+
+  const kpis = {
+    tCout: creerNoeud(),
+    tAppels: creerNoeud(),
+    tOpus: creerNoeud(),
+    tGros: creerNoeud(),
+  };
+  const btnMajComplet = creerNoeud({ hidden: true });
+  const btnMajCompact = creerNoeud({ hidden: true });
+  const blocMaj = creerNoeud({ hidden: true });
+  blocMaj._boutonMaj = btnMajComplet;
+
+  globalThis.document = {
+    documentElement: { lang: 'fr' },
+    head: { querySelector: sel => (sel.includes('conso-local-api') ? {} : null) },
+    createElement: () => creerNoeud(),
+    querySelector: sel => (sel === '.cc-maj' ? blocMaj : null),
+    querySelectorAll(sel) {
+      const m = sel.match(/^\[data-draw="(\w+)"\]$/);
+      if (m && kpis[m[1]]) return [kpis[m[1]]];
+      if (sel === '[data-maj]') return [btnMajCompact, btnMajComplet];
+      return [];
+    },
+  };
+
+  try {
+    regler('en');
+    etatApp.langue = 'en';
+    etatApp.unite = 'usd';
+    etatApp.charge = true;
+    etatApp.dernierJour = '2026-11-20';
+    etatApp.annees = ['2025', '2026'];
+    etatApp.tables = {
+      jours: {
+        status: 'ok',
+        data: [
+          { jour: '2025-06-10', cout: 100, jetons: 500000, appels: 50 },
+          { jour: '2026-11-18', cout: 40, jetons: 200000, appels: 10 },
+        ],
+      },
+      modeles: {
+        status: 'ok',
+        data: [
+          { jour: '2025-06-10', modele: 'Sonnet 5.5', cout: 100, jetons: 500000 },
+          { jour: '2026-11-18', modele: 'Opus 5.5', cout: 30, jetons: 150000 },
+          { jour: '2026-11-18', modele: 'Sonnet 5.5', cout: 10, jetons: 50000 },
+        ],
+      },
+      contexte: {
+        status: 'ok',
+        data: [
+          { jour: '2025-06-10', tranche: '0-50k', appels: 50 },
+          { jour: '2026-11-18', tranche: '150-250k', appels: 4 },
+          { jour: '2026-11-18', tranche: '0-50k', appels: 6 },
+        ],
+      },
+    };
+
+    choisirPeriode('7', { sauver: false });
+    assert.equal(kpis.tCout.textContent, '$40');
+    assert.equal(kpis.tAppels.textContent, '10');
+    assert.equal(kpis.tOpus.textContent, '75%');
+    assert.equal(kpis.tGros.textContent, '40%');
+
+    choisirPeriode('tout', { sauver: false });
+    assert.equal(kpis.tCout.textContent, '$140');
+    assert.equal(kpis.tAppels.textContent, '60');
+
+    // Période vide : 0 sur les totaux, « — » sur les ratios (jamais un faux 0 %)
+    choisirPeriode('2024', { sauver: false });
+    assert.equal(kpis.tCout.textContent, '$0');
+    assert.equal(kpis.tAppels.textContent, '0');
+    assert.equal(kpis.tOpus.textContent, '—');
+    assert.equal(kpis.tGros.textContent, '—');
+
+    // Synchronisation des deux boutons [data-maj] (complet + compact)
+    let resoudre;
+    brancherBoutonMaj({
+      lancerMajFn: () => new Promise(r => { resoudre = r; }),
+      chargerLotFn: async () => etatApp.tables,
+    });
+    assert.equal(blocMaj.hidden, false);
+    assert.equal(blocMaj.dataset.majActif, undefined);
+    assert.equal(btnMajCompact.hidden, false);
+    assert.equal(btnMajComplet.hidden, false);
+    const pMaj = btnMajCompact.cliquer();
+    assert.equal(blocMaj.dataset.majActif, '1');
+    assert.equal(btnMajCompact.disabled, true);
+    assert.equal(btnMajComplet.disabled, true);
+    assert.equal(btnMajCompact.dataset.chargement, 'true');
+    assert.equal(btnMajComplet.dataset.chargement, 'true');
+    resoudre({ ok: true, codeHttp: 200, corps: { ok: true, controles: 'OK' } });
+    await pMaj;
+    assert.equal(btnMajCompact.disabled, false);
+    assert.equal(btnMajComplet.disabled, false);
+    assert.equal(btnMajCompact.dataset.chargement, undefined);
+    assert.equal(btnMajComplet.dataset.chargement, undefined);
+
+    // Colonne Hors PC masquée sous 520 px (cc-hide-narrow) dans dessinerTablePlafond
+    const corpsPlafond = creerNoeud();
+    dessinerTablePlafond(corpsPlafond, {
+      periode: 'tout',
+      dernierJour: () => '2026-11-20',
+      table: () => ({
+        status: 'ok',
+        data: [h({ semaine: '2026-11-15', etat: 'atteint', consomme: 100, horsEstime: 5, pctFin: 100, plafond: 100 })],
+      }),
+      usd: v => `$${v}`,
+      compact: v => String(v),
+      dec: s => String(s),
+    });
+    assert.equal(corpsPlafond.enfants[0].enfants[3].className, 'cc-num cc-hide-narrow');
+  } finally {
+    globalThis.document = docAvant;
+    etatApp.langue = langueAvant;
+    etatApp.unite = uniteAvant;
+    etatApp.periode = periodeAvant;
     etatApp.charge = chargeAvant;
     etatApp.tables = tablesAvant;
     etatApp.dernierJour = dernierAvant;

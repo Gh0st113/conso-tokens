@@ -52,6 +52,7 @@ export const DICO = {
   'grain.aria': { en: 'Time granularity' },
   'reset.aria': { en: 'Weekly reset of the plan' },
   'tiles.aria': { en: 'Key figures' },
+  'maj.aria': { en: 'Refresh' },
 
   // Textes du JS (tr) : { fr, en }
   'periode.annee': { fr: 'Année', en: 'Year' },

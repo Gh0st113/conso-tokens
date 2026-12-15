@@ -19,6 +19,8 @@ export function monterCarteMaj({
   const bloc = document.querySelector('.cc-maj');
   const bouton = bloc?.querySelector('[data-maj]');
   if (!bloc || !bouton) return null;
+  const boutons = [...(document.querySelectorAll?.('[data-maj]') ?? [])];
+  if (!boutons.includes(bouton)) boutons.push(bouton);
   const progression = bloc.querySelector('[data-maj-prog]');
   const zoneEtat = bloc.querySelector('[data-maj-zone]');
   const chronoEl = bloc.querySelector('[data-maj-chrono]');
@@ -89,13 +91,23 @@ export function monterCarteMaj({
     detail.hidden = true;
   };
 
+  const reglerEtatBoutons = actif => {
+    for (const b of boutons) {
+      b.disabled = actif;
+      if (actif) b.dataset.chargement = 'true';
+      else delete b.dataset.chargement;
+    }
+  };
+
   bloc.hidden = false;
-  bouton.addEventListener('click', async () => {
+  for (const b of boutons) b.hidden = false;
+
+  const lancer = async () => {
     if (estMajEnCours()) return;
     // Invalide tout chargement encore en vol (ex. démarrage) avant de lancer /api/update.
     const seqMaj = surDebutMaj();
-    bouton.disabled = true;
-    bouton.dataset.chargement = 'true';
+    bloc.dataset.majActif = '1';
+    reglerEtatBoutons(true);
     synchroniserBoutonReessayer(true);
     if (progression) progression.hidden = false;
     dernierResultat = null;
@@ -143,8 +155,7 @@ export function monterCarteMaj({
       afficherDetail();
     } finally {
       clearInterval(chronoId);
-      bouton.disabled = false;
-      delete bouton.dataset.chargement;
+      reglerEtatBoutons(false);
       if (progression) progression.hidden = true;
       surFinMaj(seqMaj);
     }
@@ -152,7 +163,9 @@ export function monterCarteMaj({
     if (!etat.charge) {
       await chargerDonnees({ rechargement: false, chargerLotFn });
     }
-  });
+  };
+
+  for (const b of boutons) b.addEventListener('click', lancer);
 
   return afficherDetail;
 }
