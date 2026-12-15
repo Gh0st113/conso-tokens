@@ -31,6 +31,20 @@ Les noms français des commandes (maj, agreger, exporter, tarifs, servir, aide) 
 les noms français des options (--journaux pour --logs, --sortie pour --output, --journal-quota pour
 --quota-log, --sans-ouvrir pour --no-open).`;
 
+const AIDE_MAJ = `Usage : conso-tokens update [--logs <dossier>]... [--quota-log <fichier>]
+
+  Agrège les journaux puis exporte les tables (pas d'export si l'agrégation échoue).
+  --logs <dossier>       dossier « projects » supplémentaire, répétable (ancien nom : --journaux)
+  --quota-log <fichier>  journal du mod sonar (ancien nom : --journal-quota)
+  --help, -h             affiche cette aide`;
+
+const AIDE_PAGE = `Usage : conso-tokens page
+
+  Affiche les dossiers page/ et export/ pour un hébergement statique.
+  --help, -h      affiche cette aide`;
+
+const demandeAide = args => args.includes('--help') || args.includes('-h');
+
 const lancer = (nom, args) => {
   const r = spawnSync(process.execPath, [script(nom), ...args], { stdio: 'inherit' });
   if (r.error) { console.error(`conso-tokens : lancement de ${nom} impossible (${r.error.message})`); return 1; }
@@ -41,8 +55,9 @@ const [cmdSaisi, ...args] = process.argv.slice(2);
 const cmd = Object.hasOwn(NOM_ANGLAIS, cmdSaisi ?? '') ? NOM_ANGLAIS[cmdSaisi] : cmdSaisi;
 if (Object.hasOwn(SCRIPTS, cmd ?? '')) process.exitCode = lancer(SCRIPTS[cmd], args);
 else if (cmd === 'maj') {
+  if (demandeAide(args)) console.log(AIDE_MAJ);
   // exporter lit toujours donnees.json du dossier des données : un --output ailleurs lui ferait exporter l'ancien
-  if (args.includes('--sortie') || args.includes('--output')) {
+  else if (args.includes('--sortie') || args.includes('--output')) {
     console.error('conso-tokens update : --output refusé (exporter lirait l\'ancien donnees.json) ; '
       + 'utiliser conso-tokens aggregate --output (ou --sortie)');
     process.exitCode = 2;
@@ -51,11 +66,18 @@ else if (cmd === 'maj') {
     process.exitCode = code !== 0 ? code : lancer('exporter.mjs', []);
   }
 } else if (cmd === 'page') {
-  const { DONNEES } = await import('./lib/config.mjs');
-  console.log(`Dossier page/ (autonome) : ${script('page')}`);
-  console.log(`Dossier export/ (tables) : ${join(DONNEES, 'export')}`);
-  console.log('Hébergement statique (nginx / Caddy / TrueNAS) : servir page/ (sans package.json) et export/.');
+  if (demandeAide(args)) console.log(AIDE_PAGE);
+  else if (args.length) {
+    console.error(`conso-tokens page : option inconnue « ${args[0]} »\n\n${AIDE_PAGE}`);
+    process.exitCode = 2;
+  } else {
+    const { DONNEES } = await import('./lib/config.mjs');
+    console.log(`Dossier page/ (autonome) : ${script('page')}`);
+    console.log(`Dossier export/ (tables) : ${join(DONNEES, 'export')}`);
+    console.log('Hébergement statique (nginx / Caddy / TrueNAS) : servir page/ (sans package.json) et export/.');
+  }
 } else if (cmd === '--version' || cmd === '-v') {
-  console.log(JSON.parse(readFileSync(script('package.json'), 'utf8')).version);
+  if (demandeAide(args)) console.log(AIDE);
+  else console.log(JSON.parse(readFileSync(script('package.json'), 'utf8')).version);
 } else if (cmd === undefined || cmd === 'aide') console.log(AIDE);
 else { console.error(`conso-tokens : commande inconnue « ${cmd} »\n\n${AIDE}`); process.exitCode = 2; }

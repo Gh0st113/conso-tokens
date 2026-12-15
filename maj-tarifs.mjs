@@ -4,11 +4,37 @@
 // Écrit [entrée, sortie, lecture cache] par modèle (même forme que INTEGRES de lib/tarifs.mjs) et les paliers « prompts over N tokens ».
 // Au moindre doute (colonne inconnue, prix illisible, doublon, palier non reconnu, écriture cache hors 1,25 × / 2 ×,
 // que calcule lib/tarifs.mjs) : erreur, code de retour 1, et l'ancien tarifs.json reste en place (relu par DeepSeek le 13/11).
-import { readFileSync, writeFileSync, renameSync, existsSync, mkdirSync } from 'node:fs';
+import { readFileSync, existsSync, mkdirSync, realpathSync } from 'node:fs';
 import { join, dirname, resolve, relative, isAbsolute } from 'node:path';
 import { homedir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { choisirBase } from './lib/reglages.mjs';
+import { ecrireAtomique } from './lib/fichiers.mjs';
+
+const AIDE = `Usage : conso-tokens prices [--page <fichier>]
+
+  --page <fichier>  lit une copie locale de la page Pricing au lieu du réseau
+  --help, -h        affiche cette aide`;
+
+export function lireOptionsTarifs(argv) {
+  let page = null;
+  let pageVue = false;
+  let aide = false;
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i];
+    if (a === '--help' || a === '-h') { aide = true; continue; }
+    if (a === '--page') {
+      if (pageVue) throw new Error('--page ne peut être donné qu’une fois');
+      const val = argv[++i];
+      if (!val || val.startsWith('-')) throw new Error('--page : fichier manquant');
+      page = val;
+      pageVue = true;
+      continue;
+    }
+    throw new Error(`option inconnue « ${a} »`);
+  }
+  return { page, aide };
+}
 
 const URL_PAGE = 'https://platform.claude.com/docs/en/about-claude/pricing.md';
 const COLONNES = { entree: /^base input/i, ec5: /^5m cache write/i, ec1: /^1h cache write/i, lecture: /^cache hits/i, sortie: /^output/i };
@@ -62,7 +88,18 @@ export function lireTarifs(md) {
 }
 
 // Lancé directement (pas importé par un test)
-if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
+function estScriptPrincipal(url) {
+  if (!process.argv[1]) return false;
+  try { return realpathSync(process.argv[1]) === realpathSync(fileURLToPath(url)); }
+  catch { return resolve(process.argv[1]) === fileURLToPath(url); }
+}
+
+if (estScriptPrincipal(import.meta.url)) {
+  let opts;
+  try { opts = lireOptionsTarifs(process.argv.slice(2)); }
+  catch (e) { console.error(`conso-tokens prices : ${e.message}\n\n${AIDE}`); process.exit(2); }
+  if (opts.aide) { console.log(AIDE); process.exit(0); }
+
   // Écrit dans le dossier de base (issue #19 : jamais dans le paquet installé). Sans config.mjs : la mise à jour des tarifs
   // ne dépend pas de config.local.json et ne crée pas le dossier des données (comme avant)
   const ici = dirname(fileURLToPath(import.meta.url));
@@ -71,8 +108,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   if (mode === 'paquet' && !relative(ici, dossier).startsWith('..') && !isAbsolute(relative(ici, dossier)))
     throw new Error(`CONSO_TOKENS_DIR (${dossier}) est dans le dossier du paquet installé (${ici}) : une mise à jour l'effacerait.`);
   mkdirSync(dossier, { recursive: true });
-  const iPage = process.argv.indexOf('--page');
-  const texte = iPage > 0 ? readFileSync(process.argv[iPage + 1], 'utf8') : await (async () => {
+  const texte = opts.page ? readFileSync(opts.page, 'utf8') : await (async () => {
     const r = await fetch(URL_PAGE);
     if (!r.ok) throw new Error(`page Pricing : HTTP ${r.status}`);
     return r.text();
@@ -85,8 +121,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   }
   const partis = Object.keys(avant).filter(m => !tarifs[m]);
   for (const m of partis) tarifs[m] = avant[m];
-  writeFileSync(sortie + '.tmp', JSON.stringify({ source: URL_PAGE, luLe: new Date().toISOString(), tarifs, paliers }, null, 1));
-  renameSync(sortie + '.tmp', sortie);
+  ecrireAtomique(sortie, JSON.stringify({ source: URL_PAGE, luLe: new Date().toISOString(), tarifs, paliers }, null, 1));
   console.log(`${Object.keys(tarifs).length} modèles, ${Object.keys(paliers).length} palier(s) -> ${sortie}`);
   console.log(Object.entries(tarifs).map(([m, [e, s, l]]) => `  ${m} : ${e} / ${s} / ${l}`).join('\n'));
   if (partis.length) console.log(`Info : absents de la page, ancien tarif gardé : ${partis.join(', ')}`);
