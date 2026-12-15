@@ -25,9 +25,9 @@ reset segments, plan-change weeks.
 ## Module boundaries
 
 The scripts at the root (`agreger`, `exporter`, `maj-tarifs`, `servir`, `comparer-ccusage`, `cli`) only parse options,
-read and write files, and print. Everything else is in `lib/`; only `config`, `tarifs`, `lecture`, `depot` and `serveur`
-touch the disk or run a process. A new module must also be added to `files` in `package.json`, or the npm package
-breaks.
+read and write files, and print. Everything else is in `lib/`; only `config`, `tarifs`, `lecture`, `fichiers`, `depot`
+and `serveur` touch the disk or run a process. A new module must also be added to `files` in `package.json`, or the npm
+package breaks.
 
 - `config.mjs` is the only reader of `config.local.json`. It maps English keys to the old names (`nomsAnciens`), adds
   the `config.local.json : …` prefix to errors and exports `DONNEES`, `REMISE_A_ZERO`, `RESETS`, `RESETS_PRECIS`,
@@ -49,6 +49,8 @@ breaks.
   steps are already in the top-level counters. At equal output, a known answer takes the counters of the line read
   but keeps its time, folder, session and sub-agent flag (a resumed session copies the original's messages); an
   advisor step follows its main answer.
+- `fichiers.mjs`: shared atomic writes (`ecrireAtomique`, unique temp file + `renameSync`) and exclusive data-directory
+  locking (`acquerirVerrou` / `avecVerrou`, `wx` lock file with PID + timestamp and stale-lock recovery).
 - `agregats.mjs` is pure: answers, limits and readings → the fields of `donnees.json` (`agreger`). It works on copies.
 - `hebdo.mjs` is pure: off-PC detection, slopes, the weekly-cap row of each week (`analyserHebdo`) and optional Fable
   weekly-cap rows (`analyserFable`): an `etat` code plus fields (`pct`, `fourchette…`, `coupee…`, `indicatif…`,

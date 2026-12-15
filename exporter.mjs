@@ -1,23 +1,47 @@
 // Transforme donnees.json (sortie d'agreger.mjs) en tables JSON pour le tableau de bord (dossier export/), puis
 // affiche la ligne CONTRÔLES et, pour un clone, une ligne DÉPÔT si le dépôt a changé.
 // Usage : node exporter.mjs
-import { readFileSync, writeFileSync, renameSync, mkdirSync } from 'node:fs';
-import { join } from 'node:path';
-import { DONNEES, RESETS, RESETS_PRECIS, FORFAITS, TROUS, REMISE_A_ZERO, OBJECTIF_CONTEXTE, ici, MODE }
-  from './lib/config.mjs';
+import { readFileSync, mkdirSync, realpathSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { fabriquer } from './lib/semaine.mjs';
 import { construireTables, formatAncien } from './lib/tables.mjs';
 import { controler, rapport } from './lib/controles.mjs';
 import { etatDepot } from './lib/depot.mjs';
+import { ecrireAtomique } from './lib/fichiers.mjs';
 
-// Écriture dans un fichier temporaire puis renommage : un lecteur (ex. serveur local) ne voit jamais un JSON tronqué
-const ecrireAtomique = (chemin, texte) => {
-  const tmp = `${chemin}.${process.pid}.tmp`;
-  writeFileSync(tmp, texte);
-  renameSync(tmp, chemin);
-};
+export const AIDE = `Usage : conso-tokens export
 
-function main() {
+  Lit donnees.json et écrit les tables JSON dans export/.
+  --help, -h      affiche cette aide`;
+
+export function lireOptionsExporter(argv) {
+  let aide = false;
+  for (const a of argv) {
+    if (a === '--help' || a === '-h') { aide = true; continue; }
+    throw new Error(`option inconnue « ${a} »`);
+  }
+  return { aide };
+}
+
+async function main(argv) {
+  let opts;
+  try {
+    opts = lireOptionsExporter(argv);
+  } catch (e) {
+    console.error(`conso-tokens export : ${e.message}\n\n${AIDE}`);
+    process.exit(2);
+  }
+  if (opts.aide) {
+    console.log(AIDE);
+    return;
+  }
+
+  // Import dynamique après --help : config.mjs crée DONNEES sur le disque dès son chargement
+  const {
+    DONNEES, RESETS, RESETS_PRECIS, FORFAITS, TROUS, REMISE_A_ZERO, OBJECTIF_CONTEXTE, ici, MODE,
+  } = await import('./lib/config.mjs');
+
   const donnees = JSON.parse(readFileSync(join(DONNEES, 'donnees.json'), 'utf8'));
   const sortie = join(DONNEES, 'export');
   mkdirSync(sortie, { recursive: true });
@@ -51,4 +75,13 @@ function main() {
   if (MODE === 'clone') for (const ligne of etatDepot(ici)) console.log(ligne);
 }
 
-main();
+function estScriptPrincipal(url) {
+  if (!process.argv[1]) return false;
+  try {
+    return realpathSync(process.argv[1]) === realpathSync(fileURLToPath(url));
+  } catch {
+    return resolve(process.argv[1]) === fileURLToPath(url);
+  }
+}
+
+if (estScriptPrincipal(import.meta.url)) await main(process.argv.slice(2));

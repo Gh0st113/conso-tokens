@@ -21,7 +21,7 @@ const PLAFONDS = {
   'lib/agregats.test.mjs': 8,
   'lib/config.mjs': 2,
   'lib/controles.test.mjs': 1,
-  'lib/lecture.mjs': 2,
+  'lib/lecture.mjs': 1,
   'lib/lecture.test.mjs': 7,
   'lib/reglages.mjs': 6,
   'lib/reglages.test.mjs': 4,
