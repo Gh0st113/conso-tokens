@@ -41,6 +41,7 @@
   --color-ok-soft: rgba(21, 128, 61, 0.12);
   --color-warn: #b45309;
   --color-warn-soft: rgba(180, 83, 9, 0.13);
+  --color-err-soft: rgba(194, 65, 54, 0.1);
 
   /* Graphiques et infobulles */
   --cds-border: #d7d1c5;
@@ -83,6 +84,7 @@
     --color-ok-soft: rgba(74, 222, 128, 0.15);
     --color-warn: #fbbf24;
     --color-warn-soft: rgba(251, 191, 36, 0.16);
+    --color-err-soft: rgba(248, 113, 113, 0.14);
 
     --cds-border: #3d3933;
     --cds-surface-popover: #24221f;
@@ -123,6 +125,7 @@
   --color-ok-soft: rgba(74, 222, 128, 0.15);
   --color-warn: #fbbf24;
   --color-warn-soft: rgba(251, 191, 36, 0.16);
+  --color-err-soft: rgba(248, 113, 113, 0.14);
 
   --cds-border: #3d3933;
   --cds-surface-popover: #24221f;
@@ -565,6 +568,26 @@ html, body {
   scroll-margin-top: 76px;
 }
 
+/* Bannière d'erreur de chargement des données exportées */
+.cc-erreur-lot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--cds-gap-sm) var(--cds-gap-md);
+  padding: 12px 16px;
+  background: var(--color-err-soft);
+  border: 1px solid var(--cds-chart-status-critical);
+  border-radius: var(--cds-radius);
+  color: var(--color-fg);
+  font-size: 0.875rem;
+}
+
+.cc-erreur-lot p {
+  color: var(--cds-chart-status-critical);
+  font-weight: 500;
+}
+
 /* Tuiles KPI */
 .cc-tiles {
   display: grid;
@@ -705,6 +728,7 @@ html, body {
 /* data-absent (traduit par app.js) plutôt qu'un nœud texte : le prochain dessin repart d'un élément vide */
 [data-absent] { display: flex; align-items: center; justify-content: center; }
 [data-absent]::before { content: attr(data-absent); color: var(--color-fg-muted); font-size: 0.9em; }
+[data-absent][data-erreur="1"]::before { color: var(--cds-chart-status-critical); }
 
 .cc-legend {
   display: flex;
@@ -898,7 +922,7 @@ html, body {
   .cc-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .cc-grid { grid-template-columns: minmax(0, 1fr); }
 
-  #synthese, #plafond, #semaines, #jours, #repartition, #sessions, #methode {
+  #synthese, #plafond, #plafondFable, #semaines, #jours, #repartition, #sessions, #methode {
     scroll-margin-top: 150px;
   }
 }

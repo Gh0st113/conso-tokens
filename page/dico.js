@@ -4,12 +4,25 @@
 // une entrée dans PHRASES (libelles.js), sa clé dans DICO et son <span lang> dans index.html.
 import { libelles } from './libelles.js';
 
+const cacheFormateurs = new Map();
+
+function formateurCache(cle, fabrique) {
+  let f = cacheFormateurs.get(cle);
+  if (!f) {
+    f = fabrique();
+    cacheFormateurs.set(cle, f);
+  }
+  return f;
+}
+
+const formateurNombre = locale => formateurCache(`num:${locale}`, () => new Intl.NumberFormat(locale));
+
 export const LANGUES = {
   fr: {
     locale: 'fr-FR',
     decimal: ',',
     sep: ' : ',
-    monnaie: n => Number(n).toLocaleString('fr-FR') + ' $',
+    monnaie: n => formateurNombre('fr-FR').format(Number(n)) + ' $',
     heureInfo: s => s.replace(':', ' h '),
     heureUTC: (h, m) => (m === '00' ? `${+h} h UTC` : `${+h} h ${m} UTC`),
   },
@@ -17,7 +30,7 @@ export const LANGUES = {
     locale: 'en-US',
     decimal: '.',
     sep: ': ',
-    monnaie: n => '$' + Number(n).toLocaleString('en-US'),
+    monnaie: n => '$' + formateurNombre('en-US').format(Number(n)),
     heureInfo: s => s,
     heureUTC: (h, m) => `${h}:${m} UTC`,
   },
@@ -60,6 +73,7 @@ export const DICO = {
   'rec.fois1': { fr: 'fois', en: 'time' }, // singulier : « 1 time » en anglais
   'maj.controles': { fr: 'CONTRÔLES', en: 'CHECKS' },
   'etat.absent': { fr: 'Aucune donnée à afficher', en: 'No data to display' },
+  'etat.erreur': { fr: 'Impossible de charger les données', en: 'Unable to load data' },
   'tip.total': { fr: 'Total', en: 'Total' },
   'tip.cout': { fr: 'Coût', en: 'Cost' },
   'tip.reponses': { fr: 'Réponses', en: 'Replies' },
@@ -111,53 +125,59 @@ export function multiAnnees(dates) {
 
 const optAnnee = avecAnnee => (avecAnnee ? { year: 'numeric' } : {});
 
-// Jour court d'axe X (« 15 nov. » / « Nov 15 », ou « 15 nov. 2026 » / « Nov 15, 2026 » sur plusieurs années).
-export const jourCourt = (s, code, avecAnnee = false) => new Date(s + 'T12:00:00Z').toLocaleDateString(
-  LANGUES[code].locale,
-  { day: 'numeric', month: 'short', ...optAnnee(avecAnnee), timeZone: 'UTC' },
+const formateurDate = (nom, code, avecAnnee, fabrique, fuseau = 'UTC') => formateurCache(
+  `${nom}:${LANGUES[code].locale}:${avecAnnee ? 1 : 0}:${fuseau}`,
+  () => new Intl.DateTimeFormat(LANGUES[code].locale, fabrique()),
 );
+
+// Jour court d'axe X (« 15 nov. » / « Nov 15 », ou « 15 nov. 2026 » / « Nov 15, 2026 » sur plusieurs années).
+export const jourCourt = (s, code, avecAnnee = false) => formateurDate(
+  'jourCourt', code, avecAnnee,
+  () => ({ day: 'numeric', month: 'short', ...optAnnee(avecAnnee), timeZone: 'UTC' }),
+).format(new Date(s + 'T12:00:00Z'));
 
 // Jour complet (« dimanche 15 novembre » / « Sunday, November 15 », avec l'année si demandée).
-export const jourLong = (s, code, avecAnnee = false) => new Date(s + 'T12:00:00Z').toLocaleDateString(
-  LANGUES[code].locale,
-  { weekday: 'long', day: 'numeric', month: 'long', ...optAnnee(avecAnnee), timeZone: 'UTC' },
-);
+export const jourLong = (s, code, avecAnnee = false) => formateurDate(
+  'jourLong', code, avecAnnee,
+  () => ({ weekday: 'long', day: 'numeric', month: 'long', ...optAnnee(avecAnnee), timeZone: 'UTC' }),
+).format(new Date(s + 'T12:00:00Z'));
 
 // Jour de la semaine (début de cycle, midi UTC) dans la langue : « dim. 15 nov. » / « Sun, Nov 15 ».
-export const jourSemaine = (s, code, avecAnnee = false) => new Date(s + 'T12:00:00Z').toLocaleDateString(
-  LANGUES[code].locale,
-  { weekday: 'short', day: 'numeric', month: 'short', ...optAnnee(avecAnnee), timeZone: 'UTC' },
-);
+export const jourSemaine = (s, code, avecAnnee = false) => formateurDate(
+  'jourSemaine', code, avecAnnee,
+  () => ({ weekday: 'short', day: 'numeric', month: 'short', ...optAnnee(avecAnnee), timeZone: 'UTC' }),
+).format(new Date(s + 'T12:00:00Z'));
 
 // Mois court d'axe X (« nov. » / « Nov », ou « nov. 2026 » / « Nov 2026 » sur plusieurs années).
-export const moisCourt = (m, code, avecAnnee = false) => new Date(m + '-15T12:00:00Z').toLocaleDateString(
-  LANGUES[code].locale,
-  { month: 'short', ...optAnnee(avecAnnee), timeZone: 'UTC' },
-);
+export const moisCourt = (m, code, avecAnnee = false) => formateurDate(
+  'moisCourt', code, avecAnnee,
+  () => ({ month: 'short', ...optAnnee(avecAnnee), timeZone: 'UTC' }),
+).format(new Date(m + '-15T12:00:00Z'));
 
 // Mois complet d'infobulle (« Novembre 2026 » / « November 2026 »).
 export function moisLong(m, code) {
-  const brut = new Date(m + '-15T12:00:00Z').toLocaleDateString(
-    LANGUES[code].locale,
-    { month: 'long', year: 'numeric', timeZone: 'UTC' },
-  );
+  const brut = formateurDate(
+    'moisLong', code, true,
+    () => ({ month: 'long', year: 'numeric', timeZone: 'UTC' }),
+  ).format(new Date(m + '-15T12:00:00Z'));
   return brut.replace(/^./, c => c.toUpperCase());
 }
 
 // Date courte d'axe temporel continu (UTC) et horodatage d'infobulle dans le fuseau configuré.
-export const dateCourteUTC = (d, code, avecAnnee = false) => d.toLocaleDateString(
-  LANGUES[code].locale,
-  { day: 'numeric', month: 'short', ...optAnnee(avecAnnee), timeZone: 'UTC' },
-);
+export const dateCourteUTC = (d, code, avecAnnee = false) => formateurDate(
+  'jourCourt', code, avecAnnee,
+  () => ({ day: 'numeric', month: 'short', ...optAnnee(avecAnnee), timeZone: 'UTC' }),
+).format(d);
 
-export const dateHeureParis = (d, code, avecAnnee = false, fuseau = 'Europe/Paris') => d.toLocaleString(
-  LANGUES[code].locale,
-  {
+export const dateHeureParis = (d, code, avecAnnee = false, fuseau = 'Europe/Paris') => formateurDate(
+  'dateHeure', code, avecAnnee,
+  () => ({
     timeZone: fuseau,
     day: 'numeric',
     month: 'short',
     ...optAnnee(avecAnnee),
     hour: '2-digit',
     minute: '2-digit',
-  },
-);
+  }),
+  fuseau,
+).format(d);
