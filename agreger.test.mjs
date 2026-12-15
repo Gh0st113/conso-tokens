@@ -69,8 +69,12 @@ test('agreger.mjs : option invalide échoue AVANT toute création de dossier, ve
     const dataDir = join(base, 'conso');
     creerJournalMinimal(maison);
 
+    const dossierSortie = join(base, 'sortie-dir');
+    mkdirSync(dossierSortie);
     const invalides = [
       ['--output'], ['--output', '--logs', maison], ['--inconnu'], ['--output', 'a', '--sortie', 'b'],
+      ['--output', join(base, 'absent', 'donnees.json')],
+      ['--output', dossierSortie],
     ];
     for (const args of invalides) {
       const r = spawnSync(process.execPath, [AGREGER, ...args], {

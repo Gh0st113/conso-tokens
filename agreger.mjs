@@ -101,8 +101,19 @@ async function main(argv) {
     return;
   }
 
+  if (opts.sortie) {
+    const cible = resolve(opts.sortie);
+    if (!statSync(dirname(cible), { throwIfNoEntry: false })?.isDirectory()) {
+      console.error(`conso-tokens aggregate : dossier de sortie introuvable : ${dirname(cible)}`);
+      process.exit(2);
+    }
+    if (statSync(cible, { throwIfNoEntry: false })?.isDirectory()) {
+      console.error(`conso-tokens aggregate : la sortie désigne un dossier existant : ${cible}`);
+      process.exit(2);
+    }
+  }
+
   const racine = join(homedir(), '.claude', 'projects');
-  const cowork = racinesCowork(homedir());
   let enPlus;
   try {
     const nomOpt = argv.find(a => a === '--logs' || a === '--journaux');
@@ -111,6 +122,7 @@ async function main(argv) {
     console.error(`conso-tokens aggregate : ${e.message}`);
     process.exit(2);
   }
+  const cowork = racinesCowork(homedir());
   if (!existsSync(racine) && !enPlus.length && !cowork.length) {
     console.error(`Aucun journal Claude Code dans ${racine} : lancer d'abord une session Claude Code, `
       + 'ou indiquer --logs <dossier>.');
@@ -123,17 +135,13 @@ async function main(argv) {
   } = await import('./lib/config.mjs');
 
   const sortie = opts.sortie ?? join(DONNEES, 'donnees.json');
-  if (!statSync(dirname(resolve(sortie)), { throwIfNoEntry: false })?.isDirectory()) {
-    console.error(`conso-tokens aggregate : dossier de sortie introuvable : ${dirname(resolve(sortie))}`);
-    process.exit(2);
-  }
   const journalQuota = opts.journalQuota ?? join(homedir(), '.claude', 'sonar', 'quota-log.jsonl');
   const fichierArchive = join(DONNEES, 'archive-appels.json');
-  const fichierReleves = choisirFichierReleves(DONNEES);
   const { tarifs, paliers } = chargerTarifs([TARIFS_ECRITS, TARIFS_LIVRES]);
 
   try {
     await avecVerrou(DONNEES, async () => {
+      const fichierReleves = choisirFichierReleves(DONNEES);
       const archive = lireArchive(fichierArchive);
       // Paquet npm, premier passage : l'archive d'un clone éventuel n'est pas reprise d'elle-même
       if (archive.nouvelle && MODE === 'paquet') {

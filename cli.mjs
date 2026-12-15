@@ -5,6 +5,7 @@ import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { lireOptionsAgreger } from './agreger.mjs';
 
 const script = nom => fileURLToPath(new URL(`./${nom}`, import.meta.url));
 const SCRIPTS = { agreger: 'agreger.mjs', exporter: 'exporter.mjs', tarifs: 'maj-tarifs.mjs', servir: 'servir.mjs' };
@@ -55,21 +56,32 @@ const [cmdSaisi, ...args] = process.argv.slice(2);
 const cmd = Object.hasOwn(NOM_ANGLAIS, cmdSaisi ?? '') ? NOM_ANGLAIS[cmdSaisi] : cmdSaisi;
 if (Object.hasOwn(SCRIPTS, cmd ?? '')) process.exitCode = lancer(SCRIPTS[cmd], args);
 else if (cmd === 'maj') {
-  if (demandeAide(args)) console.log(AIDE_MAJ);
-  // exporter lit toujours donnees.json du dossier des données : un --output ailleurs lui ferait exporter l'ancien
-  else if (args.includes('--sortie') || args.includes('--output')) {
-    console.error('conso-tokens update : --output refusé (exporter lirait l\'ancien donnees.json) ; '
-      + 'utiliser conso-tokens aggregate --output (ou --sortie)');
+  let optsMaj;
+  try { optsMaj = lireOptionsAgreger(args); }
+  catch (e) {
+    console.error(`conso-tokens update : ${e.message}\n\n${AIDE_MAJ}`);
     process.exitCode = 2;
-  } else {
-    const code = lancer('agreger.mjs', args);
-    process.exitCode = code !== 0 ? code : lancer('exporter.mjs', []);
+  }
+  if (optsMaj) {
+    // exporter lit toujours donnees.json du dossier des données : un --output ailleurs lui ferait exporter l'ancien
+    if (optsMaj.sortie !== null) {
+      console.error('conso-tokens update : --output refusé (exporter lirait l\'ancien donnees.json) ; '
+        + 'utiliser conso-tokens aggregate --output (ou --sortie)');
+      process.exitCode = 2;
+    } else if (optsMaj.aide) {
+      console.log(AIDE_MAJ);
+    } else {
+      const code = lancer('agreger.mjs', args);
+      process.exitCode = code !== 0 ? code : lancer('exporter.mjs', []);
+    }
   }
 } else if (cmd === 'page') {
-  if (demandeAide(args)) console.log(AIDE_PAGE);
-  else if (args.length) {
-    console.error(`conso-tokens page : option inconnue « ${args[0]} »\n\n${AIDE_PAGE}`);
+  const inconnu = args.find(a => a !== '--help' && a !== '-h');
+  if (inconnu) {
+    console.error(`conso-tokens page : option inconnue « ${inconnu} »\n\n${AIDE_PAGE}`);
     process.exitCode = 2;
+  } else if (demandeAide(args)) {
+    console.log(AIDE_PAGE);
   } else {
     const { DONNEES } = await import('./lib/config.mjs');
     console.log(`Dossier page/ (autonome) : ${script('page')}`);

@@ -75,7 +75,11 @@ test('cli.mjs : options invalides rejetées sur export, prices et page sans rien
   try {
     const dataDir = join(base, 'conso');
     const env = { ...process.env, HOME: base, USERPROFILE: base, CONSO_TOKENS_DIR: dataDir };
-    for (const args of [['export', '--inconnu'], ['prices', '--page'], ['prices', '--inconnu'], ['page', '--x']]) {
+    const cas = [
+      ['export', '--inconnu'], ['prices', '--page'], ['prices', '--inconnu'], ['page', '--x'],
+      ['update', '--inconnu', '--help'], ['page', '--inconnu', '--help'],
+    ];
+    for (const args of cas) {
       const r = spawnSync(process.execPath, [CLI, ...args], { env, encoding: 'utf8' });
       assert.equal(r.status, 2, `cli ${args.join(' ')}`);
       assert.equal(existsSync(dataDir), false);
