@@ -4,7 +4,7 @@
 import { readFileSync, mkdirSync, realpathSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { fabriquer } from './lib/semaine.mjs';
+import { fabriquer, lireCycle } from './lib/semaine.mjs';
 import { construireTables, formatAncien } from './lib/tables.mjs';
 import { controler, rapport } from './lib/controles.mjs';
 import { etatDepot } from './lib/depot.mjs';
@@ -22,6 +22,20 @@ export function lireOptionsExporter(argv) {
     throw new Error(`option inconnue « ${a} »`);
   }
   return { aide };
+}
+
+// Retourne le libellé du cycle enregistré dans donnees.json s'il diffère de la config actuelle, null sinon.
+export function cycleIncompatible(donnees, cycle) {
+  const r = donnees?.reset;
+  if (!r) return null;
+  let enregistre;
+  try {
+    enregistre = lireCycle({ jour: r.jour, heureUTC: r.heureUTC });
+  } catch {
+    return `${r.jour ?? '?'} ${r.heureUTC ?? '?'} UTC`;
+  }
+  if (enregistre.jourNum === cycle.jourNum && enregistre.heureUTC === cycle.heureUTC) return null;
+  return `${enregistre.jour} ${enregistre.heureUTC} UTC`;
 }
 
 async function main(argv) {
@@ -43,16 +57,26 @@ async function main(argv) {
   } = await import('./lib/config.mjs');
 
   const donnees = JSON.parse(readFileSync(join(DONNEES, 'donnees.json'), 'utf8'));
-  const sortie = join(DONNEES, 'export');
-  mkdirSync(sortie, { recursive: true });
-  // Un seul « maintenant » pour l'export et ses contrôles : sinon, autour de la remise à zéro hebdo, ils pourraient
-  // voir deux semaines différentes
-  const maintenant = Date.now();
   if (formatAncien(donnees)) {
     console.error('ERREUR : donnees.json vient d\'une ancienne version d\'agreger.mjs (champs par jour, '
       + 'jour des sessions ou segments de reset absents) : relancer node agreger.mjs');
     process.exit(1);
   }
+  const ancienCycle = cycleIncompatible(donnees, REMISE_A_ZERO);
+  if (ancienCycle) {
+    const nouveauCycle = `${REMISE_A_ZERO.jour} ${REMISE_A_ZERO.heureUTC} UTC`;
+    console.error(
+      `ERREUR : donnees.json a été agrégé avec un autre cycle de reset (${ancienCycle} ≠ ${nouveauCycle}) : `
+      + 'relancer conso-tokens aggregate ou conso-tokens update',
+    );
+    process.exit(1);
+  }
+
+  const sortie = join(DONNEES, 'export');
+  mkdirSync(sortie, { recursive: true });
+  // Un seul « maintenant » pour l'export et ses contrôles : sinon, autour de la remise à zéro hebdo, ils pourraient
+  // voir deux semaines différentes
+  const maintenant = Date.now();
 
   const { tables, series, inconnus } = construireTables(donnees, {
     cycle: REMISE_A_ZERO, resets: RESETS, resetsPrecis: RESETS_PRECIS, forfaits: FORFAITS, trous: TROUS, maintenant,
