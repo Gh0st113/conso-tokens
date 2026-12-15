@@ -27,7 +27,7 @@ const PLAFONDS = {
   'lib/reglages.test.mjs': 4,
   'lib/semaine.mjs': 1,
   'lib/tables.test.mjs': 1,
-  'maj-tarifs.mjs': 13,
+  'maj-tarifs.mjs': 10,
   'maj-tarifs.test.mjs': 2,
   'page/index.html': 1,
 };

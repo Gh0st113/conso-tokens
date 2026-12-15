@@ -37,6 +37,7 @@ export function lireOptionsTarifs(argv) {
 }
 
 const URL_PAGE = 'https://platform.claude.com/docs/en/about-claude/pricing.md';
+export const DELAI_TELECHARGEMENT_MS = 15_000;
 const COLONNES = { entree: /^base input/i, ec5: /^5m cache write/i, ec1: /^1h cache write/i, lecture: /^cache hits/i, sortie: /^output/i };
 
 const nettoyer = c => c.replace(/<sup>.*?<\/sup>/gi, '').replace(/<[^>]*>/g, '').replace(/\*\*/g, '').trim();
@@ -87,6 +88,54 @@ export function lireTarifs(md) {
   return { tarifs, paliers };
 }
 
+export async function telechargerPage(
+  url = URL_PAGE,
+  { delaiMs = DELAI_TELECHARGEMENT_MS, recuperer = fetch } = {},
+) {
+  try {
+    const r = await recuperer(url, { signal: AbortSignal.timeout(delaiMs) });
+    if (!r.ok) throw new Error(`page Pricing : HTTP ${r.status}`);
+    return await r.text();
+  } catch (e) {
+    if (e?.name === 'TimeoutError' || e?.name === 'AbortError') {
+      throw new Error(`délai de téléchargement dépassé (${delaiMs} ms) pour la page Pricing`);
+    }
+    throw e;
+  }
+}
+
+function lirePageLocale(chemin) {
+  try { return readFileSync(chemin, 'utf8'); }
+  catch (e) {
+    if (e?.code === 'ENOENT') throw new Error(`fichier introuvable : ${chemin}`);
+    throw e;
+  }
+}
+
+export async function majTarifs({
+  page = null,
+  dossier,
+  livre = null,
+  url = URL_PAGE,
+  delaiMs = DELAI_TELECHARGEMENT_MS,
+  recuperer = fetch,
+} = {}) {
+  const sortie = join(dossier, 'tarifs.json');
+  const texte = page ? lirePageLocale(page) : await telechargerPage(url, { delaiMs, recuperer });
+  const { tarifs, paliers } = lireTarifs(texte);
+  // Modèle retiré de la page : son ancien tarif est GARDÉ (sinon son historique tomberait à 0 $), et signalé
+  let avant = {};
+  for (const f of [sortie, livre].filter(Boolean)) {
+    try { avant = JSON.parse(readFileSync(f, 'utf8')).tarifs ?? {}; break; } catch {}
+  }
+  const partis = Object.keys(avant).filter(m => !tarifs[m]);
+  for (const m of partis) tarifs[m] = avant[m];
+  mkdirSync(dossier, { recursive: true });
+  const contenu = JSON.stringify({ source: url, luLe: new Date().toISOString(), tarifs, paliers }, null, 1);
+  ecrireAtomique(sortie, contenu);
+  return { sortie, tarifs, paliers, partis };
+}
+
 // Lancé directement (pas importé par un test)
 function estScriptPrincipal(url) {
   if (!process.argv[1]) return false;
@@ -100,29 +149,28 @@ if (estScriptPrincipal(import.meta.url)) {
   catch (e) { console.error(`conso-tokens prices : ${e.message}\n\n${AIDE}`); process.exit(2); }
   if (opts.aide) { console.log(AIDE); process.exit(0); }
 
-  // Écrit dans le dossier de base (issue #19 : jamais dans le paquet installé). Sans config.mjs : la mise à jour des tarifs
-  // ne dépend pas de config.local.json et ne crée pas le dossier des données (comme avant)
-  const ici = dirname(fileURLToPath(import.meta.url));
-  const { mode, base } = choisirBase({ ici, existe: existsSync, env: process.env, maison: homedir(), joindre: join });
-  const dossier = resolve(base), livre = join(ici, 'tarifs.json'), sortie = join(dossier, 'tarifs.json');
-  if (mode === 'paquet' && !relative(ici, dossier).startsWith('..') && !isAbsolute(relative(ici, dossier)))
-    throw new Error(`CONSO_TOKENS_DIR (${dossier}) est dans le dossier du paquet installé (${ici}) : une mise à jour l'effacerait.`);
-  mkdirSync(dossier, { recursive: true });
-  const texte = opts.page ? readFileSync(opts.page, 'utf8') : await (async () => {
-    const r = await fetch(URL_PAGE);
-    if (!r.ok) throw new Error(`page Pricing : HTTP ${r.status}`);
-    return r.text();
-  })();
-  const { tarifs, paliers } = lireTarifs(texte);
-  // Modèle retiré de la page : son ancien tarif est GARDÉ (sinon son historique tomberait à 0 $), et signalé
-  let avant = {};
-  for (const f of [sortie, livre]) {
-    try { avant = JSON.parse(readFileSync(f, 'utf8')).tarifs ?? {}; break; } catch {}
+  try {
+    // Écrit dans le dossier de base (issue #19 : jamais dans le paquet installé). Sans config.mjs :
+    // la mise à jour des tarifs ne dépend pas de config.local.json et ne crée pas le dossier des données.
+    const ici = dirname(fileURLToPath(import.meta.url));
+    const { mode, base } = choisirBase({
+      ici, existe: existsSync, env: process.env, maison: homedir(), joindre: join,
+    });
+    const dossier = resolve(base);
+    const livre = join(ici, 'tarifs.json');
+    const rel = relative(ici, dossier);
+    if (mode === 'paquet' && !rel.startsWith('..') && !isAbsolute(rel)) {
+      throw new Error(
+        `CONSO_TOKENS_DIR (${dossier}) est dans le dossier du paquet installé (${ici}) : `
+        + "une mise à jour l'effacerait.",
+      );
+    }
+    const { sortie, tarifs, paliers, partis } = await majTarifs({ page: opts.page, dossier, livre });
+    console.log(`${Object.keys(tarifs).length} modèles, ${Object.keys(paliers).length} palier(s) -> ${sortie}`);
+    console.log(Object.entries(tarifs).map(([m, [e, s, l]]) => `  ${m} : ${e} / ${s} / ${l}`).join('\n'));
+    if (partis.length) console.log(`Info : absents de la page, ancien tarif gardé : ${partis.join(', ')}`);
+  } catch (e) {
+    console.error(`conso-tokens prices : ${e.message}`);
+    process.exit(1);
   }
-  const partis = Object.keys(avant).filter(m => !tarifs[m]);
-  for (const m of partis) tarifs[m] = avant[m];
-  ecrireAtomique(sortie, JSON.stringify({ source: URL_PAGE, luLe: new Date().toISOString(), tarifs, paliers }, null, 1));
-  console.log(`${Object.keys(tarifs).length} modèles, ${Object.keys(paliers).length} palier(s) -> ${sortie}`);
-  console.log(Object.entries(tarifs).map(([m, [e, s, l]]) => `  ${m} : ${e} / ${s} / ${l}`).join('\n'));
-  if (partis.length) console.log(`Info : absents de la page, ancien tarif gardé : ${partis.join(', ')}`);
 }
