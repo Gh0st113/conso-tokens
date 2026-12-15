@@ -6,7 +6,7 @@ import { spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { cycleIncompatible, lireOptionsExporter } from './exporter.mjs';
+import { cycleIncompatible, fuseauIncompatible, lireOptionsExporter } from './exporter.mjs';
 
 const AGREGER = fileURLToPath(new URL('./agreger.mjs', import.meta.url));
 const EXPORTER = fileURLToPath(new URL('./exporter.mjs', import.meta.url));
@@ -75,6 +75,69 @@ test('exporter.mjs : refuse si weeklyReset a changé depuis agreger.mjs, réussi
     assert.equal(existsSync(join(dataDir, 'data', 'export', '_tables.json')), true);
     const donnees = JSON.parse(readFileSync(join(dataDir, 'data', 'donnees.json'), 'utf8'));
     assert.deepEqual(donnees.reset, { jour: 'lundi', heureUTC: '08:00', fuseau: 'UTC' });
+  } finally {
+    rmSync(base, { recursive: true, force: true });
+  }
+});
+
+test('fuseauIncompatible (#98) : ancien donnees.json, casse normalisée et écart de fuseau', () => {
+  // Ancien donnees.json sans champ timeZone → Europe/Paris implicite
+  assert.equal(fuseauIncompatible({}, 'Europe/Paris'), null);
+  assert.equal(fuseauIncompatible({}, 'America/New_York'), 'Europe/Paris');
+  // Même fuseau (avec normalisation de casse)
+  assert.equal(fuseauIncompatible({ timeZone: 'europe/paris' }, 'Europe/Paris'), null);
+  assert.equal(fuseauIncompatible({ timeZone: 'America/New_York' }, 'america/new_york'), null);
+  // Fuseaux différents ou valeur invalide enregistrée (jamais falsy)
+  assert.equal(fuseauIncompatible({ timeZone: 'America/New_York' }, 'Europe/Paris'), 'America/New_York');
+  assert.equal(fuseauIncompatible({ timeZone: 'Mars/Olympus' }, 'Europe/Paris'), 'Mars/Olympus');
+  assert.equal(fuseauIncompatible({ timeZone: '' }, 'Europe/Paris'), '""');
+  assert.equal(fuseauIncompatible({ timeZone: '   ' }, 'Europe/Paris'), '"   "');
+  assert.equal(fuseauIncompatible({ timeZone: null }, 'Europe/Paris'), 'null');
+});
+
+test('exporter.mjs (#98) : refuse si timeZone a changé depuis agreger.mjs, réussit après ré-agrégation', () => {
+  const base = mkdtempSync(join(tmpdir(), 'conso-exp-tz-'));
+  try {
+    const maison = join(base, 'home');
+    const dataDir = join(base, 'conso');
+    const proj = join(maison, '.claude', 'projects', 'C--projet');
+    mkdirSync(proj, { recursive: true });
+    mkdirSync(dataDir, { recursive: true });
+    writeFileSync(join(proj, 's1.jsonl'), JSON.stringify({
+      type: 'assistant',
+      timestamp: '2026-01-01T03:30:00.000Z',
+      message: {
+        id: 'msg_tz',
+        model: 'claude-opus-5-5',
+        usage: { input_tokens: 10, output_tokens: 20, cache_creation_input_tokens: 0, cache_read_input_tokens: 0 },
+      },
+    }) + '\n');
+    const env = { ...process.env, HOME: maison, USERPROFILE: maison, CONSO_TOKENS_DIR: dataDir };
+
+    // 1. Agrégation avec le fuseau par défaut (Europe/Paris)
+    const agr1 = spawnSync(process.execPath, [AGREGER], { env, encoding: 'utf8' });
+    assert.equal(agr1.status, 0, agr1.stderr);
+
+    // 2. Changement de timeZone sans ré-agréger → code de sortie 1
+    writeFileSync(join(dataDir, 'config.local.json'), JSON.stringify({ timeZone: 'America/New_York' }));
+    const expKo = spawnSync(process.execPath, [EXPORTER], { env, encoding: 'utf8' });
+    assert.equal(expKo.status, 1);
+    assert.match(expKo.stderr, /fuseau horaire/);
+    assert.match(expKo.stderr, /conso-tokens aggregate|conso-tokens update/);
+    assert.equal(existsSync(join(dataDir, 'data', 'export', '_tables.json')), false);
+
+    // 3. Ré-agrégation puis export : timeZone propagé, reset.fuseau reste UTC
+    const agr2 = spawnSync(process.execPath, [AGREGER], { env, encoding: 'utf8' });
+    assert.equal(agr2.status, 0, agr2.stderr);
+    const expOk = spawnSync(process.execPath, [EXPORTER], { env, encoding: 'utf8' });
+    assert.equal(expOk.status, 0, expOk.stderr);
+    const donnees = JSON.parse(readFileSync(join(dataDir, 'data', 'donnees.json'), 'utf8'));
+    assert.equal(donnees.timeZone, 'America/New_York');
+    assert.equal(donnees.reset.fuseau, 'UTC');
+    assert.ok('2025-12-31' in donnees.parJour);
+    const reglages = JSON.parse(readFileSync(join(dataDir, 'data', 'export', 'reglages.json'), 'utf8'));
+    assert.equal(reglages[0].fuseau, 'UTC');
+    assert.equal(reglages[0].timeZone, 'America/New_York');
   } finally {
     rmSync(base, { recursive: true, force: true });
   }

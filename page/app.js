@@ -7,7 +7,7 @@ import {
 } from './dico.js';
 import {
   chargerLot, calculerDerives, lancerMaj,
-  PERIODE_DEFAUT, periodeValide, dernierJourDonnees, anneesDonnees,
+  PERIODE_DEFAUT, periodeValide, dernierJourDonnees, anneesDonnees, fuseauDonnees,
 } from './donnees.js';
 import {
   dessinerLegendeSemaines,
@@ -31,6 +31,16 @@ import {
 const JOUR_MS = 86_400_000;
 const GRAINS = ['semaines', 'mois'];
 const MOTIF_ANNEE = /^\d{4}$/;
+const cacheFormateurs = new Map();
+
+function formateurCache(cle, fabrique) {
+  let f = cacheFormateurs.get(cle);
+  if (!f) {
+    f = fabrique();
+    cacheFormateurs.set(cle, f);
+  }
+  return f;
+}
 
 const etat = {
   langue: LANGUE_PAR_DEFAUT,
@@ -105,7 +115,8 @@ const ctx = {
   moisCourt: (m, avecAnnee = false) => moisCourt(m, etat.langue, avecAnnee),
   moisLong: m => moisLong(m, etat.langue),
   dateCourteUTC: (d, avecAnnee = false) => dateCourteUTC(d, etat.langue, avecAnnee),
-  dateHeureParis: (d, avecAnnee = false) => dateHeureParis(d, etat.langue, avecAnnee),
+  dateHeureParis: (d, avecAnnee = false) => dateHeureParis(d, etat.langue, avecAnnee, ctx.fuseau()),
+  fuseau: () => fuseauDonnees(etat.tables),
   // Réglage absent ou invalide : repli sur le cycle par défaut (dimanche 10:00 UTC, comme lib/semaine.mjs)
   // plutôt que de laisser la page sans dates de cycle.
   cycle() {
@@ -132,21 +143,26 @@ const ctx = {
     return LANGUES[etat.langue].heureUTC(heures, minutes);
   },
   resetDu: jour => new Date(Date.parse(jour + 'T' + ctx.cycle().heureUTC + ':00Z')),
-  jourParis: d => d.toLocaleDateString('sv-SE', { timeZone: 'Europe/Paris' }),
-  heureParis: d => d.toLocaleTimeString(LANGUES[etat.langue].locale, {
-    timeZone: 'Europe/Paris',
-    hour: 'numeric',
-    minute: '2-digit',
-  }),
+  jourParis: d => formateurCache(`jour:${ctx.fuseau()}`, () => new Intl.DateTimeFormat('sv-SE', {
+    timeZone: ctx.fuseau(),
+  })).format(d),
+  heureParis: d => formateurCache(
+    `heure:${etat.langue}:${ctx.fuseau()}`,
+    () => new Intl.DateTimeFormat(LANGUES[etat.langue].locale, {
+      timeZone: ctx.fuseau(),
+      hour: 'numeric',
+      minute: '2-digit',
+    }),
+  ).format(d),
   heureTexte: d => LANGUES[etat.langue].heureInfo(ctx.heureParis(d)),
-  // Heure de Paris en décimal (14,5 pour 14:30) ; hourCycle h23 évite « 24:00 » à minuit.
+  // Heure locale en décimal (14,5 pour 14:30) ; hourCycle h23 évite « 24:00 » à minuit.
   heureParisDec(d) {
-    const parties = new Intl.DateTimeFormat('en-GB', {
-      timeZone: 'Europe/Paris',
+    const parties = formateurCache(`dec:${ctx.fuseau()}`, () => new Intl.DateTimeFormat('en-GB', {
+      timeZone: ctx.fuseau(),
       hour: '2-digit',
       minute: '2-digit',
       hourCycle: 'h23',
-    }).formatToParts(d);
+    })).formatToParts(d);
     const champs = Object.fromEntries(parties.map(x => [x.type, +x.value]));
     return champs.hour + champs.minute / 60;
   },
@@ -217,7 +233,7 @@ const DESSINS = {
   prochain: el => {
     const reset = ctx.prochainReset();
     el.textContent = reset
-      ? `${ctx.jourLong(ctx.jourParis(reset))} ${tr('mot.a')} ${ctx.heureParis(reset)} ${tr('prochain.heure')}`
+      ? `${ctx.jourLong(ctx.jourParis(reset))} ${tr('mot.a')} ${ctx.heureParis(reset)} (${ctx.fuseau()})`
       : '—';
   },
   cycleJour: el => { el.textContent = ctx.jourNom(); },
@@ -467,6 +483,13 @@ function etatSourcesDOM(valeur) {
   }
 }
 
+function synchroniserFuseau() {
+  const fuseau = ctx.fuseau();
+  document.querySelectorAll('[data-fuseau]').forEach(el => {
+    el.textContent = fuseau;
+  });
+}
+
 async function chargerDonnees({ rechargement = false } = {}) {
   if (rechargement) etatSourcesDOM('refreshing');
   try {
@@ -489,6 +512,7 @@ async function chargerDonnees({ rechargement = false } = {}) {
   if (MOTIF_ANNEE.test(etat.periode) && (etat.annees.length < 2 || !etat.annees.includes(etat.periode))) {
     etat.periode = PERIODE_DEFAUT;
   }
+  synchroniserFuseau();
   construireSelectAnnees();
   synchroniserControlesPeriode();
   etat.charge = true;

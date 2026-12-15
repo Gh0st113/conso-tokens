@@ -8,7 +8,9 @@ import { join } from 'node:path';
 import { homedir } from 'node:os';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { DONNEES } from './lib/config.mjs';
+import { DONNEES, FUSEAU } from './lib/config.mjs';
+import { jourParis } from './lib/temps.mjs';
+import { fuseauIncompatible } from './exporter.mjs';
 
 // Version figée : une nouvelle version de ccusage ne s'exécute pas sans relecture
 const CCUSAGE = 'ccusage@20.0.51';
@@ -33,11 +35,18 @@ export function comparer(parJour, daily, jourLimite) {
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   const d = JSON.parse(readFileSync(join(DONNEES, 'donnees.json'), 'utf8'));
+  const ancienFuseau = fuseauIncompatible(d, FUSEAU);
+  if (ancienFuseau !== null) {
+    console.log(`CCUSAGE : donnees.json a été agrégé avec un autre fuseau horaire (${ancienFuseau} ≠ ${FUSEAU}) : `
+      + 'relancer conso-tokens aggregate ou conso-tokens update');
+    process.exit(1);
+  }
   const windows = process.platform === 'win32';
   let brut;
   try {
     // Arguments fixes (aucune entrée utilisateur) : le shell, nécessaire pour npx.cmd sous Windows, ne reçoit rien d'autre
-    brut = execFileSync(windows ? 'npx.cmd' : 'npx', ['-y', CCUSAGE, 'claude', 'daily', '--json', '--timezone', 'Europe/Paris', '--offline'], {
+    const args = ['-y', CCUSAGE, 'claude', 'daily', '--json', '--timezone', FUSEAU, '--offline'];
+    brut = execFileSync(windows ? 'npx.cmd' : 'npx', args, {
       encoding: 'utf8', maxBuffer: 64 * 2 ** 20, stdio: ['ignore', 'pipe', 'pipe'], shell: windows,
       // Même dossier que agreger.mjs (sans ça, ccusage lit aussi ~/.config/claude)
       env: { ...process.env, CLAUDE_CONFIG_DIR: join(homedir(), '.claude') },
@@ -50,7 +59,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   try { daily = JSON.parse(brut).daily; } catch { daily = null; }
   if (!Array.isArray(daily)) { console.log('CCUSAGE : sortie inattendue (pas de liste « daily »), rien comparé'); process.exit(1); }
 
-  const jourLimite = new Date(d.genereLe).toLocaleDateString('sv-SE', { timeZone: 'Europe/Paris' });
+  const jourLimite = jourParis(d.genereLe, FUSEAU);
   const { compares, ecarts } = comparer(d.parJour, daily, jourLimite);
   const nb = n => (n > 0 ? '+' : '') + n.toLocaleString('fr-FR');
   const usd = n => n.toFixed(2).replace('.', ',') + ' $';

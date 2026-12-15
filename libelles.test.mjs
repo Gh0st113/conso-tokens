@@ -891,3 +891,17 @@ test('dessinerSemaines (#97) : semaine en cours calculée avec ctx.resetDu et no
     globalThis.document = docAvant;
   }
 });
+
+test('fuseau dynamique (#98) : dateHeureParis paramétré et 4 repères data-fuseau dans index.html', () => {
+  const instant = new Date('2026-01-01T03:30:00Z');
+  assert.match(dateHeureParis(instant, 'fr', true, 'Europe/Paris'), /2026/);
+  assert.match(dateHeureParis(instant, 'fr', true, 'America/New_York'), /2025/);
+  assert.match(dateHeureParis(instant, 'en', true, 'America/New_York'), /Dec 31, 2025/);
+
+  // 4 repères <span data-fuseau>Europe/Paris</span>, aucune mention statique résiduelle de Paris
+  const reperes = [...html.matchAll(/<span\s+data-fuseau>Europe\/Paris<\/span>/g)];
+  assert.equal(reperes.length, 4);
+  assert.doesNotMatch(html, /heure de Paris|Paris time|Paris calendar|Paris daylight/);
+  assert.equal(DICO.paris, undefined);
+  assert.equal(DICO['prochain.heure'], undefined);
+});

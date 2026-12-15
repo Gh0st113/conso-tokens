@@ -123,6 +123,7 @@ Copy `config.exemple.json` to `config.local.json` (in `~/.conso-tokens/` for the
 | `projectPattern` *(motifProjet)* | Regex whose group 1 extracts a short folder name from log paths |
 | `renameProjects` *(renommerProjets)* | `[[regex, name], …]` applied first (e.g. mask sensitive folder names) |
 | `weeklyReset` *(remiseAZero)* | Weekly reset day & UTC time: `{ "day": "monday", "hourUTC": "08:00" }` (default: Sunday 10:00 UTC) |
+| `timeZone` | Calendar time zone (IANA name, e.g. `"America/New_York"`, `"Asia/Tokyo"`; default `"Europe/Paris"`) |
 | `resets` | Used resets: `{ "YYYY-MM-DD": "note" }` or `[{ "when": "…Z", "type": "weekly" \| "fable" }]` |
 | `gaps` *(trous)* | Known missing-log periods: `[["YYYY-MM-DD", "YYYY-MM-DD", "reason"]]` |
 | `plans` *(forfaits)* | Manual plan changes: `{ "2026-01-04": "Pro", "2026-01-13": "Max 5x" }` (label shown on the page; transition week marked indicative) |
@@ -220,7 +221,7 @@ CONSO_TOKENS_DIR="$(pwd)/../demo-data" HOME="$(pwd)/../demo-home" node cli.mjs s
 <summary><strong>Known methodological limitations</strong></summary>
 
 - "API-equivalent" is a comparative order of magnitude, not your actual subscription billing or `/usage` `%`.
-- The weekly cycle (`weeklyReset`, default Sunday 10:00 UTC) applies to the full history; calendar days use `Europe/Paris`.
+- The weekly cycle (`weeklyReset`, default Sunday 10:00 UTC) applies to the full history; calendar days use `timeZone` (default `Europe/Paris`).
 - Off-PC usage is inferred from integer percentages (range shown when spotted; no cap if local share < 10 % or range > 25 %).
 - An undeclared limit reset can skew that window's cap (`CONTRÔLES` flags confirmed drops ≥ 3 pts on weekly and Fable
   weekly windows as probable resets; readings < 10 % are ignored).
