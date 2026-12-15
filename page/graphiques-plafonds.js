@@ -19,15 +19,9 @@ function dessinerGraphePlafond(el, ctx, { rows, hauteur, nbTicksY, avecForfaits,
   const d3 = globalThis.d3;
   const parCle = new Map(rows.map(r => [r.cleBande, r]));
   const marges = { t: 22, r: 12, b: 26, l: 50 };
-  // Coussin intérieur pour que les étiquettes centrées (ex. « 185 $ ») des bords ne passent ni sous .cc-axe-fixe
-  // ni hors du bord droit du SVG.
-  const coussinX = 12;
-  const margesBandes = { ...marges, l: marges.l + coussinX, r: marges.r + coussinX };
-  const largeur = largeurGraphe(el, rows.length, 44, margesBandes);
-  const x = d3.scaleBand(
-    rows.map(r => r.cleBande),
-    [marges.l + coussinX, largeur - marges.r - coussinX],
-  ).padding(0.3);
+  const paddingX = 0.3;
+  const largeur = largeurGraphe(el, rows.length, 44, marges, paddingX);
+  const x = d3.scaleBand(rows.map(r => r.cleBande), [marges.l, largeur - marges.r]).padding(paddingX);
   const yMax = d3.max(rows, r => Math.max(r.consomme, r.plafond ?? 0)) * 1.15 || 1;
   const y = d3.scaleLinear([0, yMax], [hauteur - marges.b, marges.t]).nice();
   const defil = creerDefilement(el, largeur, marges, hauteur);
@@ -42,7 +36,7 @@ function dessinerGraphePlafond(el, ctx, { rows, hauteur, nbTicksY, avecForfaits,
   svg.select('.domain').remove();
   const multi = multiAnnees(rows.map(r => r.jour));
   const largTick = multi ? 86 : 60;
-  const largeurBandes = Math.max(1, largeur - marges.l - marges.r - 2 * coussinX);
+  const largeurBandes = Math.max(1, largeur - marges.l - marges.r);
   const pas = Math.ceil(rows.length / Math.max(1, Math.floor(largeurBandes / largTick)));
   const jourDeCle = cle => parCle.get(cle)?.jour ?? cle.slice(0, 10);
   stylerAxe(
@@ -271,16 +265,16 @@ function dessinerNuageUtc(el, ctx, {
   );
   svg.select('.domain').remove();
   if (axeCoupe) {
-    // Repère permanent d’axe coupé : placé dans les 10 px réservés sous le dernier tick pour ne rien chevaucher.
+    // Repère permanent d’axe coupé : décalé de +2 px pour laisser de l’air après le signe « $ » du dernier tick.
     const brisure = svg.append('g')
       .attr('class', 'cc-axe-coupe')
-      .attr('transform', `translate(${marges.l},${hauteur - marges.b - 4})`)
+      .attr('transform', `translate(${marges.l + 2},${hauteur - marges.b - 3})`)
       .attr('aria-hidden', 'true');
     brisure.append('rect')
-      .attr('x', -5).attr('y', -5).attr('width', 10).attr('height', 8)
+      .attr('x', -4).attr('y', -4).attr('width', 8).attr('height', 7)
       .attr('fill', 'var(--color-panel)');
     brisure.append('path')
-      .attr('d', 'M-4,-1 L4,-5 M-4,3 L4,-1')
+      .attr('d', 'M-3,-1 L3,-4 M-3,2 L3,-1')
       .attr('fill', 'none')
       .attr('stroke', 'var(--color-fg-muted)')
       .attr('stroke-width', 1.5)

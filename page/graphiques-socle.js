@@ -4,11 +4,18 @@ import { LANGUES, tr } from './dico.js';
 import { tronquerTexte } from './graphiques-calcul.js';
 
 // Avec beaucoup de semaines ou de jours, chaque barre garde `parBarre` px : le graphique défile au lieu de
-// réduire les barres à un trait illisible.
-export const largeurGraphe = (el, nbBarres, parBarre, marges) => Math.max(
-  el.clientWidth || 600,
-  Math.ceil(marges.l + marges.r + nbBarres * parBarre),
-);
+// réduire les barres à un trait illisible. Avec `padding > 0` (ex. #plafond), le pas est calé sur un nombre
+// entier de barres visibles pour qu’en fin de défilement aucune étiquette centrée ne chevauche .cc-axe-fixe.
+export function largeurGraphe(el, nbBarres, parBarre, marges, padding = 0) {
+  const largeurCadre = el.clientWidth || 600;
+  const dispo = largeurCadre - marges.l - marges.r;
+  if (padding > 0 && dispo >= parBarre * (1 + padding) && nbBarres * parBarre > dispo) {
+    const k = Math.max(1, Math.floor(dispo / parBarre - padding));
+    const step = dispo / (k + padding);
+    return Math.max(largeurCadre, Math.round(marges.l + marges.r + (nbBarres + padding) * step));
+  }
+  return Math.max(largeurCadre, Math.ceil(marges.l + marges.r + nbBarres * parBarre));
+}
 
 export function etendueUtc(rows) {
   const [min, max] = globalThis.d3.extent(rows, r => r.t);
@@ -49,8 +56,9 @@ export function creerDefilement(el, largeurSvg, marges, hauteurSvg) {
       cadre.scrollLeft = cadre.scrollWidth;
       const axe = cadre.querySelector('svg > g');
       if (!axe) return;
-      // Les chiffres d’un axisLeft décalé de marges.l finissent à marges.l - 9 : retirer 2 px libère la 1re étiquette.
-      const largeurAxe = Math.max(0, marges.l - 2);
+      // Les chiffres d’un axisLeft décalé de marges.l finissent à marges.l - 9 : 49 px masque la barre cachée sans
+      // déborder sur la première étiquette visible.
+      const largeurAxe = Math.max(0, marges.l - 1);
       const calque = d3.select(el).insert('svg', '.cc-tip')
         .attr('class', 'cc-axe-fixe')
         .attr('width', largeurAxe)
