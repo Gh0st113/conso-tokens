@@ -16,6 +16,11 @@ export {
   grouperNuageParJour,
   calculerSommeReconstructions,
   formaterPartReconstructions,
+  estSansTarif,
+  modelesSansTarif,
+  serieEstSansTarif,
+  filtrerSessions,
+  formaterCompteSessions,
   cellulesSession,
 } from './graphiques-calcul.js';
 export { dessinerLegendeSemaines, dessinerSemaines, dessinerJours } from './graphiques-tendances.js';

@@ -196,6 +196,9 @@ function appliquerLibelles() {
   document.querySelectorAll('[data-absent]').forEach(el => {
     el.dataset.absent = el.dataset.erreur === '1' ? tr('etat.erreur') : tr('etat.absent');
   });
+  document.querySelectorAll('[data-sessions-recherche]').forEach(el => {
+    el.placeholder = tr('sessions.recherche.placeholder');
+  });
 }
 
 function construireBoutonsLangues() {
@@ -466,6 +469,45 @@ function trierSessions(th) {
     t.setAttribute('aria-sort', ordre);
   });
   if (etat.charge) dessinerUn('tabSessions');
+}
+
+function majFiltreSessions(modif) {
+  etat.filtreSessions = { ...etat.filtreSessions, ...modif };
+  if (etat.charge) dessinerListe(['chProjets', 'tabSessions']);
+}
+
+function reinitialiserFiltreSessions() {
+  majFiltreSessions({ texte: '', projet: '', modele: '' });
+}
+
+function choisirProjetSessions(projet) {
+  const cible = String(projet ?? '');
+  const suivant = etat.filtreSessions.projet === cible ? '' : cible;
+  majFiltreSessions({ projet: suivant });
+  if (suivant) {
+    const section = document.getElementById?.('sessions');
+    if (section?.scrollIntoView) {
+      const reduit = globalThis.window?.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+      section.scrollIntoView({ behavior: reduit ? 'auto' : 'smooth', block: 'start' });
+    }
+  }
+}
+
+ctx.choisirProjetSessions = choisirProjetSessions;
+
+function brancherFiltresSessions() {
+  document.querySelectorAll('[data-sessions-recherche]').forEach(input => {
+    input.addEventListener('input', () => majFiltreSessions({ texte: input.value }));
+  });
+  document.querySelectorAll('[data-sessions-projet]').forEach(sel => {
+    sel.addEventListener('change', () => majFiltreSessions({ projet: sel.value }));
+  });
+  document.querySelectorAll('[data-sessions-modele]').forEach(sel => {
+    sel.addEventListener('change', () => majFiltreSessions({ modele: sel.value }));
+  });
+  document.querySelectorAll('[data-sessions-reset]').forEach(btn => {
+    btn.addEventListener('click', reinitialiserFiltreSessions);
+  });
 }
 
 function etatSourcesDOM(valeur) {
@@ -783,6 +825,7 @@ function demarrer() {
   choisirPeriode(etat.periode, { sauver: false });
 
   brancherPanneauDates();
+  brancherFiltresSessions();
   brancherBoutonMaj();
   brancherHauteurSticky();
   brancherRedimensionnement();
@@ -801,4 +844,5 @@ if (typeof document !== 'undefined') {
 export {
   etat, ctx, DESSINS_PERIODE, aErreurLot, marquerAbsence, dessinerUn, appliquerLibelles,
   appliquerLangue, choisirPeriode, chargerDonnees, brancherBoutonMaj, brancherPanneauDates,
+  brancherFiltresSessions, choisirProjetSessions, reinitialiserFiltreSessions,
 };

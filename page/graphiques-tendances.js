@@ -2,7 +2,10 @@
 import { libelles } from './libelles.js';
 import { LANGUES, tr, multiAnnees } from './dico.js';
 import { dansPeriode, semainesDansPeriode, moisDansPeriode } from './donnees.js';
-import { JOUR_MS, couleurSerie, filtrerSeriesActives, seriesSemaines } from './graphiques-calcul.js';
+import {
+  JOUR_MS, couleurModele, couleurSerie, estSansTarif, filtrerSeriesActives,
+  modelesSansTarif, serieEstSansTarif, seriesSemaines,
+} from './graphiques-calcul.js';
 import { creerDefilement, creerInfobulle, largeurGraphe, stylerAxe } from './graphiques-socle.js';
 
 function lignesTendances(ctx) {
@@ -20,12 +23,50 @@ function lignesTendances(ctx) {
 
 export function dessinerLegendeSemaines(el, ctx) {
   const { ok, lignes, refCouleurs } = lignesTendances(ctx);
+  const sansTarif = modelesSansTarif(ctx);
   const liste = ok ? seriesSemaines(lignes, ctx.enJetons(), refCouleurs) : [];
-  el.replaceChildren(...liste.map(([, nom, ci]) => {
+  const entrees = liste.map(([cle, nom, ci]) => ({
+    cle,
+    nom,
+    couleur: couleurSerie(ci),
+    sansTarif: serieEstSansTarif(cle, nom, sansTarif),
+  }));
+  // En vue dollars, un modèle sans tarif vaut 0 $ et n’apparaît pas dans `seriesSemaines` : on le garde en légende
+  // dès qu’il a été consommé sur la période active afin que le manque de tarif reste explicite.
+  if (ok && sansTarif.size) {
+    const dejaVues = new Set(entrees.map(e => e.cle));
+    for (const [cle, nom, ci] of seriesSemaines(lignes, true, refCouleurs)) {
+      if (dejaVues.has(cle) || !serieEstSansTarif(cle, nom, sansTarif)) continue;
+      dejaVues.add(cle);
+      entrees.push({ cle, nom, couleur: couleurSerie(ci), sansTarif: true });
+    }
+    const tableModeles = ctx.table?.('modeles');
+    if (tableModeles?.status === 'ok') {
+      const refSeries = seriesSemaines(refCouleurs, true, refCouleurs);
+      for (const r of dansPeriode(tableModeles.data, ctx.periode, 'jour', ctx.dernierJour())) {
+        if (!r.modele || (!estSansTarif(r) && !sansTarif.has(r.modele))) continue;
+        const seul = new Set([r.modele]);
+        if (entrees.some(e => serieEstSansTarif(e.cle, e.nom, seul))) continue;
+        entrees.push({
+          cle: null,
+          nom: r.modele,
+          couleur: couleurModele(r.modele, refSeries),
+          sansTarif: true,
+        });
+      }
+    }
+  }
+  el.replaceChildren(...entrees.map(({ nom, couleur, sansTarif: nonTarife }) => {
     const s = document.createElement('span');
     const p = document.createElement('i');
-    p.style.background = couleurSerie(ci);
+    p.style.background = couleur;
     s.append(p, nom);
+    if (nonTarife) {
+      const badge = document.createElement('b');
+      badge.className = 'cc-pastille cc-ko cc-sans-tarif';
+      badge.textContent = tr('modele.sansTarif');
+      s.append(badge);
+    }
     return s;
   }));
 }

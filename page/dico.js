@@ -58,6 +58,9 @@ export const DICO = {
   'reset.aria': { en: 'Weekly reset of the plan' },
   'tiles.aria': { en: 'Key figures' },
   'maj.aria': { en: 'Refresh' },
+  'sessions.recherche.aria': { en: 'Search a session' },
+  'sessions.projet.aria': { en: 'Filter by folder' },
+  'sessions.modele.aria': { en: 'Filter by model' },
 
   // Textes du JS (tr) : { fr, en }
   'periode.annee': { fr: 'Année', en: 'Year' },
@@ -114,6 +117,13 @@ export const DICO = {
   'jour.jeudi': { fr: 'jeudi', en: 'Thursday' },
   'jour.vendredi': { fr: 'vendredi', en: 'Friday' },
   'jour.samedi': { fr: 'samedi', en: 'Saturday' },
+  'sessions.recherche.placeholder': { fr: 'Filtrer (ID, dossier, modèle…)', en: 'Filter (ID, folder, model…)' },
+  'sessions.projet.tous': { fr: 'Tous les dossiers', en: 'All folders' },
+  'sessions.modele.tous': { fr: 'Tous les modèles', en: 'All models' },
+  'sessions.aucune': { fr: 'Aucune session pour ce filtre.', en: 'No session matches this filter.' },
+  'sessions.compte.un': { fr: 'session', en: 'session' },
+  'sessions.compte.pluriel': { fr: 'sessions', en: 'sessions' },
+  'modele.sansTarif': { fr: 'sans tarif', en: 'no price' },
 };
 
 // tr() ne reçoit que des clés écrites en dur : libelles.test.mjs vérifie chaque appel et chaque clé.

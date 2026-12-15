@@ -38,6 +38,8 @@ export const etat = {
   premierJour: '',
   dernierJour: '',
   tri: { champ: 'cout', sens: -1 },
+  // Filtres de #sessions non persistés pour ne jamais masquer silencieusement des sessions au rechargement.
+  filtreSessions: { texte: '', projet: '', modele: '' },
   tables: {},
   charge: false,
 };
@@ -64,6 +66,8 @@ export const ctx = {
   get periode() { return etat.periode; },
   get grain() { return etat.grain; },
   get tri() { return etat.tri; },
+  get filtreSessions() { return etat.filtreSessions; },
+  choisirProjetSessions: null,
   dernierJour: () => etat.dernierJour,
   table(nom) {
     if (Object.hasOwn(etat.tables, nom)) return etat.tables[nom];

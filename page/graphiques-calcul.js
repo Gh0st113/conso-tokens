@@ -25,6 +25,8 @@ export const nombreOuNul = v => (v == null ? null : Number(v));
 
 export const estSilence = r => r.silence === true || r.silence === 'true';
 
+export const estSansTarif = r => r?.sansTarif === true || r?.sansTarif === 'true';
+
 export const forfaitLigne = r => (libelles.vide(r?.forfait) ? '' : String(r.forfait));
 
 export const libelleFois = nombre => (nombre === 1 ? tr('rec.fois1') : tr('rec.fois'));
@@ -307,18 +309,127 @@ export function formaterPartReconstructions(ctx) {
 
 const longueurChars = s => Array.from(s).length;
 
+const cleAutoModele = modele => 'm_' + String(modele ?? '').toLowerCase()
+  .replace(/(\d)\.(\d)/g, '$1-$2')
+  .replace(/[^a-z0-9-]+/g, '_')
+  .replace(/^_|_$/g, '');
+
+// Modèles signalés sans tarif dans la table `modeles` ou `sessions` (coût compté à 0 $).
+export function modelesSansTarif(ctx) {
+  const ensemble = new Set();
+  for (const nom of ['modeles', 'sessions']) {
+    const table = ctx.table?.(nom);
+    if (table?.status !== 'ok') continue;
+    for (const r of table.data) {
+      if (estSansTarif(r) && r.modele) ensemble.add(String(r.modele));
+    }
+  }
+  return ensemble;
+}
+
+export function serieEstSansTarif(cle, nom, sansTarif) {
+  if (!sansTarif || !sansTarif.size) return false;
+  const nomBas = String(nom ?? '').toLowerCase();
+  for (const modele of sansTarif) {
+    const mBas = String(modele).toLowerCase();
+    if (cle && cleAutoModele(modele) === cle) return true;
+    if (mBas === nomBas || mBas.startsWith(nomBas + ' ')) return true;
+  }
+  return false;
+}
+
+// Filtre par période puis texte/dossier/modèle AVANT la coupe aux 30 sessions les plus coûteuses,
+// puis applique le tri courant sur ces <= 30 lignes.
+export function filtrerSessions(lignes, {
+  periode,
+  dernierJour,
+  filtre = {},
+  tri = { champ: 'cout', sens: -1 },
+  champCout = 'cout',
+  locale = LANGUES[libelles.langue]?.locale,
+} = {}) {
+  const dansLaPeriode = dansPeriode(lignes, periode, 'jourFin', dernierJour);
+  const texte = String(filtre?.texte ?? '').trim().toLowerCase();
+  const projet = String(filtre?.projet ?? '');
+  const modele = String(filtre?.modele ?? '');
+  const filtreActif = Boolean(texte || projet || modele);
+
+  const ensembleProjets = new Set();
+  const ensembleModeles = new Set();
+  for (const r of dansLaPeriode) {
+    if (r.projet != null && String(r.projet) !== '') ensembleProjets.add(String(r.projet));
+    if (r.modele != null && String(r.modele) !== '') ensembleModeles.add(String(r.modele));
+  }
+  // Conserve la valeur sélectionnée même absente de la nouvelle période pour laisser voir 0 et effacer.
+  if (projet) ensembleProjets.add(projet);
+  if (modele) ensembleModeles.add(modele);
+  const comparerTexte = (a, b) => a.localeCompare(b, locale);
+  const projets = [...ensembleProjets].sort(comparerTexte);
+  const modeles = [...ensembleModeles].sort(comparerTexte);
+
+  const correspondantes = dansLaPeriode.filter(r => {
+    if (projet && String(r.projet ?? '') !== projet) return false;
+    if (modele && String(r.modele ?? '') !== modele) return false;
+    if (texte) {
+      const champs = [r.session, r.projet, r.modele, r.debut];
+      if (!champs.some(v => String(v ?? '').toLowerCase().includes(texte))) return false;
+    }
+    return true;
+  });
+
+  const affichees = correspondantes
+    .slice()
+    .sort((a, b) => (Number(b.cout) || 0) - (Number(a.cout) || 0) || (Number(b.jetons) || 0) - (Number(a.jetons) || 0))
+    .slice(0, 30);
+
+  const champBrut = tri?.champ ?? 'cout';
+  const sens = tri?.sens ?? -1;
+  const champ = champBrut === 'cout' ? champCout : champBrut;
+  const estNombre = ['appels', 'sousAgents', 'ctxMax', 'cout', 'jetons'].includes(champ);
+  const comparer = (a, b) => (
+    estNombre
+      ? Number(a[champ] ?? 0) - Number(b[champ] ?? 0)
+      : String(a[champ] ?? '').localeCompare(String(b[champ] ?? ''), locale)
+  );
+  affichees.sort((a, b) => comparer(a, b) * sens);
+
+  return {
+    affichees,
+    totalFiltre: correspondantes.length,
+    totalPeriode: dansLaPeriode.length,
+    projets,
+    modeles,
+    filtreActif,
+  };
+}
+
+export function formaterCompteSessions({ affichees, totalFiltre, totalPeriode, filtreActif }, ctx) {
+  if (!totalPeriode) return '';
+  const mot = totalPeriode <= 1 ? tr('sessions.compte.un') : tr('sessions.compte.pluriel');
+  if (!filtreActif) {
+    if (affichees.length < totalPeriode) return `${ctx.int(affichees.length)} / ${ctx.int(totalPeriode)} ${mot}`;
+    return `${ctx.int(totalPeriode)} ${mot}`;
+  }
+  if (affichees.length < totalFiltre) {
+    return `${ctx.int(affichees.length)} / ${ctx.int(totalFiltre)} (${ctx.int(totalPeriode)} ${mot})`;
+  }
+  return `${ctx.int(totalFiltre)} / ${ctx.int(totalPeriode)} ${mot}`;
+}
+
 // Cellules d’une ligne du tableau #sessions : une colonne par unité (cc-usd / cc-jet), masquée en CSS selon l’unité.
 export function cellulesSession(r, ctx, series) {
   const dossier = String(r.projet ?? '');
   const coupeDossier = tronquerTexte(dossier, MAX_DOSSIER_SESSION, longueurChars);
   const clsDossier = coupeDossier.tronque ? 'cc-dossier cc-lib-tronque' : 'cc-dossier';
   const titreDossier = coupeDossier.tronque ? dossier : '';
+  const sousAgents = Number(r.sousAgents ?? 0);
   return [
     [r.session, 'cc-mono'],
     [coupeDossier.texte, clsDossier, null, titreDossier],
     [r.debut, 'cc-hide-narrow cc-muted-cell'],
     [r.modele, 'cc-hide-narrow', couleurModele(r.modele, series)],
     [ctx.int(r.appels), 'cc-num'],
+    [sousAgents > 0 ? ctx.compact(sousAgents) : '—', 'cc-num cc-hide-narrow'],
     [ctx.compact(r.ctxMax), 'cc-num'],
     [ctx.usd(r.cout), 'cc-num cc-usd'],
     [r.jetons == null ? '' : ctx.compact(r.jetons), 'cc-num cc-jet'],

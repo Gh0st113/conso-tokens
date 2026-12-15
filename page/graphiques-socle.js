@@ -129,7 +129,10 @@ export function stylerAxe(groupe, axe) {
 }
 
 // Barres horizontales : une ligne par élément, libellé à gauche (ou au-dessus sur petit écran), valeur au bout.
-export function dessinerBarresHorizontales(el, rows, cle, val, fmt, couleur, { tronquerLibelle = false } = {}) {
+export function dessinerBarresHorizontales(
+  el, rows, cle, val, fmt, couleur,
+  { tronquerLibelle = false, surClic = null, estActif = null } = {},
+) {
   const d3 = globalThis.d3;
   el.replaceChildren();
   el.classList.remove('dash-skeleton');
@@ -209,7 +212,7 @@ export function dessinerBarresHorizontales(el, rows, cle, val, fmt, couleur, { t
     [0, d3.max(rows, d => d[val]) || 1],
     [0, Math.max(10, largeur - gauche - droite - 10)],
   );
-  svg.append('g').selectAll('rect').data(rows).join('rect')
+  const barres = svg.append('g').selectAll('rect').data(rows).join('rect')
     .attr('x', gauche)
     .attr('y', (d, i) => yBarre(i))
     .attr('width', d => Math.max(1, x(d[val])))
@@ -217,4 +220,32 @@ export function dessinerBarresHorizontales(el, rows, cle, val, fmt, couleur, { t
     .attr('rx', 4)
     .attr('fill', typeof couleur === 'function' ? couleur : () => couleur);
   textesValeurs.attr('x', d => gauche + x(d[val]) + 6).attr('y', (d, i) => yBarre(i) + 12);
+
+  if (surClic) {
+    const actifDe = d => typeof estActif === 'function' && Boolean(estActif(d));
+    const unActif = rows.some(actifDe);
+    const classeBarre = d => {
+      if (actifDe(d)) return 'cc-barre-cliquable cc-barre-active';
+      if (unActif) return 'cc-barre-cliquable cc-barre-attenuee';
+      return 'cc-barre-cliquable';
+    };
+    etiquettes
+      .classed('cc-barre-cliquable', true)
+      .classed('cc-barre-active', actifDe)
+      .classed('cc-barre-attenuee', d => unActif && !actifDe(d))
+      .on('click', (ev, d) => surClic(d));
+    barres
+      .attr('class', classeBarre)
+      .attr('tabindex', '0')
+      .attr('role', 'button')
+      .attr('aria-pressed', d => String(actifDe(d)))
+      .attr('aria-label', d => `${d[cle]} (${fmt(d[val])})`)
+      .on('click', (ev, d) => surClic(d))
+      .on('keydown', (ev, d) => {
+        if (ev.key === 'Enter' || ev.key === ' ') {
+          ev.preventDefault();
+          surClic(d);
+        }
+      });
+  }
 }

@@ -3,7 +3,8 @@ import { libelles } from './libelles.js';
 import { LANGUES, tr } from './dico.js';
 import { dansPeriode } from './donnees.js';
 import {
-  calculerSommeReconstructions, couleurModele, couleurSerie, libelleFois, seriesSemaines,
+  calculerSommeReconstructions, couleurModele, couleurSerie, estSansTarif,
+  libelleFois, modelesSansTarif, seriesSemaines,
 } from './graphiques-calcul.js';
 import { dessinerBarresHorizontales } from './graphiques-socle.js';
 
@@ -98,7 +99,12 @@ export function dessinerProjets(el, ctx) {
     somme.set(r.projet, cumul);
   }
   const rows = trierParUnite([...somme.values()], ctx.champ());
-  dessinerBarresHorizontales(el, rows, 'projet', 'v', ctx.fmt, couleurSerie(0), { tronquerLibelle: true });
+  const estActif = d => Boolean(ctx.filtreSessions?.projet) && ctx.filtreSessions.projet === d.projet;
+  dessinerBarresHorizontales(el, rows, 'projet', 'v', ctx.fmt, couleurSerie(0), {
+    tronquerLibelle: true,
+    estActif,
+    surClic: d => ctx.choisirProjetSessions?.(d.projet),
+  });
 }
 
 // Couleurs reprises du graphique des semaines, pour qu’un modèle ait la même couleur partout.
@@ -107,15 +113,21 @@ export function dessinerModeles(el, ctx) {
   if (tableModeles.status !== 'ok') { el.replaceChildren(); return; }
   const tableSemaines = ctx.table('semaines');
   const series = tableSemaines.status === 'ok' ? seriesSemaines(tableSemaines.data, ctx.enJetons()) : [];
+  const sansTarif = modelesSansTarif(ctx);
   const somme = new Map();
   for (const r of dansPeriode(tableModeles.data, ctx.periode, 'jour', ctx.dernierJour())) {
-    const cumul = somme.get(r.modele) ?? { modele: r.modele, cout: 0, jetons: 0 };
+    const cumul = somme.get(r.modele) ?? { modele: r.modele, cout: 0, jetons: 0, sansTarif: false };
     cumul.cout += Number(r.cout);
     cumul.jetons += Number(r.jetons);
+    if (estSansTarif(r) || sansTarif.has(r.modele)) cumul.sansTarif = true;
     somme.set(r.modele, cumul);
   }
-  const rows = trierParUnite([...somme.values()], ctx.champ());
-  dessinerBarresHorizontales(el, rows, 'modele', 'v', ctx.fmt, d => couleurModele(d.modele, series));
+  const mention = tr('modele.sansTarif');
+  const rows = trierParUnite([...somme.values()], ctx.champ()).map(r => ({
+    ...r,
+    libelle: r.sansTarif ? `${r.modele} · ${mention}` : r.modele,
+  }));
+  dessinerBarresHorizontales(el, rows, 'libelle', 'v', ctx.fmt, d => couleurModele(d.modele, series));
 }
 
 export function dessinerReconstructions(el, ctx) {
