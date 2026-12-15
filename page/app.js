@@ -1,10 +1,11 @@
 // Orchestrateur principal de la page conso-tokens : rendu des tuiles/graphiques/tableaux,
 // chargement des données, contrôles (langue, unité, période, thème, tri), ResizeObserver et scrollspy.
 import { libelles } from './libelles.js';
-import { LANGUES, DICO, tr } from './dico.js';
+import { LANGUES, DICO, tr, formaterPlageCourte, formaterPlagePhrase } from './dico.js';
 import {
   chargerLot, calculerDerives, calculerSynthesePeriode, lancerMaj,
-  PERIODE_DEFAUT, dernierJourDonnees, anneesDonnees,
+  PERIODE_DEFAUT, jourIsoValide, extrairePlageDates, bornesPeriode,
+  premierJourDonnees, dernierJourDonnees, anneesDonnees,
 } from './donnees.js';
 import { etat, ctx, formateurCache, ecrireStockage } from './contexte.js';
 import { marquerAbsence } from './graphiques-socle.js';
@@ -232,7 +233,11 @@ function construireSelectAnnees() {
 function synchroniserControlesPeriode() {
   const periode = etat.periode;
   const estAnnee = MOTIF_ANNEE.test(periode);
-  const clePer = estAnnee ? 'annee' : periode;
+  const plage = extrairePlageDates(periode);
+  let clePer = periode;
+  if (estAnnee) clePer = 'annee';
+  else if (plage) clePer = 'perso';
+
   document.querySelectorAll('[data-periode]').forEach(b => {
     b.setAttribute('aria-pressed', String(b.dataset.periode === periode));
   });
@@ -242,6 +247,25 @@ function synchroniserControlesPeriode() {
     if (anneeActive) sel.dataset.actif = 'true';
     else delete sel.dataset.actif;
   });
+
+  const libelleCourt = plage
+    ? formaterPlageCourte(plage[0], plage[1], etat.langue, etat.dernierJour)
+    : '';
+  const libelleLong = plage
+    ? formaterPlagePhrase(plage[0], plage[1], etat.langue, etat.dernierJour)
+    : '';
+
+  document.querySelectorAll('[data-periode-dates]').forEach(b => {
+    b.setAttribute('aria-pressed', String(Boolean(plage)));
+    const defaut = b.querySelector?.('[data-dates-defaut]');
+    const libelle = b.querySelector?.('[data-dates-libelle]');
+    if (defaut) defaut.hidden = Boolean(plage);
+    if (libelle) {
+      libelle.hidden = !plage;
+      libelle.textContent = libelleCourt;
+    }
+  });
+
   document.querySelectorAll('[data-per]').forEach(el => {
     el.hidden = el.dataset.per !== clePer;
   });
@@ -250,10 +274,104 @@ function synchroniserControlesPeriode() {
       el.textContent = periode;
     });
   }
+  if (plage) {
+    document.querySelectorAll('[data-per-perso]').forEach(el => {
+      el.textContent = libelleCourt;
+    });
+    document.querySelectorAll('[data-per-perso-long]').forEach(el => {
+      el.textContent = libelleLong;
+    });
+  }
 }
 
 let rafraichirDetailsMaj = null;
 let actualiserScrollspy = null;
+let actualiserHauteurSticky = null;
+
+function plageInitialeDates() {
+  return extrairePlageDates(etat.periode)
+    ?? bornesPeriode(etat.periode, etat.dernierJour)
+    ?? [etat.premierJour || etat.dernierJour, etat.dernierJour];
+}
+
+function fermerPanneauDates({ rendreFocus = false } = {}) {
+  const panneau = document.querySelector('[data-dates-panneau]');
+  if (!panneau || panneau.hidden) return;
+  panneau.hidden = true;
+  const bouton = document.querySelector('[data-periode-dates]');
+  if (bouton) {
+    bouton.setAttribute('aria-expanded', 'false');
+    if (rendreFocus) bouton.focus?.();
+  }
+  if (actualiserHauteurSticky) actualiserHauteurSticky();
+}
+
+function ouvrirPanneauDates() {
+  const panneau = document.querySelector('[data-dates-panneau]');
+  if (!panneau) return;
+  const [debut, fin] = plageInitialeDates();
+  const inputDebut = panneau.querySelector('[data-date-debut]');
+  const inputFin = panneau.querySelector('[data-date-fin]');
+  if (inputDebut) inputDebut.value = debut || '';
+  if (inputFin) inputFin.value = fin || '';
+  panneau.hidden = false;
+  const bouton = document.querySelector('[data-periode-dates]');
+  if (bouton) bouton.setAttribute('aria-expanded', 'true');
+  if (actualiserHauteurSticky) actualiserHauteurSticky();
+  inputDebut?.focus?.();
+}
+
+function brancherPanneauDates() {
+  const bouton = document.querySelector('[data-periode-dates]');
+  const panneau = document.querySelector('[data-dates-panneau]');
+  if (!bouton || !panneau) return;
+  const inputDebut = panneau.querySelector('[data-date-debut]');
+  const inputFin = panneau.querySelector('[data-date-fin]');
+  const btnOk = panneau.querySelector('[data-dates-ok]');
+
+  const appliquer = (source, fermer) => {
+    let debut = inputDebut?.value ?? '';
+    let fin = inputFin?.value ?? '';
+    if (source === 'debut' && jourIsoValide(debut) && (!jourIsoValide(fin) || debut > fin)) {
+      fin = debut;
+      if (inputFin) inputFin.value = debut;
+    } else if (source === 'fin' && jourIsoValide(fin) && (!jourIsoValide(debut) || fin < debut)) {
+      debut = fin;
+      if (inputDebut) inputDebut.value = fin;
+    }
+    if (jourIsoValide(debut) && jourIsoValide(fin) && debut <= fin) {
+      choisirPeriode(`${debut}..${fin}`);
+    }
+    if (fermer) fermerPanneauDates();
+  };
+
+  bouton.addEventListener('click', () => {
+    if (panneau.hidden) ouvrirPanneauDates();
+    else fermerPanneauDates();
+  });
+  inputDebut?.addEventListener('change', () => appliquer('debut', false));
+  inputFin?.addEventListener('change', () => appliquer('fin', false));
+  btnOk?.addEventListener('click', () => appliquer(null, true));
+
+  for (const [input, source] of [[inputDebut, 'debut'], [inputFin, 'fin']]) {
+    input?.addEventListener('keydown', ev => {
+      if (ev.key === 'Enter') {
+        ev.preventDefault();
+        appliquer(source, true);
+      }
+    });
+  }
+
+  document.addEventListener('keydown', ev => {
+    if (ev.key === 'Escape' && !panneau.hidden) fermerPanneauDates({ rendreFocus: true });
+  });
+  document.addEventListener('click', ev => {
+    if (panneau.hidden) return;
+    const cible = ev.target;
+    if (panneau.contains?.(cible) || bouton.contains?.(cible)) return;
+    fermerPanneauDates();
+  });
+}
 
 function appliquerLangue(code) {
   etat.langue = code;
@@ -266,6 +384,7 @@ function appliquerLangue(code) {
     opt.textContent = tr('periode.annee');
   });
   appliquerLibelles();
+  synchroniserControlesPeriode();
   if (rafraichirDetailsMaj) rafraichirDetailsMaj();
   if (etat.charge) toutRedessiner();
 }
@@ -289,6 +408,8 @@ function choisirUnite(unite) {
 function choisirPeriode(periode, { sauver = true } = {}) {
   etat.periode = periode;
   if (sauver) ecrireStockage('cc-periode', periode);
+  // Choisir un préréglage fixe ou une année replie aussitôt le panneau de dates personnalisées.
+  if (!extrairePlageDates(periode)) fermerPanneauDates();
   synchroniserControlesPeriode();
   if (etat.charge) dessinerListe(DESSINS_PERIODE);
 }
@@ -382,6 +503,7 @@ function synchroniserBoutonReessayer(desactive) {
 }
 
 function afficherEchecInitial() {
+  etat.premierJour = '';
   etat.dernierJour = '';
   etat.annees = [];
   etat.tables = {};
@@ -405,6 +527,7 @@ async function chargerDonnees({ rechargement = false, chargerLotFn = chargerLot 
     if (rechargement && erreurLot && !Object.values(brutes ?? {}).some(t => t?.status === 'ok')) {
       throw new Error(tr('etat.erreur'));
     }
+    etat.premierJour = premierJourDonnees(brutes);
     etat.dernierJour = dernierJourDonnees(brutes);
     etat.annees = anneesDonnees(brutes);
     etat.tables = { ...brutes, ...calculerDerives(brutes) };
@@ -418,6 +541,7 @@ async function chargerDonnees({ rechargement = false, chargerLotFn = chargerLot 
     }
     console.error('chargement des tables', e);
     erreurLot = true;
+    etat.premierJour = '';
     etat.dernierJour = '';
     etat.annees = [];
     etat.tables = {};
@@ -489,26 +613,31 @@ function brancherRedimensionnement() {
   }
 }
 
-// Hauteur réelle de la zone collante (.cc-topbar sur desktop ; .cc-topbar-ctrl + .cc-nav sous 960 px)
-// pour caler --ctrl-h (position de .cc-nav), scroll-margin-top (--sticky-h) et la ligne de lecture du scrollspy.
+// Hauteur réelle de la zone collante (.cc-topbar sur desktop ; .cc-topbar-ctrl + .cc-dates-panneau + .cc-nav sous
+// 960 px) pour caler --barre-ctrl-h, --ctrl-h, scroll-margin-top (--sticky-h) et la ligne de lecture du scrollspy.
 function mesurerBarresSticky() {
   if (typeof window === 'undefined' || typeof getComputedStyle !== 'function') {
-    return { ctrlH: 0, stickyH: 76 };
+    return { barreCtrlH: 0, ctrlH: 0, stickyH: 76 };
   }
   const ctrl = document.querySelector('.cc-topbar-ctrl');
   if (ctrl && getComputedStyle(ctrl).position === 'sticky') {
-    const ctrlH = ctrl.getBoundingClientRect().height;
+    const barreCtrlH = ctrl.getBoundingClientRect().height;
+    const panneau = document.querySelector('.cc-dates-panneau');
+    const datesH = panneau && !panneau.hidden && getComputedStyle(panneau).position === 'sticky'
+      ? panneau.getBoundingClientRect().height
+      : 0;
+    const ctrlH = barreCtrlH + datesH;
     const nav = document.querySelector('.cc-nav');
     const navH = nav && getComputedStyle(nav).position === 'sticky'
       ? nav.getBoundingClientRect().height
       : 0;
-    return { ctrlH, stickyH: Math.ceil(ctrlH + navH) };
+    return { barreCtrlH, ctrlH, stickyH: Math.ceil(ctrlH + navH) };
   }
   const topbar = document.querySelector('.cc-topbar');
   if (topbar && getComputedStyle(topbar).position === 'sticky') {
-    return { ctrlH: 0, stickyH: Math.ceil(topbar.getBoundingClientRect().height) };
+    return { barreCtrlH: 0, ctrlH: 0, stickyH: Math.ceil(topbar.getBoundingClientRect().height) };
   }
-  return { ctrlH: 0, stickyH: 0 };
+  return { barreCtrlH: 0, ctrlH: 0, stickyH: 0 };
 }
 
 function hauteurBarreSticky() {
@@ -518,14 +647,17 @@ function hauteurBarreSticky() {
 function brancherHauteurSticky() {
   if (typeof window === 'undefined' || !document.documentElement?.style) return;
   const maj = () => {
-    const { ctrlH, stickyH } = mesurerBarresSticky();
+    const { barreCtrlH, ctrlH, stickyH } = mesurerBarresSticky();
+    if (barreCtrlH > 0) document.documentElement.style.setProperty('--barre-ctrl-h', `${Math.round(barreCtrlH)}px`);
     if (ctrlH > 0) document.documentElement.style.setProperty('--ctrl-h', `${Math.round(ctrlH)}px`);
     if (stickyH > 0) document.documentElement.style.setProperty('--sticky-h', `${stickyH}px`);
   };
+  actualiserHauteurSticky = maj;
   maj();
   const cibles = [
     document.querySelector('.cc-topbar'),
     document.querySelector('.cc-topbar-ctrl'),
+    document.querySelector('.cc-dates-panneau'),
     document.querySelector('.cc-nav'),
   ].filter(Boolean);
   if (typeof ResizeObserver === 'function' && cibles.length) {
@@ -650,6 +782,7 @@ function demarrer() {
   appliquerLangue(etat.langue);
   choisirPeriode(etat.periode, { sauver: false });
 
+  brancherPanneauDates();
   brancherBoutonMaj();
   brancherHauteurSticky();
   brancherRedimensionnement();
@@ -667,5 +800,5 @@ if (typeof document !== 'undefined') {
 
 export {
   etat, ctx, DESSINS_PERIODE, aErreurLot, marquerAbsence, dessinerUn, appliquerLibelles,
-  choisirPeriode, chargerDonnees, brancherBoutonMaj,
+  appliquerLangue, choisirPeriode, chargerDonnees, brancherBoutonMaj, brancherPanneauDates,
 };

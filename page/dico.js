@@ -25,6 +25,7 @@ export const LANGUES = {
     monnaie: n => formateurNombre('fr-FR').format(Number(n)) + ' $',
     heureInfo: s => s.replace(':', ' h '),
     heureUTC: (h, m) => (m === '00' ? `${+h} h UTC` : `${+h} h ${m} UTC`),
+    plagePhrase: (debut, fin) => (fin ? `du ${debut} au ${fin}` : `le ${debut}`),
   },
   en: {
     locale: 'en-US',
@@ -33,6 +34,7 @@ export const LANGUES = {
     monnaie: n => '$' + formateurNombre('en-US').format(Number(n)),
     heureInfo: s => s,
     heureUTC: (h, m) => `${h}:${m} UTC`,
+    plagePhrase: (debut, fin) => (fin ? `from ${debut} to ${fin}` : `on ${debut}`),
   },
 };
 
@@ -48,6 +50,9 @@ export const DICO = {
   'unite.aria': { en: 'Display unit' },
   'theme.aria': { en: 'Switch color theme' },
   'periode.aria': { en: 'Period' },
+  'dates.aria': { en: 'Custom date range' },
+  'date.debut.aria': { en: 'Start date' },
+  'date.fin.aria': { en: 'End date' },
   'annee.aria': { en: 'Calendar year' },
   'grain.aria': { en: 'Time granularity' },
   'reset.aria': { en: 'Weekly reset of the plan' },
@@ -182,3 +187,24 @@ export const dateHeureParis = (d, code, avecAnnee = false, fuseau = 'Europe/Pari
   }),
   fuseau,
 ).format(d);
+
+// Jour et mois complets sans abréviation (« 15 novembre » / « November 15 ») pour éviter « nov.. » devant un point.
+const jourMoisLong = (s, code, avecAnnee = false) => formateurDate(
+  'jourMoisLong', code, avecAnnee,
+  () => ({ day: 'numeric', month: 'long', ...optAnnee(avecAnnee), timeZone: 'UTC' }),
+).format(new Date(s + 'T12:00:00Z'));
+
+// Plage courte pour le bouton et les tuiles #synthese (« 10 nov. → 18 nov. » / « Nov 10 → Nov 18 »).
+export function formaterPlageCourte(debut, fin, code, ancreAnnee) {
+  const avecAnnee = multiAnnees([debut, fin, ancreAnnee].filter(Boolean));
+  const d = jourCourt(debut, code, avecAnnee);
+  return debut === fin ? d : `${d} → ${jourCourt(fin, code, avecAnnee)}`;
+}
+
+// Plage rédigée sans point abréviatif final pour les sous-titres de cartes (« du 10 novembre au 18 novembre »).
+export function formaterPlagePhrase(debut, fin, code, ancreAnnee) {
+  const avecAnnee = multiAnnees([debut, fin, ancreAnnee].filter(Boolean));
+  const d = jourMoisLong(debut, code, avecAnnee);
+  const f = debut === fin ? '' : jourMoisLong(fin, code, avecAnnee);
+  return LANGUES[code].plagePhrase(d, f);
+}

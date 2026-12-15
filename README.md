@@ -52,7 +52,7 @@ node cli.mjs serve
   cap** card shown automatically whenever the logs, sonar or `readings.json` report Fable weekly limits.
 - **Cost & tokens**: per plan week or calendar month (stacked by model, advisor tokens included), per day, per work
   folder, per model, and top 30 costliest sessions — **dollars / tokens** toggle and global **7 d / 30 d / 90 d / 1 yr
-  / year / all** period filter.
+  / year / all / custom date range (`Dates…`)** period filter.
 - **Context & cache health**: volume vs cost split (cache read/write, output, input), share of calls > 150k tokens (configurable goal), and **cache rebuild** causes (compaction, pause, model or tool changes).
 - **Consistency checks**: run automatically after every export (`CONTRÔLES : OK` or exact list of items to check).
 

@@ -14,6 +14,7 @@ import { libelles as L, PHRASES } from './page/libelles.js';
 import {
   LANGUES, LANGUE_PAR_DEFAUT, DICO, tr,
   multiAnnees, jourCourt, jourLong, jourSemaine, moisCourt, moisLong, dateCourteUTC, dateHeureParis,
+  formaterPlageCourte, formaterPlagePhrase,
 } from './page/dico.js';
 import {
   horsPC, tronquerTexte, seriesSemaines, filtrerSeriesActives, libelleFois, causesPertes,
@@ -24,7 +25,7 @@ import {
 } from './page/graphiques.js';
 import {
   etat as etatApp, ctx as ctxApp, DESSINS_PERIODE, aErreurLot, dessinerUn, appliquerLibelles,
-  choisirPeriode, chargerDonnees, brancherBoutonMaj,
+  appliquerLangue, choisirPeriode, chargerDonnees, brancherBoutonMaj, brancherPanneauDates,
 } from './page/app.js';
 
 const lirePage = nom => readFileSync(new URL(`./page/${nom}`, import.meta.url), 'utf8');
@@ -156,7 +157,7 @@ function manquants(langues, phrases, dico) {
     for (const f of ['locale', 'decimal', 'sep']) {
       if (typeof fmt[f] !== 'string') probs.push(`${code} : ${f} absent de LANGUES`);
     }
-    for (const f of ['monnaie', 'heureInfo', 'heureUTC']) {
+    for (const f of ['monnaie', 'heureInfo', 'heureUTC', 'plagePhrase']) {
       if (typeof fmt[f] !== 'function') probs.push(`${code} : ${f} absent de LANGUES`);
     }
     for (const k of ref) if (p[k] === undefined) probs.push(`${code} : phrase « ${k} »`);
@@ -285,6 +286,7 @@ test('complétude : une fausse langue xx (copie, jamais dans la page) est signal
     xx: {
       locale: 'xx-XX', decimal: '.', monnaie: n => n, sep: ': ',
       heureInfo: s => s, heureUTC: (hh, m) => `${hh}:${m}`,
+      plagePhrase: (a, b) => (b ? `${a} - ${b}` : a),
     },
   };
   const probs = manquants(faux, PHRASES, DICO);
@@ -1654,6 +1656,258 @@ test('#121 : barre sticky compacte, bascule unité globale unique et KPI synchro
     etatApp.tables = tablesAvant;
     etatApp.dernierJour = dernierAvant;
     etatApp.annees = anneesAvant;
+    regler('fr');
+  }
+});
+
+test('#104 : plage personnalisée Dates…, panneau repliable, 9 repères perso, FR ↔ EN et ctxLigne', () => {
+  // 1) Structure HTML : bouton [data-periode-dates] dans .cc-topbar-ctrl, panneau en enfant direct de .cc-topbar
+  const finCtrl = corps.indexOf('</div>', corps.indexOf('<div class="cc-topbar-ctrl">'));
+  const finHeader = corps.indexOf('</header>');
+  const zoneCtrl = corps.slice(corps.indexOf('<div class="cc-topbar-ctrl">'), finCtrl);
+  const apresCtrl = corps.slice(finCtrl, finHeader);
+  assert.match(zoneCtrl, /data-periode-dates\s+aria-pressed="false"\s+aria-expanded="false"/);
+  assert.match(zoneCtrl, /<span lang="fr">Dates…<\/span><span lang="en">Dates…<\/span>/);
+  assert.match(zoneCtrl, /data-dates-libelle hidden/);
+  assert.match(apresCtrl, /<div class="cc-dates-panneau" data-dates-panneau role="group" data-t-aria="dates\.aria"/);
+  assert.match(apresCtrl, /type="date" class="cc-date-input" data-date-debut data-t-aria="date\.debut\.aria"/);
+  assert.match(apresCtrl, /type="date" class="cc-date-input" data-date-fin data-t-aria="date\.fin\.aria"/);
+  assert.match(apresCtrl, /data-dates-ok><span lang="fr">OK<\/span><span lang="en">OK<\/span><\/button>/);
+  assert.doesNotMatch(apresCtrl, /\bmin=|\bmax=/, 'aucun min/max bloquant sur les champs date');
+
+  // 9 emplacements [data-per="perso"] : 4 tuiles #synthese + 5 cartes (contexte, projets, modeles, rec, sessions)
+  assert.equal([...corps.matchAll(/data-per="perso"/g)].length, 9);
+  assert.equal([...corps.matchAll(/data-per-perso(?![-\w])/g)].length, 4);
+  assert.equal([...corps.matchAll(/data-per-perso-long/g)].length, 5);
+
+  // CSS : --barre-ctrl-h, nowrap sur le bouton et panneau sticky sous 960 px
+  assert.match(css, /--barre-ctrl-h:\s*45px;/);
+  assert.match(css, /\.cc-seg button\[data-periode-dates\]\s*\{\s*white-space:\s*nowrap;\s*\}/);
+  const bloc960 = css.slice(css.indexOf('@media (max-width: 960px)'), css.indexOf('@media (max-width: 520px)'));
+  assert.match(
+    bloc960,
+    /\.cc-dates-panneau\s*\{[^}]*order:\s*4;[^}]*position:\s*sticky;[^}]*top:\s*var\(--barre-ctrl-h\);/s,
+  );
+
+  // 2) Formateurs court et phrase (sans point abréviatif final devant le point de phrase)
+  assert.equal(formaterPlageCourte('2026-11-10', '2026-11-18', 'fr', '2026-11-20'), '10 nov. → 18 nov.');
+  assert.equal(formaterPlageCourte('2026-11-10', '2026-11-18', 'en', '2026-11-20'), 'Nov 10 → Nov 18');
+  assert.equal(formaterPlageCourte('2026-11-15', '2026-11-15', 'fr', '2026-11-20'), '15 nov.');
+  assert.equal(formaterPlageCourte('2026-11-15', '2026-11-15', 'en', '2026-11-20'), 'Nov 15');
+  assert.equal(formaterPlageCourte('2025-12-28', '2026-01-03', 'fr', '2026-11-20'), '28 déc. 2025 → 3 janv. 2026');
+  assert.equal(formaterPlageCourte('2025-11-15', '2025-11-15', 'en', '2026-11-20'), 'Nov 15, 2025');
+
+  assert.equal(formaterPlagePhrase('2026-11-10', '2026-11-18', 'fr', '2026-11-20'), 'du 10 novembre au 18 novembre');
+  assert.equal(formaterPlagePhrase('2026-11-10', '2026-11-18', 'en', '2026-11-20'), 'from November 10 to November 18');
+  assert.equal(formaterPlagePhrase('2026-11-15', '2026-11-15', 'fr', '2026-11-20'), 'le 15 novembre');
+  assert.equal(formaterPlagePhrase('2026-11-15', '2026-11-15', 'en', '2026-11-20'), 'on November 15');
+  assert.equal(
+    formaterPlagePhrase('2025-12-28', '2026-01-03', 'fr', '2026-11-20'),
+    'du 28 décembre 2025 au 3 janvier 2026',
+  );
+  assert.equal(
+    formaterPlagePhrase('2025-12-28', '2026-01-03', 'en', '2026-11-20'),
+    'from December 28, 2025 to January 3, 2026',
+  );
+  assert.doesNotMatch(formaterPlagePhrase('2026-11-10', '2026-11-18', 'fr', '2026-11-20'), /\.$/);
+
+  // 3) Interactions panneau, bascule FR ↔ EN et ctxLigne() dynamique sur plage personnalisée
+  const creerEl = (attrs = {}) => {
+    const ecouteurs = new Map();
+    const el = {
+      hidden: Boolean(attrs.hidden),
+      value: attrs.value ?? '',
+      textContent: '',
+      focusCount: 0,
+      dataset: { ...(attrs.dataset ?? {}) },
+      attrs: { ...attrs },
+      enfants: [],
+      setAttribute(k, v) { this.attrs[k] = String(v); },
+      getAttribute(k) { return this.attrs[k] ?? null; },
+      focus() { this.focusCount++; },
+      contains(cible) { return cible === this || this.enfants.includes(cible); },
+      addEventListener(type, fn) {
+        const liste = ecouteurs.get(type) ?? [];
+        liste.push(fn);
+        ecouteurs.set(type, liste);
+      },
+      declencher(type, ev = {}) {
+        for (const fn of ecouteurs.get(type) ?? []) fn({ preventDefault() {}, ...ev });
+      },
+      querySelector(sel) { return this._sous?.[sel] ?? null; },
+      querySelectorAll() { return []; },
+    };
+    return el;
+  };
+
+  const docAvant = globalThis.document;
+  const langueAvant = etatApp.langue;
+  const periodeAvant = etatApp.periode;
+  const chargeAvant = etatApp.charge;
+  const tablesAvant = etatApp.tables;
+  const premierAvant = etatApp.premierJour;
+  const dernierAvant = etatApp.dernierJour;
+
+  const spanDefaut = creerEl();
+  const spanLibelle = creerEl({ hidden: true });
+  const btnDates = creerEl({ 'aria-pressed': 'false', 'aria-expanded': 'false' });
+  btnDates._sous = { '[data-dates-defaut]': spanDefaut, '[data-dates-libelle]': spanLibelle };
+  btnDates.enfants = [spanDefaut, spanLibelle];
+
+  const inputDebut = creerEl();
+  const inputFin = creerEl();
+  const btnOk = creerEl();
+  const panneau = creerEl({ hidden: true });
+  panneau._sous = { '[data-date-debut]': inputDebut, '[data-date-fin]': inputFin, '[data-dates-ok]': btnOk };
+  panneau.enfants = [inputDebut, inputFin, btnOk];
+
+  const per90 = creerEl({ dataset: { per: '90' } });
+  const perPerso = creerEl({ hidden: true, dataset: { per: 'perso' } });
+  const spanPersoCourt = creerEl();
+  const spanPersoLong = creerEl();
+  const elCtxPart = creerEl();
+  const elObjOk = creerEl({ hidden: true, dataset: { obj: 'ok' } });
+  const elObjKo = creerEl({ hidden: true, dataset: { obj: 'ko' } });
+  const elCtxObj = creerEl();
+  elCtxObj.parentElement = { querySelectorAll: () => [elObjOk, elObjKo] };
+  const docEcouteurs = new Map();
+
+  globalThis.document = {
+    documentElement: { lang: 'fr' },
+    querySelector(sel) {
+      if (sel === '[data-periode-dates]') return btnDates;
+      if (sel === '[data-dates-panneau]') return panneau;
+      return null;
+    },
+    querySelectorAll(sel) {
+      if (sel === '[data-periode-dates]') return [btnDates];
+      if (sel === '[data-per]') return [per90, perPerso];
+      if (sel === '[data-per-perso]') return [spanPersoCourt];
+      if (sel === '[data-per-perso-long]') return [spanPersoLong];
+      if (sel === '[data-draw="ctxPart"]') return [elCtxPart];
+      if (sel === '[data-draw="ctxObj"]') return [elCtxObj];
+      return [];
+    },
+    addEventListener(type, fn) {
+      const liste = docEcouteurs.get(type) ?? [];
+      liste.push(fn);
+      docEcouteurs.set(type, liste);
+    },
+  };
+
+  try {
+    regler('fr');
+    etatApp.langue = 'fr';
+    etatApp.charge = true;
+    etatApp.premierJour = '2026-10-01';
+    etatApp.dernierJour = '2026-11-20';
+    etatApp.periode = 'tout';
+    etatApp.tables = {
+      ctxPeriodes: { status: 'ok', data: [{ periode: 'tout', part: 0.25, appels: 20 }] },
+      contexte: {
+        status: 'ok',
+        data: [
+          { jour: '2026-10-01', tranche: '0-50k', appels: 10 },
+          { jour: '2026-11-12', tranche: '250k+', appels: 6 },
+          { jour: '2026-11-15', tranche: '0-50k', appels: 4 },
+        ],
+      },
+      reglages: { status: 'ok', data: [{ partMaxContexte: 0.5 }] },
+    };
+
+    brancherPanneauDates();
+
+    // Ouverture sur 'tout' : préremplit [premierJour, dernierJour] et met le focus sur début
+    btnDates.declencher('click');
+    assert.equal(panneau.hidden, false);
+    assert.equal(btnDates.getAttribute('aria-expanded'), 'true');
+    assert.equal(inputDebut.value, '2026-10-01');
+    assert.equal(inputFin.value, '2026-11-20');
+    assert.equal(inputDebut.focusCount, 1);
+
+    // Changement de début au-delà de fin : avance fin et applique en direct sans fermer le panneau
+    inputFin.value = '2026-11-10';
+    inputDebut.value = '2026-11-12';
+    inputDebut.declencher('change');
+    assert.equal(inputFin.value, '2026-11-12');
+    assert.equal(etatApp.periode, '2026-11-12..2026-11-12');
+    assert.equal(panneau.hidden, false);
+
+    // Ajustement de fin avant début : recule début et applique en direct sans fermer
+    inputFin.value = '2026-11-11';
+    inputFin.declencher('change');
+    assert.equal(inputDebut.value, '2026-11-11');
+    assert.equal(etatApp.periode, '2026-11-11..2026-11-11');
+    assert.equal(panneau.hidden, false);
+
+    // Ajustement de début puis fin : applique la plage complète et recalcule ctxLigne() dynamiquement
+    inputDebut.value = '2026-11-12';
+    inputDebut.declencher('change');
+    inputFin.value = '2026-11-15';
+    inputFin.declencher('change');
+    assert.equal(etatApp.periode, '2026-11-12..2026-11-15');
+    assert.deepEqual(ctxApp.ctxLigne(), { periode: '2026-11-12..2026-11-15', part: 0.6, appels: 10 });
+    assert.equal(elCtxPart.textContent, '60\u00a0%');
+    assert.equal(elObjOk.hidden, true);
+    assert.equal(elObjKo.hidden, false);
+
+    // Clic OK : replie le panneau, garde le bouton actif avec libellé court et repères perso visibles
+    btnOk.declencher('click');
+    assert.equal(panneau.hidden, true);
+    assert.equal(btnDates.getAttribute('aria-expanded'), 'false');
+    assert.equal(btnDates.getAttribute('aria-pressed'), 'true');
+    assert.equal(spanDefaut.hidden, true);
+    assert.equal(spanLibelle.hidden, false);
+    assert.equal(spanLibelle.textContent, '12 nov. → 15 nov.');
+    assert.equal(per90.hidden, true);
+    assert.equal(perPerso.hidden, false);
+    assert.equal(spanPersoCourt.textContent, '12 nov. → 15 nov.');
+    assert.equal(spanPersoLong.textContent, 'du 12 novembre au 15 novembre');
+
+    // Changement de langue FR → EN : libellé bouton + tuiles + phrases mis à jour immédiatement
+    appliquerLangue('en');
+    assert.equal(spanLibelle.textContent, 'Nov 12 → Nov 15');
+    assert.equal(spanPersoCourt.textContent, 'Nov 12 → Nov 15');
+    assert.equal(spanPersoLong.textContent, 'from November 12 to November 15');
+
+    // Réouverture puis Enter dans fin : applique la nouvelle plage et replie
+    btnDates.declencher('click');
+    assert.equal(panneau.hidden, false);
+    inputFin.value = '2026-11-16';
+    inputFin.declencher('keydown', { key: 'Enter' });
+    assert.equal(etatApp.periode, '2026-11-12..2026-11-16');
+    assert.equal(panneau.hidden, true);
+
+    // Réouverture puis Escape : replie et rend le focus au bouton sans changer la période
+    btnDates.declencher('click');
+    assert.equal(panneau.hidden, false);
+    for (const fn of docEcouteurs.get('keydown') ?? []) fn({ key: 'Escape' });
+    assert.equal(panneau.hidden, true);
+    assert.equal(btnDates.focusCount, 1);
+
+    // Réouverture puis clic extérieur : replie le panneau
+    btnDates.declencher('click');
+    assert.equal(panneau.hidden, false);
+    for (const fn of docEcouteurs.get('click') ?? []) fn({ target: per90 });
+    assert.equal(panneau.hidden, true);
+
+    // Réouverture puis choix d'un préréglage fixe : replie le panneau et désactive Dates…
+    btnDates.declencher('click');
+    choisirPeriode('90', { sauver: false });
+    assert.equal(panneau.hidden, true);
+    assert.equal(btnDates.getAttribute('aria-pressed'), 'false');
+    assert.equal(spanDefaut.hidden, false);
+    assert.equal(spanLibelle.hidden, true);
+    assert.equal(per90.hidden, false);
+    assert.equal(perPerso.hidden, true);
+  } finally {
+    globalThis.document = docAvant;
+    etatApp.langue = langueAvant;
+    etatApp.periode = periodeAvant;
+    etatApp.charge = chargeAvant;
+    etatApp.tables = tablesAvant;
+    etatApp.premierJour = premierAvant;
+    etatApp.dernierJour = dernierAvant;
     regler('fr');
   }
 });
