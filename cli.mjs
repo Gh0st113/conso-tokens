@@ -17,8 +17,8 @@ const NOM_ANGLAIS = {
 // Aide en français, comme toutes les autres sorties de console (issue #54)
 const AIDE = `conso-tokens : coût de l'usage de Claude Code, d'après les journaux de ce PC
 
-  conso-tokens update [--logs <dossier>]   agrège, puis exporte (pas d'export si l'agrégation échoue)
-  conso-tokens aggregate [options]         journaux → donnees.json (--logs <dossier>, --output <fichier>, …)
+  conso-tokens update [options]            agrège, puis exporte (--logs <dossier>, --full, …)
+  conso-tokens aggregate [options]         journaux → donnees.json (--logs <dossier>, --output <fichier>, --full, …)
   conso-tokens export                      donnees.json → export/ (tables du tableau de bord) + la ligne CONTRÔLES
   conso-tokens prices [--page <fichier>]   met à jour les tarifs depuis la page Pricing officielle
   conso-tokens serve [--port <n>]          affiche le tableau de bord local sur 127.0.0.1 (--no-open)
@@ -32,11 +32,12 @@ Les noms français des commandes (maj, agreger, exporter, tarifs, servir, aide) 
 les noms français des options (--journaux pour --logs, --sortie pour --output, --journal-quota pour
 --quota-log, --sans-ouvrir pour --no-open).`;
 
-const AIDE_MAJ = `Usage : conso-tokens update [--logs <dossier>]... [--quota-log <fichier>]
+const AIDE_MAJ = `Usage : conso-tokens update [--logs <dossier>]... [--quota-log <fichier>] [--full]
 
   Agrège les journaux puis exporte les tables (pas d'export si l'agrégation échoue).
   --logs <dossier>       dossier « projects » supplémentaire, répétable (ancien nom : --journaux)
   --quota-log <fichier>  journal du mod sonar (ancien nom : --journal-quota)
+  --full                 relit tous les journaux même inchangés et réécrit l'archive
   --help, -h             affiche cette aide`;
 
 const AIDE_PAGE = `Usage : conso-tokens page

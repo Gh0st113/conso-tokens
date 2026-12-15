@@ -66,9 +66,9 @@ node cli.mjs serve
 
 | Commande | Rôle |
 |---|---|
-| `conso-tokens update` | Agrège les journaux puis exporte les 16 tables + `_tables.json` et `CONTRÔLES` |
+| `conso-tokens update` | Agrège les journaux puis exporte les 16 tables + `_tables.json` et `CONTRÔLES` (`--full` pour tout relire) |
 | `conso-tokens serve` | Lance le serveur local sur `127.0.0.1:8421` (`--port <n>`, `--no-open`) |
-| `conso-tokens aggregate` | Lit les journaux → `donnees.json` (`--logs <dir>`, `--output <file>`, `--quota-log <file>`) |
+| `conso-tokens aggregate` | Lit les journaux → `donnees.json` (`--logs <dir>`, `--output <file>`, `--quota-log <file>`, `--full`) |
 | `conso-tokens export` | Génère `export/*.json` depuis `donnees.json` + contrôles |
 | `conso-tokens prices` | Met à jour `tarifs.json` depuis la page Pricing officielle (`--page <fichier>`) |
 | `conso-tokens page` | Affiche les chemins de `page/` (site statique autonome) et `export/` |
@@ -169,6 +169,7 @@ le nom complet s'affiche au survol.
 - **Emplacement des données** : dans `data/` à la racine d'un clone (ou `donnees/` existant), ou dans `~/.conso-tokens/` avec le paquet npm. La variable `CONSO_TOKENS_DIR` (chemin absolu ou `~/…`) surcharge ce dossier.
 - **Passer d'un clone au paquet npm** : *avant* le premier `conso-tokens update`, copiez `config.local.json`, `data/` (qui contient `archive-appels.json`, précieux pour les journaux déjà purgés par Claude Code après 30 jours) et éventuellement `tarifs.json` dans `~/.conso-tokens/`.
 - **Journaux d'un autre PC** : `conso-tokens aggregate --logs <chemin/.claude/projects>` (répétable).
+- **Lecture incrémentale** : les fichiers `.jsonl` inchangés (même taille et date de modification) sont sautés aux passages suivants et `archive-appels.json` n'est réécrite qu'en cas de changement. Passez `--full` (à `update` ou `aggregate`) pour forcer la relecture complète et la réécriture de l'archive.
 - **Tests & contrôle croisé** (dans un clone) : `node --test` lance les tests unitaires, serveur, libellés et contrôles sur vos données. `node comparer-ccusage.mjs` compare vos jours à [ccusage](https://github.com/ryoppippi/ccusage) via `npx` (réseau requis, lecture seule).
 
 </details>

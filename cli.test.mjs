@@ -78,12 +78,43 @@ test('cli.mjs : options invalides rejetées sur export, prices et page sans rien
     const cas = [
       ['export', '--inconnu'], ['prices', '--page'], ['prices', '--inconnu'], ['page', '--x'],
       ['update', '--inconnu', '--help'], ['page', '--inconnu', '--help'],
+      ['update', '--full', '--full'], ['aggregate', '--full', '--full'],
     ];
     for (const args of cas) {
       const r = spawnSync(process.execPath, [CLI, ...args], { env, encoding: 'utf8' });
       assert.equal(r.status, 2, `cli ${args.join(' ')}`);
       assert.equal(existsSync(dataDir), false);
     }
+  } finally {
+    rmSync(base, { recursive: true, force: true });
+  }
+});
+
+test('cli.mjs (#99) : update --full agrège et exporte ; --help documente --full', () => {
+  const base = mkdtempSync(join(tmpdir(), 'conso-cli-full-'));
+  try {
+    const maison = join(base, 'home');
+    const dataDir = join(base, 'conso');
+    const proj = join(maison, '.claude', 'projects', 'C--projet');
+    mkdirSync(proj, { recursive: true });
+    writeFileSync(join(proj, 's1.jsonl'), JSON.stringify({
+      type: 'assistant',
+      timestamp: '2026-11-15T10:00:00.000Z',
+      message: { id: 'msg_full', model: 'claude-opus-5-5', usage: { input_tokens: 10, output_tokens: 20 } },
+    }) + '\n');
+    const env = { ...process.env, HOME: maison, USERPROFILE: maison, CONSO_TOKENS_DIR: dataDir };
+
+    const rHelpMaj = spawnSync(process.execPath, [CLI, 'update', '--help'], { env, encoding: 'utf8' });
+    assert.equal(rHelpMaj.status, 0);
+    assert.match(rHelpMaj.stdout, /--full/);
+    const rHelpAgr = spawnSync(process.execPath, [CLI, 'aggregate', '--help'], { env, encoding: 'utf8' });
+    assert.equal(rHelpAgr.status, 0);
+    assert.match(rHelpAgr.stdout, /--full/);
+
+    const r = spawnSync(process.execPath, [CLI, 'update', '--full'], { env, encoding: 'utf8' });
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(existsSync(join(dataDir, 'data', 'donnees.json')), true);
+    assert.equal(existsSync(join(dataDir, 'data', 'export', '_tables.json')), true);
   } finally {
     rmSync(base, { recursive: true, force: true });
   }

@@ -2,7 +2,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync,
+  existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, unlinkSync, utimesSync,
+  writeFileSync,
 } from 'node:fs';
 import { spawn, spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
@@ -38,15 +39,15 @@ function creerJournalMinimal(maison, id = 'msg_ok') {
 
 test('lireOptionsAgreger : options valides, répétabilité de --logs et rejets stricts', () => {
   assert.deepEqual(lireOptionsAgreger([]), {
-    sortie: null, journalQuota: null, dossiersLogs: [], aide: false,
+    sortie: null, journalQuota: null, dossiersLogs: [], complet: false, aide: false,
   });
   assert.deepEqual(
-    lireOptionsAgreger(['--output', 'out.json', '--logs', 'a', '--logs', 'b', '--quota-log', 'q.jsonl']),
-    { sortie: 'out.json', journalQuota: 'q.jsonl', dossiersLogs: ['a', 'b'], aide: false },
+    lireOptionsAgreger(['--output', 'out.json', '--logs', 'a', '--logs', 'b', '--quota-log', 'q.jsonl', '--full']),
+    { sortie: 'out.json', journalQuota: 'q.jsonl', dossiersLogs: ['a', 'b'], complet: true, aide: false },
   );
   assert.deepEqual(
     lireOptionsAgreger(['--sortie', 'out.json', '--journaux', 'a', '--journal-quota', 'q.jsonl', '-h']),
-    { sortie: 'out.json', journalQuota: 'q.jsonl', dossiersLogs: ['a'], aide: true },
+    { sortie: 'out.json', journalQuota: 'q.jsonl', dossiersLogs: ['a'], complet: false, aide: true },
   );
 
   assert.throws(() => lireOptionsAgreger(['--output']), /valeur|manquant/);
@@ -57,6 +58,7 @@ test('lireOptionsAgreger : options valides, répétabilité de --logs et rejets 
   assert.throws(() => lireOptionsAgreger(['positionnel']), /option inconnue/);
   assert.throws(() => lireOptionsAgreger(['--output', 'a', '--output', 'b']), /qu’une fois/);
   assert.throws(() => lireOptionsAgreger(['--quota-log', 'a', '--quota-log', 'b']), /qu’une fois/);
+  assert.throws(() => lireOptionsAgreger(['--full', '--full']), /qu’une fois/);
   assert.throws(() => lireOptionsAgreger(['--output', 'a', '--sortie', 'b']), /deux noms/);
   assert.throws(() => lireOptionsAgreger(['--logs', 'a', '--journaux', 'b']), /deux noms/);
   assert.throws(() => lireOptionsAgreger(['--quota-log', 'a', '--journal-quota', 'b']), /deux noms/);
@@ -193,3 +195,135 @@ test('agreger.mjs (#96) : gaps invalide refuse avant toute écriture ; erreur so
       rmSync(base, { recursive: true, force: true });
     }
   });
+
+function ecrireFroid(fichier, contenu, ageSec = 60) {
+  writeFileSync(fichier, contenu);
+  const t = new Date(Date.now() - ageSec * 1000);
+  utimesSync(fichier, t, t);
+}
+
+function sansDateGen(jsonTexte) {
+  return jsonTexte.replace(/"genereLe": "[^"]+"/, '"genereLe": "FIXE"');
+}
+
+function ligneUsage(id, ts, modele = 'claude-opus-5-5', sortie = 50) {
+  return JSON.stringify({
+    type: 'assistant',
+    timestamp: ts,
+    message: {
+      id,
+      model: modele,
+      usage: { input_tokens: 100, output_tokens: sortie, cache_creation_input_tokens: 0, cache_read_input_tokens: 0 },
+    },
+  });
+}
+
+test('agreger.mjs (#99) : incrémental sans réécriture d’archive, modification, suppression et --full', () => {
+  const base = mkdtempSync(join(tmpdir(), 'conso-agr-inc-'));
+  try {
+    const maison = join(base, 'home');
+    const dataDir = join(base, 'conso');
+    const donneesDir = join(dataDir, 'data');
+    const proj = join(maison, '.claude', 'projects', 'C--projet');
+    mkdirSync(proj, { recursive: true });
+    const f1 = join(proj, 'a-session.jsonl');
+    const f2 = join(proj, 'b-session.jsonl');
+    ecrireFroid(f1, [ligneUsage('m1', '2026-11-15T10:00:00.000Z'), '{"usage":casse}'].join('\n') + '\n');
+    ecrireFroid(f2, ligneUsage('m2', '2026-11-15T11:00:00.000Z', 'claude-haiku-5-5', 80) + '\n');
+
+    const env = envIsole(maison, dataDir);
+    const fichierArchive = join(donneesDir, 'archive-appels.json');
+    const fichierDonnees = join(donneesDir, 'donnees.json');
+
+    // 1er passage : peuple archive.fichiers
+    const r1 = spawnSync(process.execPath, [AGREGER], { env, encoding: 'utf8' });
+    assert.equal(r1.status, 0, r1.stderr);
+    assert.match(r1.stdout, /2\/2 fichiers lus/);
+    const arch1 = JSON.parse(readFileSync(fichierArchive, 'utf8'));
+    assert.equal(Object.keys(arch1.fichiers).length, 2);
+    const donnees1 = sansDateGen(readFileSync(fichierDonnees, 'utf8'));
+
+    // Vieillit l'archive pour vérifier que le 2e passage ne la réécrit pas
+    const vieux = new Date(Date.now() - 120_000);
+    utimesSync(fichierArchive, vieux, vieux);
+    const mtimeAvant = statSync(fichierArchive).mtimeMs;
+
+    // 2e passage inchangé : aucun fichier relu, archive non réécrite, donnees.json octet-pour-octet identique
+    const r2 = spawnSync(process.execPath, [AGREGER], { env, encoding: 'utf8' });
+    assert.equal(r2.status, 0, r2.stderr);
+    assert.match(r2.stdout, /0\/2 fichiers lus/);
+    assert.match(r2.stdout, /inchangée/);
+    assert.equal(statSync(fichierArchive).mtimeMs, mtimeAvant);
+    assert.equal(sansDateGen(readFileSync(fichierDonnees, 'utf8')), donnees1);
+
+    // --full : relit tout, réécrit l'archive, donnees.json identique octet-pour-octet
+    const rFull = spawnSync(process.execPath, [AGREGER, '--full'], { env, encoding: 'utf8' });
+    assert.equal(rFull.status, 0, rFull.stderr);
+    assert.match(rFull.stdout, /2\/2 fichiers lus/);
+    assert.notEqual(statSync(fichierArchive).mtimeMs, mtimeAvant);
+    assert.equal(sansDateGen(readFileSync(fichierDonnees, 'utf8')), donnees1);
+
+    // Modification d'un seul fichier : seul celui-ci est relu
+    ecrireFroid(f2, [
+      ligneUsage('m2', '2026-11-15T11:00:00.000Z', 'claude-haiku-5-5', 80),
+      ligneUsage('m3', '2026-11-15T12:00:00.000Z', 'claude-opus-5-5', 90),
+    ].join('\n') + '\n', 50);
+    const rMod = spawnSync(process.execPath, [AGREGER], { env, encoding: 'utf8' });
+    assert.equal(rMod.status, 0, rMod.stderr);
+    assert.match(rMod.stdout, /1\/2 fichiers lus/);
+    const archMod = JSON.parse(readFileSync(fichierArchive, 'utf8'));
+    assert.ok(archMod.appels.m3);
+
+    // Suppression de f2 : compteurs conservés, entrée retirée de archive.fichiers
+    unlinkSync(f2);
+    const rSup = spawnSync(process.execPath, [AGREGER], { env, encoding: 'utf8' });
+    assert.equal(rSup.status, 0, rSup.stderr);
+    const archSup = JSON.parse(readFileSync(fichierArchive, 'utf8'));
+    assert.ok(archSup.appels.m2);
+    assert.ok(archSup.appels.m3);
+    assert.equal(Object.keys(archSup.fichiers).length, 1);
+  } finally {
+    rmSync(base, { recursive: true, force: true });
+  }
+});
+
+test(
+  'agreger.mjs (#99) : ajout de fichiers en ordre inverse → donnees.json identique octet-pour-octet à --full',
+  () => {
+  const base = mkdtempSync(join(tmpdir(), 'conso-agr-det-'));
+  try {
+    const maison = join(base, 'home');
+    const dataInc = join(base, 'conso-inc');
+    const dataFull = join(base, 'conso-full');
+    const proj = join(maison, '.claude', 'projects', 'C--projet');
+    mkdirSync(proj, { recursive: true });
+    const fA = join(proj, 'a.jsonl');
+    const fB = join(proj, 'b.jsonl');
+    const contenuA = [
+      ligneUsage('mA1', '2026-11-15T10:00:00.000Z', 'claude-opus-5-5', 50),
+      ligneUsage('mA2', '2026-11-15T10:05:00.000Z', 'claude-haiku-5-5', 70),
+    ].join('\n') + '\n';
+    const contenuB = [
+      ligneUsage('mB1', '2026-11-15T10:00:00.000Z', 'claude-opus-5-5', 60),
+      ligneUsage('mB2', '2026-11-15T11:00:00.000Z', 'claude-fable-5-2', 40),
+    ].join('\n') + '\n';
+
+    // Incrémental : b.jsonl vu d'abord, puis a.jsonl ajouté au 2e passage (ordre inversé dans archive.appels)
+    ecrireFroid(fB, contenuB);
+    let r = spawnSync(process.execPath, [AGREGER], { env: envIsole(maison, dataInc), encoding: 'utf8' });
+    assert.equal(r.status, 0, r.stderr);
+    ecrireFroid(fA, contenuA);
+    r = spawnSync(process.execPath, [AGREGER], { env: envIsole(maison, dataInc), encoding: 'utf8' });
+    assert.equal(r.status, 0, r.stderr);
+
+    // Lecture complète à neuf (a.jsonl puis b.jsonl)
+    r = spawnSync(process.execPath, [AGREGER, '--full'], { env: envIsole(maison, dataFull), encoding: 'utf8' });
+    assert.equal(r.status, 0, r.stderr);
+
+    const dInc = sansDateGen(readFileSync(join(dataInc, 'data', 'donnees.json'), 'utf8'));
+    const dFull = sansDateGen(readFileSync(join(dataFull, 'data', 'donnees.json'), 'utf8'));
+    assert.equal(dInc, dFull);
+  } finally {
+    rmSync(base, { recursive: true, force: true });
+  }
+});
