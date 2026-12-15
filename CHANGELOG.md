@@ -12,6 +12,12 @@ All notable changes to `conso-tokens` are listed here. The format follows
   imports it) and slimmed down: per-module detail moved to `docs/ARCHITECTURE.md`, the release procedure to
   `docs/RELEASING.md`. Documentation only: the npm package is unchanged.
 
+### Fixed
+
+- Export checks apply the rounding difference from the original costs, so legitimate row rounding does not hide a
+  cost mismatch. Invalid slope dates are reported without stopping the checks, and reset detection no longer scans
+  the preceding readings for every candidate.
+
 ## [0.6.1] - 2026-12-10
 
 ### Fixed
