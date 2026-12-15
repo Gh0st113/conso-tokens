@@ -55,16 +55,18 @@ const etat = {
 };
 
 function lireStockage(cle) {
+  if (typeof document === 'undefined') return null;
   try { return localStorage.getItem(cle); } catch { return null; }
 }
 
 function ecrireStockage(cle, valeur) {
+  if (typeof document === 'undefined') return;
   try { localStorage.setItem(cle, valeur); } catch {}
 }
 
 // Un choix enregistré l’emporte sur la langue du navigateur ; une valeur inconnue (ancienne version, langue
 // retirée) est ignorée plutôt que de casser la page.
-const codeNav = (navigator.language || '').toLowerCase().split('-')[0];
+const codeNav = (globalThis.navigator?.language || '').toLowerCase().split('-')[0];
 if (Object.hasOwn(LANGUES, codeNav)) etat.langue = codeNav;
 const langueSauvee = lireStockage('cc-langue');
 if (langueSauvee && Object.hasOwn(LANGUES, langueSauvee)) etat.langue = langueSauvee;
@@ -93,22 +95,22 @@ const ctx = {
   champ: () => (etat.unite === 'jetons' ? 'jetons' : 'cout'),
   serie: c => (etat.unite === 'jetons' ? 'j' + c : c),
   locale: () => LANGUES[etat.langue].locale,
-  usd: v => new Intl.NumberFormat(LANGUES[etat.langue].locale, {
+  usd: v => formateurCache(`usd:${etat.langue}`, () => new Intl.NumberFormat(LANGUES[etat.langue].locale, {
     style: 'currency',
     currency: 'USD',
     currencyDisplay: 'narrowSymbol',
     maximumFractionDigits: 0,
-  }).format(v),
-  compact: v => new Intl.NumberFormat(LANGUES[etat.langue].locale, {
+  })).format(v),
+  compact: v => formateurCache(`compact:${etat.langue}`, () => new Intl.NumberFormat(LANGUES[etat.langue].locale, {
     notation: 'compact',
     maximumFractionDigits: 1,
-  }).format(v),
-  int: v => new Intl.NumberFormat(LANGUES[etat.langue].locale).format(v),
+  })).format(v),
+  int: v => formateurCache(`int:${etat.langue}`, () => new Intl.NumberFormat(LANGUES[etat.langue].locale)).format(v),
   dec: s => String(s).replace('.', LANGUES[etat.langue].decimal),
-  pct: v => new Intl.NumberFormat(LANGUES[etat.langue].locale, {
+  pct: v => formateurCache(`pct:${etat.langue}`, () => new Intl.NumberFormat(LANGUES[etat.langue].locale, {
     style: 'percent',
     maximumFractionDigits: 0,
-  }).format(v),
+  })).format(v),
   fmt: v => (etat.unite === 'jetons' ? ctx.compact(v) : ctx.usd(v)),
   jourCourt: (s, avecAnnee = false) => jourCourt(s, etat.langue, avecAnnee),
   jourLong: (s, avecAnnee = false) => jourLong(s, etat.langue, avecAnnee),
@@ -273,17 +275,43 @@ const DESSINS_GRAPHIQUES = [
   'chModeles', 'chReconstr', 'chPlafond', 'chPlafondFable', 'chPentes', 'chPlafond5h',
 ];
 
-// Une table absente (404 en hébergement statique) ou un dessin en erreur laisse un graphique vide : on y écrit
-// « Aucune donnée » au lieu de garder le squelette, qui ferait croire à un chargement sans fin.
-const DESSINS_AVEC_ABSENCE = new Set([...DESSINS_GRAPHIQUES, 'chTypes']);
+const TABLES_DESSINS = {
+  chSemaines: () => (etat.grain === 'mois' ? 'mois' : 'semaines'),
+  chJours: () => 'jours',
+  chTypes: () => 'types',
+  chContexte: () => 'contexte',
+  chProjets: () => 'projets',
+  chModeles: () => 'modeles',
+  chReconstr: () => 'reconstructions',
+  chPlafond: () => 'plafondsHebdo',
+  chPlafondFable: () => 'plafondsFable',
+  chPentes: () => 'pentes',
+  chPlafond5h: () => 'plafonds5h',
+};
 
-function marquerAbsence(el, absent) {
+// Une table absente (404 en hébergement statique) ou un dessin en erreur laisse un graphique vide : on y écrit
+// un état explicite (erreur de chargement ou aucune donnée) au lieu de garder le squelette figé.
+const DESSINS_AVEC_ABSENCE = new Set(Object.keys(TABLES_DESSINS));
+
+function tableEnErreur(nom) {
+  const nomTable = TABLES_DESSINS[nom]?.();
+  return nomTable ? ctx.table(nomTable).status === 'error' : false;
+}
+
+function marquerAbsence(el, absent, enErreur = false) {
   if (!absent) {
     delete el.dataset.absent;
+    delete el.dataset.erreur;
     return;
   }
   el.classList.remove('dash-skeleton');
-  el.dataset.absent = tr('etat.absent');
+  if (enErreur) {
+    el.dataset.erreur = '1';
+    el.dataset.absent = tr('etat.erreur');
+  } else {
+    delete el.dataset.erreur;
+    el.dataset.absent = tr('etat.absent');
+  }
 }
 
 function dessinerUn(nom) {
@@ -291,14 +319,19 @@ function dessinerUn(nom) {
   if (!dessiner) return;
   const avecAbsence = DESSINS_AVEC_ABSENCE.has(nom) && etat.charge;
   for (const el of document.querySelectorAll(`[data-draw="${nom}"]`)) {
+    let erreurDessin = false;
     try {
       dessiner(el);
     } catch (e) {
+      erreurDessin = true;
       console.error(nom, e);
       // Un dessin à moitié fait trompe plus qu'un graphique vide
       if (avecAbsence) el.replaceChildren();
     }
-    if (avecAbsence) marquerAbsence(el, !el.hasChildNodes());
+    if (avecAbsence) {
+      const enErreur = erreurDessin || tableEnErreur(nom);
+      marquerAbsence(el, !el.hasChildNodes(), enErreur);
+    }
   }
 }
 
@@ -313,19 +346,23 @@ function toutRedessiner() {
 // Les textes fixes portent toutes les langues et theme.css montre la bonne d’après les classes de `.cc`.
 // Les aria-label n’ont qu’une valeur : on garde celle d’origine du HTML (français) comme repli si le DICO
 // n’a pas la clé.
-const racine = document.querySelector('.cc');
 const ariaOrigine = new WeakMap();
 
 function appliquerLibelles() {
-  if (!racine) return;
-  for (const code of Object.keys(LANGUES)) {
-    racine.classList.toggle(`cc-lang-${code}`, code === etat.langue);
+  const racine = document.querySelector('.cc');
+  if (racine) {
+    for (const code of Object.keys(LANGUES)) {
+      racine.classList.toggle(`cc-lang-${code}`, code === etat.langue);
+    }
+    racine.classList.toggle('cc-jetons', ctx.enJetons());
   }
-  racine.classList.toggle('cc-jetons', ctx.enJetons());
-  document.documentElement.lang = etat.langue;
+  if (document.documentElement) document.documentElement.lang = etat.langue;
   document.querySelectorAll('[data-t-aria]').forEach(el => {
     if (!ariaOrigine.has(el)) ariaOrigine.set(el, el.getAttribute('aria-label'));
     el.setAttribute('aria-label', DICO[el.dataset.tAria]?.[etat.langue] ?? ariaOrigine.get(el));
+  });
+  document.querySelectorAll('[data-absent]').forEach(el => {
+    el.dataset.absent = el.dataset.erreur === '1' ? tr('etat.erreur') : tr('etat.absent');
   });
 }
 
@@ -490,24 +527,59 @@ function synchroniserFuseau() {
   });
 }
 
-async function chargerDonnees({ rechargement = false } = {}) {
+let seqChargement = 0;
+let majEnCours = false;
+
+function aErreurLot(brutes) {
+  const entrees = Object.values(brutes ?? {});
+  return !entrees.length || entrees.some(t => t?.status === 'error');
+}
+
+function synchroniserBanniereErreur(visible) {
+  document.querySelectorAll('[data-erreur-lot]').forEach(el => {
+    el.hidden = !visible;
+  });
+}
+
+function synchroniserBoutonReessayer(desactive) {
+  document.querySelectorAll('[data-reessayer]').forEach(b => {
+    b.disabled = Boolean(desactive);
+  });
+}
+
+async function chargerDonnees({ rechargement = false, chargerLotFn = chargerLot } = {}) {
+  const monSeq = ++seqChargement;
+  synchroniserBoutonReessayer(true);
   if (rechargement) etatSourcesDOM('refreshing');
+  let erreurLot = false;
   try {
-    const brutes = await chargerLot();
+    const brutes = await chargerLotFn();
+    if (monSeq !== seqChargement) return;
+    erreurLot = aErreurLot(brutes);
+    if (rechargement && erreurLot && !Object.values(brutes ?? {}).some(t => t?.status === 'ok')) {
+      throw new Error(tr('etat.erreur'));
+    }
     etat.dernierJour = dernierJourDonnees(brutes);
     etat.annees = anneesDonnees(brutes);
     etat.tables = { ...brutes, ...calculerDerives(brutes) };
   } catch (e) {
+    if (monSeq !== seqChargement) return;
     // Rechargement : garder les tables déjà affichées et laisser le bouton Actualiser montrer l'erreur.
-    // Premier chargement : sans tables, chaque graphique affiche « Aucune donnée » au lieu d'un squelette figé.
+    // Premier chargement : sans tables, chaque graphique affiche l'erreur au lieu d'un squelette figé.
     if (rechargement) throw e;
     console.error('chargement des tables', e);
+    erreurLot = true;
     etat.dernierJour = '';
     etat.annees = [];
     etat.tables = {};
   } finally {
-    etatSourcesDOM(null);
+    if (monSeq === seqChargement) {
+      etatSourcesDOM(null);
+      synchroniserBoutonReessayer(majEnCours);
+    }
   }
+  if (monSeq !== seqChargement) return;
+  synchroniserBanniereErreur(erreurLot);
   // Une année mémorisée qui n'existe plus (ou un jeu sur une seule année où le sélecteur est masqué) revient à 90 j.
   if (MOTIF_ANNEE.test(etat.periode) && (etat.annees.length < 2 || !etat.annees.includes(etat.periode))) {
     etat.periode = PERIODE_DEFAUT;
@@ -522,7 +594,7 @@ async function chargerDonnees({ rechargement = false } = {}) {
 // Carte de mise à jour locale (barre latérale) : visible uniquement si <meta name="conso-local-api" content="1">.
 let rafraichirDetailsMaj = null;
 
-function brancherBoutonMaj() {
+function brancherBoutonMaj({ lancerMajFn = lancerMaj, chargerLotFn = chargerLot } = {}) {
   const metaApi = document.head?.querySelector('meta[name="conso-local-api"][content="1"]');
   if (!metaApi) return;
   const bloc = document.querySelector('.cc-maj');
@@ -551,7 +623,10 @@ function brancherBoutonMaj() {
     const sep = LANGUES[etat.langue].sep;
     if (dernierResultat.issue === 'ok') {
       const { dateFin, dureeMs, controles, controlesDetails } = dernierResultat;
-      const heure = dateFin.toLocaleTimeString(ctx.locale(), { hour: '2-digit', minute: '2-digit' });
+      const heure = formateurCache(
+        `heureMaj:${etat.langue}`,
+        () => new Intl.DateTimeFormat(ctx.locale(), { hour: '2-digit', minute: '2-digit' }),
+      ).format(dateFin);
       const meta = document.createElement('div');
       meta.className = 'cc-maj-meta';
       const dureeTxt = Number.isFinite(dureeMs) ? ` · ${ctx.dec((dureeMs / 1000).toFixed(1))} s` : '';
@@ -597,12 +672,14 @@ function brancherBoutonMaj() {
   rafraichirDetailsMaj = afficherDetail;
 
   bloc.hidden = false;
-  let enCours = false;
   bouton.addEventListener('click', async () => {
-    if (enCours) return;
-    enCours = true;
+    if (majEnCours) return;
+    majEnCours = true;
+    // Invalide tout chargement encore en vol (ex. démarrage) avant de lancer /api/update.
+    ++seqChargement;
     bouton.disabled = true;
     bouton.dataset.chargement = 'true';
+    synchroniserBoutonReessayer(true);
     if (progression) progression.hidden = false;
     dernierResultat = null;
     afficherDetail();
@@ -614,9 +691,9 @@ function brancherBoutonMaj() {
     }, 1000);
 
     try {
-      const reponse = await lancerMaj();
+      const reponse = await lancerMajFn();
       if (reponse.ok) {
-        await chargerDonnees({ rechargement: true });
+        await chargerDonnees({ rechargement: true, chargerLotFn });
         dernierResultat = {
           issue: 'ok',
           dateFin: new Date(),
@@ -649,10 +726,11 @@ function brancherBoutonMaj() {
       afficherDetail();
     } finally {
       clearInterval(chronoId);
-      enCours = false;
+      majEnCours = false;
       bouton.disabled = false;
       delete bouton.dataset.chargement;
       if (progression) progression.hidden = true;
+      synchroniserBoutonReessayer(false);
     }
   });
 }
@@ -735,6 +813,12 @@ function demarrer() {
   document.querySelectorAll('[data-theme-toggle]').forEach(b => {
     b.addEventListener('click', basculerTheme);
   });
+  document.querySelectorAll('[data-reessayer]').forEach(b => {
+    b.addEventListener('click', () => {
+      if (b.disabled || majEnCours) return;
+      chargerDonnees({ rechargement: false });
+    });
+  });
   document.querySelectorAll('th[data-tri]').forEach(th => {
     th.addEventListener('click', () => trierSessions(th));
     th.addEventListener('keydown', ev => {
@@ -759,8 +843,15 @@ function demarrer() {
   chargerDonnees({ rechargement: false });
 }
 
-if (document.readyState === 'loading') {
-  document.addEventListener('DOMContentLoaded', demarrer, { once: true });
-} else {
-  demarrer();
+if (typeof document !== 'undefined') {
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', demarrer, { once: true });
+  } else {
+    demarrer();
+  }
 }
+
+export {
+  etat, ctx, aErreurLot, marquerAbsence, dessinerUn, appliquerLibelles,
+  chargerDonnees, brancherBoutonMaj,
+};
