@@ -155,6 +155,86 @@ export function suitesEtPontsPlafond(rows) {
   return { suites, ponts };
 }
 
+// Recadre l’axe Y d’un nuage quand les valeurs restent groupées loin de zéro (> 45 % de vide sous le minimum),
+// afin d’éviter d’écraser les points sur une ligne plate ; signale `brise: true` pour dessiner la coupure « // ».
+export function domaineYNuage(valeurs, margeHaut = 1.08) {
+  const vals = valeurs.filter(v => Number.isFinite(v) && v > 0);
+  if (!vals.length) return { domaine: [0, 1], brise: false };
+  let min = vals[0];
+  let max = vals[0];
+  for (const v of vals) {
+    if (v < min) min = v;
+    if (v > max) max = v;
+  }
+  if (min > max * 0.45) {
+    const etendue = Math.max(max - min, max * 0.08);
+    const bas = Math.max(0, min - etendue * 0.35);
+    const haut = max + etendue * 0.25;
+    if (bas > 0) return { domaine: [bas, haut], brise: true };
+  }
+  return { domaine: [0, max * margeHaut || 1], brise: false };
+}
+
+function medianeTriee(valeurs) {
+  const tries = [...valeurs].sort((a, b) => a - b);
+  const milieu = Math.floor(tries.length / 2);
+  return tries.length % 2 === 1 ? tries[milieu] : (tries[milieu - 1] + tries[milieu]) / 2;
+}
+
+// Regroupe les projections d’une même journée en moustache (min–max + médiane) quand le nuage est dense ou étroit,
+// tout en gardant chaque limite atteinte (`pleins`) et chaque jour isolé (1 point) en point individuel.
+export function grouperNuageParJour(rows, { estPlein, jourDe, actif }) {
+  const pleins = [];
+  const creux = [];
+  for (const r of rows) {
+    if (estPlein(r)) pleins.push(r);
+    else creux.push(r);
+  }
+  if (!actif) return { pleins, creuxIndividuels: creux, moustaches: [] };
+
+  const parJour = new Map();
+  for (const r of creux) {
+    const jour = jourDe(r);
+    let groupe = parJour.get(jour);
+    if (!groupe) {
+      groupe = [];
+      parJour.set(jour, groupe);
+    }
+    groupe.push(r);
+  }
+
+  const creuxIndividuels = [];
+  const moustaches = [];
+  for (const [jour, groupe] of parJour) {
+    if (groupe.length === 1) {
+      creuxIndividuels.push(groupe[0]);
+      continue;
+    }
+    const temps = groupe.map(r => (r.t instanceof Date ? r.t.getTime() : new Date(r.t).getTime()));
+    const plafonds = groupe.map(r => Number(r.plafond));
+    const usds = groupe.map(r => Number(r.usd ?? r.plafond));
+    const sorties = groupe.map(r => Number(r.sortie ?? 0));
+    const pcts = groupe.map(r => Number(r.pct)).filter(Number.isFinite);
+    moustaches.push({
+      jour,
+      t: new Date(Math.round((Math.min(...temps) + Math.max(...temps)) / 2)),
+      nb: groupe.length,
+      min: Math.min(...plafonds),
+      max: Math.max(...plafonds),
+      mediane: medianeTriee(plafonds),
+      minUsd: Math.min(...usds),
+      maxUsd: Math.max(...usds),
+      medUsd: medianeTriee(usds),
+      minSortie: Math.min(...sorties),
+      maxSortie: Math.max(...sorties),
+      medSortie: medianeTriee(sorties),
+      medPct: pcts.length ? Math.round(medianeTriee(pcts)) : null,
+    });
+  }
+  moustaches.sort((a, b) => a.t.getTime() - b.t.getTime());
+  return { pleins, creuxIndividuels, moustaches };
+}
+
 // Somme des reconstructions du cache par fil et par cause sur la période choisie.
 export function calculerSommeReconstructions(ctx) {
   const tableReconstructions = ctx.table('reconstructions');

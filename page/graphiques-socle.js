@@ -49,11 +49,13 @@ export function creerDefilement(el, largeurSvg, marges, hauteurSvg) {
       cadre.scrollLeft = cadre.scrollWidth;
       const axe = cadre.querySelector('svg > g');
       if (!axe) return;
+      // Les chiffres d’un axisLeft décalé de marges.l finissent à marges.l - 9 : retirer 2 px libère la 1re étiquette.
+      const largeurAxe = Math.max(0, marges.l - 2);
       const calque = d3.select(el).insert('svg', '.cc-tip')
         .attr('class', 'cc-axe-fixe')
-        .attr('width', marges.l + 4)
+        .attr('width', largeurAxe)
         .attr('height', hauteurSvg)
-        .attr('viewBox', `0 0 ${marges.l + 4} ${hauteurSvg}`)
+        .attr('viewBox', `0 0 ${largeurAxe} ${hauteurSvg}`)
         .attr('aria-hidden', 'true');
       calque.node().append(axe.cloneNode(true));
     });
