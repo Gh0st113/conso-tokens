@@ -1,15 +1,19 @@
 // Démarre le serveur HTTP local du tableau de bord sur 127.0.0.1 (100 % hors ligne, bouton Actualiser intégré).
-// Usage : node servir.mjs [--port <n>] [--no-open] [--update-timeout <s>]
-import { join } from 'node:path';
+// Usage : node servir.mjs [--port <n>] [--no-open] [--update-timeout <s>] [--demo]
+import { dirname, join } from 'node:path';
 import { spawn } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { DELAI_MAJ_DEFAUT } from './lib/reglages.mjs';
-import { creerServeur, executerMajParDefaut, lireOptionsServeur, PORT_DEFAUT } from './lib/serveur.mjs';
+import {
+  creerServeur, executerMajParDefaut, lireOptionsServeur, PORT_DEFAUT, preparerDemo,
+} from './lib/serveur.mjs';
 
-const AIDE = `Usage : conso-tokens serve [--port <n>] [--no-open] [--update-timeout <s>]
+const AIDE = `Usage : conso-tokens serve [--port <n>] [--no-open] [--update-timeout <s>] [--demo]
 
   --port <n>            port TCP sur 127.0.0.1 (défaut : ${PORT_DEFAUT}, 0 = port libre choisi par le système)
   --no-open             n’ouvre pas le navigateur automatiquement (ancien nom : --sans-ouvrir)
   --update-timeout <s>  délai max par étape d’Actualiser (5–3600 s ; défaut : config ou ${DELAI_MAJ_DEFAUT} s)
+  --demo                données simulées dans un dossier temporaire isolé, supprimé à l’arrêt
   --help, -h            affiche cette aide`;
 
 function ouvrirNavigateur(url) {
@@ -39,18 +43,55 @@ async function main(argv) {
     return;
   }
 
-  const { DONNEES, DELAI_MAJ_S, ici } = await import('./lib/config.mjs');
-  const delaiMs = (opts.delaiMajS ?? DELAI_MAJ_S) * 1000;
+  let ici;
+  let dossierDonnees;
+  let delaiMs;
+  let demo = null;
+  let executerMaj;
+  const signaux = process.platform === 'win32' ? ['SIGINT', 'SIGTERM', 'SIGBREAK'] : ['SIGINT', 'SIGTERM'];
+  if (opts.demo) {
+    // Mode démo : ne jamais importer lib/config.mjs pour ignorer config.local.json et le vrai dataDir
+    ici = dirname(fileURLToPath(import.meta.url));
+    delaiMs = (opts.delaiMajS ?? DELAI_MAJ_DEFAUT) * 1000;
+    const prepCtrl = new AbortController();
+    let interrompu = false;
+    const annulerPrep = () => {
+      if (interrompu) process.exit(130);
+      interrompu = true;
+      prepCtrl.abort();
+    };
+    for (const sig of signaux) process.on(sig, annulerPrep);
+    try {
+      demo = await preparerDemo(ici, { delaiMs, signal: prepCtrl.signal });
+    } catch (e) {
+      if (interrompu) process.exit(130);
+      console.error(`conso-tokens serve : préparation de la démo impossible (${e.message})`);
+      process.exit(1);
+    } finally {
+      for (const sig of signaux) process.off(sig, annulerPrep);
+    }
+    process.on('exit', () => demo?.nettoyer());
+    dossierDonnees = demo.dossierDonnees;
+    executerMaj = optsMaj => executerMajParDefaut(ici, { ...optsMaj, delaiMs, env: demo.env });
+  } else {
+    const cfg = await import('./lib/config.mjs');
+    ici = cfg.ici;
+    dossierDonnees = cfg.DONNEES;
+    delaiMs = (opts.delaiMajS ?? cfg.DELAI_MAJ_S) * 1000;
+    executerMaj = optsMaj => executerMajParDefaut(ici, { ...optsMaj, delaiMs });
+  }
+
   const { demarrer, arreter } = creerServeur({
     dossierPage: join(ici, 'page'),
-    dossierDonnees: DONNEES,
-    executerMaj: optsMaj => executerMajParDefaut(ici, { ...optsMaj, delaiMs }),
+    dossierDonnees,
+    executerMaj,
     port: opts.port,
   });
 
   let info;
   try { info = await demarrer(); }
   catch (e) {
+    demo?.nettoyer();
     if (e.code === 'EADDRINUSE') {
       console.error(`conso-tokens serve : le port ${opts.port} est déjà utilisé (essayer --port <autre>).`);
     } else {
@@ -60,19 +101,27 @@ async function main(argv) {
   }
 
   console.log(`Tableau de bord : ${info.url}`);
-  console.log(`Données servies : ${join(DONNEES, 'export')}`);
+  if (demo) {
+    console.log(`Données servies : ${join(dossierDonnees, 'export')} (démo temporaire, vraies données intactes)`);
+  } else {
+    console.log(`Données servies : ${join(dossierDonnees, 'export')}`);
+  }
   console.log('Arrêt           : Ctrl+C');
   if (!opts.sansOuvrir) ouvrirNavigateur(info.url);
 
   let enArret = false;
   const stopper = async () => {
-    if (enArret) process.exit(130);
+    if (enArret) {
+      demo?.nettoyer();
+      process.exit(130);
+    }
     enArret = true;
+    // Attendre la fin de tout enfant /api/update avant de supprimer le dossier temporaire (évite EBUSY sous Windows)
     await arreter();
+    demo?.nettoyer();
     process.exit(0);
   };
-  process.on('SIGINT', stopper);
-  process.on('SIGTERM', stopper);
+  for (const sig of signaux) process.on(sig, stopper);
 }
 
 await main(process.argv.slice(2));
