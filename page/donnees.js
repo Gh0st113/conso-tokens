@@ -367,6 +367,79 @@ export function calculerDerives(brutes) {
   return { totaux, semCourante, partOpus, grosContexte, ctxPeriodes };
 }
 
+// Indicateurs de la barre de synthèse (#synthese) filtrés sur la période active.
+// Les ratios (partOpus, partGros) portent un drapeau explicite pour afficher « — » plutôt qu'un faux 0 % sur vide.
+export function calculerSynthesePeriode(tables, periode, dernierJour) {
+  const ancre = dernierJour === undefined ? dernierJourDonnees(tables) : dernierJour;
+
+  const tJours = lireTable(tables, 'jours');
+  const tSemaines = lireTable(tables, 'semaines');
+  let aTotaux = false;
+  let cout = 0;
+  let jetons = 0;
+  let appels = 0;
+  if (tJours.ok) {
+    aTotaux = true;
+    for (const r of dansPeriode(tJours.data, periode, 'jour', ancre)) {
+      cout += Number(r.cout);
+      jetons += Number(r.jetons);
+      appels += Number(r.appels);
+    }
+  } else if (periode === 'tout' && tSemaines.ok) {
+    aTotaux = true;
+    for (const r of tSemaines.data) {
+      cout += Number(r.cout);
+      jetons += Number(r.jetons);
+      appels += Number(r.appels);
+    }
+  }
+
+  const tModeles = lireTable(tables, 'modeles');
+  let totCout = 0;
+  let opusCout = 0;
+  let totJetons = 0;
+  let opusJetons = 0;
+  if (tModeles.ok) {
+    for (const r of dansPeriode(tModeles.data, periode, 'jour', ancre)) {
+      const c = Number(r.cout);
+      const j = Number(r.jetons);
+      totCout += c;
+      totJetons += j;
+      if (String(r.modele ?? '').startsWith('Opus')) {
+        opusCout += c;
+        opusJetons += j;
+      }
+    }
+  }
+  const aOpusCout = tModeles.ok && totCout > 0;
+  const aOpusJetons = tModeles.ok && totJetons > 0;
+
+  const tContexte = lireTable(tables, 'contexte');
+  let totCtx = 0;
+  let grosCtx = 0;
+  if (tContexte.ok) {
+    for (const r of dansPeriode(tContexte.data, periode, 'jour', ancre)) {
+      const n = Number(r.appels);
+      totCtx += n;
+      if (libelles.GROS.includes(libelles.codeTranche(r.tranche))) grosCtx += n;
+    }
+  }
+  const aGros = tContexte.ok && totCtx > 0;
+
+  return {
+    cout,
+    jetons,
+    appels,
+    aTotaux,
+    partOpus: aOpusCout ? opusCout / totCout : 0,
+    partOpusJetons: aOpusJetons ? opusJetons / totJetons : 0,
+    aOpusCout,
+    aOpusJetons,
+    partGros: aGros ? grosCtx / totCtx : 0,
+    aGros,
+  };
+}
+
 export async function lancerMaj(fetchFn = fetch) {
   const reponse = await fetchFn('api/update', {
     method: 'POST',

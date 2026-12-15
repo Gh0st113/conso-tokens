@@ -22,6 +22,7 @@
   --cds-radius: 10px;
   --cds-radius-sm: 7px;
   --cds-dur-slow: 250ms;
+  --sticky-h: 76px;
 
   /* Surfaces et typographie — thème clair */
   --cc-page-bg: #f7f5f0;
@@ -229,6 +230,14 @@ html, body {
   border-right: 1px solid var(--color-border-line);
 }
 
+.cc-sidebar-barre {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.cc-sidebar-ctrl { display: none; }
+
 .cc-brand {
   display: grid;
   gap: 6px;
@@ -332,6 +341,13 @@ html, body {
   padding: 7px 12px;
 }
 
+.cc-maj-compact {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 5px 8px;
+}
+
 .cc-maj-ico {
   width: 14px;
   height: 14px;
@@ -343,8 +359,8 @@ html, body {
   stroke-linejoin: round;
 }
 
-.cc-maj-btn[data-chargement="true"] .cc-maj-ico,
-.cc-maj-btn:disabled .cc-maj-ico {
+[data-maj][data-chargement="true"] .cc-maj-ico,
+[data-maj]:disabled .cc-maj-ico {
   animation: cc-spin 0.85s linear infinite;
 }
 
@@ -375,8 +391,9 @@ html, body {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .cc-maj-btn[data-chargement="true"] .cc-maj-ico,
-  .cc-maj-btn:disabled .cc-maj-ico { animation: none; }
+  html { scroll-behavior: auto; }
+  [data-maj][data-chargement="true"] .cc-maj-ico,
+  [data-maj]:disabled .cc-maj-ico { animation: none; }
   .cc-maj-prog-barre { animation: none; width: 100%; opacity: 0.65; }
 }
 
@@ -565,7 +582,7 @@ html, body {
 .cc-contenu > *, .cc-card > *, .cc-grid > *, .cc-section > * { min-width: 0; }
 
 #synthese, #plafond, #plafondFable, #semaines, #jours, #repartition, #sessions, #methode {
-  scroll-margin-top: 76px;
+  scroll-margin-top: calc(var(--sticky-h) + 12px);
 }
 
 /* Bannière d'erreur de chargement des données exportées */
@@ -844,6 +861,7 @@ html, body {
 .cc th {
   position: sticky;
   top: 0;
+  z-index: 1;
   background: var(--color-panel);
   text-align: left;
   font-weight: 600;
@@ -877,30 +895,49 @@ html, body {
 @media (max-width: 960px) {
   .cc { grid-template-columns: minmax(0, 1fr); }
 
-  .cc-sidebar {
+  /* display: contents sort la barre sticky au niveau de .cc tout en laissant le pied défiler dans le flux */
+  .cc-sidebar { display: contents; }
+
+  .cc-sidebar-barre {
     position: sticky;
     top: 0;
     z-index: 10;
-    height: auto;
-    overflow: visible;
-    flex-direction: row;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 10px 14px;
-    padding: 10px 16px;
-    border-right: 0;
+    display: grid;
+    gap: 6px;
+    padding: 8px 16px;
+    background: var(--cc-sidebar-bg);
     border-bottom: 1px solid var(--color-border-line);
+    min-width: 0;
   }
 
-  .cc-brand { display: flex; align-items: center; gap: 10px; padding: 0; }
+  .cc-sidebar-tete {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    min-width: 0;
+  }
+
+  .cc-sidebar-ctrl {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+  }
+
+  .cc-sidebar-ctrl .cc-seg button { padding: 4px 8px; }
+
+  .cc-brand { display: flex; align-items: center; gap: 10px; padding: 0; min-width: 0; }
 
   .cc-nav {
     flex-direction: row;
     overflow-x: auto;
     gap: 4px;
     max-width: 100%;
+    scrollbar-width: none;
   }
+
+  .cc-nav::-webkit-scrollbar { display: none; }
 
   .cc-nav a {
     white-space: nowrap;
@@ -912,22 +949,23 @@ html, body {
   .cc-nav a.cc-nav-actif { border-left-color: transparent; border-bottom-color: var(--cc-accent); }
 
   .cc-sidebar-pied {
-    flex: 1 1 100%;
     margin-top: 0;
+    padding: 12px 16px 0;
+    display: grid;
+    gap: 10px;
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
   }
 
   .cc-topbar { position: static; padding: 12px 16px; }
+  .cc-topbar-ctrl [data-t-aria="unite.aria"] { display: none; }
   .cc-contenu { padding: 16px 16px 44px; }
   .cc-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .cc-grid { grid-template-columns: minmax(0, 1fr); }
-
-  #synthese, #plafond, #plafondFable, #semaines, #jours, #repartition, #sessions, #methode {
-    scroll-margin-top: 150px;
-  }
 }
 
 @media (max-width: 520px) {
+  .cc-brand .cc-badge { display: none; }
+  .cc-sidebar-barre h1 { font-size: 1.05rem; }
   .cc-tiles { grid-template-columns: minmax(0, 1fr); }
   .cc .cc-hide-narrow { display: none; }
 }

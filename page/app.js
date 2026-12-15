@@ -3,7 +3,8 @@
 import { libelles } from './libelles.js';
 import { LANGUES, DICO, tr } from './dico.js';
 import {
-  chargerLot, calculerDerives, lancerMaj, PERIODE_DEFAUT, dernierJourDonnees, anneesDonnees,
+  chargerLot, calculerDerives, calculerSynthesePeriode, lancerMaj,
+  PERIODE_DEFAUT, dernierJourDonnees, anneesDonnees,
 } from './donnees.js';
 import { etat, ctx, formateurCache, ecrireStockage } from './contexte.js';
 import { marquerAbsence } from './graphiques-socle.js';
@@ -38,14 +39,31 @@ function dessinTexte(nomTable, choisirChamp, formater) {
   };
 }
 
+const synthesePeriode = () => calculerSynthesePeriode(etat.tables, etat.periode, etat.dernierJour);
+
 const DESSINS = {
   semDebut: dessinTexte('semCourante', () => 'debut', ctx.jourLong),
   semCout: dessinTexte('semCourante', ctx.champ, ctx.fmt),
   semPrec: dessinTexte('semCourante', () => (ctx.enJetons() ? 'precJetons' : 'prec'), ctx.fmt),
-  tCout: dessinTexte('totaux', ctx.champ, ctx.fmt),
-  tAppels: dessinTexte('totaux', () => 'appels', ctx.int),
-  tOpus: dessinTexte('partOpus', () => (ctx.enJetons() ? 'partJetons' : 'part'), ctx.pct),
-  tGros: dessinTexte('grosContexte', () => 'part', ctx.pct),
+  tCout: el => {
+    const s = synthesePeriode();
+    const valeur = ctx.enJetons() ? s.jetons : s.cout;
+    el.textContent = s.aTotaux ? ctx.fmt(valeur) : '—';
+  },
+  tAppels: el => {
+    const s = synthesePeriode();
+    el.textContent = s.aTotaux ? ctx.int(s.appels) : '—';
+  },
+  tOpus: el => {
+    const s = synthesePeriode();
+    const ok = ctx.enJetons() ? s.aOpusJetons : s.aOpusCout;
+    const part = ctx.enJetons() ? s.partOpusJetons : s.partOpus;
+    el.textContent = ok ? ctx.pct(part) : '—';
+  },
+  tGros: el => {
+    const s = synthesePeriode();
+    el.textContent = s.aGros ? ctx.pct(s.partGros) : '—';
+  },
   objCtx: el => { el.textContent = ctx.pct(ctx.objectifContexte()); },
   ctxPart: el => {
     const ligne = ctx.ctxLigne();
@@ -91,6 +109,7 @@ const DESSINS = {
 };
 
 const DESSINS_PERIODE = [
+  'tCout', 'tAppels', 'tOpus', 'tGros',
   'chPlafond', 'tabPlafond', 'chPlafondFable', 'tabPlafondFable', 'chPentes', 'chPlafond5h',
   'legSemaines', 'chSemaines', 'chJours',
   'chTypes', 'chProjets', 'chModeles', 'chContexte',
@@ -468,16 +487,67 @@ function brancherRedimensionnement() {
   }
 }
 
-// Mise en évidence discrète de la section visible dans la barre latérale.
+// Hauteur réelle de la barre actuellement collante (.cc-topbar sur desktop, .cc-sidebar-barre sous 960 px)
+// pour caler scroll-margin-top (--sticky-h) et la ligne de lecture du scrollspy.
+function hauteurBarreSticky() {
+  if (typeof window === 'undefined' || typeof getComputedStyle !== 'function') return 76;
+  const candidats = [
+    document.querySelector('.cc-sidebar-barre'),
+    document.querySelector('.cc-topbar'),
+  ].filter(Boolean);
+  for (const el of candidats) {
+    if (getComputedStyle(el).position !== 'sticky') continue;
+    const h = el.getBoundingClientRect().height;
+    if (h > 0) return Math.ceil(h);
+  }
+  return 0;
+}
+
+function brancherHauteurSticky() {
+  if (typeof window === 'undefined' || !document.documentElement?.style) return;
+  const maj = () => {
+    const h = hauteurBarreSticky();
+    if (h > 0) document.documentElement.style.setProperty('--sticky-h', `${h}px`);
+  };
+  maj();
+  const cibles = [
+    document.querySelector('.cc-sidebar-barre'),
+    document.querySelector('.cc-topbar'),
+  ].filter(Boolean);
+  if (typeof ResizeObserver === 'function' && cibles.length) {
+    const observateur = new ResizeObserver(maj);
+    for (const el of cibles) observateur.observe(el);
+  }
+  if (typeof window.addEventListener === 'function') {
+    window.addEventListener('resize', maj, { passive: true });
+  }
+}
+
+// #jours fait partie de la rubrique « Tendances » (#semaines) dans la navigation.
+const ALIAS_SCROLLSPY = { jours: 'semaines' };
+
+// Mise en évidence déterministe de la section visible dans la barre de navigation.
 function brancherScrollspy() {
-  if (typeof IntersectionObserver !== 'function') return;
+  if (typeof window === 'undefined' || typeof window.addEventListener !== 'function') return;
   const liens = [...document.querySelectorAll('.cc-nav a[href^="#"]')];
   if (!liens.length) return;
   const parId = new Map(liens.map(a => [a.getAttribute('href').slice(1), a]));
-  const sections = [...parId.keys()].map(id => document.getElementById(id)).filter(Boolean);
-  if (!sections.length) return;
+  const cibles = [];
+  for (const id of parId.keys()) {
+    const el = document.getElementById(id);
+    if (el) cibles.push({ el, navId: id });
+    for (const [aliasId, cibleNav] of Object.entries(ALIAS_SCROLLSPY)) {
+      if (cibleNav !== id) continue;
+      const aliasEl = document.getElementById(aliasId);
+      if (aliasEl) cibles.push({ el: aliasEl, navId: id });
+    }
+  }
+  if (!cibles.length) return;
 
+  let actifCourant = '';
   const activer = id => {
+    if (id === actifCourant) return;
+    actifCourant = id;
     for (const [idSection, lien] of parId) {
       const actif = idSection === id;
       lien.classList.toggle('cc-nav-actif', actif);
@@ -485,20 +555,41 @@ function brancherScrollspy() {
       else lien.removeAttribute('aria-current');
     }
   };
-  activer(sections[0].id);
 
-  const visibles = new Set();
-  // La première section visible dans la bande -15 % / -65 % de la fenêtre est celle que l’on lit.
-  const observateur = new IntersectionObserver(entrees => {
-    for (const entree of entrees) {
-      if (entree.isIntersecting) visibles.add(entree.target.id);
-      else visibles.delete(entree.target.id);
+  const dernierNavId = cibles.at(-1).navId;
+  const calculer = () => {
+    // En bas de page, #methode peut rester sous la ligne de lecture : on l'active de façon réversible.
+    const enBas = window.scrollY > 0
+      && window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 24;
+    if (enBas) {
+      activer(dernierNavId);
+      return;
     }
-    const premiere = sections.find(s => visibles.has(s.id));
-    if (premiere) activer(premiere.id);
-  }, { rootMargin: '-15% 0px -65% 0px', threshold: 0 });
+    const ligneLecture = hauteurBarreSticky() + Math.min(140, window.innerHeight * 0.22);
+    let actif = cibles[0].navId;
+    for (const { el, navId } of cibles) {
+      if (el.hidden) continue;
+      const rect = el.getBoundingClientRect();
+      if (rect.height === 0) continue;
+      if (rect.top <= ligneLecture) actif = navId;
+    }
+    activer(actif);
+  };
 
-  for (const s of sections) observateur.observe(s);
+  let enAttente = false;
+  const planifier = () => {
+    if (enAttente) return;
+    enAttente = true;
+    const raf = typeof requestAnimationFrame === 'function' ? requestAnimationFrame : cb => cb();
+    raf(() => {
+      enAttente = false;
+      calculer();
+    });
+  };
+
+  calculer();
+  window.addEventListener('scroll', planifier, { passive: true });
+  window.addEventListener('resize', planifier, { passive: true });
 }
 
 function demarrer() {
@@ -545,6 +636,7 @@ function demarrer() {
   choisirPeriode(etat.periode, { sauver: false });
 
   brancherBoutonMaj();
+  brancherHauteurSticky();
   brancherRedimensionnement();
   brancherScrollspy();
   chargerDonnees({ rechargement: false });
@@ -559,6 +651,6 @@ if (typeof document !== 'undefined') {
 }
 
 export {
-  etat, ctx, aErreurLot, marquerAbsence, dessinerUn, appliquerLibelles,
-  chargerDonnees, brancherBoutonMaj,
+  etat, ctx, DESSINS_PERIODE, aErreurLot, marquerAbsence, dessinerUn, appliquerLibelles,
+  choisirPeriode, chargerDonnees, brancherBoutonMaj,
 };

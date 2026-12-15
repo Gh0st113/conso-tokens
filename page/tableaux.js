@@ -26,7 +26,7 @@ export function dessinerTablePlafond(corpsTableau, ctx) {
       [r.semaine],
       [libelles.statutHebdo(r)],
       [ctx.usd(Number(r.consomme)), 'cc-num'],
-      [horsPC(r, ctx), 'cc-num'],
+      [horsPC(r, ctx), 'cc-num cc-hide-narrow'],
       [r.plafond == null ? '' : ctx.usd(Number(r.plafond)), 'cc-num'],
       [r.sortie == null ? '' : ctx.compact(Number(r.sortie)), 'cc-num cc-hide-narrow'],
     ]);
