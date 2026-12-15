@@ -1,0 +1,180 @@
+// État global de la page, persistance localStorage, cache des formateurs Intl et contexte partagé (`ctx`).
+import { libelles } from './libelles.js';
+import {
+  LANGUES, LANGUE_PAR_DEFAUT, tr,
+  jourCourt, jourLong, moisCourt, moisLong, dateCourteUTC, dateHeureParis,
+} from './dico.js';
+import { PERIODE_DEFAUT, periodeValide, fuseauDonnees } from './donnees.js';
+
+const JOUR_MS = 86_400_000;
+const GRAINS = ['semaines', 'mois'];
+const cacheFormateurs = new Map();
+
+export function formateurCache(cle, fabrique) {
+  let f = cacheFormateurs.get(cle);
+  if (!f) {
+    f = fabrique();
+    cacheFormateurs.set(cle, f);
+  }
+  return f;
+}
+
+export function lireStockage(cle) {
+  if (typeof document === 'undefined') return null;
+  try { return localStorage.getItem(cle); } catch { return null; }
+}
+
+export function ecrireStockage(cle, valeur) {
+  if (typeof document === 'undefined') return;
+  try { localStorage.setItem(cle, valeur); } catch {}
+}
+
+export const etat = {
+  langue: LANGUE_PAR_DEFAUT,
+  unite: 'usd',
+  periode: PERIODE_DEFAUT,
+  grain: 'semaines',
+  annees: [],
+  dernierJour: '',
+  tri: { champ: 'cout', sens: -1 },
+  tables: {},
+  charge: false,
+};
+
+// Un choix enregistré l’emporte sur la langue du navigateur ; une valeur inconnue (ancienne version, langue
+// retirée) est ignorée plutôt que de casser la page.
+const codeNav = (globalThis.navigator?.language || '').toLowerCase().split('-')[0];
+if (Object.hasOwn(LANGUES, codeNav)) etat.langue = codeNav;
+const langueSauvee = lireStockage('cc-langue');
+if (langueSauvee && Object.hasOwn(LANGUES, langueSauvee)) etat.langue = langueSauvee;
+if (lireStockage('cc-unite') === 'jetons') etat.unite = 'jetons';
+const periodeSauvee = lireStockage('cc-periode');
+if (periodeSauvee && periodeValide(periodeSauvee)) etat.periode = periodeSauvee;
+const grainSauve = lireStockage('cc-grain');
+if (grainSauve && GRAINS.includes(grainSauve)) etat.grain = grainSauve;
+
+libelles.langue = etat.langue;
+libelles.formats = LANGUES[etat.langue];
+
+// Accesseurs plutôt que valeurs copiées : les fonctions de dessin lisent toujours la langue, l’unité et la période
+// du moment, même quand elles sont rappelées plus tard (redimensionnement, infobulle).
+export const ctx = {
+  get langue() { return etat.langue; },
+  get periode() { return etat.periode; },
+  get grain() { return etat.grain; },
+  get tri() { return etat.tri; },
+  dernierJour: () => etat.dernierJour,
+  table(nom) {
+    if (Object.hasOwn(etat.tables, nom)) return etat.tables[nom];
+    return { status: etat.charge ? 'error' : 'loading', data: [] };
+  },
+  enJetons: () => etat.unite === 'jetons',
+  champ: () => (etat.unite === 'jetons' ? 'jetons' : 'cout'),
+  serie: c => (etat.unite === 'jetons' ? 'j' + c : c),
+  locale: () => LANGUES[etat.langue].locale,
+  usd: v => formateurCache(`usd:${etat.langue}`, () => new Intl.NumberFormat(LANGUES[etat.langue].locale, {
+    style: 'currency',
+    currency: 'USD',
+    currencyDisplay: 'narrowSymbol',
+    maximumFractionDigits: 0,
+  })).format(v),
+  compact: v => formateurCache(`compact:${etat.langue}`, () => new Intl.NumberFormat(LANGUES[etat.langue].locale, {
+    notation: 'compact',
+    maximumFractionDigits: 1,
+  })).format(v),
+  int: v => formateurCache(`int:${etat.langue}`, () => new Intl.NumberFormat(LANGUES[etat.langue].locale)).format(v),
+  dec: s => String(s).replace('.', LANGUES[etat.langue].decimal),
+  pct: v => formateurCache(`pct:${etat.langue}`, () => new Intl.NumberFormat(LANGUES[etat.langue].locale, {
+    style: 'percent',
+    maximumFractionDigits: 0,
+  })).format(v),
+  fmt: v => (etat.unite === 'jetons' ? ctx.compact(v) : ctx.usd(v)),
+  jourCourt: (s, avecAnnee = false) => jourCourt(s, etat.langue, avecAnnee),
+  jourLong: (s, avecAnnee = false) => jourLong(s, etat.langue, avecAnnee),
+  moisCourt: (m, avecAnnee = false) => moisCourt(m, etat.langue, avecAnnee),
+  moisLong: m => moisLong(m, etat.langue),
+  dateCourteUTC: (d, avecAnnee = false) => dateCourteUTC(d, etat.langue, avecAnnee),
+  dateHeureParis: (d, avecAnnee = false) => dateHeureParis(d, etat.langue, avecAnnee, ctx.fuseau()),
+  fuseau: () => fuseauDonnees(etat.tables),
+  // Réglage absent ou invalide : repli sur le cycle par défaut (dimanche 10:00 UTC, comme lib/semaine.mjs)
+  // plutôt que de laisser la page sans dates de cycle.
+  cycle() {
+    const tableReglages = ctx.table('reglages');
+    const reglages = tableReglages.status === 'ok' && tableReglages.data.length ? tableReglages.data[0] : null;
+    if (reglages && reglages.jourNum !== '' && reglages.jourNum != null) {
+      const jourNum = Number(reglages.jourNum);
+      const heureOk = typeof reglages.heureUTC === 'string' && /^[0-9]{1,2}:[0-9]{2}$/.test(reglages.heureUTC);
+      if (Number.isInteger(jourNum) && jourNum >= 0 && jourNum <= 6 && heureOk) {
+        return { jourNum, heureUTC: reglages.heureUTC, repli: false };
+      }
+    }
+    return { jourNum: 0, heureUTC: '10:00', repli: true };
+  },
+  jourNom() {
+    const jours = [
+      tr('jour.dimanche'), tr('jour.lundi'), tr('jour.mardi'), tr('jour.mercredi'),
+      tr('jour.jeudi'), tr('jour.vendredi'), tr('jour.samedi'),
+    ];
+    return jours[ctx.cycle().jourNum];
+  },
+  heureUTCTexte() {
+    const [heures, minutes] = ctx.cycle().heureUTC.split(':');
+    return LANGUES[etat.langue].heureUTC(heures, minutes);
+  },
+  resetDu: jour => new Date(Date.parse(jour + 'T' + ctx.cycle().heureUTC + ':00Z')),
+  jourParis: d => formateurCache(`jour:${ctx.fuseau()}`, () => new Intl.DateTimeFormat('sv-SE', {
+    timeZone: ctx.fuseau(),
+  })).format(d),
+  heureParis: d => formateurCache(
+    `heure:${etat.langue}:${ctx.fuseau()}`,
+    () => new Intl.DateTimeFormat(LANGUES[etat.langue].locale, {
+      timeZone: ctx.fuseau(),
+      hour: 'numeric',
+      minute: '2-digit',
+    }),
+  ).format(d),
+  heureTexte: d => LANGUES[etat.langue].heureInfo(ctx.heureParis(d)),
+  // Heure locale en décimal (14,5 pour 14:30) ; hourCycle h23 évite « 24:00 » à minuit.
+  heureParisDec(d) {
+    const parties = formateurCache(`dec:${ctx.fuseau()}`, () => new Intl.DateTimeFormat('en-GB', {
+      timeZone: ctx.fuseau(),
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23',
+    })).formatToParts(d);
+    const champs = Object.fromEntries(parties.map(x => [x.type, +x.value]));
+    return champs.hour + champs.minute / 60;
+  },
+  // Le reset est défini en UTC mais les jours sont ceux de Paris : tard le soir UTC, il tombe le lendemain à
+  // Paris. D’où l’essai de la date UTC de la veille ; le lendemain est aussi essayé, par symétrie.
+  resetsDuJourParis(jour) {
+    const cycle = ctx.cycle();
+    const resets = [];
+    for (const k of [-1, 0, 1]) {
+      const jourDecale = new Date(Date.parse(jour + 'T12:00:00Z') + k * JOUR_MS).toISOString().slice(0, 10);
+      const instant = ctx.resetDu(jourDecale);
+      if (instant.getUTCDay() === cycle.jourNum && ctx.jourParis(instant) === jour) resets.push(instant);
+    }
+    return resets;
+  },
+  prochainReset() {
+    const maintenant = Date.now();
+    for (let k = 0; k <= 7; k++) {
+      const jour = new Date(maintenant + k * JOUR_MS).toISOString().slice(0, 10);
+      const instant = ctx.resetDu(jour);
+      if (instant.getUTCDay() === ctx.cycle().jourNum && instant > maintenant) return instant;
+    }
+    return null;
+  },
+  objectifContexte() {
+    const tableReglages = ctx.table('reglages');
+    const part = tableReglages.status === 'ok' && tableReglages.data.length
+      ? Number(tableReglages.data[0].partMaxContexte)
+      : NaN;
+    return part > 0 && part <= 1 ? part : 0.5;
+  },
+  ctxLigne() {
+    const tableCtxPeriodes = ctx.table('ctxPeriodes');
+    return tableCtxPeriodes.status === 'ok' ? tableCtxPeriodes.data.find(r => r.periode === etat.periode) : null;
+  },
+};

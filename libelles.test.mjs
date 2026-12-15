@@ -4,16 +4,21 @@
 // Lancer : node --test
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { ETATS_HEBDO } from './lib/controles.mjs';
-import { CAUSES, FILS } from './lib/agregats.mjs';
+import { agreger, CAUSES, FILS } from './lib/agregats.mjs';
+import { CYCLE_DEFAUT } from './lib/semaine.mjs';
+import { construireTables } from './lib/tables.mjs';
+import { TABLES_DEFAUT } from './page/donnees.js';
 import { libelles as L, PHRASES } from './page/libelles.js';
 import {
   LANGUES, LANGUE_PAR_DEFAUT, DICO, tr,
   multiAnnees, jourCourt, jourLong, jourSemaine, moisCourt, moisLong, dateCourteUTC, dateHeureParis,
 } from './page/dico.js';
 import {
-  horsPC, tronquerTexte, seriesSemaines, dessinerTableSessions, MAX_DOSSIER_SESSION, dessinerTablePlafondFable,
+  horsPC, tronquerTexte, seriesSemaines, filtrerSeriesActives, libelleFois, causesPertes,
+  forfaitLigne, suitesEtPontsPlafond, formaterPartReconstructions, cellulesSession,
+  dessinerTableSessions, MAX_DOSSIER_SESSION, dessinerTablePlafondFable,
   dessinerPlafond, dessinerPlafondFable, dessinerJours, dessinerSemaines, dessinerPentes, dessinerPlafond5h,
   dessinerContexte, dessinerProjets, dessinerModeles, dessinerReconstructions,
 } from './page/graphiques.js';
@@ -25,7 +30,12 @@ import {
 const lirePage = nom => readFileSync(new URL(`./page/${nom}`, import.meta.url), 'utf8');
 const html = lirePage('index.html');
 const css = lirePage('theme.css');
-const FICHIERS_JS = ['theme-init.js', 'dico.js', 'libelles.js', 'donnees.js', 'graphiques.js', 'app.js'];
+const FICHIERS_JS = [
+  'theme-init.js', 'dico.js', 'libelles.js', 'donnees.js', 'contexte.js', 'maj.js',
+  'graphiques-calcul.js', 'graphiques-socle.js', 'graphiques-plafonds.js',
+  'graphiques-tendances.js', 'graphiques-repartition.js', 'tableaux.js',
+  'graphiques.js', 'app.js',
+];
 const SOURCES_JS = Object.fromEntries(FICHIERS_JS.map(nom => [nom, lirePage(nom)]));
 const TOUS_JS = Object.values(SOURCES_JS).join('\n');
 const TOUS_JS_CODE = TOUS_JS.replace(/^\s*\/\/.*$/gm, '');
@@ -42,7 +52,7 @@ regler('fr');
 const h = champs => ({
   semaine: '2026-10-18', etat: null, pct: null, enCours: false, projete100: false,
   fourchetteMin: null, fourchetteMax: null, fourchetteIncertaine: false, resetNote: null,
-  coupeePremier: null, coupeeDepuis: null, indicatifDe: null, indicatifA: null,
+  coupeePremier: null, coupeeDepuis: null, indicatifDe: null, indicatifA: null, forfait: null,
   pctFin: null, horsEstime: null, ...champs,
 });
 // Valeurs parfois relues en texte (« true », « null », « 42 »).
@@ -383,10 +393,21 @@ test('textes fixes (#34) : chaque texte a chaque langue une fois par variante, e
   // \s avant class : la balise peut être coupée sur deux lignes (règle des 120 caractères, #71)
   assert.match(corps, /<th data-field="cout"[^>]*\sclass="cc-num cc-usd">/);
   assert.match(corps, /<th data-field="jetons"[^>]*\sclass="cc-num cc-jet">/);
-  assert.ok(
-    SOURCES_JS['graphiques.js'].includes("[r.jetons == null ? '' : ctx.compact(r.jetons), 'cc-num cc-jet']"),
-    'cellules coût / jetons',
+  const ctxCell = { int: v => String(v), compact: v => `${v}k`, usd: v => `${v} $` };
+  const avecJetons = cellulesSession(
+    { session: 's1', projet: 'p', debut: '2026-11-20 10:00', modele: 'Opus 5.5', appels: 2, ctxMax: 50,
+      cout: 3, jetons: 90 },
+    ctxCell,
+    [],
   );
+  const sansJetons = cellulesSession(
+    { session: 's2', projet: 'p', debut: '2026-11-20 10:00', modele: 'Opus 5.5', appels: 2, ctxMax: 50,
+      cout: 3, jetons: null },
+    ctxCell,
+    [],
+  );
+  assert.deepEqual(avecJetons.slice(-2), [['3 $', 'cc-num cc-usd'], ['90k', 'cc-num cc-jet']]);
+  assert.deepEqual(sansJetons.slice(-2), [['3 $', 'cc-num cc-usd'], ['', 'cc-num cc-jet']]);
   // Aucun lang= ailleurs dans <body> que sur ces spans : la règle CSS cacherait l'élément entier.
   assert.equal((corps.match(/ lang="/g) ?? []).length, textesFixes.flat().length, 'lang= hors des textes fixes');
 });
@@ -450,14 +471,10 @@ test('horsPC (#32) : vide en texte ou en null → rien ; sinon « ≈ N pts sur 
 
 // #18 : l'infobulle par semaine ne liste que les modèles utilisés cette semaine-là (plus de « Fable : 0 $ »).
 test('infobulle semaine (#18) : séries filtrées sur la valeur de la semaine survolée', () => {
-  const srcGraph = SOURCES_JS['graphiques.js'];
-  const m = srcGraph.match(/const seriesActives = SERIES\s*\.filter\(([^\n]+)\)\s*\.map\(/);
-  assert.ok(m, 'filtre de l’infobulle par semaine introuvable dans page/graphiques.js');
-  const filtre = new Function('SERIES', 'r', 'ctx', `return SERIES.filter(${m[1]}).map(s => s[0]);`);
   const SERIES = [['opus55'], ['opus48'], ['sonnet'], ['fable']];
   const r = { opus55: '12.5', opus48: 0, sonnet: 3, fable: '0', jopus55: 900, jopus48: 0, jsonnet: 0, jfable: 40 };
-  assert.deepEqual(filtre(SERIES, r, { serie: c => c }), ['opus55', 'sonnet']);
-  assert.deepEqual(filtre(SERIES, r, { serie: c => 'j' + c }), ['opus55', 'fable']);
+  assert.deepEqual(filtrerSeriesActives(SERIES, r, c => c).map(s => s[0]), ['opus55', 'sonnet']);
+  assert.deepEqual(filtrerSeriesActives(SERIES, r, c => 'j' + c).map(s => s[0]), ['opus55', 'fable']);
 });
 
 test('reconstructions : chaque cause de lib/agregats.mjs a son libellé dans chaque langue', () => {
@@ -472,7 +489,22 @@ test('reconstructions : chaque cause de lib/agregats.mjs a son libellé dans cha
   assert.equal(L.cause('compactage'), 'après un compactage (résumé écrit)');
   assert.equal(L.cause('outils'), 'consignes ou outils changés');
   // Pertes affichées sans le compactage, compté à part (24/11).
-  assert.match(SOURCES_JS['graphiques.js'], /filter\(c => c !== 'compactage'\)/);
+  assert.equal(causesPertes().includes('compactage'), false);
+  const rec = [
+    { jour: '2026-11-20', fil: 'principal', cause: 'total', cout: 10, jetons: 1000, nombre: 3 },
+    { jour: '2026-11-20', fil: 'principal', cause: 'pause', cout: 3, jetons: 300, nombre: 1 },
+    { jour: '2026-11-20', fil: 'principal', cause: 'compactage', cout: 2, jetons: 200, nombre: 1 },
+  ];
+  const ctxRec = {
+    langue: 'fr', periode: 'tout', dernierJour: () => '2026-11-20', champ: () => 'cout',
+    fmt: v => `${v} $`, pct: v => `${Math.round(v * 100)} %`,
+    table: () => ({ status: 'ok', data: rec }),
+  };
+  assert.equal(
+    formaterPartReconstructions(ctxRec),
+    'conversation principale : 3 $ perdus (30 % de l’écriture en cache) '
+      + '+ 2 $ de compactages (inévitables) · sous-agents : —',
+  );
   assert.deepEqual([DICO['rec.perdus'].fr, DICO['rec.compact'].en], ['perdus', 'of compactions (unavoidable)']);
 });
 
@@ -481,7 +513,54 @@ test('reconstructions : « 1 time » au singulier en anglais, « fois » invaria
     [DICO['rec.fois1'].en, DICO['rec.fois'].en, DICO['rec.fois1'].fr, DICO['rec.fois'].fr],
     ['time', 'times', 'fois', 'fois'],
   );
-  assert.match(SOURCES_JS['graphiques.js'], /nombre === 1 \? tr\('rec\.fois1'\) : tr\('rec\.fois'\)/);
+  regler('fr');
+  assert.deepEqual([libelleFois(0), libelleFois(1), libelleFois(2)], ['fois', 'fois', 'fois']);
+  regler('en');
+  try {
+    assert.deepEqual([libelleFois(0), libelleFois(1), libelleFois(2)], ['times', 'time', 'times']);
+  } finally {
+    regler('fr');
+  }
+});
+
+test('page (#102) : FICHIERS_JS couvre tous les page/*.js et TABLES_DEFAUT correspond à lib/tables.mjs', () => {
+  const surDisque = readdirSync(new URL('./page', import.meta.url))
+    .filter(f => f.endsWith('.js'))
+    .sort();
+  assert.deepEqual([...FICHIERS_JS].sort(), surDisque);
+
+  const donneesMin = agreger({
+    appels: [], limites: [], releves: [], tarifs: {}, paliers: {},
+    cycle: CYCLE_DEFAUT, resets: {}, resetsPrecis: [],
+  });
+  const { tables } = construireTables(donneesMin, {
+    cycle: CYCLE_DEFAUT, resets: {}, resetsPrecis: [], forfaits: [], trous: [],
+    maintenant: Date.parse('2026-11-18T12:00:00Z'),
+  });
+  const clesReelles = Object.keys(tables).sort();
+  assert.equal(TABLES_DEFAUT.length, clesReelles.length);
+  assert.deepEqual([...TABLES_DEFAUT].sort(), clesReelles);
+});
+
+test('plafond (#102) : forfaitLigne et suitesEtPontsPlafond sans recalcul côté page', () => {
+  assert.ok(!TOUS_JS_CODE.includes('forfaitDe'), 'plus de doublon forfaitDe côté page');
+  assert.equal(forfaitLigne({ forfait: 'Max 5x' }), 'Max 5x');
+  assert.equal(forfaitLigne({ forfait: null }), '');
+  assert.equal(forfaitLigne({ forfait: 'null' }), '');
+  const { suites, ponts } = suitesEtPontsPlafond([
+    { semaine: '2026-11-01', forfait: 'Pro', plafond: 100, changement: false },
+    { semaine: '2026-11-08', forfait: 'pro', plafond: 110, changement: false },
+    { semaine: '2026-11-15', forfait: 'Max 5x', plafond: 180, changement: true },
+    { semaine: '2026-11-22', forfait: 'Max 5x', plafond: 240, changement: false },
+  ]);
+  assert.deepEqual(suites.map(s => s.points.map(p => p.semaine)), [
+    ['2026-11-01', '2026-11-08'],
+    ['2026-11-22'],
+  ]);
+  assert.deepEqual(ponts.map(([a, b]) => [a.semaine, b.semaine]), [
+    ['2026-11-08', '2026-11-15'],
+    ['2026-11-15', '2026-11-22'],
+  ]);
 });
 
 test('tr() : repli sur le français par défaut et sélection explicite', () => {

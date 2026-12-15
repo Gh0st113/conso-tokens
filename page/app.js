@@ -1,14 +1,13 @@
-// Contrôleur principal de la page conso-tokens : état (langue, unité, période, thème, tri),
-// chargement des données, rendu des tuiles/graphiques/tableaux, bouton Actualiser, ResizeObserver et scrollspy.
+// Orchestrateur principal de la page conso-tokens : rendu des tuiles/graphiques/tableaux,
+// chargement des données, contrôles (langue, unité, période, thème, tri), ResizeObserver et scrollspy.
 import { libelles } from './libelles.js';
+import { LANGUES, DICO, tr } from './dico.js';
 import {
-  LANGUES, LANGUE_PAR_DEFAUT, DICO, tr,
-  jourCourt, jourLong, moisCourt, moisLong, dateCourteUTC, dateHeureParis,
-} from './dico.js';
-import {
-  chargerLot, calculerDerives, lancerMaj,
-  PERIODE_DEFAUT, periodeValide, dernierJourDonnees, anneesDonnees, fuseauDonnees,
+  chargerLot, calculerDerives, lancerMaj, PERIODE_DEFAUT, dernierJourDonnees, anneesDonnees,
 } from './donnees.js';
+import { etat, ctx, formateurCache, ecrireStockage } from './contexte.js';
+import { marquerAbsence } from './graphiques-socle.js';
+import { monterCarteMaj } from './maj.js';
 import {
   dessinerLegendeSemaines,
   dessinerSemaines,
@@ -28,179 +27,7 @@ import {
   dessinerTableSessions,
 } from './graphiques.js';
 
-const JOUR_MS = 86_400_000;
-const GRAINS = ['semaines', 'mois'];
 const MOTIF_ANNEE = /^\d{4}$/;
-const cacheFormateurs = new Map();
-
-function formateurCache(cle, fabrique) {
-  let f = cacheFormateurs.get(cle);
-  if (!f) {
-    f = fabrique();
-    cacheFormateurs.set(cle, f);
-  }
-  return f;
-}
-
-const etat = {
-  langue: LANGUE_PAR_DEFAUT,
-  unite: 'usd',
-  periode: PERIODE_DEFAUT,
-  grain: 'semaines',
-  annees: [],
-  dernierJour: '',
-  tri: { champ: 'cout', sens: -1 },
-  tables: {},
-  charge: false,
-};
-
-function lireStockage(cle) {
-  if (typeof document === 'undefined') return null;
-  try { return localStorage.getItem(cle); } catch { return null; }
-}
-
-function ecrireStockage(cle, valeur) {
-  if (typeof document === 'undefined') return;
-  try { localStorage.setItem(cle, valeur); } catch {}
-}
-
-// Un choix enregistré l’emporte sur la langue du navigateur ; une valeur inconnue (ancienne version, langue
-// retirée) est ignorée plutôt que de casser la page.
-const codeNav = (globalThis.navigator?.language || '').toLowerCase().split('-')[0];
-if (Object.hasOwn(LANGUES, codeNav)) etat.langue = codeNav;
-const langueSauvee = lireStockage('cc-langue');
-if (langueSauvee && Object.hasOwn(LANGUES, langueSauvee)) etat.langue = langueSauvee;
-if (lireStockage('cc-unite') === 'jetons') etat.unite = 'jetons';
-const periodeSauvee = lireStockage('cc-periode');
-if (periodeSauvee && periodeValide(periodeSauvee)) etat.periode = periodeSauvee;
-const grainSauve = lireStockage('cc-grain');
-if (grainSauve && GRAINS.includes(grainSauve)) etat.grain = grainSauve;
-
-libelles.langue = etat.langue;
-libelles.formats = LANGUES[etat.langue];
-
-// Accesseurs plutôt que valeurs copiées : les fonctions de dessin lisent toujours la langue, l’unité et la période
-// du moment, même quand elles sont rappelées plus tard (redimensionnement, infobulle).
-const ctx = {
-  get langue() { return etat.langue; },
-  get periode() { return etat.periode; },
-  get grain() { return etat.grain; },
-  get tri() { return etat.tri; },
-  dernierJour: () => etat.dernierJour,
-  table(nom) {
-    if (Object.hasOwn(etat.tables, nom)) return etat.tables[nom];
-    return { status: etat.charge ? 'error' : 'loading', data: [] };
-  },
-  enJetons: () => etat.unite === 'jetons',
-  champ: () => (etat.unite === 'jetons' ? 'jetons' : 'cout'),
-  serie: c => (etat.unite === 'jetons' ? 'j' + c : c),
-  locale: () => LANGUES[etat.langue].locale,
-  usd: v => formateurCache(`usd:${etat.langue}`, () => new Intl.NumberFormat(LANGUES[etat.langue].locale, {
-    style: 'currency',
-    currency: 'USD',
-    currencyDisplay: 'narrowSymbol',
-    maximumFractionDigits: 0,
-  })).format(v),
-  compact: v => formateurCache(`compact:${etat.langue}`, () => new Intl.NumberFormat(LANGUES[etat.langue].locale, {
-    notation: 'compact',
-    maximumFractionDigits: 1,
-  })).format(v),
-  int: v => formateurCache(`int:${etat.langue}`, () => new Intl.NumberFormat(LANGUES[etat.langue].locale)).format(v),
-  dec: s => String(s).replace('.', LANGUES[etat.langue].decimal),
-  pct: v => formateurCache(`pct:${etat.langue}`, () => new Intl.NumberFormat(LANGUES[etat.langue].locale, {
-    style: 'percent',
-    maximumFractionDigits: 0,
-  })).format(v),
-  fmt: v => (etat.unite === 'jetons' ? ctx.compact(v) : ctx.usd(v)),
-  jourCourt: (s, avecAnnee = false) => jourCourt(s, etat.langue, avecAnnee),
-  jourLong: (s, avecAnnee = false) => jourLong(s, etat.langue, avecAnnee),
-  moisCourt: (m, avecAnnee = false) => moisCourt(m, etat.langue, avecAnnee),
-  moisLong: m => moisLong(m, etat.langue),
-  dateCourteUTC: (d, avecAnnee = false) => dateCourteUTC(d, etat.langue, avecAnnee),
-  dateHeureParis: (d, avecAnnee = false) => dateHeureParis(d, etat.langue, avecAnnee, ctx.fuseau()),
-  fuseau: () => fuseauDonnees(etat.tables),
-  // Réglage absent ou invalide : repli sur le cycle par défaut (dimanche 10:00 UTC, comme lib/semaine.mjs)
-  // plutôt que de laisser la page sans dates de cycle.
-  cycle() {
-    const tableReglages = ctx.table('reglages');
-    const reglages = tableReglages.status === 'ok' && tableReglages.data.length ? tableReglages.data[0] : null;
-    if (reglages && reglages.jourNum !== '' && reglages.jourNum != null) {
-      const jourNum = Number(reglages.jourNum);
-      const heureOk = typeof reglages.heureUTC === 'string' && /^[0-9]{1,2}:[0-9]{2}$/.test(reglages.heureUTC);
-      if (Number.isInteger(jourNum) && jourNum >= 0 && jourNum <= 6 && heureOk) {
-        return { jourNum, heureUTC: reglages.heureUTC, repli: false };
-      }
-    }
-    return { jourNum: 0, heureUTC: '10:00', repli: true };
-  },
-  jourNom() {
-    const jours = [
-      tr('jour.dimanche'), tr('jour.lundi'), tr('jour.mardi'), tr('jour.mercredi'),
-      tr('jour.jeudi'), tr('jour.vendredi'), tr('jour.samedi'),
-    ];
-    return jours[ctx.cycle().jourNum];
-  },
-  heureUTCTexte() {
-    const [heures, minutes] = ctx.cycle().heureUTC.split(':');
-    return LANGUES[etat.langue].heureUTC(heures, minutes);
-  },
-  resetDu: jour => new Date(Date.parse(jour + 'T' + ctx.cycle().heureUTC + ':00Z')),
-  jourParis: d => formateurCache(`jour:${ctx.fuseau()}`, () => new Intl.DateTimeFormat('sv-SE', {
-    timeZone: ctx.fuseau(),
-  })).format(d),
-  heureParis: d => formateurCache(
-    `heure:${etat.langue}:${ctx.fuseau()}`,
-    () => new Intl.DateTimeFormat(LANGUES[etat.langue].locale, {
-      timeZone: ctx.fuseau(),
-      hour: 'numeric',
-      minute: '2-digit',
-    }),
-  ).format(d),
-  heureTexte: d => LANGUES[etat.langue].heureInfo(ctx.heureParis(d)),
-  // Heure locale en décimal (14,5 pour 14:30) ; hourCycle h23 évite « 24:00 » à minuit.
-  heureParisDec(d) {
-    const parties = formateurCache(`dec:${ctx.fuseau()}`, () => new Intl.DateTimeFormat('en-GB', {
-      timeZone: ctx.fuseau(),
-      hour: '2-digit',
-      minute: '2-digit',
-      hourCycle: 'h23',
-    })).formatToParts(d);
-    const champs = Object.fromEntries(parties.map(x => [x.type, +x.value]));
-    return champs.hour + champs.minute / 60;
-  },
-  // Le reset est défini en UTC mais les jours sont ceux de Paris : tard le soir UTC, il tombe le lendemain à
-  // Paris. D’où l’essai de la date UTC de la veille ; le lendemain est aussi essayé, par symétrie.
-  resetsDuJourParis(jour) {
-    const cycle = ctx.cycle();
-    const resets = [];
-    for (const k of [-1, 0, 1]) {
-      const jourDecale = new Date(Date.parse(jour + 'T12:00:00Z') + k * JOUR_MS).toISOString().slice(0, 10);
-      const instant = ctx.resetDu(jourDecale);
-      if (instant.getUTCDay() === cycle.jourNum && ctx.jourParis(instant) === jour) resets.push(instant);
-    }
-    return resets;
-  },
-  prochainReset() {
-    const maintenant = Date.now();
-    for (let k = 0; k <= 7; k++) {
-      const jour = new Date(maintenant + k * JOUR_MS).toISOString().slice(0, 10);
-      const instant = ctx.resetDu(jour);
-      if (instant.getUTCDay() === ctx.cycle().jourNum && instant > maintenant) return instant;
-    }
-    return null;
-  },
-  objectifContexte() {
-    const tableReglages = ctx.table('reglages');
-    const part = tableReglages.status === 'ok' && tableReglages.data.length
-      ? Number(tableReglages.data[0].partMaxContexte)
-      : NaN;
-    return part > 0 && part <= 1 ? part : 0.5;
-  },
-  ctxLigne() {
-    const tableCtxPeriodes = ctx.table('ctxPeriodes');
-    return tableCtxPeriodes.status === 'ok' ? tableCtxPeriodes.data.find(r => r.periode === etat.periode) : null;
-  },
-};
 
 // Tuile texte : la première ligne d’une table, avec un tiret tant qu’elle manque.
 function dessinTexte(nomTable, choisirChamp, formater) {
@@ -296,22 +123,6 @@ const DESSINS_AVEC_ABSENCE = new Set(Object.keys(TABLES_DESSINS));
 function tableEnErreur(nom) {
   const nomTable = TABLES_DESSINS[nom]?.();
   return nomTable ? ctx.table(nomTable).status === 'error' : false;
-}
-
-function marquerAbsence(el, absent, enErreur = false) {
-  if (!absent) {
-    delete el.dataset.absent;
-    delete el.dataset.erreur;
-    return;
-  }
-  el.classList.remove('dash-skeleton');
-  if (enErreur) {
-    el.dataset.erreur = '1';
-    el.dataset.absent = tr('etat.erreur');
-  } else {
-    delete el.dataset.erreur;
-    el.dataset.absent = tr('etat.absent');
-  }
 }
 
 function dessinerUn(nom) {
@@ -421,6 +232,8 @@ function synchroniserControlesPeriode() {
   }
 }
 
+let rafraichirDetailsMaj = null;
+
 function appliquerLangue(code) {
   etat.langue = code;
   libelles.langue = code;
@@ -493,7 +306,7 @@ function basculerTheme() {
 }
 
 // Les colonnes dollars et jetons (une seule visible selon l’unité) partagent la clé de tri 'cout' :
-// graphiques.js trie ensuite sur la bonne unité, et changer d’unité garde le tri en cours.
+// tableaux.js trie ensuite sur la bonne unité, et changer d’unité garde le tri en cours.
 const cleTri = champ => (champ === 'jetons' ? 'cout' : champ);
 
 function trierSessions(th) {
@@ -606,153 +419,27 @@ async function chargerDonnees({ rechargement = false, chargerLotFn = chargerLot 
   toutRedessiner();
 }
 
-// Carte de mise à jour locale (barre latérale) : visible uniquement si <meta name="conso-local-api" content="1">.
-let rafraichirDetailsMaj = null;
-
 function brancherBoutonMaj({ lancerMajFn = lancerMaj, chargerLotFn = chargerLot } = {}) {
-  const metaApi = document.head?.querySelector('meta[name="conso-local-api"][content="1"]');
-  if (!metaApi) return;
-  const bloc = document.querySelector('.cc-maj');
-  const bouton = bloc?.querySelector('[data-maj]');
-  if (!bloc || !bouton) return;
-  const progression = bloc.querySelector('[data-maj-prog]');
-  const zoneEtat = bloc.querySelector('[data-maj-zone]');
-  const chronoEl = bloc.querySelector('[data-maj-chrono]');
-  const detail = bloc.querySelector('[data-maj-detail]');
-  let dernierResultat = null;
-
-  const afficherEtat = codeEtat => {
-    if (zoneEtat) zoneEtat.hidden = !codeEtat;
-    for (const s of bloc.querySelectorAll('[data-maj-etat]')) {
-      s.hidden = s.dataset.majEtat !== codeEtat;
-    }
-  };
-
-  const afficherDetail = () => {
-    if (!detail) return;
-    detail.replaceChildren();
-    if (!dernierResultat) {
-      detail.hidden = true;
-      return;
-    }
-    const sep = LANGUES[etat.langue].sep;
-    if (dernierResultat.issue === 'ok') {
-      const { dateFin, dureeMs, controles, controlesDetails } = dernierResultat;
-      const heure = formateurCache(
-        `heureMaj:${etat.langue}`,
-        () => new Intl.DateTimeFormat(ctx.locale(), { hour: '2-digit', minute: '2-digit' }),
-      ).format(dateFin);
-      const meta = document.createElement('div');
-      meta.className = 'cc-maj-meta';
-      const dureeTxt = Number.isFinite(dureeMs) ? ` · ${ctx.dec((dureeMs / 1000).toFixed(1))} s` : '';
-      meta.textContent = `${heure}${dureeTxt}`;
-      detail.append(meta);
-
-      if (controlesDetails.length) {
-        const detailsEl = document.createElement('details');
-        detailsEl.className = 'cc-maj-controles';
-        const sommaire = document.createElement('summary');
-        const nbControles = controles || `${controlesDetails.length}`;
-        sommaire.textContent = `${tr('maj.controles')}${sep}${nbControles}`;
-        const ul = document.createElement('ul');
-        for (const ligne of controlesDetails) {
-          const li = document.createElement('li');
-          li.textContent = ligne;
-          ul.append(li);
-        }
-        detailsEl.append(sommaire, ul);
-        detail.append(detailsEl);
-      } else {
-        const pastille = document.createElement('span');
-        const resume = controles || 'OK';
-        const estOk = resume === 'OK';
-        pastille.className = estOk ? 'cc-pastille cc-ok' : 'cc-pastille cc-ko';
-        pastille.textContent = `${tr('maj.controles')}${sep}${resume}`;
-        detail.append(pastille);
-      }
-      detail.hidden = false;
-      return;
-    }
-    if (dernierResultat.issue === 'erreur') {
-      const message = document.createElement('div');
-      message.className = 'cc-maj-err-msg';
-      const prefixe = dernierResultat.etape ? `${dernierResultat.etape}${sep}` : '';
-      message.textContent = `${prefixe}${dernierResultat.message}`;
-      detail.append(message);
-      detail.hidden = false;
-      return;
-    }
-    detail.hidden = true;
-  };
-  rafraichirDetailsMaj = afficherDetail;
-
-  bloc.hidden = false;
-  bouton.addEventListener('click', async () => {
-    if (majEnCours) return;
-    majEnCours = true;
-    // Invalide tout chargement encore en vol (ex. démarrage) avant de lancer /api/update.
-    const seqMaj = ++seqChargement;
-    bouton.disabled = true;
-    bouton.dataset.chargement = 'true';
-    synchroniserBoutonReessayer(true);
-    if (progression) progression.hidden = false;
-    dernierResultat = null;
-    afficherDetail();
-    afficherEtat('enCours');
-    const debutMs = Date.now();
-    if (chronoEl) chronoEl.textContent = '0 s';
-    const chronoId = setInterval(() => {
-      if (chronoEl) chronoEl.textContent = `${Math.floor((Date.now() - debutMs) / 1000)} s`;
-    }, 1000);
-
-    try {
-      const reponse = await lancerMajFn();
-      if (reponse.ok) {
-        await chargerDonnees({ rechargement: true, chargerLotFn });
-        dernierResultat = {
-          issue: 'ok',
-          dateFin: new Date(),
-          dureeMs: Number.isFinite(Number(reponse.corps.dureeMs))
-            ? Number(reponse.corps.dureeMs)
-            : Date.now() - debutMs,
-          controles: reponse.corps.controles || 'OK',
-          controlesDetails: Array.isArray(reponse.corps.controlesDetails) ? reponse.corps.controlesDetails : [],
-        };
-        afficherEtat('ok');
-        afficherDetail();
-      } else if (reponse.codeHttp === 409) {
-        afficherEtat('occupe');
-      } else {
-        dernierResultat = {
-          issue: 'erreur',
-          etape: reponse.corps.etape || '',
-          message: reponse.corps.message || `HTTP ${reponse.codeHttp}`,
-        };
-        afficherEtat('erreur');
-        afficherDetail();
-      }
-    } catch (e) {
-      dernierResultat = {
-        issue: 'erreur',
-        etape: '',
-        message: e?.message || '',
-      };
-      afficherEtat('erreur');
-      afficherDetail();
-    } finally {
-      clearInterval(chronoId);
+  const rafraichir = monterCarteMaj({
+    etat,
+    ctx,
+    formateurCache,
+    chargerDonnees,
+    synchroniserBoutonReessayer,
+    surDebutMaj: () => {
+      majEnCours = true;
+      return ++seqChargement;
+    },
+    surFinMaj: seqMaj => {
       majEnCours = false;
-      bouton.disabled = false;
-      delete bouton.dataset.chargement;
-      if (progression) progression.hidden = true;
       if (seqMaj === seqChargement) etatSourcesDOM(null);
       synchroniserBoutonReessayer(false);
-    }
-    // Si Actualiser a invalidé le chargement initial avant d'échouer, relancer un chargement pour sortir du squelette.
-    if (!etat.charge) {
-      await chargerDonnees({ rechargement: false, chargerLotFn });
-    }
+    },
+    estMajEnCours: () => majEnCours,
+    lancerMajFn,
+    chargerLotFn,
   });
+  if (rafraichir) rafraichirDetailsMaj = rafraichir;
 }
 
 // Un redimensionnement envoie des dizaines d’événements : on attend 150 ms de calme pour ne redessiner qu’une
