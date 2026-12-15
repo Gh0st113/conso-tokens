@@ -484,8 +484,11 @@ html, body {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
 }
+
+/* Séparation visuelle nette entre les filtres de période et la bascule d'unité */
+.cc-topbar-ctrl [data-t-aria="unite.aria"] { margin-left: 8px; }
 
 /* Contrôles segmentés et boutons */
 .cc-seg {
@@ -506,6 +509,8 @@ html, body {
   cursor: pointer;
   transition: background 140ms ease, color 140ms ease;
 }
+
+.cc-seg button[data-unite] { padding: 5px 13px; }
 
 .cc-seg button + button { border-left: 1px solid var(--color-border-line); }
 .cc-seg button:hover:not([aria-pressed="true"]) { color: var(--color-fg); background: var(--cc-surface-subtle); }
@@ -949,7 +954,7 @@ html, body {
     display: flex;
     flex-wrap: nowrap;
     align-items: center;
-    gap: 6px;
+    gap: 10px;
     overflow-x: auto;
     scrollbar-width: none;
     padding: 8px 16px;
@@ -997,7 +1002,10 @@ html, body {
 @media (max-width: 520px) {
   .cc-brand .cc-badge { display: none; }
   .cc-sidebar-entete h1 { font-size: 1.05rem; }
+  .cc-topbar-ctrl { gap: 8px; }
+  .cc-topbar-ctrl [data-t-aria="unite.aria"] { margin-left: 8px; }
   .cc-topbar-ctrl .cc-seg button { padding: 4px 7px; font-size: 0.78rem; }
+  .cc-topbar-ctrl .cc-seg button[data-unite] { padding: 4px 10px; }
   .cc-tiles { grid-template-columns: minmax(0, 1fr); }
   .cc .cc-hide-narrow { display: none; }
 }
