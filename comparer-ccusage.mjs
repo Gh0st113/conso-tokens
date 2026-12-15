@@ -1,5 +1,6 @@
-// Contrôle croisé avec ccusage (17/11) : compare, jour par jour (heure de Paris), les jetons de donnees.json avec ceux que
-// ccusage lit dans les mêmes journaux (~/.claude/projects). N'écrit rien. Télécharge ccusage par npx (réseau) au 1er lancement.
+// Contrôle croisé avec ccusage (17/11) : compare, jour par jour (fuseau configuré), les jetons de donnees.json avec
+// ceux que ccusage lit dans les mêmes journaux (~/.claude/projects). N'écrit rien. Télécharge ccusage par npx
+// (réseau) au 1er lancement.
 // Usage : node comparer-ccusage.mjs   (après node agreger.mjs)
 // Écart négatif (ccusage < ici) attendu : journaux effacés mais gardés dans l'archive, --logs, Cowork local.
 // Écart positif (ccusage > ici) : réponses que agreger.mjs ne compte pas → à regarder.
@@ -17,8 +18,9 @@ const CCUSAGE = 'ccusage@20.0.51';
 const CHAMPS = [['entree', 'inputTokens', 'entrée'], ['sortie', 'outputTokens', 'sortie'],
   ['ecritureCache', 'cacheCreationTokens', 'écriture cache'], ['lectureCache', 'cacheReadTokens', 'lecture cache']];
 
-// Pur : jours de ccusage (daily) comparés à parJour de donnees.json ; jours ≥ jourLimite ignorés (journaux encore écrits
-// après le passage d'agreger.mjs). Un jour absent de ccusage n'est pas comparé (journaux effacés, gardés dans l'archive).
+// Pur : jours de ccusage (daily) comparés à parJour de donnees.json ; jours ≥ jourLimite ignorés (journaux encore
+// écrits après le passage d'agreger.mjs). Un jour absent de ccusage n'est pas comparé (journaux effacés, gardés dans
+// l'archive).
 export function comparer(parJour, daily, jourLimite) {
   const ecarts = [];
   let compares = 0;
@@ -44,7 +46,8 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   const windows = process.platform === 'win32';
   let brut;
   try {
-    // Arguments fixes (aucune entrée utilisateur) : le shell, nécessaire pour npx.cmd sous Windows, ne reçoit rien d'autre
+    // Arguments fixes (aucune entrée utilisateur) : le shell, nécessaire pour npx.cmd sous Windows, ne reçoit rien
+    // d'autre
     const args = ['-y', CCUSAGE, 'claude', 'daily', '--json', '--timezone', FUSEAU, '--offline'];
     brut = execFileSync(windows ? 'npx.cmd' : 'npx', args, {
       encoding: 'utf8', maxBuffer: 64 * 2 ** 20, stdio: ['ignore', 'pipe', 'pipe'], shell: windows,
@@ -57,7 +60,10 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   }
   let daily;
   try { daily = JSON.parse(brut).daily; } catch { daily = null; }
-  if (!Array.isArray(daily)) { console.log('CCUSAGE : sortie inattendue (pas de liste « daily »), rien comparé'); process.exit(1); }
+  if (!Array.isArray(daily)) {
+    console.log('CCUSAGE : sortie inattendue (pas de liste « daily »), rien comparé');
+    process.exit(1);
+  }
 
   const jourLimite = jourParis(d.genereLe, FUSEAU);
   const { compares, ecarts } = comparer(d.parJour, daily, jourLimite);
@@ -65,8 +71,17 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   const usd = n => n.toFixed(2).replace('.', ',') + ' $';
   if (!ecarts.length) console.log(`CCUSAGE : OK (${compares} jours comparés, avant le ${jourLimite})`);
   else {
-    console.log(`CCUSAGE : ${ecarts.length} jour(s) sur ${compares} diffèrent (ccusage − ici, jours avant le ${jourLimite}) :`);
-    for (const e of ecarts) console.log(`  ${e.jour} : ${e.diffs.map(([nom, n]) => `${nom} ${nb(n)}`).join(', ') || 'mêmes jetons'} ; coût ccusage ${usd(e.coutCc)}, ici ${usd(e.coutIci)}`);
-    console.log('  Écart négatif : journaux effacés gardés dans l\'archive, --logs ou Cowork local. Écart positif : réponses non comptées par agreger.mjs.');
+    console.log(
+      `CCUSAGE : ${ecarts.length} jour(s) sur ${compares} diffèrent `
+      + `(ccusage − ici, jours avant le ${jourLimite}) :`,
+    );
+    for (const e of ecarts) {
+      const detail = e.diffs.map(([nom, n]) => `${nom} ${nb(n)}`).join(', ') || 'mêmes jetons';
+      console.log(`  ${e.jour} : ${detail} ; coût ccusage ${usd(e.coutCc)}, ici ${usd(e.coutIci)}`);
+    }
+    console.log(
+      '  Écart négatif : journaux effacés gardés dans l\'archive, --logs ou Cowork local. '
+      + 'Écart positif : réponses non comptées par agreger.mjs.',
+    );
   }
 }
