@@ -14,9 +14,8 @@ All notable changes to `conso-tokens` are listed here. The format follows
 
 ### Fixed
 
-- Export checks apply the rounding difference from the original costs, so legitimate row rounding does not hide a
-  cost mismatch. Invalid slope dates are reported without stopping the checks, and reset detection no longer scans
-  the preceding readings for every candidate.
+- Export checks account for the actual rounding of the source costs. Rounding in the same direction across
+  many rows no longer triggers a false discrepancy or masks a real one.
 
 ## [0.6.1] - 2026-12-10
 
