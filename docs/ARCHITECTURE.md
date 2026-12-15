@@ -11,8 +11,10 @@ reset segments, plan-change weeks.
 ## Pipeline: the dashboard page
 
 **`page/`** is a standalone static HTML5 dashboard (`page/index.html`, `theme.css`, `theme-init.js`, `dico.js`,
-   `libelles.js`, `donnees.js`, `graphiques.js`, `app.js`, `vendor/d3.v7.min.js`, plus `page/package.json` with
-   `{"type":"module"}` so Node tests can import its ES modules directly). Served locally and 100 % offline by
+   `libelles.js`, `donnees.js`, `contexte.js`, `maj.js`, `graphiques.js`, `graphiques-calcul.js`, `graphiques-socle.js`,
+   `graphiques-plafonds.js`, `graphiques-tendances.js`, `graphiques-repartition.js`, `tableaux.js`, `app.js`,
+   `vendor/d3.v7.min.js`, plus `page/package.json` with `{"type":"module"}` so Node tests can import its ES modules
+   directly). Served locally and 100 % offline by
    `conso-tokens serve` (`lib/serveur.mjs`) with strict CSP (`script-src 'self'; style-src 'self'; style-src-attr
    'unsafe-inline'`, no inline `<script>` or `<style>`) and `<meta name="conso-local-api" content="1">` injected before
    `</head>` so the sidebar Refresh button is enabled only on the local server (hidden by construction in static
@@ -61,12 +63,14 @@ package breaks.
   order, and precomputes exact picodollar `BigInt` / `Float64Array` prefix sums in `indexer` so `cumulEntre` answers
   interval sums in `O(log N)` without `slice`.
 - `hebdo.mjs` is pure: off-PC detection, slopes, the weekly-cap row of each week (`analyserHebdo`) and optional Fable
-  weekly-cap rows (`analyserFable`): an `etat` code plus fields (`pct`, `fourchette…`, `coupee…`, `indicatif…`,
-  `resetNote`), the same columns in every row. It never modifies `donnees`.
+  weekly-cap rows (`analyserFable`): an `etat` code plus fields (`pct`, `forfait`, `fourchette…`, `coupee…`,
+  `indicatif…`, `resetNote`), the same columns in every row (`forfait` carries the active plan for each week, or `null`
+  before the first declared plan, so the page never recomputes it). It never modifies `donnees`.
 - `tables.mjs` is pure: `donnees.json` → the 16 tables (`construireTables`), with `GROUPES` and `formatAncien`.
 - `controles.mjs` is pure (no disk access, `maintenant` passed in). There are two levels: `anomalie` (a certain bug in
   agreger/exporter) and `aVerifier` (implausible but possibly true). It owns `ETATS_HEBDO` (the list of weekly states,
-  same list as `ETATS` in the page) and `forfaitDe` (same rule as in the page).
+  same list as `ETATS` in the page) and `forfaitDe` (used by `hebdo.mjs` to populate `plafondsHebdo.forfait` and by
+  `controles.mjs`).
 - `depot.mjs`: the `DÉPÔT` lines (`etatDepot`, runs `git status`).
 - `serveur.mjs`: local `node:http` server (`creerServeur`, `127.0.0.1` only), strict `Host`/`Origin`/`Content-Type`
   checks, `POST /api/update` RW lock + `X-Conso-Gen` generation header, strict CSP (`script-src 'self'`), explicit
@@ -81,8 +85,20 @@ package breaks.
   - `libelles.js`: `PHRASES` and code-to-sentence formatters (`ETATS`, `types`, `tranches`, `causes`, `fils`).
   - `donnees.js`: fetches `./export/*.json` (and triggers `POST /api/update` when `<meta name="conso-local-api"
     content="1">` is present).
-  - `graphiques.js`: D3.js v7 chart renderers (bundled in `vendor/d3.v7.min.js`).
-  - `app.js`: UI orchestration, filters, language/unit/theme switches and redraws.
+  - `contexte.js`: page state, `localStorage` persistence, `Intl` formatter cache and shared `ctx` accessors.
+  - `maj.js`: sidebar Refresh card controller (`POST /api/update`, progress bar, status and controls summary).
+  - `graphiques-calcul.js`: pure helpers without DOM or D3 (series ordering/colors, text truncation, off-PC formatting,
+    cap segments/bridges, reconstruction totals, session table cell builders).
+  - `graphiques-socle.js`: shared SVG/DOM primitives (horizontal scrolling with pinned Y axis, tooltips, axis styling,
+    horizontal bars, UTC extent, empty/error markers).
+  - `graphiques-plafonds.js`: weekly cap charts (all-models and Fable, sharing a common renderer) and UTC scatter plots
+    (slopes and 5 h caps, sharing a common renderer).
+  - `graphiques-tendances.js`: weekly/monthly stacked bar chart, legend and daily bar chart with reset lines.
+  - `graphiques-repartition.js`: token-type split, context-size buckets, projects, models and cache reconstructions.
+  - `tableaux.js`: HTML tables (weekly caps, Fable caps and top-30 sortable sessions).
+  - `graphiques.js`: thin barrel re-exporting chart/table renderers and pure helpers (bundled D3 v7 in
+    `vendor/d3.v7.min.js`).
+  - `app.js`: UI orchestration, data loading, filters, language/unit/theme switches, observers and redraws.
   - `package.json` (`{"type":"module"}`): allows `node --test` to import `page/*.js` as ES modules; never served by
     `lib/serveur.mjs`.
 

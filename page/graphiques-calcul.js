@@ -1,0 +1,215 @@
+// Calculs et formateurs purs des graphiques et tableaux (aucun accès DOM ni D3).
+// Testables directement sous Node sans simulation de page.
+import { libelles } from './libelles.js';
+import { LANGUES, tr } from './dico.js';
+import { dansPeriode } from './donnees.js';
+
+export const JOUR_MS = 86_400_000;
+const NB_SERIES = 8;
+
+// Plafond en caractères de la colonne Dossier de #sessions : tient sur une seule ligne sans pousser les chiffres.
+export const MAX_DOSSIER_SESSION = 38;
+
+// Ordre connu des séries (couleurs stables) ; les modèles hors de cette liste sont triés par coût décroissant.
+const ORDRE_SERIES = [
+  ['opus55', 'Opus 5.5'],
+  ['opus48', 'Opus 4.8'],
+  ['sonnet', 'Sonnet'],
+  ['haiku', 'Haiku'],
+];
+
+export const couleurSerie = i => `var(--cc-serie-${i % NB_SERIES})`;
+
+// Garde null tel quel : Number(null) vaudrait 0 et dessinerait un plafond à zéro.
+export const nombreOuNul = v => (v == null ? null : Number(v));
+
+export const estSilence = r => r.silence === true || r.silence === 'true';
+
+export const forfaitLigne = r => (libelles.vide(r?.forfait) ? '' : String(r.forfait));
+
+export const libelleFois = nombre => (nombre === 1 ? tr('rec.fois1') : tr('rec.fois'));
+
+export const causesPertes = (causes = libelles.CAUSES) => causes.filter(c => c !== 'compactage');
+
+export function nomSerie(cle) {
+  const connu = ORDRE_SERIES.find(s => s[0] === cle);
+  if (connu) return connu[1];
+  return cle
+    .replace(/^m_/, '')
+    .replace(/([0-9])-([0-9])/g, '$1.$2')
+    .replace(/_/g, ' ')
+    .replace(/^./, x => x.toUpperCase());
+}
+
+// Rend [clé, nom, indiceCouleur]. La couleur suit le rang dans l’ordre complet (`rowsCouleurs`, séries vides
+// comprises) afin de rester stable quel que soit l’unité, la période ou le découpage Semaines / Mois.
+export function seriesSemaines(rows, enJetons, rowsCouleurs = rows) {
+  const usdOrdre = new Map();
+  const jetOrdre = new Map();
+  for (const r of rowsCouleurs) {
+    for (const k of Object.keys(r)) {
+      if (('j' + k) in r) {
+        usdOrdre.set(k, (usdOrdre.get(k) ?? 0) + (Number(r[k]) || 0));
+        jetOrdre.set(k, (jetOrdre.get(k) ?? 0) + (Number(r['j' + k]) || 0));
+      }
+    }
+  }
+  const vu = new Map();
+  for (const r of rows) {
+    for (const k of Object.keys(r)) {
+      if (('j' + k) in r) {
+        const cleVal = enJetons ? 'j' + k : k;
+        vu.set(k, (vu.get(k) ?? 0) + (Number(r[cleVal]) || 0));
+      }
+    }
+  }
+  const rang = c => {
+    const i = ORDRE_SERIES.findIndex(s => s[0] === c);
+    return i < 0 ? Infinity : i;
+  };
+  const ordre = [...usdOrdre.keys()].sort((a, b) => (
+    rang(a) - rang(b)
+    || usdOrdre.get(b) - usdOrdre.get(a)
+    || jetOrdre.get(b) - jetOrdre.get(a)
+    || (a < b ? -1 : 1)
+  ));
+  return ordre.map((c, i) => [c, nomSerie(c), i]).filter(([c]) => (vu.get(c) ?? 0) > 0);
+}
+
+// Ne garde pour l’infobulle semaine / mois que les séries réellement consommées sur la ligne survolée.
+export function filtrerSeriesActives(series, ligne, cleSerie = c => c) {
+  return series.filter(([c]) => Number(ligne[cleSerie(c)]) > 0);
+}
+
+// Associe un nom de modèle affiché (« Opus 5.5 », « Sonnet 5.5 », « Opus 4.6 ») à sa couleur de série.
+export function couleurModele(nom, series) {
+  const cible = String(nom ?? '').toLowerCase();
+  for (const [, lib, ci] of series) {
+    if (lib.toLowerCase() === cible) return couleurSerie(ci);
+  }
+  for (const [, lib, ci] of series) {
+    if (cible.startsWith(lib.toLowerCase())) return couleurSerie(ci);
+  }
+  const iOrdre = ORDRE_SERIES.findIndex(([, lib]) => cible.startsWith(lib.toLowerCase()));
+  if (iOrdre >= 0) return couleurSerie(iOrdre);
+  return couleurSerie(0);
+}
+
+export function horsPC(r, ctx) {
+  if (libelles.vide(r.horsEstime) || libelles.vide(r.pctFin)) return '';
+  return `≈ ${ctx.dec(r.horsEstime)} ${tr('tip.pts')} ${tr('tip.sur')} ${r.pctFin} %`;
+}
+
+// Tronque un libellé au milieu (~40 % début + « … » + ~60 % fin) pour que deux chemins longs au même préfixe
+// gardent leur fin distinctive tout en tenant dans `largMax` (en pixels SVG ou en nombre de caractères).
+export function tronquerTexte(texte, largMax, mesurer) {
+  const brut = String(texte ?? '');
+  if (!brut) return { texte: '', tronque: false };
+  if (largMax <= 0) return { texte: '…', tronque: true };
+  if (mesurer(brut) <= largMax) return { texte: brut, tronque: false };
+  const chars = Array.from(brut);
+  const couperMilieu = gardes => {
+    if (gardes <= 0) return '…';
+    const debut = Math.round(gardes * 0.4);
+    const fin = gardes - debut;
+    return `${chars.slice(0, debut).join('')}…${chars.slice(chars.length - fin).join('')}`;
+  };
+  let bas = 0;
+  let haut = Math.max(0, chars.length - 1);
+  while (bas < haut) {
+    const mil = Math.ceil((bas + haut) / 2);
+    if (mesurer(couperMilieu(mil)) <= largMax) bas = mil;
+    else haut = mil - 1;
+  }
+  return { texte: couperMilieu(bas), tronque: true };
+}
+
+// Découpe la courbe du plafond en suites pleines (même forfait, comparaison sans casse) et ponts pointillés
+// lors d’un changement de forfait.
+export function suitesEtPontsPlafond(rows) {
+  const cleForfait = f => String(f ?? '').toLowerCase();
+  const suites = [];
+  let suite = null;
+  for (const r of rows) {
+    if (r.changement) { suite = null; continue; }
+    if (r.plafond == null) continue;
+    const forfaitCle = cleForfait(r.forfait);
+    if (!suite || suite.forfait !== forfaitCle) {
+      suite = { forfait: forfaitCle, points: [] };
+      suites.push(suite);
+    }
+    suite.points.push(r);
+  }
+  const ponts = [];
+  let precedent = null;
+  let coupe = false;
+  for (const r of rows) {
+    if (r.changement) coupe = true;
+    if (r.plafond == null) continue;
+    if (precedent && (coupe || precedent.changement || cleForfait(precedent.forfait) !== cleForfait(r.forfait))) {
+      ponts.push([precedent, r]);
+    }
+    precedent = r;
+    coupe = false;
+  }
+  return { suites, ponts };
+}
+
+// Somme des reconstructions du cache par fil et par cause sur la période choisie.
+export function calculerSommeReconstructions(ctx) {
+  const tableReconstructions = ctx.table('reconstructions');
+  if (tableReconstructions.status !== 'ok') return null;
+  const somme = new Map(libelles.FILS.map(f => [
+    f,
+    new Map(['total', ...libelles.CAUSES].map(c => [c, { cout: 0, jetons: 0, nombre: 0 }])),
+  ]));
+  for (const r of dansPeriode(tableReconstructions.data, ctx.periode, 'jour', ctx.dernierJour())) {
+    const fil = libelles.vide(r.fil) ? 'principal' : r.fil;
+    const cumul = somme.get(fil)?.get(r.cause);
+    if (cumul) {
+      cumul.cout += Number(r.cout);
+      cumul.jetons += Number(r.jetons);
+      cumul.nombre += Number(r.nombre);
+    }
+  }
+  return somme;
+}
+
+export function formaterPartReconstructions(ctx) {
+  const somme = calculerSommeReconstructions(ctx);
+  if (!somme) return '—';
+  const champ = ctx.champ();
+  const sep = LANGUES[ctx.langue].sep;
+  const pertes = causesPertes();
+  // Pertes = toutes les causes hors compactage (dont l’écriture du résumé reste inévitable).
+  return libelles.FILS.map(fil => {
+    const sommesFil = somme.get(fil);
+    const total = sommesFil.get('total')[champ];
+    const perdu = pertes.reduce((n, c) => n + sommesFil.get(c)[champ], 0);
+    const compact = sommesFil.get('compactage')[champ];
+    if (!total) return `${libelles.fil(fil)}${sep}—`;
+    const partPerdue = `${ctx.fmt(perdu)} ${tr('rec.perdus')} (${ctx.pct(perdu / total)} ${tr('rec.part')})`;
+    const partCompact = compact ? ` + ${ctx.fmt(compact)} ${tr('rec.compact')}` : '';
+    return `${libelles.fil(fil)}${sep}${partPerdue}${partCompact}`;
+  }).join(' · ');
+}
+
+const longueurChars = s => Array.from(s).length;
+
+// Cellules d’une ligne du tableau #sessions : une colonne par unité (cc-usd / cc-jet), masquée en CSS selon l’unité.
+export function cellulesSession(r, ctx, series) {
+  const dossier = String(r.projet ?? '');
+  const coupeDossier = tronquerTexte(dossier, MAX_DOSSIER_SESSION, longueurChars);
+  const clsDossier = coupeDossier.tronque ? 'cc-dossier cc-lib-tronque' : 'cc-dossier';
+  const titreDossier = coupeDossier.tronque ? dossier : '';
+  return [
+    [r.session, 'cc-mono'],
+    [coupeDossier.texte, clsDossier, null, titreDossier],
+    [r.debut, 'cc-hide-narrow cc-muted-cell'],
+    [r.modele, 'cc-hide-narrow', couleurModele(r.modele, series)],
+    [ctx.int(r.appels), 'cc-num'],
+    [ctx.compact(r.ctxMax), 'cc-num'],
+    [ctx.usd(r.cout), 'cc-num cc-usd'],
+    [r.jetons == null ? '' : ctx.compact(r.jetons), 'cc-num cc-jet'],
+  ];
+}
