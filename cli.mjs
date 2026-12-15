@@ -21,7 +21,7 @@ const AIDE = `conso-tokens : coût de l'usage de Claude Code, d'après les journ
   conso-tokens aggregate [options]         journaux → donnees.json (--logs <dossier>, --output <fichier>, --full, …)
   conso-tokens export                      donnees.json → export/ (tables du tableau de bord) + la ligne CONTRÔLES
   conso-tokens prices [--page <fichier>]   met à jour les tarifs depuis la page Pricing officielle
-  conso-tokens serve [--port <n>]          affiche le tableau de bord local sur 127.0.0.1 (--no-open)
+  conso-tokens serve [--port <n>]          tableau de bord local sur 127.0.0.1 (--no-open, --update-timeout <s>)
   conso-tokens page                        dossiers page/ (autonome) et export/ (pour hébergement statique)
   conso-tokens --version
   conso-tokens help                        ce texte (sans argument : pareil)

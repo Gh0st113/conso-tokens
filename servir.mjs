@@ -1,14 +1,16 @@
 // Démarre le serveur HTTP local du tableau de bord sur 127.0.0.1 (100 % hors ligne, bouton Actualiser intégré).
-// Usage : node servir.mjs [--port <n>] [--no-open]
+// Usage : node servir.mjs [--port <n>] [--no-open] [--update-timeout <s>]
 import { join } from 'node:path';
 import { spawn } from 'node:child_process';
+import { DELAI_MAJ_DEFAUT } from './lib/reglages.mjs';
 import { creerServeur, executerMajParDefaut, lireOptionsServeur, PORT_DEFAUT } from './lib/serveur.mjs';
 
-const AIDE = `Usage : conso-tokens serve [--port <n>] [--no-open]
+const AIDE = `Usage : conso-tokens serve [--port <n>] [--no-open] [--update-timeout <s>]
 
-  --port <n>      port TCP sur 127.0.0.1 (défaut : ${PORT_DEFAUT}, 0 = port libre choisi par le système)
-  --no-open       n’ouvre pas le navigateur automatiquement (ancien nom : --sans-ouvrir)
-  --help, -h      affiche cette aide`;
+  --port <n>            port TCP sur 127.0.0.1 (défaut : ${PORT_DEFAUT}, 0 = port libre choisi par le système)
+  --no-open             n’ouvre pas le navigateur automatiquement (ancien nom : --sans-ouvrir)
+  --update-timeout <s>  délai max par étape d’Actualiser (5–3600 s ; défaut : config ou ${DELAI_MAJ_DEFAUT} s)
+  --help, -h            affiche cette aide`;
 
 function ouvrirNavigateur(url) {
   let cmd;
@@ -37,11 +39,12 @@ async function main(argv) {
     return;
   }
 
-  const { DONNEES, ici } = await import('./lib/config.mjs');
+  const { DONNEES, DELAI_MAJ_S, ici } = await import('./lib/config.mjs');
+  const delaiMs = (opts.delaiMajS ?? DELAI_MAJ_S) * 1000;
   const { demarrer, arreter } = creerServeur({
     dossierPage: join(ici, 'page'),
     dossierDonnees: DONNEES,
-    executerMaj: optsMaj => executerMajParDefaut(ici, optsMaj),
+    executerMaj: optsMaj => executerMajParDefaut(ici, { delaiMs, ...optsMaj }),
     port: opts.port,
   });
 
