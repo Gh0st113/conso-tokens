@@ -64,9 +64,9 @@ node cli.mjs serve
 
 | Command | Purpose |
 |---|---|
-| `conso-tokens update` | Aggregates logs then exports the 16 tables + `_tables.json` and consistency checks |
+| `conso-tokens update` | Aggregates logs then exports the 16 tables + `_tables.json` and consistency checks (`--full` to re-read all logs) |
 | `conso-tokens serve` | Starts the local server on `127.0.0.1:8421` (`--port <n>`, `--no-open`) |
-| `conso-tokens aggregate` | Reads logs → `donnees.json` (`--logs <dir>`, `--output <file>`, `--quota-log <file>`) |
+| `conso-tokens aggregate` | Reads logs → `donnees.json` (`--logs <dir>`, `--output <file>`, `--quota-log <file>`, `--full`) |
 | `conso-tokens export` | Generates `export/*.json` from `donnees.json` + checks |
 | `conso-tokens prices` | Updates `tarifs.json` from Anthropic's official Pricing page (`--page <file>`) |
 | `conso-tokens page` | Prints the paths to `page/` (standalone static site) and `export/` |
@@ -166,6 +166,7 @@ are drawn with a separate dashed accent rule.
 - **Data location**: `data/` inside a clone (or existing `donnees/`), or `~/.conso-tokens/` when installed via npm. `CONSO_TOKENS_DIR` (absolute path or `~/…`) overrides both.
 - **Moving from a clone to the npm package**: *before* running `conso-tokens update`, copy `config.local.json`, `data/` (which holds `archive-appels.json` preserving answers purged by Claude Code after 30 days) and optionally `tarifs.json` into `~/.conso-tokens/`.
 - **Logs from another PC**: `conso-tokens aggregate --logs <path/.claude/projects>` (repeatable).
+- **Incremental reading**: unchanged `.jsonl` files (same size and modification time) are skipped on subsequent runs and `archive-appels.json` is only rewritten when needed. Pass `--full` (to `update` or `aggregate`) to force re-reading all logs and rewriting the archive.
 - **Tests & cross-check** (clone only): `node --test` runs unit, server, i18n and data consistency tests. `node comparer-ccusage.mjs` compares daily totals against [ccusage](https://github.com/ryoppippi/ccusage) via `npx` (requires network, read-only).
 
 </details>

@@ -49,10 +49,17 @@ package breaks.
   step (`usage.iterations` of type `advisor_message`, own model, key `<id>:advisor:<n>`, as ccusage does); `message`
   steps are already in the top-level counters. At equal output, a known answer takes the counters of the line read
   but keeps its time, folder, session and sub-agent flag (a resumed session copies the original's messages); an
-  advisor step follows its main answer.
+  advisor step follows its main answer. `archive-appels.json` also stores an optional `fichiers` incremental index
+  (`taille`, `mtimeMs`, `lignes`, `illisibles` keyed by resolved path): unchanged cold files are skipped (with a ±2 s
+  hot-file guard to avoid racing active writes), vanished file entries are pruned without dropping archived counters,
+  `lireJournaux` reports `modifiee` so `agreger.mjs` skips rewriting the archive when unchanged, and `--full` forces a
+  complete re-read and rewrite.
 - `fichiers.mjs`: shared atomic writes (`ecrireAtomique`, unique temp file + `renameSync`) and exclusive data-directory
   locking (`acquerirVerrou` / `avecVerrou`, `wx` lock file with PID + timestamp and stale-lock recovery).
-- `agregats.mjs` is pure: answers, limits and readings → the fields of `donnees.json` (`agreger`). It works on copies.
+- `agregats.mjs` is pure: answers, limits and readings → the fields of `donnees.json` (`agreger`). It works on copies,
+  sorts all inputs canonically so `donnees.json` is byte-for-byte deterministic regardless of archive Map iteration
+  order, and precomputes exact picodollar `BigInt` / `Float64Array` prefix sums in `indexer` so `cumulEntre` answers
+  interval sums in `O(log N)` without `slice`.
 - `hebdo.mjs` is pure: off-PC detection, slopes, the weekly-cap row of each week (`analyserHebdo`) and optional Fable
   weekly-cap rows (`analyserFable`): an `etat` code plus fields (`pct`, `fourchette…`, `coupee…`, `indicatif…`,
   `resetNote`), the same columns in every row. It never modifies `donnees`.

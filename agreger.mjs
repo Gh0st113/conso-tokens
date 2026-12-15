@@ -1,10 +1,11 @@
 // Agrège les compteurs de jetons des journaux Claude Code (~/.claude/projects/**/*.jsonl) dans donnees.json.
-// Usage : node agreger.mjs [--output fichier.json] [--logs dossier]... [--quota-log quota-log.jsonl]
+// Usage : node agreger.mjs [--output fichier.json] [--logs dossier]... [--quota-log quota-log.jsonl] [--full]
 //   --output (ancien nom : --sortie) : défaut donnees.json dans le dossier des données (lib/config.mjs)
 //   --logs (ancien nom : --journaux) : dossier « projects » de plus, au format Claude Code (ex. copie venue d'un autre
 //     PC), répétable
 //   --quota-log (ancien nom : --journal-quota) : journal du mod sonar ailleurs qu'à ~/.claude/sonar/quota-log.jsonl
 //     (son option quotaLogPath)
+//   --full : relit tous les journaux même inchangés et réécrit l'archive
 // L'archive (archive-appels.json, dans le dossier des données) garde les compteurs de chaque réponse déjà vue : Claude
 // Code efface les journaux non modifiés depuis cleanupPeriodDays jours (30 par défaut).
 import { existsSync, realpathSync, statSync } from 'node:fs';
@@ -19,11 +20,13 @@ import {
 import { agreger } from './lib/agregats.mjs';
 import { avecVerrou, ecrireAtomique } from './lib/fichiers.mjs';
 
-export const AIDE = `Usage : conso-tokens aggregate [--output <fichier>] [--logs <dossier>]... [--quota-log <fichier>]
+export const AIDE = 'Usage : conso-tokens aggregate [--output <fichier>] [--logs <dossier>]... '
+  + `[--quota-log <fichier>] [--full]
 
   --output <fichier>     fichier donnees.json de sortie (ancien nom : --sortie)
   --logs <dossier>       dossier « projects » supplémentaire, répétable (ancien nom : --journaux)
   --quota-log <fichier>  journal du mod sonar (ancien nom : --journal-quota)
+  --full                 relit tous les journaux même inchangés et réécrit l'archive
   --help, -h             affiche cette aide`;
 
 // Analyse stricte de process.argv.slice(2) : aucune lecture ni écriture sur le disque.
@@ -34,11 +37,17 @@ export function lireOptionsAgreger(argv) {
   let nomQuota = null;
   const dossiersLogs = [];
   let nomLogs = null;
+  let complet = false;
   let aide = false;
 
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--help' || a === '-h') { aide = true; continue; }
+    if (a === '--full') {
+      if (complet) throw new Error('--full ne peut être donné qu’une fois');
+      complet = true;
+      continue;
+    }
     if (a === '--output' || a === '--sortie') {
       if (nomSortie && nomSortie !== a) {
         throw new Error('--output et --sortie : deux noms de la même option, n’en garder qu’un');
@@ -74,7 +83,7 @@ export function lireOptionsAgreger(argv) {
     throw new Error(`option inconnue « ${a} »`);
   }
 
-  return { sortie, journalQuota, dossiersLogs, aide };
+  return { sortie, journalQuota, dossiersLogs, complet, aide };
 }
 
 function verifierDossiersLogs(dossiersLogs, racine, nomOption) {
@@ -158,8 +167,11 @@ async function main(argv) {
         ...enPlus.flatMap(r => lister(r).map(f => ({ f, racine: r, cowork: false }))),
         ...cowork.flatMap(r => lister(r).map(f => ({ f, racine: r, cowork: true }))),
       ];
-      const { lignes, illisibles, fichiersEnEchec } = await lireJournaux(fichiers, archive, nomProjet);
-      ecrireArchive(fichierArchive, archive);
+      const { lignes, illisibles, fichiersEnEchec, modifiee, fichiersRelus } = await lireJournaux(
+        fichiers, archive, nomProjet, { complet: opts.complet },
+      );
+      const archiveEcrite = archive.nouvelle || modifiee || opts.complet;
+      if (archiveEcrite) ecrireArchive(fichierArchive, archive);
 
       const sonar = lireSonar(journalQuota);
       const releves = [...lireRelevesManuels(fichierReleves), ...relevesDeLAppli(archive.releves), ...sonar];
@@ -178,8 +190,9 @@ async function main(argv) {
       const detailEchecs = fichiersEnEchec ? `, ${fichiersEnEchec} fichier(s) en échec` : '';
       console.log(`${archive.appels.size} réponses uniques (${lignes} lignes « usage », ${illisibles} illisibles`
         + `${detailEchecs}), ${calcul.sessions.length} sessions, ${sonar.length} relevés sonar -> ${sortie}`);
-      console.log(`archive : ${dejaArchives} réponses déjà connues, ${archive.appels.size - dejaArchives} nouvelles `
-        + `-> ${fichierArchive}`);
+      const detailArchive = archiveEcrite ? `-> ${fichierArchive}` : `(inchangée : ${fichierArchive})`;
+      console.log(`archive : ${dejaArchives} réponses déjà connues, ${archive.appels.size - dejaArchives} nouvelles, `
+        + `${fichiersRelus}/${fichiers.length} fichiers lus ${detailArchive}`);
       if (sansTarif.length) {
         console.log(`ATTENTION : modèle(s) sans tarif, comptés à 0 $ : ${sansTarif.join(', ')} `
           + '→ relancer node maj-tarifs.mjs, sinon les ajouter à INTEGRES (lib/tarifs.mjs)');
