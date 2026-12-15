@@ -12,37 +12,29 @@
 <body>
   <div class="cc cc-lang-fr">
     <aside class="cc-sidebar">
-      <div class="cc-sidebar-barre">
-        <div class="cc-sidebar-tete">
-          <div class="cc-brand">
-            <h1 id="titre"><span lang="fr">Conso Claude Code</span><span lang="en">Claude Code usage</span></h1>
-            <span class="cc-badge"><span lang="fr">100 % local</span><span lang="en">100 % local</span></span>
-          </div>
-          <div class="cc-sidebar-ctrl">
-            <span class="cc-seg" role="group" data-t-aria="unite.aria" aria-label="Unité d'affichage"><button
-              type="button" data-unite="usd"
-              aria-pressed="true"><span lang="fr">$</span><span lang="en">$</span></button><button
-              type="button" data-unite="jetons"
-              aria-pressed="false"><span lang="fr">jetons</span><span lang="en">tokens</span></button></span>
-            <button type="button" class="cc-btn cc-btn-accent cc-maj-compact" data-maj data-t-aria="maj.aria"
-              aria-label="Actualiser" hidden>
-              <svg class="cc-maj-ico" viewBox="0 0 16 16" aria-hidden="true">
-                <path d="M13.5 8a5.5 5.5 0 1 1-1.4-3.65"></path>
-                <path d="M13.5 2.5v2.8h-2.8"></path>
-              </svg>
-            </button>
-          </div>
+      <div class="cc-sidebar-entete">
+        <div class="cc-brand">
+          <h1 id="titre"><span lang="fr">Conso Claude Code</span><span lang="en">Claude Code usage</span></h1>
+          <span class="cc-badge"><span lang="fr">100 % local</span><span lang="en">100 % local</span></span>
         </div>
-
-        <nav class="cc-nav" data-t-aria="nav.aria" aria-label="Sections du tableau de bord">
-          <a href="#synthese"><span lang="fr">Synthèse</span><span lang="en">Overview</span></a>
-          <a href="#plafond"><span lang="fr">Plafond hebdo</span><span lang="en">Weekly cap</span></a>
-          <a href="#semaines"><span lang="fr">Tendances</span><span lang="en">Trends</span></a>
-          <a href="#repartition"><span lang="fr">Répartition</span><span lang="en">Breakdown</span></a>
-          <a href="#sessions"><span lang="fr">Sessions</span><span lang="en">Sessions</span></a>
-          <a href="#methode"><span lang="fr">Méthode</span><span lang="en">Method</span></a>
-        </nav>
+        <div class="cc-prefs">
+          <span class="cc-seg" id="langues" role="group" data-t-aria="langue.aria"
+            aria-label="Langue d'affichage"></span>
+          <button type="button" class="cc-btn" data-theme-toggle data-t-aria="theme.aria" aria-label="Changer de thème"
+            aria-pressed="false"><span
+            class="cc-theme-sombre"><span lang="fr">Sombre</span><span lang="en">Dark</span></span><span
+            class="cc-theme-clair"><span lang="fr">Clair</span><span lang="en">Light</span></span></button>
+        </div>
       </div>
+
+      <nav class="cc-nav" data-t-aria="nav.aria" aria-label="Sections du tableau de bord">
+        <a href="#synthese"><span lang="fr">Synthèse</span><span lang="en">Overview</span></a>
+        <a href="#plafond"><span lang="fr">Plafond hebdo</span><span lang="en">Weekly cap</span></a>
+        <a href="#semaines"><span lang="fr">Tendances</span><span lang="en">Trends</span></a>
+        <a href="#repartition"><span lang="fr">Répartition</span><span lang="en">Breakdown</span></a>
+        <a href="#sessions"><span lang="fr">Sessions</span><span lang="en">Sessions</span></a>
+        <a href="#methode"><span lang="fr">Méthode</span><span lang="en">Method</span></a>
+      </nav>
 
       <div class="cc-sidebar-pied">
         <section class="cc-reset" id="reset" data-t-aria="reset.aria" aria-label="Remise à zéro du forfait">
@@ -126,17 +118,18 @@
             aria-pressed="false"><span lang="fr">tout</span><span lang="en">all</span></button></span>
           <select class="cc-select" data-periode-annee data-t-aria="annee.aria" aria-label="Année calendaire"
             hidden></select>
-          <span class="cc-seg" id="langues" role="group" data-t-aria="langue.aria"
-            aria-label="Langue d'affichage"></span>
           <span class="cc-seg" role="group" data-t-aria="unite.aria" aria-label="Unité d'affichage"><button
             type="button" data-unite="usd"
             aria-pressed="true"><span lang="fr">dollars</span><span lang="en">dollars</span></button><button
             type="button" data-unite="jetons"
             aria-pressed="false"><span lang="fr">jetons</span><span lang="en">tokens</span></button></span>
-          <button type="button" class="cc-btn" data-theme-toggle data-t-aria="theme.aria" aria-label="Changer de thème"
-            aria-pressed="false"><span
-            class="cc-theme-sombre"><span lang="fr">Sombre</span><span lang="en">Dark</span></span><span
-            class="cc-theme-clair"><span lang="fr">Clair</span><span lang="en">Light</span></span></button>
+          <button type="button" class="cc-btn cc-btn-accent cc-maj-compact" data-maj data-t-aria="maj.aria"
+            aria-label="Actualiser" hidden>
+            <svg class="cc-maj-ico" viewBox="0 0 16 16" aria-hidden="true">
+              <path d="M13.5 8a5.5 5.5 0 1 1-1.4-3.65"></path>
+              <path d="M13.5 2.5v2.8h-2.8"></path>
+            </svg>
+          </button>
         </div>
       </header>
 

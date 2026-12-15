@@ -23,6 +23,7 @@
   --cds-radius-sm: 7px;
   --cds-dur-slow: 250ms;
   --sticky-h: 76px;
+  --ctrl-h: 45px;
 
   /* Surfaces et typographie — thème clair */
   --cc-page-bg: #f7f5f0;
@@ -230,15 +231,10 @@ html, body {
   border-right: 1px solid var(--color-border-line);
 }
 
-.cc-sidebar-barre {
-  display: flex;
-  flex-direction: column;
-  gap: 18px;
-}
-
-.cc-sidebar-ctrl { display: none; }
+.cc-sidebar-entete { display: contents; }
 
 .cc-brand {
+  order: 1;
   display: grid;
   gap: 6px;
   padding: 0 6px;
@@ -258,6 +254,7 @@ html, body {
 }
 
 .cc-nav {
+  order: 2;
   display: flex;
   flex-direction: column;
   gap: 2px;
@@ -287,8 +284,19 @@ html, body {
   border-left-color: var(--cc-accent);
 }
 
-.cc-sidebar-pied {
+.cc-prefs {
+  order: 3;
   margin-top: auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 0 2px;
+}
+
+.cc-sidebar-pied {
+  order: 4;
+  margin-top: 0;
   display: grid;
   gap: 10px;
 }
@@ -342,7 +350,7 @@ html, body {
 }
 
 .cc-maj-compact {
-  display: inline-flex;
+  display: none;
   align-items: center;
   justify-content: center;
   padding: 5px 8px;
@@ -893,49 +901,81 @@ html, body {
 
 /* Repli responsive sous 960 px */
 @media (max-width: 960px) {
-  /* display: block (et non grid) pour que le containing block de .cc-sidebar-barre couvre toute la page */
-  .cc { display: block; }
+  /* Flexbox colonne (sans overflow) : le containing block des barres sticky couvre toute la page,
+     et order réordonne en-tête, résumé, filtres sticky, nav sticky et contenu sans dupliquer le DOM. */
+  .cc { display: flex; flex-direction: column; }
 
-  /* display: contents sort la barre sticky au niveau de .cc tout en laissant le pied défiler dans le flux */
-  .cc-sidebar { display: contents; }
+  .cc-sidebar, .cc-main, .cc-topbar { display: contents; }
 
-  .cc-sidebar-barre {
+  .cc-sidebar-entete {
+    order: 1;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 12px;
+    padding: 10px 16px;
+    background: var(--cc-sidebar-bg);
+    border-bottom: 1px solid var(--color-border-line);
+  }
+
+  .cc-brand { order: 0; display: flex; align-items: center; gap: 10px; padding: 0; min-width: 0; }
+  .cc-prefs { order: 0; margin-top: 0; padding: 0; gap: 6px; }
+
+  .cc-sidebar-pied {
+    order: 2;
+    margin-top: 0;
+    padding: 12px 16px 0;
+    display: grid;
+    gap: 10px;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  }
+
+  /* Le bouton compact de .cc-topbar-ctrl remplace le gros bouton ; la carte .cc-maj ne montre que le suivi */
+  .cc-maj .cc-maj-btn { display: none; }
+  .cc-maj:not([data-maj-actif]) { display: none; }
+
+  .cc-topbar-resume {
+    order: 3;
+    padding: 10px 16px 2px;
+    flex: 0 0 auto;
+  }
+
+  .cc-topbar-ctrl {
+    order: 4;
     position: sticky;
     top: 0;
-    z-index: 10;
-    display: grid;
+    z-index: 11;
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
     gap: 6px;
+    overflow-x: auto;
+    scrollbar-width: none;
     padding: 8px 16px;
     background: var(--cc-sidebar-bg);
     border-bottom: 1px solid var(--color-border-line);
-    min-width: 0;
   }
 
-  .cc-sidebar-tete {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-    min-width: 0;
-  }
-
-  .cc-sidebar-ctrl {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    flex-shrink: 0;
-  }
-
-  .cc-sidebar-ctrl .cc-seg button { padding: 4px 8px; }
-
-  .cc-brand { display: flex; align-items: center; gap: 10px; padding: 0; min-width: 0; }
+  .cc-topbar-ctrl::-webkit-scrollbar { display: none; }
+  .cc-topbar-ctrl .cc-seg,
+  .cc-topbar-ctrl .cc-select,
+  .cc-topbar-ctrl .cc-maj-compact { flex-shrink: 0; }
+  .cc-maj-compact { display: inline-flex; margin-left: auto; }
 
   .cc-nav {
+    order: 5;
+    position: sticky;
+    top: var(--ctrl-h);
+    z-index: 10;
     flex-direction: row;
     overflow-x: auto;
+    scrollbar-width: none;
     gap: 4px;
     max-width: 100%;
-    scrollbar-width: none;
+    padding: 4px 16px 6px;
+    background: var(--cc-sidebar-bg);
+    border-bottom: 1px solid var(--color-border-line);
   }
 
   .cc-nav::-webkit-scrollbar { display: none; }
@@ -949,28 +989,15 @@ html, body {
 
   .cc-nav a.cc-nav-actif { border-left-color: transparent; border-bottom-color: var(--cc-accent); }
 
-  .cc-sidebar-pied {
-    margin-top: 0;
-    padding: 12px 16px 0;
-    display: grid;
-    gap: 10px;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
-  }
-
-  /* Le bouton compact de .cc-sidebar-barre remplace le gros bouton ; la carte .cc-maj ne montre que le suivi */
-  .cc-maj .cc-maj-btn { display: none; }
-  .cc-maj:not([data-maj-actif]) { display: none; }
-
-  .cc-topbar { position: static; padding: 12px 16px; }
-  .cc-topbar-ctrl [data-t-aria="unite.aria"] { display: none; }
-  .cc-contenu { padding: 16px 16px 44px; }
+  .cc-contenu { order: 6; padding: 16px 16px 44px; }
   .cc-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .cc-grid { grid-template-columns: minmax(0, 1fr); }
 }
 
 @media (max-width: 520px) {
   .cc-brand .cc-badge { display: none; }
-  .cc-sidebar-barre h1 { font-size: 1.05rem; }
+  .cc-sidebar-entete h1 { font-size: 1.05rem; }
+  .cc-topbar-ctrl .cc-seg button { padding: 4px 7px; font-size: 0.78rem; }
   .cc-tiles { grid-template-columns: minmax(0, 1fr); }
   .cc .cc-hide-narrow { display: none; }
 }

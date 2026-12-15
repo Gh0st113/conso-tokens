@@ -489,32 +489,44 @@ function brancherRedimensionnement() {
   }
 }
 
-// Hauteur réelle de la barre actuellement collante (.cc-topbar sur desktop, .cc-sidebar-barre sous 960 px)
-// pour caler scroll-margin-top (--sticky-h) et la ligne de lecture du scrollspy.
-function hauteurBarreSticky() {
-  if (typeof window === 'undefined' || typeof getComputedStyle !== 'function') return 76;
-  const candidats = [
-    document.querySelector('.cc-sidebar-barre'),
-    document.querySelector('.cc-topbar'),
-  ].filter(Boolean);
-  for (const el of candidats) {
-    if (getComputedStyle(el).position !== 'sticky') continue;
-    const h = el.getBoundingClientRect().height;
-    if (h > 0) return Math.ceil(h);
+// Hauteur réelle de la zone collante (.cc-topbar sur desktop ; .cc-topbar-ctrl + .cc-nav sous 960 px)
+// pour caler --ctrl-h (position de .cc-nav), scroll-margin-top (--sticky-h) et la ligne de lecture du scrollspy.
+function mesurerBarresSticky() {
+  if (typeof window === 'undefined' || typeof getComputedStyle !== 'function') {
+    return { ctrlH: 0, stickyH: 76 };
   }
-  return 0;
+  const ctrl = document.querySelector('.cc-topbar-ctrl');
+  if (ctrl && getComputedStyle(ctrl).position === 'sticky') {
+    const ctrlH = ctrl.getBoundingClientRect().height;
+    const nav = document.querySelector('.cc-nav');
+    const navH = nav && getComputedStyle(nav).position === 'sticky'
+      ? nav.getBoundingClientRect().height
+      : 0;
+    return { ctrlH, stickyH: Math.ceil(ctrlH + navH) };
+  }
+  const topbar = document.querySelector('.cc-topbar');
+  if (topbar && getComputedStyle(topbar).position === 'sticky') {
+    return { ctrlH: 0, stickyH: Math.ceil(topbar.getBoundingClientRect().height) };
+  }
+  return { ctrlH: 0, stickyH: 0 };
+}
+
+function hauteurBarreSticky() {
+  return mesurerBarresSticky().stickyH;
 }
 
 function brancherHauteurSticky() {
   if (typeof window === 'undefined' || !document.documentElement?.style) return;
   const maj = () => {
-    const h = hauteurBarreSticky();
-    if (h > 0) document.documentElement.style.setProperty('--sticky-h', `${h}px`);
+    const { ctrlH, stickyH } = mesurerBarresSticky();
+    if (ctrlH > 0) document.documentElement.style.setProperty('--ctrl-h', `${Math.round(ctrlH)}px`);
+    if (stickyH > 0) document.documentElement.style.setProperty('--sticky-h', `${stickyH}px`);
   };
   maj();
   const cibles = [
-    document.querySelector('.cc-sidebar-barre'),
     document.querySelector('.cc-topbar'),
+    document.querySelector('.cc-topbar-ctrl'),
+    document.querySelector('.cc-nav'),
   ].filter(Boolean);
   if (typeof ResizeObserver === 'function' && cibles.length) {
     const observateur = new ResizeObserver(maj);

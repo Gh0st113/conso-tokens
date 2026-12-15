@@ -1451,33 +1451,44 @@ test('app.js (#101) : distinction erreur vs vide, bannière Réessayer, traducti
 });
 
 test('#121 : barre sticky compacte, bascule unité globale unique et KPI synchronisés sur la période', async () => {
-  // 1) Aucune bascule d'unité dupliquée dans <main class="cc-contenu">, mention sur #pentes conservée
+  // 1) Un seul groupe [data-unite] (dollars | jetons) dans toute la page, dans .cc-topbar-ctrl (0 dans main/aside)
+  const boutonsUnite = [...corps.matchAll(/data-unite="([^"]+)"/g)].map(m => m[1]);
+  assert.deepEqual(boutonsUnite, ['usd', 'jetons']);
   const zoneContenu = corps.slice(corps.indexOf('<main class="cc-contenu">'));
   assert.doesNotMatch(zoneContenu, /data-unite="/, 'aucune bascule data-unite dans <main class="cc-contenu">');
   assert.match(zoneContenu, /en dollars\s+seulement/);
   assert.match(zoneContenu, /in dollars\s+only/);
 
-  // 2) En-tête responsive : .cc-sidebar-barre, bascule compacte et bouton compact [data-maj]
+  // 2) Préférences (#langues + thème) dans .cc-sidebar-entete/.cc-prefs ; filtres + bouton compact [data-maj] en topbar
   const zoneSidebar = corps.slice(corps.indexOf('<aside class="cc-sidebar">'), corps.indexOf('</aside>'));
-  assert.match(zoneSidebar, /<div class="cc-sidebar-barre">/);
-  assert.match(zoneSidebar, /<div class="cc-sidebar-tete">/);
-  assert.match(zoneSidebar, /<div class="cc-sidebar-ctrl">/);
-  assert.match(zoneSidebar, /class="cc-btn cc-btn-accent cc-maj-compact"[^>]*data-maj[^>]*data-t-aria="maj\.aria"/);
-  assert.equal([...zoneSidebar.matchAll(/data-unite="/g)].length, 2);
-  assert.equal([...zoneSidebar.matchAll(/\bdata-maj(?![-\w])/g)].length, 2);
+  const zoneTopbarCtrl = corps.slice(corps.indexOf('<div class="cc-topbar-ctrl">'), corps.indexOf('</header>'));
+  assert.match(zoneSidebar, /<div class="cc-sidebar-entete">/);
+  assert.match(zoneSidebar, /<div class="cc-prefs">/);
+  assert.ok(zoneSidebar.includes('id="langues"'));
+  assert.ok(zoneSidebar.includes('data-theme-toggle'));
+  assert.doesNotMatch(zoneSidebar, /data-unite="/);
+  assert.equal([...zoneTopbarCtrl.matchAll(/data-unite="/g)].length, 2);
+  assert.ok(!zoneTopbarCtrl.includes('id="langues"'));
+  assert.ok(!zoneTopbarCtrl.includes('data-theme-toggle'));
+  assert.match(zoneTopbarCtrl, /class="cc-btn cc-btn-accent cc-maj-compact"[^>]*data-maj[^>]*data-t-aria="maj\.aria"/);
+  assert.equal([...corps.matchAll(/\bdata-maj(?![-\w])/g)].length, 2);
   assert.equal(DICO['maj.aria']?.en, 'Refresh');
   assert.match(zoneContenu, /<th class="cc-num cc-hide-narrow"><span lang="fr">Hors PC \(repéré\)<\/span>/);
 
-  // 3) CSS : --sticky-h, display: block/contents sous 960 px, z-index: 1 sur th, prefers-reduced-motion
+  // 3) CSS : --sticky-h, --ctrl-h, flexbox/contents sous 960 px, z-index: 1 sur th, prefers-reduced-motion
   assert.match(css, /--sticky-h:\s*76px;/);
+  assert.match(css, /--ctrl-h:\s*45px;/);
+  assert.match(css, /\.cc-sidebar-entete\s*\{\s*display:\s*contents;\s*\}/);
+  assert.match(css, /\.cc-prefs\s*\{[^}]*order:\s*3;/s);
   assert.match(css, /\.cc th\s*\{[^}]*z-index:\s*1;/s);
   assert.match(css, /@media \(prefers-reduced-motion: reduce\)\s*\{[^}]*html\s*\{\s*scroll-behavior:\s*auto;\s*\}/s);
   const bloc960 = css.slice(css.indexOf('@media (max-width: 960px)'), css.indexOf('@media (max-width: 520px)'));
-  assert.match(bloc960, /\.cc\s*\{\s*display:\s*block;\s*\}/);
-  assert.match(bloc960, /\.cc-sidebar\s*\{\s*display:\s*contents;\s*\}/);
+  assert.match(bloc960, /\.cc\s*\{\s*display:\s*flex;\s*flex-direction:\s*column;\s*\}/);
+  assert.match(bloc960, /\.cc-sidebar,\s*\.cc-main,\s*\.cc-topbar\s*\{\s*display:\s*contents;\s*\}/);
+  assert.match(bloc960, /\.cc-topbar-ctrl\s*\{[^}]*position:\s*sticky;\s*top:\s*0;/s);
+  assert.match(bloc960, /\.cc-nav\s*\{[^}]*position:\s*sticky;\s*top:\s*var\(--ctrl-h\);/s);
   assert.match(bloc960, /\.cc-maj \.cc-maj-btn\s*\{\s*display:\s*none;\s*\}/);
   assert.match(bloc960, /\.cc-maj:not\(\[data-maj-actif\]\)\s*\{\s*display:\s*none;\s*\}/);
-  assert.match(bloc960, /\.cc-topbar-ctrl \[data-t-aria="unite\.aria"\]\s*\{\s*display:\s*none;\s*\}/);
 
   // 4) DESSINS_PERIODE met à jour les 4 KPI (#synthese) lors d'un changement de période
   for (const nom of ['tCout', 'tAppels', 'tOpus', 'tGros']) {
