@@ -48,14 +48,27 @@ async function main(argv) {
   let delaiMs;
   let demo = null;
   let executerMaj;
+  const signaux = process.platform === 'win32' ? ['SIGINT', 'SIGTERM', 'SIGBREAK'] : ['SIGINT', 'SIGTERM'];
   if (opts.demo) {
     // Mode démo : ne jamais importer lib/config.mjs pour ignorer config.local.json et le vrai dataDir
     ici = dirname(fileURLToPath(import.meta.url));
     delaiMs = (opts.delaiMajS ?? DELAI_MAJ_DEFAUT) * 1000;
-    try { demo = await preparerDemo(ici, { delaiMs }); }
-    catch (e) {
+    const prepCtrl = new AbortController();
+    let interrompu = false;
+    const annulerPrep = () => {
+      if (interrompu) process.exit(130);
+      interrompu = true;
+      prepCtrl.abort();
+    };
+    for (const sig of signaux) process.on(sig, annulerPrep);
+    try {
+      demo = await preparerDemo(ici, { delaiMs, signal: prepCtrl.signal });
+    } catch (e) {
+      if (interrompu) process.exit(130);
       console.error(`conso-tokens serve : préparation de la démo impossible (${e.message})`);
       process.exit(1);
+    } finally {
+      for (const sig of signaux) process.off(sig, annulerPrep);
     }
     process.on('exit', () => demo?.nettoyer());
     dossierDonnees = demo.dossierDonnees;
@@ -108,9 +121,7 @@ async function main(argv) {
     demo?.nettoyer();
     process.exit(0);
   };
-  process.on('SIGINT', stopper);
-  process.on('SIGTERM', stopper);
-  if (process.platform === 'win32') process.on('SIGBREAK', stopper);
+  for (const sig of signaux) process.on(sig, stopper);
 }
 
 await main(process.argv.slice(2));
