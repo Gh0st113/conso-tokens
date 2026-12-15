@@ -47,7 +47,7 @@ export function fuseauIncompatible(donnees, fuseau) {
   try {
     enregistre = lireFuseau(brut === undefined ? FUSEAU_DEFAUT : brut);
   } catch {
-    return String(brut);
+    return String(brut).trim() || JSON.stringify(brut);
   }
   const attendu = lireFuseau(fuseau);
   if (enregistre === attendu) return null;
@@ -88,7 +88,7 @@ async function main(argv) {
     process.exit(1);
   }
   const ancienFuseau = fuseauIncompatible(donnees, FUSEAU);
-  if (ancienFuseau) {
+  if (ancienFuseau !== null) {
     console.error(
       `ERREUR : donnees.json a été agrégé avec un autre fuseau horaire (${ancienFuseau} ≠ ${FUSEAU}) : `
       + 'relancer conso-tokens aggregate ou conso-tokens update',

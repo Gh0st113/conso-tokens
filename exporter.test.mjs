@@ -87,9 +87,12 @@ test('fuseauIncompatible (#98) : ancien donnees.json, casse normalisée et écar
   // Même fuseau (avec normalisation de casse)
   assert.equal(fuseauIncompatible({ timeZone: 'europe/paris' }, 'Europe/Paris'), null);
   assert.equal(fuseauIncompatible({ timeZone: 'America/New_York' }, 'america/new_york'), null);
-  // Fuseaux différents ou valeur invalide enregistrée
+  // Fuseaux différents ou valeur invalide enregistrée (jamais falsy)
   assert.equal(fuseauIncompatible({ timeZone: 'America/New_York' }, 'Europe/Paris'), 'America/New_York');
   assert.equal(fuseauIncompatible({ timeZone: 'Mars/Olympus' }, 'Europe/Paris'), 'Mars/Olympus');
+  assert.equal(fuseauIncompatible({ timeZone: '' }, 'Europe/Paris'), '""');
+  assert.equal(fuseauIncompatible({ timeZone: '   ' }, 'Europe/Paris'), '"   "');
+  assert.equal(fuseauIncompatible({ timeZone: null }, 'Europe/Paris'), 'null');
 });
 
 test('exporter.mjs (#98) : refuse si timeZone a changé depuis agreger.mjs, réussit après ré-agrégation', () => {

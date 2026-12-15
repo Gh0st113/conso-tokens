@@ -14,7 +14,7 @@ const ici = dirname(fileURLToPath(import.meta.url));
 const LONGUEUR_MAX = 120;
 // État du 2026-12-09. Les chaînes qu'on ne peut pas couper sans les changer (messages, titres de test) y restent.
 const PLAFONDS = {
-  'comparer-ccusage.mjs': 10,
+  'comparer-ccusage.mjs': 9,
   'comparer-ccusage.test.mjs': 2,
   'demo/generer-demo.mjs': 12,
   'lib/agregats.mjs': 2,
