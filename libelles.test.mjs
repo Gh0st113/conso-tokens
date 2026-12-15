@@ -771,3 +771,123 @@ test('graphiques : dash-skeleton retiré dès status === "ok", même sur une pé
     globalThis.document = docAvant;
   }
 });
+
+test('dessinerSemaines (#97) : semaine en cours calculée avec ctx.resetDu et non midi UTC', () => {
+  const tousNoeuds = [];
+  const creerSelection = (noeuds = []) => {
+    const sel = {
+      noeuds,
+      append(tag) {
+        const n = { tag, attrs: {}, styles: {}, txt: '' };
+        tousNoeuds.push(n);
+        return creerSelection([n]);
+      },
+      attr(k, v) {
+        noeuds.forEach((n, i) => { n.attrs[k] = typeof v === 'function' ? v(n.__datum, i) : v; });
+        return sel;
+      },
+      style(k, v) {
+        noeuds.forEach((n, i) => { n.styles[k] = typeof v === 'function' ? v(n.__datum, i) : v; });
+        return sel;
+      },
+      text(v) {
+        noeuds.forEach((n, i) => { n.txt = typeof v === 'function' ? v(n.__datum, i) : v; });
+        return sel;
+      },
+      selectAll() { return sel; },
+      data(arg) {
+        const arr = typeof arg === 'function' ? noeuds.flatMap(n => arg(n.__datum)) : arg;
+        const copies = arr.map(d => ({ tag: 'rect', attrs: {}, styles: {}, txt: '', __datum: d }));
+        tousNoeuds.push(...copies);
+        return creerSelection(copies);
+      },
+      join() { return sel; },
+      call() { return sel; },
+      select() { return sel; },
+      remove() { return sel; },
+      on() { return sel; },
+    };
+    return sel;
+  };
+  const creerNoeud = tag => ({
+    tag, className: '', style: {}, clientWidth: 600, enfants: [],
+    replaceChildren(...n) { this.enfants = [...n]; },
+    append(...n) { this.enfants.push(...n); },
+    querySelector: () => null,
+    classList: { remove() {} },
+  });
+  const docAvant = globalThis.document;
+  const d3Avant = globalThis.d3;
+  const nowAvant = Date.now;
+  globalThis.document = { createElement: creerNoeud };
+  globalThis.d3 = {
+    max: (arr, fn) => Math.max(...arr.map(fn)),
+    scaleBand: (dom) => {
+      const fn = k => dom.indexOf(k) * 40;
+      fn.padding = () => fn;
+      fn.bandwidth = () => 20;
+      return fn;
+    },
+    scaleLinear: () => {
+      const fn = v => 200 - v;
+      fn.nice = () => fn;
+      return fn;
+    },
+    axisLeft: () => Object.assign(() => {}, {
+      ticks: () => ({ tickSize: () => ({ tickFormat: () => () => {} }) }),
+    }),
+    axisBottom: () => ({ tickSize: () => ({ tickPadding: () => ({ tickFormat: () => () => {} }) }) }),
+    stack: () => ({
+      keys: ks => ({
+        value: fn => rows => ks.map(k => rows.map(r => Object.assign([0, fn(r, k)], { data: r }))),
+      }),
+    }),
+    select: () => creerSelection([]),
+  };
+  try {
+    regler('fr');
+    const semaines = [
+      { debut: '2026-11-08', cout: 10, appels: 5, opus55: 10, jopus55: 100 },
+      { debut: '2026-11-15', cout: 4, appels: 2, opus55: 4, jopus55: 40 },
+    ];
+    const executer = (maintenantIso, heureUTC) => {
+      tousNoeuds.length = 0;
+      Date.now = () => Date.parse(maintenantIso);
+      const zone = creerNoeud('div');
+      dessinerSemaines(zone, {
+        langue: 'fr',
+        periode: 'tout',
+        grain: 'semaines',
+        dernierJour: () => '2026-11-15',
+        enJetons: () => false,
+        champ: () => 'cout',
+        serie: c => c,
+        fmt: v => `${v} $`,
+        int: v => String(v),
+        usd: v => `${v} $`,
+        jourParis: d => d.toISOString().slice(0, 10),
+        jourCourt: d => d,
+        resetDu: j => new Date(Date.parse(`${j}T${heureUTC}:00Z`)),
+        table: nom => ({ status: 'ok', data: nom === 'semaines' ? semaines : [] }),
+      });
+      const rects = tousNoeuds
+        .filter(n => n.__datum?.data && n.attrs['fill-opacity'] !== undefined)
+        .map(n => [n.__datum.data.debut, n.attrs['fill-opacity']]);
+      const libEnCours = tousNoeuds.filter(n => n.txt === tr('en.cours')).length;
+      return { rects, libEnCours };
+    };
+
+    // Cycle 10:00 UTC, à 11:00 UTC le dimanche : 2026-11-08 est déjà finie (1), 2026-11-15 est en cours (0.45)
+    const defaut = executer('2026-11-15T11:00:00Z', '10:00');
+    assert.deepEqual(defaut.rects, [['2026-11-08', 1], ['2026-11-15', 0.45]]);
+    assert.equal(defaut.libEnCours, 1);
+
+    // Cycle 22:00 UTC, à 20:00 UTC le dimanche : 2026-11-08 est encore en cours (0.45) malgré midi UTC dépassé
+    const tardif = executer('2026-11-15T20:00:00Z', '22:00');
+    assert.deepEqual(tardif.rects, [['2026-11-08', 0.45], ['2026-11-15', 0.45]]);
+  } finally {
+    Date.now = nowAvant;
+    globalThis.d3 = d3Avant;
+    globalThis.document = docAvant;
+  }
+});

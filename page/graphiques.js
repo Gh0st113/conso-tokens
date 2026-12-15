@@ -331,10 +331,11 @@ export function dessinerSemaines(el, ctx) {
   const parBarre = estMois ? 42 : 30;
   const largeur = largeurGraphe(el, rows.length, parBarre, marges);
   const hauteur = 240;
-  const moisActuel = ctx.jourParis(new Date()).slice(0, 7);
+  const maintenant = Date.now();
+  const moisActuel = ctx.jourParis(new Date(maintenant)).slice(0, 7);
   const enCours = estMois
     ? r => r.mois === moisActuel
-    : r => new Date(r.debut + 'T12:00:00Z').getTime() + 7 * JOUR_MS > Date.now();
+    : r => ctx.resetDu(r.debut).getTime() + 7 * JOUR_MS > maintenant;
   const SERIES = seriesSemaines(brutes, ctx.enJetons(), refCouleurs);
   const pile = d3.stack()
     .keys(SERIES.map(s => ctx.serie(s[0])))
