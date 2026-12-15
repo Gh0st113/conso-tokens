@@ -12,6 +12,8 @@ export {
   causesPertes,
   forfaitLigne,
   suitesEtPontsPlafond,
+  domaineYNuage,
+  grouperNuageParJour,
   calculerSommeReconstructions,
   formaterPartReconstructions,
   cellulesSession,
