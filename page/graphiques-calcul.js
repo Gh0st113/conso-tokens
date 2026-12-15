@@ -158,7 +158,8 @@ export function suitesEtPontsPlafond(rows) {
 // Recadre l’axe Y d’un nuage quand les valeurs restent groupées loin de zéro (> 45 % de vide sous le minimum),
 // afin d’éviter d’écraser les points sur une ligne plate ; signale `brise: true` pour dessiner la coupure « // ».
 export function domaineYNuage(valeurs, margeHaut = 1.08) {
-  const vals = valeurs.filter(v => Number.isFinite(v) && v > 0);
+  // Garde 0 pour qu’un point à zéro empêche la coupure d’axe au lieu de disparaître hors du cadre.
+  const vals = valeurs.filter(v => Number.isFinite(v) && v >= 0);
   if (!vals.length) return { domaine: [0, 1], brise: false };
   let min = vals[0];
   let max = vals[0];
@@ -166,6 +167,7 @@ export function domaineYNuage(valeurs, margeHaut = 1.08) {
     if (v < min) min = v;
     if (v > max) max = v;
   }
+  if (max <= 0) return { domaine: [0, 1], brise: false };
   if (min > max * 0.45) {
     const etendue = Math.max(max - min, max * 0.08);
     const bas = Math.max(0, min - etendue * 0.35);
@@ -179,6 +181,28 @@ function medianeTriee(valeurs) {
   const tries = [...valeurs].sort((a, b) => a - b);
   const milieu = Math.floor(tries.length / 2);
   return tries.length % 2 === 1 ? tries[milieu] : (tries[milieu - 1] + tries[milieu]) / 2;
+}
+
+function nombresFinis(groupe, lire) {
+  const res = [];
+  for (const r of groupe) {
+    const brut = lire(r);
+    if (libelles.vide(brut) || typeof brut === 'boolean') continue;
+    const n = Number(brut);
+    if (Number.isFinite(n)) res.push(n);
+  }
+  return res;
+}
+
+function bornesEtMediane(valeurs) {
+  if (!valeurs.length) return { min: null, max: null, mediane: null };
+  let min = valeurs[0];
+  let max = valeurs[0];
+  for (const v of valeurs) {
+    if (v < min) min = v;
+    if (v > max) max = v;
+  }
+  return { min, max, mediane: medianeTriee(valeurs) };
 }
 
 // Regroupe les projections d’une même journée en moustache (min–max + médiane) quand le nuage est dense ou étroit,
@@ -210,24 +234,31 @@ export function grouperNuageParJour(rows, { estPlein, jourDe, actif }) {
       creuxIndividuels.push(groupe[0]);
       continue;
     }
-    const temps = groupe.map(r => (r.t instanceof Date ? r.t.getTime() : new Date(r.t).getTime()));
-    const plafonds = groupe.map(r => Number(r.plafond));
-    const usds = groupe.map(r => Number(r.usd ?? r.plafond));
-    const sorties = groupe.map(r => Number(r.sortie ?? 0));
-    const pcts = groupe.map(r => Number(r.pct)).filter(Number.isFinite);
+    const temps = groupe
+      .map(r => (r.t instanceof Date ? r.t.getTime() : new Date(r.t).getTime()))
+      .filter(Number.isFinite);
+    const plafonds = nombresFinis(groupe, r => r.plafond);
+    if (!temps.length || !plafonds.length) continue;
+    // Si la propriété `usd` existe (mode dollars ou jetons), ne jamais retomber sur `plafond` qui peut être en jetons.
+    const usds = nombresFinis(groupe, r => ('usd' in r ? r.usd : r.plafond));
+    const sorties = nombresFinis(groupe, r => r.sortie);
+    const pcts = nombresFinis(groupe, r => r.pct);
+    const statPlafond = bornesEtMediane(plafonds);
+    const statUsd = bornesEtMediane(usds);
+    const statSortie = bornesEtMediane(sorties);
     moustaches.push({
       jour,
       t: new Date(Math.round((Math.min(...temps) + Math.max(...temps)) / 2)),
       nb: groupe.length,
-      min: Math.min(...plafonds),
-      max: Math.max(...plafonds),
-      mediane: medianeTriee(plafonds),
-      minUsd: Math.min(...usds),
-      maxUsd: Math.max(...usds),
-      medUsd: medianeTriee(usds),
-      minSortie: Math.min(...sorties),
-      maxSortie: Math.max(...sorties),
-      medSortie: medianeTriee(sorties),
+      min: statPlafond.min,
+      max: statPlafond.max,
+      mediane: statPlafond.mediane,
+      minUsd: statUsd.min,
+      maxUsd: statUsd.max,
+      medUsd: statUsd.mediane,
+      minSortie: statSortie.min,
+      maxSortie: statSortie.max,
+      medSortie: statSortie.mediane,
       medPct: pcts.length ? Math.round(medianeTriee(pcts)) : null,
     });
   }

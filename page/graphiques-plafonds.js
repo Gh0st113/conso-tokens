@@ -242,6 +242,7 @@ export function dessinerPlafondFable(el, ctx) {
 }
 
 function formaterFourchette(minVal, maxVal, medVal, fmt) {
+  if (medVal == null) return '—';
   const bas = fmt(minVal);
   const haut = fmt(maxVal);
   return minVal === maxVal || bas === haut ? fmt(medVal) : `${bas} – ${haut} (${fmt(medVal)})`;
@@ -450,7 +451,7 @@ export function dessinerPlafond5h(el, ctx) {
   const rows = brutes.map(r => ({
     ...r,
     t: new Date(r.moment + ':00Z'),
-    usd: Number(r.plafond),
+    usd: libelles.vide(r.plafond) ? null : Number(r.plafond),
     plafond: Number(ctx.enJetons() ? r.sortie : r.plafond),
   }));
   const multi = multiAnnees(rows.flatMap(r => [r.moment, ctx.jourParis(r.t)]));
@@ -481,7 +482,7 @@ export function dessinerPlafond5h(el, ctx) {
       entete: ctx.dateHeureParis(r.t, multi),
       lignes: [
         [null, '', libelles.statut5h(r)],
-        [null, tr('tip.plafond'), ctx.usd(r.usd)],
+        [null, tr('tip.plafond'), r.usd == null ? '—' : ctx.usd(r.usd)],
         [null, tr('tip.jetons.sortie'), ctx.compact(Number(r.sortie))],
       ],
     }),
