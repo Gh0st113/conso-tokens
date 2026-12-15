@@ -159,3 +159,37 @@ test('agreger.mjs : refuse une archive corrompue sans écrire ni laisser de verr
     rmSync(base, { recursive: true, force: true });
   }
 });
+
+test('agreger.mjs (#96) : gaps invalide refuse avant toute écriture ; erreur sonar avertit sans perdre l’archive',
+  () => {
+    const base = mkdtempSync(join(tmpdir(), 'conso-agr-val-'));
+    try {
+      const maison = join(base, 'home');
+      const dataDir = join(base, 'conso');
+      creerJournalMinimal(maison, 'msg_sonar');
+
+      // config.local.json avec un trou à date impossible : doit échouer proprement
+      mkdirSync(dataDir, { recursive: true });
+      const cfg = join(dataDir, 'config.local.json');
+      writeFileSync(cfg, JSON.stringify({ gaps: [['2026-02-30', '2026-03-01', 'impossible']] }));
+      const rBadGap = spawnSync(process.execPath, [AGREGER], { env: envIsole(maison, dataDir), encoding: 'utf8' });
+      assert.notEqual(rBadGap.status, 0);
+      assert.match(rBadGap.stderr, /trous/);
+      assert.equal(existsSync(join(dataDir, 'data', 'archive-appels.json')), false);
+
+      // config valide + --quota-log sur un dossier (EISDIR) : archive écrite et avertissement émis
+      writeFileSync(cfg, JSON.stringify({ gaps: [['2026-01-10', '2026-01-12', 'perdus']] }));
+      const dirQuota = join(base, 'quota-dir');
+      mkdirSync(dirQuota);
+      const rSonar = spawnSync(process.execPath, [AGREGER, '--quota-log', dirQuota], {
+        env: envIsole(maison, dataDir),
+        encoding: 'utf8',
+      });
+      assert.equal(rSonar.status, 0, rSonar.stderr);
+      assert.match(rSonar.stderr, /ATTENTION.*sonar/);
+      assert.equal(existsSync(join(dataDir, 'data', 'archive-appels.json')), true);
+      assert.equal(existsSync(join(dataDir, 'data', 'donnees.json')), true);
+    } finally {
+      rmSync(base, { recursive: true, force: true });
+    }
+  });
