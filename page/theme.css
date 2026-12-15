@@ -893,7 +893,8 @@ html, body {
 
 /* Repli responsive sous 960 px */
 @media (max-width: 960px) {
-  .cc { grid-template-columns: minmax(0, 1fr); }
+  /* display: block (et non grid) pour que le containing block de .cc-sidebar-barre couvre toute la page */
+  .cc { display: block; }
 
   /* display: contents sort la barre sticky au niveau de .cc tout en laissant le pied défiler dans le flux */
   .cc-sidebar { display: contents; }
@@ -955,6 +956,10 @@ html, body {
     gap: 10px;
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
   }
+
+  /* Le bouton compact de .cc-sidebar-barre remplace le gros bouton ; la carte .cc-maj ne montre que le suivi */
+  .cc-maj .cc-maj-btn { display: none; }
+  .cc-maj:not([data-maj-actif]) { display: none; }
 
   .cc-topbar { position: static; padding: 12px 16px; }
   .cc-topbar-ctrl [data-t-aria="unite.aria"] { display: none; }

@@ -106,6 +106,7 @@ export function monterCarteMaj({
     if (estMajEnCours()) return;
     // Invalide tout chargement encore en vol (ex. démarrage) avant de lancer /api/update.
     const seqMaj = surDebutMaj();
+    bloc.dataset.majActif = '1';
     reglerEtatBoutons(true);
     synchroniserBoutonReessayer(true);
     if (progression) progression.hidden = false;

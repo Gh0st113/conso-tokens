@@ -171,6 +171,7 @@ function dessinerListe(noms) {
 
 function toutRedessiner() {
   for (const nom of Object.keys(DESSINS)) dessinerUn(nom);
+  if (actualiserScrollspy) actualiserScrollspy();
 }
 
 // Les textes fixes portent toutes les langues et theme.css montre la bonne d’après les classes de `.cc`.
@@ -252,6 +253,7 @@ function synchroniserControlesPeriode() {
 }
 
 let rafraichirDetailsMaj = null;
+let actualiserScrollspy = null;
 
 function appliquerLangue(code) {
   etat.langue = code;
@@ -587,6 +589,7 @@ function brancherScrollspy() {
     });
   };
 
+  actualiserScrollspy = planifier;
   calculer();
   window.addEventListener('scroll', planifier, { passive: true });
   window.addEventListener('resize', planifier, { passive: true });

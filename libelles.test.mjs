@@ -1468,11 +1468,16 @@ test('#121 : barre sticky compacte, bascule unité globale unique et KPI synchro
   assert.equal(DICO['maj.aria']?.en, 'Refresh');
   assert.match(zoneContenu, /<th class="cc-num cc-hide-narrow"><span lang="fr">Hors PC \(repéré\)<\/span>/);
 
-  // 3) CSS : --sticky-h, display: contents sous 960 px, z-index: 1 sur th, prefers-reduced-motion
+  // 3) CSS : --sticky-h, display: block/contents sous 960 px, z-index: 1 sur th, prefers-reduced-motion
   assert.match(css, /--sticky-h:\s*76px;/);
   assert.match(css, /\.cc th\s*\{[^}]*z-index:\s*1;/s);
   assert.match(css, /@media \(prefers-reduced-motion: reduce\)\s*\{[^}]*html\s*\{\s*scroll-behavior:\s*auto;\s*\}/s);
-  assert.match(css, /\.cc-topbar-ctrl \[data-t-aria="unite\.aria"\]\s*\{\s*display:\s*none;\s*\}/);
+  const bloc960 = css.slice(css.indexOf('@media (max-width: 960px)'), css.indexOf('@media (max-width: 520px)'));
+  assert.match(bloc960, /\.cc\s*\{\s*display:\s*block;\s*\}/);
+  assert.match(bloc960, /\.cc-sidebar\s*\{\s*display:\s*contents;\s*\}/);
+  assert.match(bloc960, /\.cc-maj \.cc-maj-btn\s*\{\s*display:\s*none;\s*\}/);
+  assert.match(bloc960, /\.cc-maj:not\(\[data-maj-actif\]\)\s*\{\s*display:\s*none;\s*\}/);
+  assert.match(bloc960, /\.cc-topbar-ctrl \[data-t-aria="unite\.aria"\]\s*\{\s*display:\s*none;\s*\}/);
 
   // 4) DESSINS_PERIODE met à jour les 4 KPI (#synthese) lors d'un changement de période
   for (const nom of ['tCout', 'tAppels', 'tOpus', 'tGros']) {
@@ -1599,9 +1604,11 @@ test('#121 : barre sticky compacte, bascule unité globale unique et KPI synchro
       chargerLotFn: async () => etatApp.tables,
     });
     assert.equal(blocMaj.hidden, false);
+    assert.equal(blocMaj.dataset.majActif, undefined);
     assert.equal(btnMajCompact.hidden, false);
     assert.equal(btnMajComplet.hidden, false);
     const pMaj = btnMajCompact.cliquer();
+    assert.equal(blocMaj.dataset.majActif, '1');
     assert.equal(btnMajCompact.disabled, true);
     assert.equal(btnMajComplet.disabled, true);
     assert.equal(btnMajCompact.dataset.chargement, 'true');
