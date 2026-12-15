@@ -4,7 +4,7 @@ import {
   LANGUES, LANGUE_PAR_DEFAUT, tr,
   jourCourt, jourLong, moisCourt, moisLong, dateCourteUTC, dateHeureParis,
 } from './dico.js';
-import { PERIODE_DEFAUT, periodeValide, fuseauDonnees } from './donnees.js';
+import { PERIODE_DEFAUT, periodeValide, fuseauDonnees, calculerCtxPeriode } from './donnees.js';
 
 const JOUR_MS = 86_400_000;
 const GRAINS = ['semaines', 'mois'];
@@ -35,6 +35,7 @@ export const etat = {
   periode: PERIODE_DEFAUT,
   grain: 'semaines',
   annees: [],
+  premierJour: '',
   dernierJour: '',
   tri: { champ: 'cout', sens: -1 },
   tables: {},
@@ -175,6 +176,15 @@ export const ctx = {
   },
   ctxLigne() {
     const tableCtxPeriodes = ctx.table('ctxPeriodes');
-    return tableCtxPeriodes.status === 'ok' ? tableCtxPeriodes.data.find(r => r.periode === etat.periode) : null;
+    const precalcule = tableCtxPeriodes.status === 'ok'
+      ? tableCtxPeriodes.data.find(r => r.periode === etat.periode)
+      : null;
+    if (precalcule) return precalcule;
+    // Plage personnalisée absente du tableau précalculé : calcul à la volée sur la table contexte.
+    const tableContexte = ctx.table('contexte');
+    if (tableContexte.status === 'ok') {
+      return calculerCtxPeriode(tableContexte.data, etat.periode, etat.dernierJour);
+    }
+    return null;
   },
 };

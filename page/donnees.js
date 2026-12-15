@@ -13,7 +13,29 @@ const JOURS_PERIODE = { '7': 7, '30': 30, '90': 90, '365': 365 };
 
 export const PERIODES_FIXES = Object.freeze(['7', '30', '90', '365', 'tout']);
 export const PERIODE_DEFAUT = '90';
-export const periodeValide = p => PERIODES_FIXES.includes(p) || MOTIF_ANNEE.test(String(p ?? ''));
+
+// Vérifie le format ISO et l'aller-retour calendaire réel (rejette ex. 2026-02-30).
+export function jourIsoValide(s) {
+  if (typeof s !== 'string' || !MOTIF_JOUR.test(s)) return false;
+  const t = Date.parse(s + 'T12:00:00Z');
+  return Number.isFinite(t) && new Date(t).toISOString().slice(0, 10) === s;
+}
+
+// Décode une plage personnalisée « AAAA-MM-JJ..AAAA-MM-JJ » (bornes valides et ordonnées) ou renvoie null.
+export function extrairePlageDates(periode) {
+  if (typeof periode !== 'string') return null;
+  const parties = periode.split('..');
+  if (parties.length !== 2) return null;
+  const [debut, fin] = parties;
+  if (!jourIsoValide(debut) || !jourIsoValide(fin) || debut > fin) return null;
+  return [debut, fin];
+}
+
+export const periodeValide = p => (
+  PERIODES_FIXES.includes(p)
+  || MOTIF_ANNEE.test(String(p ?? ''))
+  || extrairePlageDates(p) !== null
+);
 
 // Liste de repli si export/_tables.json manque (16 tables, resets et forfaits compris).
 export const TABLES_DEFAUT = Object.freeze([
@@ -161,6 +183,32 @@ function dernierJourDuMois(mois) {
   return new Date(Date.UTC(an, m, 0)).toISOString().slice(0, 10);
 }
 
+// Premier jour calendaire du jeu de données (repli sur mois ou semaines si seules ces tables sont fournies).
+export function premierJourDonnees(brutes, fuseau = fuseauDonnees(brutes)) {
+  let min = '';
+  for (const j of collecterJoursParis(brutes, fuseau)) {
+    if (!min || j < min) min = j;
+  }
+  if (min) return min;
+  for (const r of lireTable(brutes, 'mois').data) {
+    const m = r?.mois;
+    if (typeof m === 'string' && MOTIF_MOIS.test(m)) {
+      const debut = `${m}-01`;
+      if (!min || debut < min) min = debut;
+    }
+  }
+  if (min) return min;
+  for (const [nom, cle] of [['semaines', 'debut'], ['plafondsHebdo', 'semaine']]) {
+    for (const r of lireTable(brutes, nom).data) {
+      const d = r?.[cle];
+      if (typeof d === 'string' && MOTIF_JOUR.test(d)) {
+        if (!min || d < min) min = d;
+      }
+    }
+  }
+  return min;
+}
+
 // Dernier jour calendaire du jeu de données (repli sur mois ou semaines si seules ces tables sont fournies).
 export function dernierJourDonnees(brutes, fuseau = fuseauDonnees(brutes)) {
   let max = '';
@@ -209,6 +257,8 @@ export function anneesDonnees(brutes, fuseau = fuseauDonnees(brutes)) {
 // Bornes inclusives [borneDebut, borneFin] (« AAAA-MM-JJ » Paris) de la période, ou null pour « tout ».
 export function bornesPeriode(periode, dernierJour) {
   if (periode === 'tout') return null;
+  const plage = extrairePlageDates(periode);
+  if (plage) return plage;
   if (MOTIF_ANNEE.test(String(periode ?? ''))) return [`${periode}-01-01`, `${periode}-12-31`];
   const nbJours = JOURS_PERIODE[periode];
   if (!nbJours) return null;
@@ -312,6 +362,16 @@ function deriver(brutes, nom, fn) {
   }
 }
 
+// Part d'appels > 150k de contexte sur une période donnée (précalculée dans ctxPeriodes ou à la volée sur plage perso).
+export function calculerCtxPeriode(contexteRows, periode, dernierJour) {
+  const lignes = dansPeriode(contexteRows, periode, 'jour', dernierJour);
+  const tot = lignes.reduce((s, r) => s + Number(r.appels), 0);
+  const gros = lignes
+    .filter(r => libelles.GROS.includes(libelles.codeTranche(r.tranche)))
+    .reduce((s, r) => s + Number(r.appels), 0);
+  return { periode, part: tot ? gros / tot : 0, appels: tot };
+}
+
 // Calcule les 5 tables dérivées (totaux, semCourante, partOpus, grosContexte, ctxPeriodes).
 export function calculerDerives(brutes) {
   const totaux = deriver(brutes, 'semaines', semaines => [{
@@ -354,14 +414,7 @@ export function calculerDerives(brutes) {
   const ctxPeriodes = deriver(brutes, 'contexte', contexte => {
     const dernier = dernierJourDonnees(brutes);
     const periodes = [...PERIODES_FIXES, ...anneesDonnees(brutes)];
-    return periodes.map(periode => {
-      const lignes = dansPeriode(contexte, periode, 'jour', dernier);
-      const tot = lignes.reduce((s, r) => s + Number(r.appels), 0);
-      const gros = lignes
-        .filter(r => libelles.GROS.includes(libelles.codeTranche(r.tranche)))
-        .reduce((s, r) => s + Number(r.appels), 0);
-      return { periode, part: tot ? gros / tot : 0, appels: tot };
-    });
+    return periodes.map(periode => calculerCtxPeriode(contexte, periode, dernier));
   });
 
   return { totaux, semCourante, partOpus, grosContexte, ctxPeriodes };

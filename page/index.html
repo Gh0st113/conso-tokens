@@ -115,7 +115,10 @@
             j</span><span lang="en">90 d</span></button><button type="button" data-periode="365"
             aria-pressed="false"><span lang="fr">1 an</span><span lang="en">1 yr</span></button><button type="button"
             data-periode="tout"
-            aria-pressed="false"><span lang="fr">tout</span><span lang="en">all</span></button></span>
+            aria-pressed="false"><span lang="fr">tout</span><span lang="en">all</span></button><button type="button"
+            data-periode-dates aria-pressed="false" aria-expanded="false"><span
+            data-dates-defaut><span lang="fr">Dates…</span><span lang="en">Dates…</span></span><span
+            data-dates-libelle hidden></span></button></span>
           <select class="cc-select" data-periode-annee data-t-aria="annee.aria" aria-label="Année calendaire"
             hidden></select>
           <span class="cc-seg" role="group" data-t-aria="unite.aria" aria-label="Unité d'affichage"><button
@@ -130,6 +133,18 @@
               <path d="M13.5 2.5v2.8h-2.8"></path>
             </svg>
           </button>
+        </div>
+
+        <div class="cc-dates-panneau" data-dates-panneau role="group" data-t-aria="dates.aria"
+          aria-label="Plage de dates personnalisée" hidden>
+          <label class="cc-date-champ"><span><span lang="fr">Du</span><span lang="en">From</span></span><input
+            type="date" class="cc-date-input" data-date-debut data-t-aria="date.debut.aria"
+            aria-label="Date de début"></label>
+          <label class="cc-date-champ"><span><span lang="fr">au</span><span lang="en">to</span></span><input
+            type="date" class="cc-date-input" data-date-fin data-t-aria="date.fin.aria"
+            aria-label="Date de fin"></label>
+          <button type="button" class="cc-btn cc-btn-accent cc-dates-ok"
+            data-dates-ok><span lang="fr">OK</span><span lang="en">OK</span></button>
         </div>
       </header>
 
@@ -151,7 +166,8 @@
               d</span></span><span data-per="90"><span lang="fr">· 90 j</span><span lang="en">· 90 d</span></span><span
               data-per="365" hidden><span lang="fr">· 1 an</span><span lang="en">· 1 yr</span></span><span
               data-per="tout" hidden><span lang="fr">· depuis le début</span><span lang="en">· since the
-              start</span></span><span data-per="annee" hidden>· <span data-per-annee></span></span></span>
+              start</span></span><span data-per="annee" hidden>· <span data-per-annee></span></span><span
+              data-per="perso" hidden>· <span data-per-perso></span></span></span>
             <span class="cc-big" data-draw="tCout">—</span>
             <span class="cc-muted"><span class="cc-usd" lang="fr">ce que coûterait la même conso à
               l'API</span><span class="cc-jet" lang="fr">cache compris, relu à chaque
@@ -165,7 +181,8 @@
               d</span></span><span data-per="90"><span lang="fr">· 90 j</span><span lang="en">· 90 d</span></span><span
               data-per="365" hidden><span lang="fr">· 1 an</span><span lang="en">· 1 yr</span></span><span
               data-per="tout" hidden><span lang="fr">· depuis le début</span><span lang="en">· since the
-              start</span></span><span data-per="annee" hidden>· <span data-per-annee></span></span></span>
+              start</span></span><span data-per="annee" hidden>· <span data-per-annee></span></span><span
+              data-per="perso" hidden>· <span data-per-perso></span></span></span>
             <span class="cc-big" data-draw="tAppels">—</span>
             <span class="cc-muted"><span lang="fr">appels au modèle, sous-agents compris</span><span lang="en">model
               calls, subagents included</span></span>
@@ -180,7 +197,8 @@
               data-per="90"><span lang="fr">· 90 j</span><span lang="en">· 90 d</span></span><span
               data-per="365" hidden><span lang="fr">· 1 an</span><span lang="en">· 1 yr</span></span><span
               data-per="tout" hidden><span lang="fr">· depuis le début</span><span lang="en">· since the
-              start</span></span><span data-per="annee" hidden>· <span data-per-annee></span></span></span>
+              start</span></span><span data-per="annee" hidden>· <span data-per-annee></span></span><span
+              data-per="perso" hidden>· <span data-per-perso></span></span></span>
             <span class="cc-big" data-draw="tOpus">—</span>
             <span class="cc-muted"><span lang="fr">tous les modèles Opus</span><span lang="en">all Opus
               models</span></span>
@@ -193,7 +211,8 @@
               data-per="90"><span lang="fr">· 90 j</span><span lang="en">· 90 d</span></span><span
               data-per="365" hidden><span lang="fr">· 1 an</span><span lang="en">· 1 yr</span></span><span
               data-per="tout" hidden><span lang="fr">· depuis le début</span><span lang="en">· since the
-              start</span></span><span data-per="annee" hidden>· <span data-per-annee></span></span></span>
+              start</span></span><span data-per="annee" hidden>· <span data-per-annee></span></span><span
+              data-per="perso" hidden>· <span data-per-perso></span></span></span>
             <span class="cc-big" data-draw="tGros">—</span>
             <span class="cc-muted"><span><span lang="fr">repère : moins de </span><span lang="en">benchmark: under
               </span></span><span data-draw="objCtx">—</span></span>
@@ -475,7 +494,8 @@
                 hidden><span lang="fr">depuis le début des données</span><span lang="en">since the start of the
                 data</span></span><span data-per="annee"
                 hidden><span><span lang="fr">en </span><span lang="en">in </span></span><span
-                data-per-annee></span></span><span><span lang="fr">. Au-delà de 150k, chaque message coûte
+                data-per-annee></span></span><span data-per="perso" hidden><span
+                data-per-perso-long></span></span><span><span lang="fr">. Au-delà de 150k, chaque message coûte
                 cher.</span><span lang="en">. Above 150k, each message is costly.</span></span></p>
               <p><span><span lang="fr">Sur cette période : </span><span lang="en">Over this period: </span></span><b
                 data-draw="ctxPart">—</b><span><span lang="fr"> des appels au-delà de 150k </span><span lang="en"> of
@@ -505,8 +525,9 @@
                 hidden><span lang="fr">depuis le début des données</span><span lang="en">since the start of the
                 data</span></span><span data-per="annee"
                 hidden><span><span lang="fr">en </span><span lang="en">in </span></span><span
-                data-per-annee></span></span><span><span lang="fr"> (jours, fuseau </span><span lang="en"> (days, time
-                zone </span></span><span data-fuseau>Europe/Paris</span>).</p>
+                data-per-annee></span></span><span data-per="perso" hidden><span
+                data-per-perso-long></span></span><span><span lang="fr"> (jours, fuseau </span><span lang="en"> (days,
+                time zone </span></span><span data-fuseau>Europe/Paris</span>).</p>
               <div class="cc-chart cc-short dash-skeleton" data-draw="chProjets"></div>
             </section>
 
@@ -527,7 +548,8 @@
                 hidden><span lang="fr">depuis le début des données</span><span lang="en">since the start of the
                 data</span></span><span data-per="annee"
                 hidden><span><span lang="fr">en </span><span lang="en">in </span></span><span
-                data-per-annee></span></span>.</p>
+                data-per-annee></span></span><span data-per="perso" hidden><span
+                data-per-perso-long></span></span>.</p>
               <div class="cc-chart cc-short dash-skeleton" data-draw="chModeles"></div>
             </section>
 
@@ -547,7 +569,8 @@
                 hidden><span lang="fr">depuis le début des données</span><span lang="en">since the start of the
                 data</span></span><span data-per="annee"
                 hidden><span><span lang="fr">en </span><span lang="en">in </span></span><span
-                data-per-annee></span></span>.</p>
+                data-per-annee></span></span><span data-per="perso" hidden><span
+                data-per-perso-long></span></span>.</p>
               <details class="cc-aide">
                 <summary><span lang="fr">Comment les causes sont classées</span><span lang="en">How causes are
                   classified</span></summary>
@@ -591,7 +614,9 @@
             data-per="tout" hidden><span lang="fr">Toutes les sessions depuis le début des
             données.</span><span lang="en">All sessions since the start of the data.</span></span><span
             data-per="annee" hidden><span><span lang="fr">Sessions actives en </span><span lang="en">Sessions active in
-            </span></span><span data-per-annee></span>.</span>
+            </span></span><span data-per-annee></span>.</span><span data-per="perso"
+            hidden><span><span lang="fr">Sessions actives </span><span lang="en">Sessions active </span></span><span
+            data-per-perso-long></span>.</span>
             <span><span lang="fr">Identifiant court de la session, dossier, début (heure UTC), contexte maximal atteint
             dans la conversation principale. Cliquer un en-tête pour trier, un 2e clic inverse
             l'ordre.</span><span lang="en">Short session ID, folder, start (UTC time), highest context reached in the

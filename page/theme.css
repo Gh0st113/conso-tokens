@@ -23,6 +23,7 @@
   --cds-radius-sm: 7px;
   --cds-dur-slow: 250ms;
   --sticky-h: 76px;
+  --barre-ctrl-h: 45px;
   --ctrl-h: 45px;
 
   /* Surfaces et typographie — thème clair */
@@ -511,6 +512,11 @@ html, body {
 }
 
 .cc-seg button[data-unite] { padding: 5px 13px; }
+.cc-seg button[data-periode-dates] { white-space: nowrap; }
+.cc-seg button[data-periode-dates][aria-expanded="true"]:not([aria-pressed="true"]) {
+  color: var(--color-fg);
+  background: var(--cc-surface-subtle);
+}
 
 .cc-seg button + button { border-left: 1px solid var(--color-border-line); }
 .cc-seg button:hover:not([aria-pressed="true"]) { color: var(--color-fg); background: var(--cc-surface-subtle); }
@@ -579,6 +585,45 @@ html, body {
 .cc-select option {
   background: var(--color-panel);
   color: var(--color-fg);
+}
+
+/* Panneau repliable de plage de dates personnalisée (enfant direct de .cc-topbar) */
+.cc-dates-panneau {
+  flex-basis: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--color-border-line);
+}
+
+.cc-date-champ {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--cds-font-size-caption);
+  color: var(--color-fg-muted);
+}
+
+.cc-date-input {
+  font: inherit;
+  font-size: var(--cds-font-size-caption);
+  padding: 4px 8px;
+  border: 1px solid var(--color-border-line);
+  border-radius: var(--cds-radius-sm);
+  background: var(--color-panel);
+  color: var(--color-fg);
+}
+
+.cc-date-input:focus-visible {
+  outline: 2px solid var(--cc-accent);
+  outline-offset: 1px;
+}
+
+.cc-dates-ok {
+  padding: 4px 10px;
 }
 
 /* Contenu principal */
@@ -968,6 +1013,19 @@ html, body {
   .cc-topbar-ctrl .cc-maj-compact { flex-shrink: 0; }
   .cc-maj-compact { display: inline-flex; margin-left: auto; }
 
+  .cc-dates-panneau {
+    order: 4;
+    flex-basis: auto;
+    position: sticky;
+    top: var(--barre-ctrl-h);
+    z-index: 11;
+    justify-content: flex-start;
+    padding: 8px 16px;
+    background: var(--cc-sidebar-bg);
+    border-top: 0;
+    border-bottom: 1px solid var(--color-border-line);
+  }
+
   .cc-nav {
     order: 5;
     position: sticky;
@@ -1006,6 +1064,8 @@ html, body {
   .cc-topbar-ctrl [data-t-aria="unite.aria"] { margin-left: 8px; }
   .cc-topbar-ctrl .cc-seg button { padding: 4px 7px; font-size: 0.78rem; }
   .cc-topbar-ctrl .cc-seg button[data-unite] { padding: 4px 10px; }
+  .cc-dates-panneau { gap: 6px; padding: 6px 12px; }
+  .cc-date-input { padding: 3px 6px; font-size: 0.78rem; }
   .cc-tiles { grid-template-columns: minmax(0, 1fr); }
   .cc .cc-hide-narrow { display: none; }
 }

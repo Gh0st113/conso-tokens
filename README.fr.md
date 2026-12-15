@@ -54,7 +54,7 @@ node cli.mjs serve
   limite hebdo Fable.
 - **Coûts & jetons** : par semaine de forfait ou mois calendaire (empilé par modèle, conseiller / *advisor* inclus),
   par jour, par dossier de travail, par modèle et top 30 des sessions les plus coûteuses — bascule **dollars / jetons**
-  et filtre global **7 j / 30 j / 90 j / 1 an / année / tout**.
+  et filtre global **7 j / 30 j / 90 j / 1 an / année / tout / plage personnalisée (`Dates…`)**.
 - **Santé du contexte & du cache** : répartition volume vs coût (lecture/écriture cache, sortie, entrée), part des appels > 150k jetons (objectif réglable) et causes des **reconstructions du cache** (compactage, pause, changement de modèle ou d'outils).
 - **Contrôles de cohérence** : vérifiés automatiquement après chaque export (`CONTRÔLES : OK` ou détail des points à vérifier).
 
