@@ -44,7 +44,7 @@ async function main(argv) {
   const { demarrer, arreter } = creerServeur({
     dossierPage: join(ici, 'page'),
     dossierDonnees: DONNEES,
-    executerMaj: optsMaj => executerMajParDefaut(ici, { delaiMs, ...optsMaj }),
+    executerMaj: optsMaj => executerMajParDefaut(ici, { ...optsMaj, delaiMs }),
     port: opts.port,
   });
 
