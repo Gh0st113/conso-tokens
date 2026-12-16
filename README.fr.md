@@ -53,10 +53,12 @@ node cli.mjs serve
   distant) et carte **Plafond hebdo Fable** affichée dès que les journaux, sonar ou `readings.json` remontent une
   limite hebdo Fable.
 - **Coûts & jetons** : par semaine de forfait ou mois calendaire (empilé par modèle, conseiller / *advisor* inclus),
-  par jour, par dossier de travail (cliquer une barre filtre les sessions), par modèle (avec pastille explicite
-  `sans tarif` sur les modèles non tarifés dans la légende, le graphe et les sessions) et top 30 des sessions les plus
-  coûteuses (recherche et filtres par dossier/modèle, avec colonne **Sous-agents** en jetons) — bascule **dollars /
-  jetons** et filtre global **7 j / 30 j / 90 j / 1 an / année / tout / plage personnalisée (`Dates…`)**.
+  par jour, par dossier de travail (cliquer une barre filtre les sessions ; bascule **Masquer dossiers** dans la barre
+  latérale pour des captures d'écran anonymisées), par modèle (avec pastille explicite `sans tarif` sur les modèles non
+  tarifés dans la légende, le graphe et les sessions) et top 30 des sessions les plus coûteuses (recherche et filtres
+  par dossier/modèle, avec colonne **Sous-agents** en jetons) — bascule **dollars / jetons**, filtre global **7 j /
+  30 j / 90 j / 1 an / année / tout / plage personnalisée (`Dates…`)**, et téléchargement **⬇ CSV** hors ligne des
+  tableaux plafond hebdo, plafond Fable et sessions filtrées.
 - **Santé du contexte & du cache** : répartition volume vs coût (lecture/écriture cache, sortie, entrée), part des appels > 150k jetons (objectif réglable) et causes des **reconstructions du cache** (compactage, pause, changement de modèle ou d'outils).
 - **Contrôles de cohérence** : vérifiés automatiquement après chaque export (`CONTRÔLES : OK` ou détail des points à vérifier).
 
@@ -143,7 +145,9 @@ Chaque clé s'écrit en anglais **ou** sous son ancien nom français, pas les de
 `Claude Desktop (scratch)`. `renameProjects` puis `projectPattern` passent avant : une règle à vous peut donc les
 renommer ou les garder séparés. Ces règles sont réappliquées à chaque mise à jour sur tout l'historique, réponses
 archivées comprises, sans réécrire l'archive. Les noms de dossiers trop longs sont raccourcis au milieu (début…fin) ;
-le nom complet s'affiche au survol.
+le nom complet s'affiche au survol. Pour partager des captures d'écran, la bascule **Masquer dossiers** dans la barre
+latérale remplace chaque nom de dossier par un libellé déterministe (`Dossier 1`, `Dossier 2`…) dans les graphiques, le
+tableau des sessions, les filtres et les exports CSV.
 
 **Types de resets (`resets`)** : sous forme de liste (`[{ "when": "AAAA-MM-JJTHH:MMZ", "type": "…", "note": "…" }]`),
 `"weekly"` (ou `"hebdo"`) découpe la semaine tous modèles en segments, tandis que `"fable"` découpe la **fenêtre de

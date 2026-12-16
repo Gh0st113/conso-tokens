@@ -2,7 +2,7 @@
 // Testables directement sous Node sans simulation de page.
 import { libelles } from './libelles.js';
 import { LANGUES, tr } from './dico.js';
-import { dansPeriode } from './donnees.js';
+import { dansPeriode, semainesDansPeriode } from './donnees.js';
 
 export const JOUR_MS = 86_400_000;
 const NB_SERIES = 8;
@@ -338,8 +338,49 @@ export function serieEstSansTarif(cle, nom, sansTarif) {
   return false;
 }
 
+function comparerBinaire(a, b) {
+  if (a < b) return -1;
+  if (a > b) return 1;
+  return 0;
+}
+
+function lignesTable(tables, nom) {
+  const entree = tables?.[nom];
+  if (Array.isArray(entree)) return entree;
+  if (entree && entree.status === 'ok' && Array.isArray(entree.data)) return entree.data;
+  return [];
+}
+
+// Pseudonymisation déterministe sur le jeu complet (`projets`, puis repli sur `sessions` pour tout dossier
+// absent de `projets`) afin que « Dossier 1 » désigne toujours le même dossier quand on change de période.
+export function construireAnonymatDossiers(tables) {
+  const totaux = new Map();
+  const ajouter = (nomBrut, cout, jetons) => {
+    if (nomBrut == null || String(nomBrut) === '') return;
+    const nom = String(nomBrut);
+    const cumul = totaux.get(nom) ?? { cout: 0, jetons: 0 };
+    cumul.cout += Number(cout) || 0;
+    cumul.jetons += Number(jetons) || 0;
+    totaux.set(nom, cumul);
+  };
+  for (const r of lignesTable(tables, 'projets')) ajouter(r?.projet, r?.cout, r?.jetons);
+  const vusDansProjets = new Set(totaux.keys());
+  for (const r of lignesTable(tables, 'sessions')) {
+    const nom = r?.projet == null ? '' : String(r.projet);
+    if (nom && !vusDansProjets.has(nom)) ajouter(nom, r?.cout, r?.jetons);
+  }
+  const tries = [...totaux.entries()].sort((a, b) => (
+    (b[1].cout - a[1].cout)
+    || (b[1].jetons - a[1].jetons)
+    || comparerBinaire(a[0], b[0])
+  ));
+  const rangs = new Map();
+  tries.forEach(([nom], i) => { rangs.set(nom, i + 1); });
+  return rangs;
+}
+
 // Filtre par période puis texte/dossier/modèle AVANT la coupe aux 30 sessions les plus coûteuses,
-// puis applique le tri courant sur ces <= 30 lignes.
+// puis applique le tri courant (sur `correspondantes` au complet pour le CSV, et sur le top 30 pour le tableau).
 export function filtrerSessions(lignes, {
   periode,
   dernierJour,
@@ -347,6 +388,7 @@ export function filtrerSessions(lignes, {
   tri = { champ: 'cout', sens: -1 },
   champCout = 'cout',
   locale = LANGUES[libelles.langue]?.locale,
+  nomDossier = x => String(x ?? ''),
 } = {}) {
   const dansLaPeriode = dansPeriode(lignes, periode, 'jourFin', dernierJour);
   const texte = String(filtre?.texte ?? '').trim().toLowerCase();
@@ -363,38 +405,42 @@ export function filtrerSessions(lignes, {
   // Conserve la valeur sélectionnée même absente de la nouvelle période pour laisser voir 0 et effacer.
   if (projet) ensembleProjets.add(projet);
   if (modele) ensembleModeles.add(modele);
+  const comparerProjet = (a, b) => nomDossier(a).localeCompare(nomDossier(b), locale, { numeric: true });
   const comparerTexte = (a, b) => a.localeCompare(b, locale);
-  const projets = [...ensembleProjets].sort(comparerTexte);
+  const projets = [...ensembleProjets].sort(comparerProjet);
   const modeles = [...ensembleModeles].sort(comparerTexte);
 
   const correspondantes = dansLaPeriode.filter(r => {
     if (projet && String(r.projet ?? '') !== projet) return false;
     if (modele && String(r.modele ?? '') !== modele) return false;
     if (texte) {
-      const champs = [r.session, r.projet, r.modele, r.debut];
+      const champs = [r.session, nomDossier(r.projet), r.modele, r.debut];
       if (!champs.some(v => String(v ?? '').toLowerCase().includes(texte))) return false;
     }
     return true;
   });
 
-  const affichees = correspondantes
+  const parCout = correspondantes
     .slice()
-    .sort((a, b) => (Number(b.cout) || 0) - (Number(a.cout) || 0) || (Number(b.jetons) || 0) - (Number(a.jetons) || 0))
-    .slice(0, 30);
+    .sort((a, b) => (Number(b.cout) || 0) - (Number(a.cout) || 0) || (Number(b.jetons) || 0) - (Number(a.jetons) || 0));
 
   const champBrut = tri?.champ ?? 'cout';
   const sens = tri?.sens ?? -1;
   const champ = champBrut === 'cout' ? champCout : champBrut;
   const estNombre = ['appels', 'sousAgents', 'ctxMax', 'cout', 'jetons'].includes(champ);
-  const comparer = (a, b) => (
-    estNombre
-      ? Number(a[champ] ?? 0) - Number(b[champ] ?? 0)
-      : String(a[champ] ?? '').localeCompare(String(b[champ] ?? ''), locale)
-  );
-  affichees.sort((a, b) => comparer(a, b) * sens);
+  const comparer = (a, b) => {
+    if (estNombre) return Number(a[champ] ?? 0) - Number(b[champ] ?? 0);
+    if (champ === 'projet') {
+      return nomDossier(a.projet).localeCompare(nomDossier(b.projet), locale, { numeric: true });
+    }
+    return String(a[champ] ?? '').localeCompare(String(b[champ] ?? ''), locale);
+  };
+  const toutesTriees = parCout.slice().sort((a, b) => comparer(a, b) * sens);
+  const affichees = parCout.slice(0, 30).sort((a, b) => comparer(a, b) * sens);
 
   return {
     affichees,
+    correspondantes: toutesTriees,
     totalFiltre: correspondantes.length,
     totalPeriode: dansLaPeriode.length,
     projets,
@@ -418,7 +464,7 @@ export function formaterCompteSessions({ affichees, totalFiltre, totalPeriode, f
 
 // Cellules d’une ligne du tableau #sessions : une colonne par unité (cc-usd / cc-jet), masquée en CSS selon l’unité.
 export function cellulesSession(r, ctx, series) {
-  const dossier = String(r.projet ?? '');
+  const dossier = ctx.nomDossier ? ctx.nomDossier(r.projet) : String(r.projet ?? '');
   const coupeDossier = tronquerTexte(dossier, MAX_DOSSIER_SESSION, longueurChars);
   const clsDossier = coupeDossier.tronque ? 'cc-dossier cc-lib-tronque' : 'cc-dossier';
   const titreDossier = coupeDossier.tronque ? dossier : '';
@@ -434,4 +480,158 @@ export function cellulesSession(r, ctx, series) {
     [ctx.usd(r.cout), 'cc-num cc-usd'],
     [r.jetons == null ? '' : ctx.compact(r.jetons), 'cc-num cc-jet'],
   ];
+}
+
+const MOTIF_FORMULE_CSV = /^[\s\u00A0]*[=+\-@\t\r]/;
+
+// Neutralise l’injection de formules tableur (Excel / LibreOffice / Sheets) sur toute chaîne de caractères,
+// tout en gardant les vrais nombres finis (y compris négatifs) exploitables dans un tableur.
+export function neutraliserFormuleCsv(texte) {
+  if (texte == null) return '';
+  if (typeof texte === 'number') return Number.isFinite(texte) ? String(texte) : '';
+  const brut = String(texte);
+  return MOTIF_FORMULE_CSV.test(brut) ? `'${brut}` : brut;
+}
+
+export function celluleCsv(valeur) {
+  if (valeur == null) return '';
+  if (typeof valeur === 'number') return Number.isFinite(valeur) ? String(valeur) : '';
+  const texte = neutraliserFormuleCsv(String(valeur));
+  if (/[,;"\n\r]/.test(texte)) return `"${texte.replace(/"/g, '""')}"`;
+  return texte;
+}
+
+export function encoderCsv(entetes, lignes) {
+  return [entetes, ...lignes].map(ligne => ligne.map(celluleCsv).join(',')).join('\r\n');
+}
+
+function nombreCsv(valeur) {
+  if (libelles.vide(valeur) || typeof valeur === 'boolean') return '';
+  const n = Number(valeur);
+  return Number.isFinite(n) ? n : '';
+}
+
+function avecLangueCtx(ctx, fn) {
+  const cible = ctx?.langue;
+  if (!cible || cible === libelles.langue || !Object.hasOwn(LANGUES, cible)) return fn();
+  const langueAvant = libelles.langue;
+  const formatsAvant = libelles.formats;
+  libelles.langue = cible;
+  libelles.formats = LANGUES[cible];
+  try {
+    return fn();
+  } finally {
+    libelles.langue = langueAvant;
+    libelles.formats = formatsAvant;
+  }
+}
+
+export function construireCsvPlafond(ctx) {
+  return avecLangueCtx(ctx, () => {
+    const nomFichier = tr('csv.fichier.plafond');
+    const entetes = [
+      tr('csv.col.semaine'),
+      tr('tip.forfait'),
+      tr('tip.100'),
+      tr('csv.col.consomme'),
+      tr('csv.col.horsPC'),
+      tr('csv.col.pctFin'),
+      tr('csv.col.plafond'),
+      tr('csv.col.plafondSortie'),
+    ];
+    const table = ctx.table?.('plafondsHebdo');
+    const brutes = table?.status === 'ok'
+      ? semainesDansPeriode(table.data, ctx.periode, 'semaine', ctx.dernierJour?.())
+      : [];
+    const lignes = brutes.map(r => [
+      r.semaine ?? '',
+      forfaitLigne(r),
+      libelles.statutHebdo(r),
+      nombreCsv(r.consomme),
+      nombreCsv(r.horsEstime),
+      nombreCsv(r.pctFin),
+      nombreCsv(r.plafond),
+      nombreCsv(r.sortie),
+    ]);
+    return { nomFichier, contenu: encoderCsv(entetes, lignes), nbLignes: lignes.length };
+  });
+}
+
+export function construireCsvPlafondFable(ctx) {
+  return avecLangueCtx(ctx, () => {
+    const nomFichier = tr('csv.fichier.fable');
+    const entetes = [
+      tr('csv.col.fenetre'),
+      tr('tip.100.fable'),
+      tr('csv.col.consomme'),
+      tr('csv.col.plafond'),
+      tr('csv.col.plafondSortie'),
+    ];
+    const table = ctx.table?.('plafondsFable');
+    const brutes = table?.status === 'ok'
+      ? semainesDansPeriode(table.data, ctx.periode, 'semaine', ctx.dernierJour?.())
+      : [];
+    const lignes = brutes.map(r => [
+      r.semaine ?? '',
+      libelles.statutFable(r),
+      nombreCsv(r.consomme),
+      nombreCsv(r.plafond),
+      nombreCsv(r.sortie),
+    ]);
+    return { nomFichier, contenu: encoderCsv(entetes, lignes), nbLignes: lignes.length };
+  });
+}
+
+export function construireCsvSessions(ctx) {
+  return avecLangueCtx(ctx, () => {
+    const nomFichier = tr('csv.fichier.sessions');
+    const entetes = [
+      tr('csv.col.session'),
+      tr('dossier.anonyme'),
+      tr('csv.col.debut'),
+      tr('csv.col.modele'),
+      tr('csv.col.tarif'),
+      tr('csv.col.appels'),
+      tr('csv.col.sousAgents'),
+      tr('csv.col.ctxMax'),
+      tr('csv.col.cout'),
+      tr('tip.jetons'),
+    ];
+    const table = ctx.table?.('sessions');
+    const sansTarifSet = modelesSansTarif(ctx);
+    const nomDossier = d => (ctx.nomDossier ? ctx.nomDossier(d) : String(d ?? ''));
+    const filtre = {
+      texte: String(ctx.filtreSessions?.texte ?? ''),
+      projet: String(ctx.filtreSessions?.projet ?? ''),
+      modele: String(ctx.filtreSessions?.modele ?? ''),
+    };
+    const brutes = table?.status === 'ok'
+      ? filtrerSessions(table.data, {
+        periode: ctx.periode,
+        dernierJour: ctx.dernierJour?.(),
+        filtre,
+        tri: ctx.tri,
+        champCout: ctx.champ ? ctx.champ() : 'cout',
+        locale: ctx.locale ? ctx.locale() : LANGUES[libelles.langue]?.locale,
+        nomDossier,
+      }).correspondantes
+      : [];
+    const mentionSansTarif = tr('modele.sansTarif');
+    const lignes = brutes.map(r => {
+      const nonTarife = estSansTarif(r) || sansTarifSet.has(r.modele);
+      return [
+        r.session ?? '',
+        nomDossier(r.projet),
+        r.debut ?? '',
+        r.modele ?? '',
+        nonTarife ? mentionSansTarif : '',
+        nombreCsv(r.appels),
+        nombreCsv(r.sousAgents ?? 0),
+        nombreCsv(r.ctxMax),
+        nombreCsv(r.cout),
+        nombreCsv(r.jetons),
+      ];
+    });
+    return { nomFichier, contenu: encoderCsv(entetes, lignes), nbLignes: lignes.length };
+  });
 }

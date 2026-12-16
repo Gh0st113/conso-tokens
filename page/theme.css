@@ -557,6 +557,26 @@ html, body {
 
 .cc-btn:disabled { opacity: 0.55; cursor: wait; }
 
+.cc-btn[data-anonyme-toggle][aria-pressed="true"] {
+  background: var(--cc-accent);
+  color: var(--cc-accent-fg);
+  border-color: var(--cc-accent);
+  font-weight: 500;
+}
+
+.cc-btn[data-anonyme-toggle][aria-pressed="true"]:hover:not(:disabled) {
+  background: var(--cc-accent-hover);
+  border-color: var(--cc-accent-hover);
+}
+
+.cc-csv-btn {
+  padding: 3px 9px;
+  font-size: 0.78rem;
+  white-space: nowrap;
+}
+
+.cc-csv-btn:disabled { cursor: not-allowed; }
+
 .cc-select {
   font: inherit;
   font-size: var(--cds-font-size-caption);

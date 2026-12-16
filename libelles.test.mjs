@@ -19,7 +19,9 @@ import {
 import {
   horsPC, tronquerTexte, seriesSemaines, filtrerSeriesActives, libelleFois, causesPertes,
   forfaitLigne, suitesEtPontsPlafond, formaterPartReconstructions, cellulesSession,
-  filtrerSessions, formaterCompteSessions, modelesSansTarif,
+  construireAnonymatDossiers, filtrerSessions, formaterCompteSessions, modelesSansTarif,
+  neutraliserFormuleCsv, celluleCsv, encoderCsv,
+  construireCsvPlafond, construireCsvPlafondFable, construireCsvSessions,
   dessinerTablePlafond, dessinerTableSessions, MAX_DOSSIER_SESSION, dessinerTablePlafondFable,
   dessinerPlafond, dessinerPlafondFable, dessinerJours, dessinerSemaines, dessinerLegendeSemaines,
   dessinerPentes, dessinerPlafond5h, dessinerContexte, dessinerProjets, dessinerModeles, dessinerReconstructions,
@@ -28,6 +30,7 @@ import {
   etat as etatApp, ctx as ctxApp, DESSINS_PERIODE, aErreurLot, dessinerUn, appliquerLibelles,
   appliquerLangue, choisirPeriode, chargerDonnees, brancherBoutonMaj, brancherPanneauDates,
   brancherFiltresSessions, choisirProjetSessions, reinitialiserFiltreSessions,
+  basculerAnonyme, exporterCsv,
 } from './page/app.js';
 
 const lirePage = nom => readFileSync(new URL(`./page/${nom}`, import.meta.url), 'utf8');
@@ -2309,6 +2312,537 @@ test('#103 : filtrerSessions, colonne Sous-agents, outils #sessions, clic #proje
     etatApp.tables = tablesAvant;
     etatApp.dernierJour = dernierAvant;
     etatApp.filtreSessions = filtreAvant;
+    regler('fr');
+  }
+});
+
+test('#65 : mode anonyme déterministe (zéro fuite sur #projets, #sessions, select, recherche, tri et CSV)', () => {
+  // 1) Structure HTML & CSS des boutons #65
+  const zonePrefs = corps.slice(corps.indexOf('<div class="cc-prefs">'), corps.indexOf('</nav>'));
+  const posTheme = zonePrefs.indexOf('data-theme-toggle');
+  const posAnonyme = zonePrefs.indexOf('data-anonyme-toggle');
+  assert.ok(posTheme >= 0 && posAnonyme > posTheme, 'bouton anonyme placé juste après le bouton thème');
+  assert.match(zonePrefs, /data-anonyme-toggle data-t-aria="anonyme\.aria"/);
+  assert.match(css, /\.cc-btn\[data-anonyme-toggle\]\[aria-pressed="true"\]/);
+  for (const cible of ['plafond', 'plafondFable', 'sessions']) {
+    assert.match(corps, new RegExp(`data-csv="${cible}"`), `bouton CSV ${cible}`);
+  }
+
+  // 2) construireAnonymatDossiers : tri coût ↓, jetons ↓, nom binaire ; Cowork/scratch inclus ; repli sessions
+  const rangs = construireAnonymatDossiers({
+    projets: {
+      status: 'ok',
+      data: [
+        { jour: '2026-10-01', projet: 'Cowork', cout: 50, jetons: 1000 },
+        { jour: '2026-11-20', projet: 'client-secret-b', cout: 20, jetons: 5000 },
+        { jour: '2026-11-20', projet: 'client-secret-a', cout: 20, jetons: 5000 },
+        { jour: '2026-11-20', projet: 'Claude Desktop (scratch)', cout: 20, jetons: 9000 },
+        { jour: '2026-11-19', projet: 'Cowork', cout: 10, jetons: 200 },
+      ],
+    },
+    sessions: {
+      status: 'ok',
+      data: [
+        // Déjà dans projets : ne doit pas être compté deux fois (sinon client-secret-b passerait devant Cowork)
+        { session: 's1', projet: 'client-secret-b', cout: 999, jetons: 999999 },
+        // Présent uniquement dans sessions : pris en repli
+        { session: 's2', projet: 'uniquement-sessions', cout: 5, jetons: 100 },
+      ],
+    },
+  });
+  assert.deepEqual([...rangs.entries()], [
+    ['Cowork', 1],
+    ['Claude Desktop (scratch)', 2],
+    ['client-secret-a', 3],
+    ['client-secret-b', 4],
+    ['uniquement-sessions', 5],
+  ]);
+
+  // 3) Tri naturel numérique (Dossier 1..11) + recherche sans fuite en mode anonyme
+  const douzeDossiers = Array.from({ length: 11 }, (_, i) => ({
+    session: `s-${i + 1}`,
+    projet: `secret-nom-${String(i + 1).padStart(2, '0')}`,
+    jourFin: '2026-11-20',
+    debut: '2026-11-20 10:00',
+    modele: 'Opus 5.5',
+    appels: 2,
+    sousAgents: 0,
+    ctxMax: 10000,
+    cout: 100 - i,
+    jetons: 1000,
+  }));
+  const carteDouze = construireAnonymatDossiers({ sessions: { status: 'ok', data: douzeDossiers } });
+  const nomAnonyme = p => `Dossier ${carteDouze.get(p)}`;
+  const triNum = filtrerSessions(douzeDossiers, {
+    periode: 'tout', dernierJour: '2026-11-20',
+    tri: { champ: 'projet', sens: 1 }, locale: 'fr-FR', nomDossier: nomAnonyme,
+  });
+  assert.deepEqual(
+    triNum.projets.map(nomAnonyme),
+    ['Dossier 1', 'Dossier 2', 'Dossier 3', 'Dossier 4', 'Dossier 5', 'Dossier 6',
+      'Dossier 7', 'Dossier 8', 'Dossier 9', 'Dossier 10', 'Dossier 11'],
+  );
+  assert.deepEqual(
+    triNum.affichees.slice(0, 3).map(r => nomAnonyme(r.projet)),
+    ['Dossier 1', 'Dossier 2', 'Dossier 3'],
+  );
+  assert.equal(nomAnonyme(triNum.affichees[9].projet), 'Dossier 10');
+
+  // Recherche sur le nom réel masqué → 0 résultat ; recherche sur « dossier 2 » → trouve uniquement Dossier 2
+  const fuiteRecherche = filtrerSessions(douzeDossiers, {
+    periode: 'tout', dernierJour: '2026-11-20',
+    filtre: { texte: 'secret-nom-02' }, locale: 'fr-FR', nomDossier: nomAnonyme,
+  });
+  assert.equal(fuiteRecherche.affichees.length, 0);
+  const rechercheAnonyme = filtrerSessions(douzeDossiers, {
+    periode: 'tout', dernierJour: '2026-11-20',
+    filtre: { texte: 'dossier 2' }, locale: 'fr-FR', nomDossier: nomAnonyme,
+  });
+  assert.deepEqual(rechercheAnonyme.affichees.map(r => r.session), ['s-2']);
+
+  // 4) DOM complet : stabilité sur changement de période, #projets (text + title + aria-label),
+  // #sessions, select, clic filtre et bascule FR ↔ EN.
+  const creerNoeud = tag => {
+    const classes = new Set();
+    return {
+      tag, className: '', title: '', textContent: '', value: '', hidden: false, disabled: false,
+      clientWidth: 260, dataset: {}, style: {}, attrs: {}, enfants: [],
+      classList: {
+        add: c => classes.add(c),
+        remove: c => classes.delete(c),
+        toggle: (c, f) => (f ? classes.add(c) : classes.delete(c)),
+        contains: c => classes.has(c),
+      },
+      setAttribute(k, v) { this.attrs[k] = String(v); },
+      getAttribute(k) { return this.attrs[k] ?? null; },
+      hasChildNodes() { return this.enfants.length > 0; },
+      replaceChildren(...n) { this.enfants = [...n]; },
+      append(...n) { this.enfants.push(...n); },
+    };
+  };
+  const creerD3AvecTitle = tous => {
+    const creerSel = (noeuds = []) => {
+      const sel = {
+        noeuds,
+        node() { return noeuds[0]; },
+        append(tag) {
+          const n = {
+            tag, attrs: {}, styles: {}, classes: new Set(), handlers: {}, txt: '', titres: [],
+            getComputedTextLength() { return Array.from(this.txt).length * 9; },
+          };
+          tous.push(n);
+          return creerSel([n]);
+        },
+        insert(tag) {
+          const t = { tag, txt: '' };
+          if (noeuds[0]) noeuds[0].titres.push(t);
+          tous.push(t);
+          return creerSel([t]);
+        },
+        selectAll() { return sel; },
+        data(arr) {
+          const copies = arr.map(d => ({
+            tag: '', attrs: {}, styles: {}, classes: new Set(), handlers: {}, txt: '', titres: [], __datum: d,
+            getComputedTextLength() { return Array.from(this.txt).length * 9; },
+          }));
+          tous.push(...copies);
+          return creerSel(copies);
+        },
+        join(tag) { noeuds.forEach(n => { n.tag = tag; }); return sel; },
+        attr(k, v) {
+          noeuds.forEach((n, i) => { n.attrs[k] = typeof v === 'function' ? v(n.__datum, i) : v; });
+          return sel;
+        },
+        style(k, v) {
+          noeuds.forEach((n, i) => { n.styles[k] = typeof v === 'function' ? v(n.__datum, i) : v; });
+          return sel;
+        },
+        text(v) {
+          noeuds.forEach((n, i) => { n.txt = typeof v === 'function' ? v(n.__datum, i) : v; });
+          return sel;
+        },
+        classed(nom, val) {
+          noeuds.forEach((n, i) => {
+            const actif = typeof val === 'function' ? val(n.__datum, i) : Boolean(val);
+            if (actif) n.classes.add(nom);
+            else n.classes.delete(nom);
+          });
+          return sel;
+        },
+        on(type, fn) { noeuds.forEach(n => { n.handlers[type] = fn; }); return sel; },
+        each(fn) { noeuds.forEach((n, i) => fn.call(n, n.__datum, i)); return sel; },
+      };
+      return sel;
+    };
+    return {
+      max: (arr, fn) => Math.max(...arr.map(fn)),
+      scaleLinear: () => v => Number(v),
+      select: cible => (cible && typeof cible === 'object' && 'txt' in cible ? creerSel([cible]) : creerSel([])),
+    };
+  };
+
+  const docAvant = globalThis.document;
+  const d3Avant = globalThis.d3;
+  const lsDesc = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+  const langueAvant = etatApp.langue;
+  const periodeAvant = etatApp.periode;
+  const anonymeAvant = etatApp.anonyme;
+  const chargeAvant = etatApp.charge;
+  const tablesAvant = etatApp.tables;
+  const dernierAvant = etatApp.dernierJour;
+  const filtreAvant = etatApp.filtreSessions;
+
+  const stockage = new Map();
+  const btnAnonyme = creerNoeud('button');
+  const zoneProjets = creerNoeud('div');
+  const tbodySessions = creerNoeud('tbody');
+  const selProjet = creerNoeud('select');
+  const btnCsvSessions = creerNoeud('button');
+  const svgNoeuds = [];
+
+  Object.defineProperty(globalThis, 'localStorage', {
+    configurable: true,
+    writable: true,
+    value: {
+      getItem: k => stockage.get(k) ?? null,
+      setItem: (k, v) => stockage.set(k, String(v)),
+    },
+  });
+  globalThis.d3 = creerD3AvecTitle(svgNoeuds);
+  globalThis.document = {
+    documentElement: { lang: 'fr' },
+    createElement: creerNoeud,
+    createTextNode: texte => ({ texte }),
+    querySelector: () => null,
+    querySelectorAll(sel) {
+      if (sel === '[data-anonyme-toggle]') return [btnAnonyme];
+      if (sel === '[data-draw="chProjets"]') return [zoneProjets];
+      if (sel === '[data-draw="tabSessions"]') return [tbodySessions];
+      if (sel === '[data-sessions-projet]') return [selProjet];
+      if (sel === '[data-csv="sessions"]') return [btnCsvSessions];
+      return [];
+    },
+  };
+
+  const nomLongPrive = 'Documents-Confidentiel-Client-Banque-Super-Long-Projet-Alpha';
+  const nomSecond = 'Projet-Interne-Beta';
+  try {
+    regler('fr');
+    etatApp.langue = 'fr';
+    etatApp.periode = 'tout';
+    etatApp.anonyme = false;
+    etatApp.charge = true;
+    etatApp.dernierJour = '2026-11-20';
+    etatApp.filtreSessions = { texte: '', projet: '', modele: '' };
+    etatApp.tables = {
+      semaines: { status: 'ok', data: [] },
+      projets: {
+        status: 'ok',
+        data: [
+          // Gros historique sur nomLongPrive (rang 1 sur tout), mais petit sur 7 j
+          { jour: '2026-10-01', projet: nomLongPrive, cout: 200, jetons: 500000 },
+          { jour: '2026-11-20', projet: nomLongPrive, cout: 5, jetons: 10000 },
+          { jour: '2026-11-20', projet: nomSecond, cout: 40, jetons: 80000 },
+        ],
+      },
+      sessions: {
+        status: 'ok',
+        data: [
+          {
+            session: 's-long', projet: nomLongPrive, jourFin: '2026-11-20', debut: '2026-11-20 09:00',
+            modele: 'Opus 5.5', appels: 4, sousAgents: 0, ctxMax: 40000, cout: 5, jetons: 10000,
+          },
+          {
+            session: 's-beta', projet: nomSecond, jourFin: '2026-11-20', debut: '2026-11-20 10:00',
+            modele: 'Opus 5.5', appels: 8, sousAgents: 2000, ctxMax: 60000, cout: 40, jetons: 80000,
+          },
+        ],
+      },
+    };
+
+    // Bascule ON : persistance cc-anonyme='1', aria-pressed='true', redessin immédiat
+    basculerAnonyme();
+    assert.equal(ctxApp.anonyme, true);
+    assert.equal(stockage.get('cc-anonyme'), '1');
+    assert.equal(btnAnonyme.attrs['aria-pressed'], 'true');
+
+    // Stabilité entre « tout » et « 7 j » : nomLongPrive reste Dossier 1 même quand nomSecond le dépasse sur 7 j
+    assert.equal(ctxApp.nomDossier(nomLongPrive), 'Dossier 1');
+    assert.equal(ctxApp.nomDossier(nomSecond), 'Dossier 2');
+    choisirPeriode('7', { sauver: false });
+    assert.equal(ctxApp.nomDossier(nomLongPrive), 'Dossier 1');
+    assert.equal(ctxApp.nomDossier(nomSecond), 'Dossier 2');
+
+    // Vérifier zéro fuite dans #projets (text, title, aria-label) et que le clic filtre bien #sessions
+    svgNoeuds.length = 0;
+    dessinerProjets(zoneProjets, ctxApp);
+    const textesSvg = svgNoeuds.filter(n => n.tag === 'text' && n.attrs.fill === 'var(--color-fg)').map(n => n.txt);
+    assert.deepEqual(textesSvg, ['Dossier 2', 'Dossier 1']);
+    for (const n of svgNoeuds) {
+      assert.ok(!String(n.txt ?? '').includes('Confidentiel'), 'fuite dans text SVG');
+      assert.ok(!String(n.attrs?.['aria-label'] ?? '').includes('Confidentiel'), 'fuite dans aria-label SVG');
+      for (const t of n.titres ?? []) {
+        assert.ok(!String(t.txt ?? '').includes('Confidentiel'), 'fuite dans <title> SVG');
+      }
+    }
+    const rectDossier1 = svgNoeuds.find(n => n.tag === 'rect' && n.__datum.projet === nomLongPrive);
+    assert.ok(rectDossier1.attrs['aria-label'].startsWith('Dossier 1 ('));
+    rectDossier1.handlers.click({}, rectDossier1.__datum);
+    assert.equal(etatApp.filtreSessions.projet, nomLongPrive);
+    assert.deepEqual(tbodySessions.enfants.map(r => r.dataset.key), ['s-long']);
+    // Retirer le filtre pour vérifier la suite sur toutes les lignes
+    reinitialiserFiltreSessions();
+
+    // Vérifier zéro fuite dans #sessions (td.textContent, td.title, options <select>)
+    dessinerTableSessions(tbodySessions, ctxApp);
+    const tdDossiers = tbodySessions.enfants.map(trEl => trEl.enfants[1]);
+    assert.deepEqual(tdDossiers.map(td => td.textContent), ['Dossier 2', 'Dossier 1']);
+    assert.deepEqual(tdDossiers.map(td => td.title), ['', '']);
+    assert.deepEqual(selProjet.enfants.map(o => o.textContent), ['Tous les dossiers', 'Dossier 1', 'Dossier 2']);
+
+    // Bascule FR → EN : Dossier 1..2 passe immédiatement à Folder 1..2 partout
+    appliquerLangue('en');
+    assert.deepEqual(selProjet.enfants.map(o => o.textContent), ['All folders', 'Folder 1', 'Folder 2']);
+    assert.deepEqual(tbodySessions.enfants.map(trEl => trEl.enfants[1].textContent), ['Folder 2', 'Folder 1']);
+
+    // CSV sessions en mode anonyme (EN) : zéro fuite du nom réel
+    const csvAnonyme = construireCsvSessions(ctxApp);
+    assert.ok(!csvAnonyme.contenu.includes('Confidentiel'));
+    assert.ok(!csvAnonyme.contenu.includes('Interne-Beta'));
+    assert.ok(csvAnonyme.contenu.includes('Folder 1'));
+    assert.ok(csvAnonyme.contenu.includes('Folder 2'));
+
+    // Bascule OFF : retour aux noms réels + cc-anonyme='0'
+    basculerAnonyme();
+    assert.equal(ctxApp.anonyme, false);
+    assert.equal(stockage.get('cc-anonyme'), '0');
+    assert.equal(btnAnonyme.attrs['aria-pressed'], 'false');
+    assert.equal(ctxApp.nomDossier(nomSecond), nomSecond);
+  } finally {
+    globalThis.document = docAvant;
+    globalThis.d3 = d3Avant;
+    if (lsDesc) Object.defineProperty(globalThis, 'localStorage', lsDesc);
+    else delete globalThis.localStorage;
+    etatApp.langue = langueAvant;
+    etatApp.periode = periodeAvant;
+    etatApp.anonyme = anonymeAvant;
+    etatApp.charge = chargeAvant;
+    etatApp.tables = tablesAvant;
+    etatApp.dernierJour = dernierAvant;
+    etatApp.filtreSessions = filtreAvant;
+    regler('fr');
+  }
+});
+
+test('#65 : neutralisation injection CSV, encodage RFC 4180, constructeurs CSV complets et téléchargement', () => {
+  // 1) neutraliserFormuleCsv : préfixes dangereux (avec ou sans espaces/NBSP) + préservation des nombres finis
+  assert.equal(neutraliserFormuleCsv('=CMD()'), "'=CMD()");
+  assert.equal(neutraliserFormuleCsv('+1+1'), "'+1+1");
+  assert.equal(neutraliserFormuleCsv('-2+3'), "'-2+3");
+  assert.equal(neutraliserFormuleCsv('@SUM(A1)'), "'@SUM(A1)");
+  assert.equal(neutraliserFormuleCsv('  =1+1'), "'  =1+1");
+  assert.equal(neutraliserFormuleCsv('\u00A0@A1'), "'\u00A0@A1");
+  assert.equal(neutraliserFormuleCsv('\t=1'), "'\t=1");
+  assert.equal(neutraliserFormuleCsv('\r=1'), "'\r=1");
+  assert.equal(neutraliserFormuleCsv('\ttexte'), "'\ttexte");
+  assert.equal(neutraliserFormuleCsv(-5), '-5');
+  assert.equal(neutraliserFormuleCsv(0), '0');
+  assert.equal(neutraliserFormuleCsv(182.45), '182.45');
+  assert.equal(neutraliserFormuleCsv(null), '');
+  assert.equal(neutraliserFormuleCsv(undefined), '');
+  assert.equal(neutraliserFormuleCsv(NaN), '');
+  assert.equal(neutraliserFormuleCsv(Infinity), '');
+  assert.equal(neutraliserFormuleCsv('conso-tokens'), 'conso-tokens');
+
+  // 2) celluleCsv & encoderCsv : RFC 4180 (virgule, point-virgule, guillemets doublés, retours ligne, CRLF)
+  assert.equal(celluleCsv('a,b'), '"a,b"');
+  assert.equal(celluleCsv('a;b'), '"a;b"');
+  assert.equal(celluleCsv('a"b'), '"a""b"');
+  assert.equal(celluleCsv('ligne1\nligne2'), '"ligne1\nligne2"');
+  assert.equal(celluleCsv('\r=1'), '"\'\r=1"');
+  assert.equal(celluleCsv('=SUM(A1;B1)'), '"\'=SUM(A1;B1)"');
+  assert.equal(celluleCsv(-12.5), '-12.5');
+  assert.equal(
+    encoderCsv(['Col A', 'Col B'], [['=1+1', -5], ['a;b', 'c"d']]),
+    'Col A,Col B\r\n\'=1+1,-5\r\n"a;b","c""d"',
+  );
+
+  // 3) construireCsvPlafond & construireCsvPlafondFable (FR et EN, période respectée)
+  const plafondsHebdo = [
+    {
+      semaine: '2026-10-04', forfait: 'Pro', etat: 'atteint', consomme: 95.5,
+      horsEstime: null, pctFin: 100, plafond: 95.5, sortie: 200000,
+    },
+    {
+      semaine: '2026-11-15', forfait: 'Max 5x', etat: 'projete', pct: 50, consomme: 120.25,
+      horsEstime: 4.5, pctFin: 55, plafond: 240, sortie: 500000,
+    },
+  ];
+  const plafondsFable = [
+    { semaine: '2026-11-15', etat: 'atteint', consomme: 18.4, plafond: 18.4, sortie: 42000 },
+  ];
+  const faireCtx = (langue, periode = '7') => ({
+    langue,
+    periode,
+    dernierJour: () => '2026-11-20',
+    table: nom => {
+      if (nom === 'plafondsHebdo') return { status: 'ok', data: plafondsHebdo };
+      if (nom === 'plafondsFable') return { status: 'ok', data: plafondsFable };
+      return { status: 'ok', data: [] };
+    },
+  });
+
+  const csvPlafFr = construireCsvPlafond(faireCtx('fr', '7'));
+  assert.equal(csvPlafFr.nomFichier, 'conso-tokens-plafond.csv');
+  assert.equal(csvPlafFr.nbLignes, 1);
+  assert.deepEqual(csvPlafFr.contenu.split('\r\n'), [
+    'Semaine,Forfait,100 % hebdo,Consommé ($),Hors PC (pts),% fin,Plafond ($),Plafond sortie (jetons)',
+    '2026-11-15,Max 5x,"projeté (50 %, dont 4,5 pts hors de ce PC)",120.25,4.5,55,240,500000',
+  ]);
+
+  const csvPlafEn = construireCsvPlafond(faireCtx('en', 'tout'));
+  assert.equal(csvPlafEn.nomFichier, 'conso-tokens-weekly-cap.csv');
+  assert.equal(csvPlafEn.nbLignes, 2);
+  assert.equal(
+    csvPlafEn.contenu.split('\r\n')[0],
+    'Week,Plan,100 % weekly,Used ($),Off PC (pts),End %,Cap ($),Output cap (tokens)',
+  );
+
+  const csvFableFr = construireCsvPlafondFable(faireCtx('fr', '7'));
+  assert.equal(csvFableFr.nomFichier, 'conso-tokens-plafond-fable.csv');
+  assert.deepEqual(csvFableFr.contenu.split('\r\n'), [
+    'Fenêtre,100 % Fable,Consommé ($),Plafond ($),Plafond sortie (jetons)',
+    '2026-11-15,atteint,18.4,18.4,42000',
+  ]);
+  const csvFableEn = construireCsvPlafondFable(faireCtx('en', '7'));
+  assert.equal(csvFableEn.nomFichier, 'conso-tokens-fable-cap.csv');
+  assert.equal(
+    csvFableEn.contenu.split('\r\n')[0],
+    'Window,100 % Fable,Used ($),Cap ($),Output cap (tokens)',
+  );
+
+  // 4) construireCsvSessions : export complet (> 30 sessions filtrées, non tronqué) + formule neutralisée + tarif
+  const trenteCinq = Array.from({ length: 35 }, (_, i) => ({
+    session: `sess-${String(i).padStart(2, '0')}`,
+    projet: i === 34 ? '=HYPERLINK("http://evil")' : 'app-web',
+    jourFin: '2026-11-20',
+    debut: '2026-11-20 10:00',
+    modele: i === 34 ? 'Claude Futur' : 'Opus 5.5',
+    appels: i + 1,
+    sousAgents: i * 100,
+    ctxMax: 30000,
+    cout: 50 - i,
+    jetons: 10000 + i,
+    sansTarif: i === 34,
+  }));
+  const ctxSess = {
+    langue: 'fr',
+    periode: 'tout',
+    dernierJour: () => '2026-11-20',
+    tri: { champ: 'cout', sens: -1 },
+    filtreSessions: { texte: '', projet: '', modele: '' },
+    champ: () => 'cout',
+    locale: () => 'fr-FR',
+    nomDossier: d => String(d ?? ''),
+    table: nom => (nom === 'sessions' ? { status: 'ok', data: trenteCinq } : { status: 'ok', data: [] }),
+  };
+  const csvSess = construireCsvSessions(ctxSess);
+  assert.equal(csvSess.nomFichier, 'conso-tokens-sessions.csv');
+  assert.equal(csvSess.nbLignes, 35);
+  const lignesSess = csvSess.contenu.split('\r\n');
+  assert.equal(lignesSess.length, 36);
+  assert.equal(
+    lignesSess[0],
+    'Session,Dossier,Début (UTC),Modèle,Tarif,Appels,Sous-agents (jetons),Contexte max,Coût ($),Jetons',
+  );
+  // Dernière ligne (rang 35, hors top 30) présente, formule neutralisée et tarif « sans tarif »
+  assert.equal(
+    lignesSess[35],
+    'sess-34,"\'=HYPERLINK(""http://evil"")",2026-11-20 10:00,Claude Futur,sans tarif,35,3400,30000,16,10034',
+  );
+
+  // 5) Synchronisation disabled des boutons [data-csv] et téléchargement hors-ligne avec BOM UTF-8
+  const docAvant = globalThis.document;
+  const blobAvant = globalThis.Blob;
+  const urlAvant = globalThis.URL;
+  const tablesAvant = etatApp.tables;
+  const periodeAvant = etatApp.periode;
+  const dernierAvant = etatApp.dernierJour;
+  const filtreAvant = etatApp.filtreSessions;
+  const langueAvant = etatApp.langue;
+
+  const btnPlaf = { disabled: false };
+  const btnFable = { disabled: false };
+  const btnSess = { disabled: false };
+  const telechargements = [];
+  const blobs = [];
+  const creerElem = tag => ({
+    tag, className: '', title: '', textContent: '', value: '', href: '', download: '',
+    dataset: {}, style: {}, attrs: {}, enfants: [],
+    setAttribute(k, v) { this.attrs[k] = String(v); },
+    replaceChildren(...n) { this.enfants = [...n]; },
+    append(...n) { this.enfants.push(...n); },
+    click() { telechargements.push({ href: this.href, download: this.download }); },
+    remove() { this.retire = true; },
+  });
+  globalThis.Blob = class FakeBlob {
+    constructor(parties, opts) {
+      this.parties = parties;
+      this.opts = opts;
+      blobs.push(this);
+    }
+  };
+  globalThis.URL = {
+    createObjectURL: () => 'blob:test-csv',
+    revokeObjectURL: () => {},
+  };
+  globalThis.document = {
+    body: { append() {} },
+    createElement: creerElem,
+    createTextNode: texte => ({ texte }),
+    querySelectorAll(sel) {
+      if (sel === '[data-csv="plafond"]') return [btnPlaf];
+      if (sel === '[data-csv="plafondFable"]') return [btnFable];
+      if (sel === '[data-csv="sessions"]') return [btnSess];
+      return [];
+    },
+  };
+  try {
+    regler('fr');
+    etatApp.langue = 'fr';
+    etatApp.periode = '7';
+    etatApp.dernierJour = '2026-11-20';
+    etatApp.filtreSessions = { texte: '', projet: '', modele: '' };
+    etatApp.tables = {
+      plafondsHebdo: { status: 'ok', data: plafondsHebdo },
+      plafondsFable: { status: 'ok', data: [] },
+      sessions: { status: 'ok', data: trenteCinq },
+      semaines: { status: 'ok', data: [] },
+    };
+    dessinerTablePlafond(creerElem('tbody'), ctxApp);
+    dessinerTablePlafondFable(creerElem('tbody'), ctxApp);
+    dessinerTableSessions(creerElem('tbody'), ctxApp);
+    assert.equal(btnPlaf.disabled, false);
+    assert.equal(btnFable.disabled, true);
+    assert.equal(btnSess.disabled, false);
+
+    // Export Fable vide → aucun téléchargement ; export plafond → BOM UTF-8 + nom de fichier FR
+    exporterCsv('plafondFable');
+    assert.equal(telechargements.length, 0);
+    exporterCsv('plafond');
+    assert.equal(telechargements.length, 1);
+    assert.equal(telechargements[0].download, 'conso-tokens-plafond.csv');
+    assert.equal(blobs[0].opts.type, 'text/csv;charset=utf-8');
+    assert.ok(blobs[0].parties[0].startsWith('\uFEFFSemaine,Forfait,'));
+  } finally {
+    globalThis.document = docAvant;
+    globalThis.Blob = blobAvant;
+    globalThis.URL = urlAvant;
+    etatApp.tables = tablesAvant;
+    etatApp.periode = periodeAvant;
+    etatApp.dernierJour = dernierAvant;
+    etatApp.filtreSessions = filtreAvant;
+    etatApp.langue = langueAvant;
     regler('fr');
   }
 });

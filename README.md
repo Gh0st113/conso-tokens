@@ -51,10 +51,11 @@ node cli.mjs serve
   history, slopes between readings, **off-PC usage** detection (claude.ai, phone, remote Cowork), plus a **Fable weekly
   cap** card shown automatically whenever the logs, sonar or `readings.json` report Fable weekly limits.
 - **Cost & tokens**: per plan week or calendar month (stacked by model, advisor tokens included), per day, per work
-  folder (click a folder bar to filter sessions), per model (with explicit `no price` badge on unpriced models across
-  legend, chart and sessions), and top 30 costliest sessions (searchable and filterable by folder/model, with a
-  **Subagents** token column) — **dollars / tokens** toggle and global **7 d / 30 d / 90 d / 1 yr / year / all /
-  custom date range (`Dates…`)** period filter.
+  folder (click a folder bar to filter sessions; **Hide folders** toggle in the sidebar for anonymized screenshots), per
+  model (with explicit `no price` badge on unpriced models across legend, chart and sessions), and top 30 costliest
+  sessions (searchable and filterable by folder/model, with a **Subagents** token column) — **dollars / tokens** toggle,
+  global **7 d / 30 d / 90 d / 1 yr / year / all / custom date range (`Dates…`)** period filter, and offline **⬇ CSV**
+  export on weekly cap, Fable cap and filtered sessions tables.
 - **Context & cache health**: volume vs cost split (cache read/write, output, input), share of calls > 150k tokens (configurable goal), and **cache rebuild** causes (compaction, pause, model or tool changes).
 - **Consistency checks**: run automatically after every export (`CONTRÔLES : OK` or exact list of items to check).
 
@@ -140,7 +141,8 @@ Use either the English key **or** its legacy French alias, never both.
 `Claude Desktop (scratch)` by default. `renameProjects` and then `projectPattern` are applied first, so a
 rule of yours can rename them or keep them apart. These rules are applied again at each update to the whole history,
 archived answers included, without rewriting the archive. Long folder names are shortened in the middle (start…end);
-hover a name to see it in full.
+hover a name to see it in full. For sharing screenshots, the **Hide folders** toggle in the sidebar replaces every
+folder name with a deterministic label (`Folder 1`, `Folder 2`…) across charts, session table, filters and CSV exports.
 
 **Reset types (`resets`)**: in list form (`[{ "when": "YYYY-MM-DDTHH:MMZ", "type": "…", "note": "…" }]`), `"weekly"`
 (or `"hebdo"`) splits the all-models weekly window into segments, whereas `"fable"` splits the **5-hour session window**

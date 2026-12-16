@@ -18,11 +18,23 @@ function remplirLigne(ligne, cellules) {
   }
 }
 
+function synchroniserBoutonCsv(cible, actif) {
+  const doc = globalThis.document;
+  if (!doc?.querySelectorAll) return;
+  for (const btn of doc.querySelectorAll(`[data-csv="${cible}"]`)) {
+    btn.disabled = !actif;
+  }
+}
+
 export function dessinerTablePlafond(corpsTableau, ctx) {
   const tablePlafonds = ctx.table('plafondsHebdo');
   corpsTableau.replaceChildren();
-  if (tablePlafonds.status !== 'ok') return;
+  if (tablePlafonds.status !== 'ok') {
+    synchroniserBoutonCsv('plafond', false);
+    return;
+  }
   const lignes = semainesDansPeriode(tablePlafonds.data, ctx.periode, 'semaine', ctx.dernierJour());
+  synchroniserBoutonCsv('plafond', lignes.length > 0);
   for (const r of lignes) {
     const ligne = document.createElement('tr');
     ligne.dataset.key = r.semaine;
@@ -41,8 +53,12 @@ export function dessinerTablePlafond(corpsTableau, ctx) {
 export function dessinerTablePlafondFable(corpsTableau, ctx) {
   const tableFable = ctx.table('plafondsFable');
   corpsTableau.replaceChildren();
-  if (tableFable.status !== 'ok' || !tableFable.data.length) return;
+  if (tableFable.status !== 'ok' || !tableFable.data.length) {
+    synchroniserBoutonCsv('plafondFable', false);
+    return;
+  }
   const fenetres = semainesDansPeriode(tableFable.data, ctx.periode, 'semaine', ctx.dernierJour());
+  synchroniserBoutonCsv('plafondFable', fenetres.length > 0);
   for (const r of fenetres) {
     const ligne = document.createElement('tr');
     ligne.dataset.key = r.debutFenetre || r.semaine;
@@ -57,14 +73,14 @@ export function dessinerTablePlafondFable(corpsTableau, ctx) {
   }
 }
 
-function remplirSelectFiltre(sel, libelleTous, valeurs, valeurCourante) {
+function remplirSelectFiltre(sel, libelleTous, valeurs, valeurCourante, formater = v => v) {
   const optTous = document.createElement('option');
   optTous.value = '';
   optTous.textContent = libelleTous;
   const options = valeurs.map(v => {
     const opt = document.createElement('option');
     opt.value = v;
-    opt.textContent = v;
+    opt.textContent = formater(v);
     return opt;
   });
   sel.replaceChildren(optTous, ...options);
@@ -73,11 +89,11 @@ function remplirSelectFiltre(sel, libelleTous, valeurs, valeurCourante) {
   else delete sel.dataset.actif;
 }
 
-function synchroniserOutilsSessions(res, filtre, ctx) {
+function synchroniserOutilsSessions(res, filtre, ctx, nomDossier) {
   const doc = globalThis.document;
   if (!doc?.querySelectorAll) return;
   for (const sel of doc.querySelectorAll('[data-sessions-projet]')) {
-    remplirSelectFiltre(sel, tr('sessions.projet.tous'), res.projets, filtre.projet);
+    remplirSelectFiltre(sel, tr('sessions.projet.tous'), res.projets, filtre.projet, nomDossier);
   }
   for (const sel of doc.querySelectorAll('[data-sessions-modele]')) {
     remplirSelectFiltre(sel, tr('sessions.modele.tous'), res.modeles, filtre.modele);
@@ -92,16 +108,21 @@ function synchroniserOutilsSessions(res, filtre, ctx) {
   for (const btn of doc.querySelectorAll('[data-sessions-reset]')) {
     btn.hidden = !res.filtreActif;
   }
+  synchroniserBoutonCsv('sessions', res.totalFiltre > 0);
 }
 
 // Les filtres s’appliquent avant la coupe aux 30 plus coûteuses ; le tri demandé réordonne ces <= 30 lignes.
 export function dessinerTableSessions(corpsTableau, ctx) {
   const tableSessions = ctx.table('sessions');
   corpsTableau.replaceChildren();
-  if (tableSessions.status !== 'ok') return;
+  if (tableSessions.status !== 'ok') {
+    synchroniserBoutonCsv('sessions', false);
+    return;
+  }
   const tableSemaines = ctx.table('semaines');
   const series = tableSemaines.status === 'ok' ? seriesSemaines(tableSemaines.data, ctx.enJetons()) : [];
   const sansTarifSet = modelesSansTarif(ctx);
+  const nomDossier = d => (ctx.nomDossier ? ctx.nomDossier(d) : String(d ?? ''));
   const filtre = {
     texte: String(ctx.filtreSessions?.texte ?? ''),
     projet: String(ctx.filtreSessions?.projet ?? ''),
@@ -114,8 +135,9 @@ export function dessinerTableSessions(corpsTableau, ctx) {
     tri: ctx.tri,
     champCout: ctx.champ(),
     locale: ctx.locale(),
+    nomDossier,
   });
-  synchroniserOutilsSessions(res, filtre, ctx);
+  synchroniserOutilsSessions(res, filtre, ctx, nomDossier);
 
   if (res.filtreActif && !res.affichees.length && tableSessions.data.length) {
     const ligne = document.createElement('tr');
