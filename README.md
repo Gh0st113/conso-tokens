@@ -13,7 +13,7 @@ It reads only token counters and timestamps from `~/.claude/projects` (and, on W
 
 ## Quick start
 
-**Requirements**: Node.js 22+ (zero dependencies) and Claude Code logs in `~/.claude/projects`.
+**Requirements**: Node.js 22+ (zero dependencies; Claude Code logs in `~/.claude/projects`, or `--demo` to try without logs).
 
 ### With npm (recommended)
 
@@ -23,9 +23,17 @@ conso-tokens update     # reads your logs → ~/.conso-tokens/data/export/
 conso-tokens serve      # opens the dashboard on http://127.0.0.1:8421/
 ```
 
-No configuration is required. Afterwards `conso-tokens serve` alone is enough: the **Refresh** button in the sidebar runs `update` in one click (even on a first launch) and shows duration and `CHECKS: OK`.
+No configuration is required. Afterwards `conso-tokens serve` alone is enough: the **Refresh** button in the sidebar runs `update` in one click (~1 s on subsequent incremental runs) and shows duration and `CHECKS: OK`.
 
 > On Windows, if PowerShell blocks `.ps1` scripts, run `conso-tokens.cmd`.
+
+### Try instantly (no logs needed)
+
+```bash
+npx conso-tokens serve --demo   # or: conso-tokens serve --demo
+```
+
+Opens the full dashboard in seconds on 8 simulated weeks in an isolated temporary folder deleted on exit — never touches `~/.claude` or `config.local.json`.
 
 ### From a GitHub clone
 
@@ -47,17 +55,25 @@ node cli.mjs serve
 
 ## What you get
 
-- **Weekly cap, Fable cap & 5-hour windows**: price of 100 % of the plan (reached, projected or range), week-by-week
-  history, slopes between readings, **off-PC usage** detection (claude.ai, phone, remote Cowork), plus a **Fable weekly
-  cap** card shown automatically whenever the logs, sonar or `readings.json` report Fable weekly limits.
-- **Cost & tokens**: per plan week or calendar month (stacked by model, advisor tokens included), per day, per work
-  folder (click a folder bar to filter sessions; **Hide folders** toggle in the sidebar for anonymized screenshots), per
-  model (with explicit `no price` badge on unpriced models across legend, chart and sessions), and top 30 costliest
-  sessions (searchable and filterable by folder/model, with a **Subagents** token column) — **dollars / tokens** toggle,
-  global **7 d / 30 d / 90 d / 1 yr / year / all / custom date range (`Dates…`)** period filter, and offline **⬇ CSV**
-  export on weekly cap, Fable cap and filtered sessions tables.
-- **Context & cache health**: volume vs cost split (cache read/write, output, input), share of calls > 150k tokens (configurable goal), and **cache rebuild** causes (compaction, pause, model or tool changes).
-- **Consistency checks**: run automatically after every export (`CONTRÔLES : OK` or exact list of items to check).
+- **Weekly cap, Fable cap & 5-hour windows**: price of 100 % of the plan in `$` and output tokens (reached, projected or
+  range), week-by-week history, scatter plots with a zoomed Y-axis (`//`) and daily min-max/median whiskers on narrow
+  screens to spot cap shifts, **off-PC** usage detection (claude.ai, phone, remote Cowork), plan-change markers
+  (`plans`), and an automatic **Fable weekly cap** card whenever logs, sonar or `readings.json` report Fable weekly
+  limits.
+- **Trends & global filters**: costs or tokens stacked by model per **plan week or calendar month** (`Weeks | Months`,
+  *advisor* tokens included) and per calendar day (in your IANA `timeZone`), driven by a single period filter (**7 d /
+  30 d / 90 d / 1 yr / year / all / custom `Dates…` range**) and one **dollars / tokens** toggle — with the **4 overview
+  KPI tiles synced** to the active period and a sticky compact bar on mobile/narrow screens.
+- **Interactive sessions & folders**: breakdown by work folder (click a bar to filter sessions) and by model (explicit
+  `no price` badge across legend, chart and sessions), plus the top 30 costliest sessions searchable and filterable by
+  folder or model, with a sortable **Subagents** token column.
+- **Context & cache health**: volume vs cost split (cache read/write, output, input), share of calls > 150k tokens
+  against a configurable goal (`contextGoal`), and **cache rebuild** causes split by thread (main vs subagents:
+  compaction, pause > TTL, instructions/tools changed, model change).
+- **Privacy-ready sharing, CSV & self-checks**: **Hide folders** toggle in the sidebar (`Folder 1`, `Folder 2`… across
+  charts, filters, sessions and exports for anonymized screenshots), offline **⬇ CSV** export protected against formula
+  injection (weekly cap, Fable cap, all filtered sessions), and automatic consistency checks after every export
+  (`CHECKS: OK`).
 
 > **Quota `%` readings**: with the companion mod [**sonar**](https://github.com/Gh0st113/sonar) (`~/.claude/sonar/quota-log.jsonl`), weekly cap estimation is automatic and accurate. Without sonar, the dashboard uses limit events from Claude Code logs (plus optional manual entries in `readings.json`).
 
@@ -75,7 +91,7 @@ node cli.mjs serve
 | `conso-tokens page` | Prints the paths to `page/` (standalone static site) and `export/` |
 | `conso-tokens --version` | Prints the installed version (`conso-tokens help` for full usage) |
 
-<sub>Legacy French command/option names (`maj`, `servir`, `agreger`, `exporter`, `tarifs`, `aide`, `--journaux`, `--sortie`, `--sans-ouvrir`) remain accepted.</sub>
+<sub>Legacy French command/option names (`maj`, `servir`, `agreger`, `exporter`, `tarifs`, `aide`, `--journaux`, `--sortie`, `--journal-quota`, `--sans-ouvrir`) remain accepted.</sub>
 
 ## Static hosting (nginx / Caddy / TrueNAS)
 
@@ -190,15 +206,9 @@ are drawn with a separate dashed accent rule.
 </details>
 
 <details>
-<summary><strong>Try with simulated data</strong></summary>
+<summary><strong>Try with simulated data</strong> (manual generation & inspection)</summary>
 
-The fastest way to explore the dashboard without touching your real logs or `config.local.json` is `--demo`:
-
-```bash
-conso-tokens serve --demo        # npm install (or: node cli.mjs serve --demo in a clone)
-```
-
-It generates 8 fake weeks (fixed seed) and a matching sonar log (~$180 weekly cap) in an isolated temporary folder, serves the dashboard locally (the **Refresh** button stays functional on the demo data), and removes the temporary folder on exit.
+`serve --demo` (above, or `node cli.mjs serve --demo` in a clone) generates 8 fixed-seed weeks with a simulated sonar log (~$180 weekly cap), keeps the **Refresh** button functional, and cleans up on exit.
 
 To generate and inspect the simulated files manually in a folder of your choice, run `demo/generer-demo.mjs` directly via `CONSO_TOKENS_DIR`:
 
@@ -223,7 +233,7 @@ CONSO_TOKENS_DIR="$(pwd)/../demo-data" HOME="$(pwd)/../demo-home" node cli.mjs s
 <details>
 <summary><strong>Adding a language to the dashboard</strong></summary>
 
-1. `page/dico.js`: add an entry to `LANGUES` (e.g. `zh: { locale: 'zh-CN', decimal: '.', sep: ': ', monnaie: n => '$' + n, heureInfo: s => s, heureUTC: (h, m) => `${h}:${m} UTC` }`) and the matching key in every `DICO` entry.
+1. `page/dico.js`: add an entry to `LANGUES` (e.g. `zh: { locale: 'zh-CN', decimal: '.', sep: ': ', monnaie: n => '$' + n, heureInfo: s => s, heureUTC: (h, m) => `${h}:${m} UTC`, plagePhrase: (d, f) => (f ? `${d}–${f}` : d) }`) and the matching key in every `DICO` entry.
 2. `page/libelles.js`: add the same key in `PHRASES` (`types`, `tranches`, `causes`, `fils` and every sentence builder).
 3. `page/index.html`: add `<span lang="zh">…</span>` next to each `<span lang="en">…</span>`.
 4. `page/theme.css`: add `.cc:not(.cc-lang-zh) [lang="zh"]` to the language-hiding rule.
