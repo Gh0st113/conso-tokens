@@ -27,6 +27,9 @@ import {
   dessinerTablePlafond,
   dessinerTablePlafondFable,
   dessinerTableSessions,
+  construireCsvPlafond,
+  construireCsvPlafondFable,
+  construireCsvSessions,
 } from './graphiques.js';
 
 const MOTIF_ANNEE = /^\d{4}$/;
@@ -450,6 +453,50 @@ function basculerTheme() {
   synchroniserBoutonTheme();
 }
 
+function synchroniserBoutonAnonyme() {
+  document.querySelectorAll('[data-anonyme-toggle]').forEach(b => {
+    b.setAttribute('aria-pressed', String(etat.anonyme));
+  });
+}
+
+function basculerAnonyme() {
+  etat.anonyme = !etat.anonyme;
+  ecrireStockage('cc-anonyme', etat.anonyme ? '1' : '0');
+  synchroniserBoutonAnonyme();
+  if (etat.charge) dessinerListe(['chProjets', 'tabSessions']);
+}
+
+// Export CSV 100 % hors ligne avec BOM UTF-8 (lecture directe sous Excel Windows).
+function telechargerCsv(nomFichier, contenu) {
+  if (typeof document === 'undefined' || typeof Blob !== 'function' || typeof URL?.createObjectURL !== 'function') {
+    return;
+  }
+  const blob = new Blob(['\uFEFF' + contenu], { type: 'text/csv;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const lien = document.createElement('a');
+  lien.href = url;
+  lien.download = nomFichier;
+  document.body?.append?.(lien);
+  lien.click?.();
+  lien.remove?.();
+  const minuteur = setTimeout(() => URL.revokeObjectURL(url), 1000);
+  minuteur?.unref?.();
+}
+
+const CONSTRUCTEURS_CSV = {
+  plafond: construireCsvPlafond,
+  plafondFable: construireCsvPlafondFable,
+  sessions: construireCsvSessions,
+};
+
+function exporterCsv(cible) {
+  const construire = CONSTRUCTEURS_CSV[cible];
+  if (!construire) return;
+  const { nomFichier, contenu, nbLignes } = construire(ctx);
+  if (!nbLignes) return;
+  telechargerCsv(nomFichier, contenu);
+}
+
 // Les colonnes dollars et jetons (une seule visible selon l’unité) partagent la clé de tri 'cout' :
 // tableaux.js trie ensuite sur la bonne unité, et changer d’unité garde le tri en cours.
 const cleTri = champ => (champ === 'jetons' ? 'cout' : champ);
@@ -500,7 +547,7 @@ function brancherFiltresSessions() {
     input.addEventListener('input', () => majFiltreSessions({ texte: input.value }));
   });
   document.querySelectorAll('[data-sessions-projet]').forEach(sel => {
-    sel.addEventListener('change', () => majFiltreSessions({ projet: sel.value }));
+    sel.addEventListener('change', () => majFiltreSessions({ projet: ctx.resoudreDossier(sel.value) }));
   });
   document.querySelectorAll('[data-sessions-modele]').forEach(sel => {
     sel.addEventListener('change', () => majFiltreSessions({ modele: sel.value }));
@@ -800,6 +847,12 @@ function demarrer() {
   document.querySelectorAll('[data-theme-toggle]').forEach(b => {
     b.addEventListener('click', basculerTheme);
   });
+  document.querySelectorAll('[data-anonyme-toggle]').forEach(b => {
+    b.addEventListener('click', basculerAnonyme);
+  });
+  document.querySelectorAll('[data-csv]').forEach(b => {
+    b.addEventListener('click', () => exporterCsv(b.dataset.csv));
+  });
   document.querySelectorAll('[data-reessayer]').forEach(b => {
     b.addEventListener('click', () => {
       if (b.disabled || majEnCours) return;
@@ -817,6 +870,7 @@ function demarrer() {
   });
 
   synchroniserBoutonTheme();
+  synchroniserBoutonAnonyme();
   window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', synchroniserBoutonTheme);
   construireSelectAnnees();
   choisirUnite(etat.unite);
@@ -845,4 +899,5 @@ export {
   etat, ctx, DESSINS_PERIODE, aErreurLot, marquerAbsence, dessinerUn, appliquerLibelles,
   appliquerLangue, choisirPeriode, chargerDonnees, brancherBoutonMaj, brancherPanneauDates,
   brancherFiltresSessions, choisirProjetSessions, reinitialiserFiltreSessions,
+  basculerAnonyme, synchroniserBoutonAnonyme, telechargerCsv, exporterCsv,
 };

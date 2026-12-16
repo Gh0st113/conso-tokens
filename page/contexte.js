@@ -5,6 +5,7 @@ import {
   jourCourt, jourLong, moisCourt, moisLong, dateCourteUTC, dateHeureParis,
 } from './dico.js';
 import { PERIODE_DEFAUT, periodeValide, fuseauDonnees, calculerCtxPeriode } from './donnees.js';
+import { construireAnonymatDossiers } from './graphiques-calcul.js';
 
 const JOUR_MS = 86_400_000;
 const GRAINS = ['semaines', 'mois'];
@@ -34,6 +35,7 @@ export const etat = {
   unite: 'usd',
   periode: PERIODE_DEFAUT,
   grain: 'semaines',
+  anonyme: false,
   annees: [],
   premierJour: '',
   dernierJour: '',
@@ -55,6 +57,32 @@ const periodeSauvee = lireStockage('cc-periode');
 if (periodeSauvee && periodeValide(periodeSauvee)) etat.periode = periodeSauvee;
 const grainSauve = lireStockage('cc-grain');
 if (grainSauve && GRAINS.includes(grainSauve)) etat.grain = grainSauve;
+if (lireStockage('cc-anonyme') === '1') etat.anonyme = true;
+
+let tablesAnonymat = null;
+let rangsAnonymat = new Map();
+let nomsParRang = new Map();
+
+function tableAnonymat() {
+  if (tablesAnonymat !== etat.tables) {
+    tablesAnonymat = etat.tables;
+    rangsAnonymat = construireAnonymatDossiers(etat.tables);
+    nomsParRang = new Map();
+    for (const [nom, rang] of rangsAnonymat) nomsParRang.set(rang, nom);
+  }
+  return rangsAnonymat;
+}
+
+function rangDossier(cle) {
+  const rangs = tableAnonymat();
+  let rang = rangs.get(cle);
+  if (rang === undefined) {
+    rang = rangs.size + 1;
+    rangs.set(cle, rang);
+    nomsParRang.set(rang, cle);
+  }
+  return rang;
+}
 
 libelles.langue = etat.langue;
 libelles.formats = LANGUES[etat.langue];
@@ -65,9 +93,31 @@ export const ctx = {
   get langue() { return etat.langue; },
   get periode() { return etat.periode; },
   get grain() { return etat.grain; },
+  get anonyme() { return etat.anonyme; },
   get tri() { return etat.tri; },
   get filtreSessions() { return etat.filtreSessions; },
   choisirProjetSessions: null,
+  nomDossier(nom) {
+    if (nom == null || String(nom) === '') return '';
+    const cle = String(nom);
+    if (!etat.anonyme) return cle;
+    return `${tr('dossier.anonyme')} ${rangDossier(cle)}`;
+  },
+  // Clé DOM opaque (#1, #2…) en mode anonyme pour ne jamais exposer le vrai nom dans <option value="…">.
+  cleDossier(nom) {
+    if (nom == null || String(nom) === '') return '';
+    const cle = String(nom);
+    if (!etat.anonyme) return cle;
+    return `#${rangDossier(cle)}`;
+  },
+  resoudreDossier(cle) {
+    if (cle == null || String(cle) === '') return '';
+    const texte = String(cle);
+    if (!etat.anonyme) return texte;
+    tableAnonymat();
+    const m = /^#(\d+)$/.exec(texte);
+    return m ? (nomsParRang.get(Number(m[1])) ?? '') : '';
+  },
   dernierJour: () => etat.dernierJour,
   table(nom) {
     if (Object.hasOwn(etat.tables, nom)) return etat.tables[nom];

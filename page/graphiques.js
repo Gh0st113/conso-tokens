@@ -19,9 +19,16 @@ export {
   estSansTarif,
   modelesSansTarif,
   serieEstSansTarif,
+  construireAnonymatDossiers,
   filtrerSessions,
   formaterCompteSessions,
   cellulesSession,
+  neutraliserFormuleCsv,
+  celluleCsv,
+  encoderCsv,
+  construireCsvPlafond,
+  construireCsvPlafondFable,
+  construireCsvSessions,
 } from './graphiques-calcul.js';
 export { dessinerLegendeSemaines, dessinerSemaines, dessinerJours } from './graphiques-tendances.js';
 export {

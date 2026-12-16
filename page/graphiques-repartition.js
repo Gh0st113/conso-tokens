@@ -98,9 +98,13 @@ export function dessinerProjets(el, ctx) {
     cumul.jetons += Number(r.jetons);
     somme.set(r.projet, cumul);
   }
-  const rows = trierParUnite([...somme.values()], ctx.champ());
+  const nomDossier = d => (ctx.nomDossier ? ctx.nomDossier(d) : String(d ?? ''));
+  const rows = trierParUnite([...somme.values()], ctx.champ()).map(r => ({
+    ...r,
+    libelle: nomDossier(r.projet),
+  }));
   const estActif = d => Boolean(ctx.filtreSessions?.projet) && ctx.filtreSessions.projet === d.projet;
-  dessinerBarresHorizontales(el, rows, 'projet', 'v', ctx.fmt, couleurSerie(0), {
+  dessinerBarresHorizontales(el, rows, 'libelle', 'v', ctx.fmt, couleurSerie(0), {
     tronquerLibelle: true,
     estActif,
     surClic: d => ctx.choisirProjetSessions?.(d.projet),
