@@ -6,11 +6,57 @@ All notable changes to `conso-tokens` are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-16
+
+### Added
+
+- `conso-tokens serve --demo`: runs on a simulated 8-week dataset and sonar log in an isolated temporary folder
+  deleted on exit; Refresh stays functional and real data is untouched (#105).
+- Incremental `.jsonl` reading (`archive.fichiers` keyed by size and mtime, hot-file guard, `--full` on `update` and
+  `aggregate`) and `BigInt` prefix-sum window sums (`cumulEntre`), bringing subsequent updates down to ~1 s (#99).
+- Configurable IANA calendar `timeZone` in `config.local.json` (default `Europe/Paris`), exported in `reglages`,
+  shown dynamically on the page, and guarded on export (`fuseauIncompatible`) (#98).
+- Configurable Refresh timeout: `updateTimeoutSeconds` (`5`–`3600` s, default `120`) and
+  `serve --update-timeout <seconds>`, reporting the step, duration and setting on timeout (#92).
+- Collapsible custom date range filter (`Dates…`) in the global period bar (#104).
+- Interactive session filters and columns: click a folder bar in "By work folder" to filter sessions, search and
+  filter by folder or model before the top-30 cut, sort by the new **Subagents** token column (`sousAgents`), and see
+  an explicit `no price` / `sans tarif` badge across the legend, model chart and sessions (#103).
+- **Hide folders** / **Masquer dossiers** anonymous mode (`Folder 1`, `Folder 2`… across charts, filters, sessions
+  and exports) and offline formula-safe **⬇ CSV** export (RFC 4180, UTF-8 BOM) on weekly cap, Fable cap and filtered
+  sessions (#65).
+- Universal `--help` / `-h` on all CLI commands, exclusive `.agreger.lock` file lock (with dead-PID recovery and
+  HTTP `409` on concurrent `/api/update`) and atomic writes (`lib/fichiers.mjs`) (#94).
+- Load-error banner with one-click **Retry**, distinguishing load failures from empty data (#101).
+
 ### Changed
 
-- Agent guidance moved from `CLAUDE.md` to `AGENTS.md` (read by Codex, Gemini and other agents; `CLAUDE.md` now only
-  imports it) and slimmed down: per-module detail moved to `docs/ARCHITECTURE.md`, the release procedure to
-  `docs/RELEASING.md`. Documentation only: the npm package is unchanged.
+- Streamlined header and responsive layout: preferences (`FR | EN`, theme, `Hide folders`) moved to the sidebar; one
+  global `dollars | tokens` switch (removing per-card duplicates); compact two-row sticky filter bar under `960 px`;
+  all four overview KPI tiles synced to the active period; deterministic reading-line scrollspy and
+  `prefers-reduced-motion` support (#121).
+- Scatter plots ("Is the weekly cap going down?" and 5-hour cap) auto-zoom the Y-axis with a permanent `//`
+  axis-break mark, draw reached limits above projections, summarize dense narrow-screen 5-hour points as daily
+  min–max/median whiskers, and snap scrollable cap charts to whole bars (#9).
+- `page/` split into focused ES modules and `forfait` exported directly on `plafondsHebdo` rows (#102); nested
+  ternaries unfolded in `lib/` and `temps.mjs` constants shared (#100).
+- Agent guidance moved from `CLAUDE.md` to `AGENTS.md` (with `docs/ARCHITECTURE.md` and `docs/RELEASING.md`), and
+  bilingual READMEs and screenshots refreshed (#91, #128).
+
+### Fixed
+
+- Input validation and log resilience: per-file `.jsonl` error tolerance (symlinks skipped), strict CLI option
+  validation before disk access (#94), `gaps` validator (`lireTrous`), `[0, 100]` `%` check on `readings.json`,
+  `tarifs.json` shape guard, explicit `sonar` warnings, and a format-drift warning when recent replies lack `shape`
+  or compaction records (#96).
+- Time, DST and cycle accuracy: sort answers, limits and readings by UTC instant, use the real weekly reset
+  (`ctx.resetDu`) on the weekly chart, guard `export` against `weeklyReset` mismatches (`cycleIncompatible`), and
+  test 23 h / 25 h DST transitions (#97, #98).
+- Exact signed rounding reconciliation for table cost totals in `lib/controles.mjs`, with `√n` fallback tolerance,
+  NaN/undatable reading guards, and an `O(N)` undeclared-reset scan (#93, #112).
+- Local server and price updater hardening: accept `localhost:<port>`, add a global HTTP `500` request safety net,
+  add a 15 s fetch timeout to `conso-tokens prices` without overwriting `tarifs.json` (#95), guard `Refresh` races
+  (`seqChargement`), cache `Intl` formatters, and fix narrow CSS on `#plafondFable` (#101).
 
 ## [0.6.1] - 2026-12-10
 
@@ -94,7 +140,8 @@ All notable changes to `conso-tokens` are listed here. The format follows
 0.1.0 to 0.3.2 (2026-11-17 to 2026-11-24): first npm releases (installable `conso-tokens` command, English names,
 advisor tokens counted from 0.3.1). See the git history for details.
 
-[Unreleased]: https://github.com/Gh0st113/conso-tokens/compare/v0.6.1...HEAD
+[Unreleased]: https://github.com/Gh0st113/conso-tokens/compare/v0.7.0...HEAD
+[0.7.0]: https://github.com/Gh0st113/conso-tokens/compare/v0.6.1...v0.7.0
 [0.6.1]: https://github.com/Gh0st113/conso-tokens/compare/v0.6.0...v0.6.1
 [0.6.0]: https://github.com/Gh0st113/conso-tokens/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/Gh0st113/conso-tokens/compare/v0.4.1...v0.5.0
