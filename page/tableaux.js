@@ -73,18 +73,21 @@ export function dessinerTablePlafondFable(corpsTableau, ctx) {
   }
 }
 
-function remplirSelectFiltre(sel, libelleTous, valeurs, valeurCourante, formater = v => v) {
+function remplirSelectFiltre(sel, libelleTous, valeurs, valeurCourante, {
+  formater = v => v,
+  cleOption = v => v,
+} = {}) {
   const optTous = document.createElement('option');
   optTous.value = '';
   optTous.textContent = libelleTous;
   const options = valeurs.map(v => {
     const opt = document.createElement('option');
-    opt.value = v;
+    opt.value = cleOption(v);
     opt.textContent = formater(v);
     return opt;
   });
   sel.replaceChildren(optTous, ...options);
-  sel.value = valeurCourante;
+  sel.value = valeurCourante ? cleOption(valeurCourante) : '';
   if (valeurCourante) sel.dataset.actif = 'true';
   else delete sel.dataset.actif;
 }
@@ -92,8 +95,12 @@ function remplirSelectFiltre(sel, libelleTous, valeurs, valeurCourante, formater
 function synchroniserOutilsSessions(res, filtre, ctx, nomDossier) {
   const doc = globalThis.document;
   if (!doc?.querySelectorAll) return;
+  const cleDossier = d => (ctx.cleDossier ? ctx.cleDossier(d) : String(d ?? ''));
   for (const sel of doc.querySelectorAll('[data-sessions-projet]')) {
-    remplirSelectFiltre(sel, tr('sessions.projet.tous'), res.projets, filtre.projet, nomDossier);
+    remplirSelectFiltre(sel, tr('sessions.projet.tous'), res.projets, filtre.projet, {
+      formater: nomDossier,
+      cleOption: cleDossier,
+    });
   }
   for (const sel of doc.querySelectorAll('[data-sessions-modele]')) {
     remplirSelectFiltre(sel, tr('sessions.modele.tous'), res.modeles, filtre.modele);

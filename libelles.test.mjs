@@ -2404,6 +2404,7 @@ test('#65 : mode anonyme déterministe (zéro fuite sur #projets, #sessions, sel
   // #sessions, select, clic filtre et bascule FR ↔ EN.
   const creerNoeud = tag => {
     const classes = new Set();
+    const ecouteurs = new Map();
     return {
       tag, className: '', title: '', textContent: '', value: '', hidden: false, disabled: false,
       clientWidth: 260, dataset: {}, style: {}, attrs: {}, enfants: [],
@@ -2418,6 +2419,14 @@ test('#65 : mode anonyme déterministe (zéro fuite sur #projets, #sessions, sel
       hasChildNodes() { return this.enfants.length > 0; },
       replaceChildren(...n) { this.enfants = [...n]; },
       append(...n) { this.enfants.push(...n); },
+      addEventListener(type, fn) {
+        const liste = ecouteurs.get(type) ?? [];
+        liste.push(fn);
+        ecouteurs.set(type, liste);
+      },
+      declencher(type, ev = {}) {
+        for (const fn of ecouteurs.get(type) ?? []) fn({ preventDefault() {}, ...ev });
+      },
     };
   };
   const creerD3AvecTitle = tous => {
@@ -2593,16 +2602,42 @@ test('#65 : mode anonyme déterministe (zéro fuite sur #projets, #sessions, sel
     // Retirer le filtre pour vérifier la suite sur toutes les lignes
     reinitialiserFiltreSessions();
 
-    // Vérifier zéro fuite dans #sessions (td.textContent, td.title, options <select>)
+    // Vérifier zéro fuite dans #sessions (td.textContent, td.title, options <select> textContent ET value)
+    brancherFiltresSessions();
     dessinerTableSessions(tbodySessions, ctxApp);
     const tdDossiers = tbodySessions.enfants.map(trEl => trEl.enfants[1]);
     assert.deepEqual(tdDossiers.map(td => td.textContent), ['Dossier 2', 'Dossier 1']);
     assert.deepEqual(tdDossiers.map(td => td.title), ['', '']);
     assert.deepEqual(selProjet.enfants.map(o => o.textContent), ['Tous les dossiers', 'Dossier 1', 'Dossier 2']);
+    assert.deepEqual(selProjet.enfants.map(o => o.value), ['', '#1', '#2']);
+    for (const opt of selProjet.enfants) {
+      assert.ok(!opt.value.includes('Confidentiel') && !opt.value.includes('Interne-Beta'), 'fuite dans option.value');
+    }
 
-    // Bascule FR → EN : Dossier 1..2 passe immédiatement à Folder 1..2 partout
+    // Sélection via <select> en mode anonyme (#1 → nomLongPrive, #2 → nomSecond) : filtre bien les bonnes sessions
+    selProjet.value = '#1';
+    selProjet.declencher('change');
+    assert.equal(etatApp.filtreSessions.projet, nomLongPrive);
+    assert.deepEqual(tbodySessions.enfants.map(r => r.dataset.key), ['s-long']);
+    assert.equal(selProjet.value, '#1');
+
+    selProjet.value = '#2';
+    selProjet.declencher('change');
+    assert.equal(etatApp.filtreSessions.projet, nomSecond);
+    assert.deepEqual(tbodySessions.enfants.map(r => r.dataset.key), ['s-beta']);
+    assert.equal(selProjet.value, '#2');
+
+    // Bascule FR → EN avec filtre actif : #2 reste sélectionné et Dossier 1..2 passe à Folder 1..2
     appliquerLangue('en');
     assert.deepEqual(selProjet.enfants.map(o => o.textContent), ['All folders', 'Folder 1', 'Folder 2']);
+    assert.deepEqual(selProjet.enfants.map(o => o.value), ['', '#1', '#2']);
+    assert.equal(selProjet.value, '#2');
+    assert.deepEqual(tbodySessions.enfants.map(trEl => trEl.enfants[1].textContent), ['Folder 2']);
+
+    // Effacer le filtre via <select> ('') puis vérifier toutes les lignes en EN
+    selProjet.value = '';
+    selProjet.declencher('change');
+    assert.equal(etatApp.filtreSessions.projet, '');
     assert.deepEqual(tbodySessions.enfants.map(trEl => trEl.enfants[1].textContent), ['Folder 2', 'Folder 1']);
 
     // CSV sessions en mode anonyme (EN) : zéro fuite du nom réel
@@ -2612,12 +2647,16 @@ test('#65 : mode anonyme déterministe (zéro fuite sur #projets, #sessions, sel
     assert.ok(csvAnonyme.contenu.includes('Folder 1'));
     assert.ok(csvAnonyme.contenu.includes('Folder 2'));
 
-    // Bascule OFF : retour aux noms réels + cc-anonyme='0'
+    // Bascule OFF avec filtre actif (#2 → nomSecond) : retour aux noms réels + cc-anonyme='0' sans perdre le filtre
+    selProjet.value = '#2';
+    selProjet.declencher('change');
     basculerAnonyme();
     assert.equal(ctxApp.anonyme, false);
     assert.equal(stockage.get('cc-anonyme'), '0');
     assert.equal(btnAnonyme.attrs['aria-pressed'], 'false');
     assert.equal(ctxApp.nomDossier(nomSecond), nomSecond);
+    assert.equal(selProjet.value, nomSecond);
+    assert.deepEqual(tbodySessions.enfants.map(r => r.dataset.key), ['s-beta']);
   } finally {
     globalThis.document = docAvant;
     globalThis.d3 = d3Avant;

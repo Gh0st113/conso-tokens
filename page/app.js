@@ -547,7 +547,7 @@ function brancherFiltresSessions() {
     input.addEventListener('input', () => majFiltreSessions({ texte: input.value }));
   });
   document.querySelectorAll('[data-sessions-projet]').forEach(sel => {
-    sel.addEventListener('change', () => majFiltreSessions({ projet: sel.value }));
+    sel.addEventListener('change', () => majFiltreSessions({ projet: ctx.resoudreDossier(sel.value) }));
   });
   document.querySelectorAll('[data-sessions-modele]').forEach(sel => {
     sel.addEventListener('change', () => majFiltreSessions({ modele: sel.value }));

@@ -61,13 +61,27 @@ if (lireStockage('cc-anonyme') === '1') etat.anonyme = true;
 
 let tablesAnonymat = null;
 let rangsAnonymat = new Map();
+let nomsParRang = new Map();
 
 function tableAnonymat() {
   if (tablesAnonymat !== etat.tables) {
     tablesAnonymat = etat.tables;
     rangsAnonymat = construireAnonymatDossiers(etat.tables);
+    nomsParRang = new Map();
+    for (const [nom, rang] of rangsAnonymat) nomsParRang.set(rang, nom);
   }
   return rangsAnonymat;
+}
+
+function rangDossier(cle) {
+  const rangs = tableAnonymat();
+  let rang = rangs.get(cle);
+  if (rang === undefined) {
+    rang = rangs.size + 1;
+    rangs.set(cle, rang);
+    nomsParRang.set(rang, cle);
+  }
+  return rang;
 }
 
 libelles.langue = etat.langue;
@@ -87,13 +101,22 @@ export const ctx = {
     if (nom == null || String(nom) === '') return '';
     const cle = String(nom);
     if (!etat.anonyme) return cle;
-    const rangs = tableAnonymat();
-    let rang = rangs.get(cle);
-    if (rang === undefined) {
-      rang = rangs.size + 1;
-      rangs.set(cle, rang);
-    }
-    return `${tr('dossier.anonyme')} ${rang}`;
+    return `${tr('dossier.anonyme')} ${rangDossier(cle)}`;
+  },
+  // Clé DOM opaque (#1, #2…) en mode anonyme pour ne jamais exposer le vrai nom dans <option value="…">.
+  cleDossier(nom) {
+    if (nom == null || String(nom) === '') return '';
+    const cle = String(nom);
+    if (!etat.anonyme) return cle;
+    return `#${rangDossier(cle)}`;
+  },
+  resoudreDossier(cle) {
+    if (cle == null || String(cle) === '') return '';
+    const texte = String(cle);
+    if (!etat.anonyme) return texte;
+    tableAnonymat();
+    const m = /^#(\d+)$/.exec(texte);
+    return m ? (nomsParRang.get(Number(m[1])) ?? '') : '';
   },
   dernierJour: () => etat.dernierJour,
   table(nom) {
