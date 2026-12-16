@@ -14,7 +14,7 @@ Il ne lit que les compteurs de jetons et horodatages de `~/.claude/projects` (et
 
 ## Démarrage rapide
 
-**Prérequis** : Node.js 22+ (zéro dépendance) et des journaux Claude Code dans `~/.claude/projects`.
+**Prérequis** : Node.js 22+ (zéro dépendance ; journaux Claude Code dans `~/.claude/projects`, ou `--demo` pour essayer sans journaux).
 
 ### Via npm (recommandé)
 
@@ -24,9 +24,17 @@ conso-tokens update     # lit vos journaux → ~/.conso-tokens/data/export/
 conso-tokens serve      # ouvre le tableau de bord sur http://127.0.0.1:8421/
 ```
 
-Aucune configuration n'est requise. Ensuite, `conso-tokens serve` suffit au quotidien : le bouton **Actualiser** de la barre latérale relance `update` en un clic (même dès un premier lancement) et affiche la durée et `CONTRÔLES : OK`.
+Aucune configuration n'est requise. Ensuite, `conso-tokens serve` suffit au quotidien : le bouton **Actualiser** de la barre latérale relance `update` en un clic (~1 s sur les actualisations suivantes grâce à la lecture incrémentale) et affiche la durée et `CONTRÔLES : OK`.
 
 > Sous Windows, si PowerShell bloque les scripts `.ps1`, utilisez `conso-tokens.cmd`.
+
+### Essayer instantanément (sans journaux)
+
+```bash
+npx conso-tokens serve --demo   # ou : conso-tokens serve --demo
+```
+
+Ouvre le tableau de bord complet en quelques secondes sur 8 semaines simulées dans un dossier temporaire isolé supprimé à l'arrêt — sans toucher à `~/.claude` ni à `config.local.json`.
 
 ### Depuis un clone GitHub
 
@@ -48,19 +56,26 @@ node cli.mjs serve
 
 ## Ce que vous voyez
 
-- **Plafond hebdo, plafond Fable & fenêtres de 5 h** : prix de 100 % du forfait (atteint, projeté ou en fourchette),
-  évolution semaine par semaine, pentes entre relevés, détection de l'usage **hors PC** (claude.ai, téléphone, Cowork
-  distant) et carte **Plafond hebdo Fable** affichée dès que les journaux, sonar ou `readings.json` remontent une
-  limite hebdo Fable.
-- **Coûts & jetons** : par semaine de forfait ou mois calendaire (empilé par modèle, conseiller / *advisor* inclus),
-  par jour, par dossier de travail (cliquer une barre filtre les sessions ; bascule **Masquer dossiers** dans la barre
-  latérale pour des captures d'écran anonymisées), par modèle (avec pastille explicite `sans tarif` sur les modèles non
-  tarifés dans la légende, le graphe et les sessions) et top 30 des sessions les plus coûteuses (recherche et filtres
-  par dossier/modèle, avec colonne **Sous-agents** en jetons) — bascule **dollars / jetons**, filtre global **7 j /
-  30 j / 90 j / 1 an / année / tout / plage personnalisée (`Dates…`)**, et téléchargement **⬇ CSV** hors ligne des
-  tableaux plafond hebdo, plafond Fable et sessions filtrées.
-- **Santé du contexte & du cache** : répartition volume vs coût (lecture/écriture cache, sortie, entrée), part des appels > 150k jetons (objectif réglable) et causes des **reconstructions du cache** (compactage, pause, changement de modèle ou d'outils).
-- **Contrôles de cohérence** : vérifiés automatiquement après chaque export (`CONTRÔLES : OK` ou détail des points à vérifier).
+- **Plafond hebdo, plafond Fable & fenêtres de 5 h** : prix de 100 % du forfait en `$` et en jetons de sortie (atteint,
+  projeté ou en fourchette), historique semaine par semaine, nuages de points à axe Y recadré (`//`) et moustaches
+  quotidiennes min-max/médiane sur petit écran pour voir si le plafond bouge, détection **hors PC** (claude.ai,
+  téléphone, Cowork distant), repères de changement de forfait (`plans`) et carte **Plafond hebdo Fable** automatique
+  dès que les journaux, sonar ou `readings.json` remontent une limite hebdo Fable.
+- **Tendances & filtres globaux** : coûts ou jetons empilés par modèle par **semaine de forfait ou mois calendaire**
+  (`Semaines | Mois`, jetons *advisor* inclus) et par jour calendaire (selon `timeZone` IANA), pilotés par un filtre de
+  période unique (**7 j / 30 j / 90 j / 1 an / année / tout / plage personnalisée `Dates…`**) et une seule bascule
+  **dollars / jetons** — avec les **4 tuiles KPI de synthèse synchronisées** sur la période active et une barre compacte
+  sticky sur mobile/écran étroit.
+- **Sessions interactives & dossiers** : répartition par dossier de travail (cliquer une barre filtre les sessions) et
+  par modèle (pastille explicite `sans tarif` sur la légende, le graphe et les sessions), plus le top 30 des sessions
+  les plus coûteuses filtrable par recherche, dossier ou modèle avec colonne triable **Sous-agents** en jetons.
+- **Santé du contexte & du cache** : répartition volume vs coût (lecture/écriture cache, sortie, entrée), part des
+  appels > 150k jetons face à l'objectif réglable (`contextGoal`), et causes des **reconstructions du cache** par fil
+  (principal vs sous-agents : compactage, pause > TTL, consignes/outils changés, changement de modèle).
+- **Partage anonymisé, CSV & autocontrôles** : bascule **Masquer dossiers** dans la barre latérale (`Dossier 1`,
+  `Dossier 2`… partout dans les graphes, filtres, sessions et exports pour des captures anonymisées), export **⬇ CSV**
+  hors ligne protégé contre l'injection de formules (plafond hebdo, plafond Fable, toutes les sessions filtrées), et
+  contrôles de cohérence automatiques après chaque export (`CONTRÔLES : OK`).
 
 > **Relevés de `%` de quota** : avec le projet compagnon [**sonar**](https://github.com/Gh0st113/sonar) (`~/.claude/sonar/quota-log.jsonl`), l'estimation du plafond hebdo est automatique et précise. Sans sonar, le tableau exploite les événements de limite des journaux Claude Code (plus d'éventuels relevés saisis dans `readings.json`).
 
@@ -78,7 +93,7 @@ node cli.mjs serve
 | `conso-tokens page` | Affiche les chemins de `page/` (site statique autonome) et `export/` |
 | `conso-tokens --version` | Affiche la version installée (`conso-tokens help` pour l'aide complète) |
 
-<sub>Les anciens noms français (`maj`, `servir`, `agreger`, `exporter`, `tarifs`, `aide`, `--journaux`, `--sortie`, `--sans-ouvrir`) restent tous acceptés.</sub>
+<sub>Les anciens noms français (`maj`, `servir`, `agreger`, `exporter`, `tarifs`, `aide`, `--journaux`, `--sortie`, `--journal-quota`, `--sans-ouvrir`) restent tous acceptés.</sub>
 
 ## Hébergement statique (nginx / Caddy / TrueNAS)
 
@@ -195,15 +210,9 @@ tableau des sessions, les filtres et les exports CSV.
 </details>
 
 <details>
-<summary><strong>Essayer avec des données simulées</strong></summary>
+<summary><strong>Essayer avec des données simulées</strong> (génération et inspection manuelles)</summary>
 
-La méthode la plus directe pour explorer le tableau de bord sans toucher à vos vrais journaux ni à `config.local.json` est `--demo` :
-
-```bash
-conso-tokens serve --demo        # paquet npm (ou : node cli.mjs serve --demo dans un clone)
-```
-
-Cette commande génère 8 semaines fictives (graine fixe) avec un journal sonar simulé (~180 $ de plafond) dans un dossier temporaire isolé, sert le tableau en local (le bouton **Actualiser** reste fonctionnel sur la démo), puis supprime le dossier temporaire à l'arrêt.
+`serve --demo` (ci-dessus, ou `node cli.mjs serve --demo` dans un clone) génère 8 semaines fictives à graine fixe avec un journal sonar simulé (~180 $ de plafond), garde le bouton **Actualiser** fonctionnel et supprime le dossier temporaire à l'arrêt.
 
 Pour générer et inspecter les fichiers simulés manuellement dans un dossier de votre choix, lancez `demo/generer-demo.mjs` directement via `CONSO_TOKENS_DIR` :
 
@@ -228,7 +237,7 @@ CONSO_TOKENS_DIR="$(pwd)/../demo-data" HOME="$(pwd)/../demo-home" node cli.mjs s
 <details>
 <summary><strong>Ajouter une langue à la page</strong></summary>
 
-1. `page/dico.js` : ajouter une entrée dans `LANGUES` (ex. `zh: { locale: 'zh-CN', decimal: '.', sep: ': ', monnaie: n => '$' + n, heureInfo: s => s, heureUTC: (h, m) => `${h}:${m} UTC` }`) et la clé correspondante dans chaque entrée de `DICO`.
+1. `page/dico.js` : ajouter une entrée dans `LANGUES` (ex. `zh: { locale: 'zh-CN', decimal: '.', sep: ': ', monnaie: n => '$' + n, heureInfo: s => s, heureUTC: (h, m) => `${h}:${m} UTC`, plagePhrase: (d, f) => (f ? `${d}–${f}` : d) }`) et la clé correspondante dans chaque entrée de `DICO`.
 2. `page/libelles.js` : ajouter la même clé dans `PHRASES` (`types`, `tranches`, `causes`, `fils` et toutes les fonctions de phrase).
 3. `page/index.html` : ajouter `<span lang="zh">…</span>` à côté de chaque `<span lang="en">…</span>`.
 4. `page/theme.css` : ajouter `.cc:not(.cc-lang-zh) [lang="zh"]` à la règle qui masque les autres langues.
