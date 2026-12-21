@@ -6,6 +6,13 @@ All notable changes to `conso-tokens` are listed here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- `fableCredits` config key: UTC periods during which Fable runs on usage credits instead of the plan limits (Pro,
+  standard Team seats). Fable answers then leave the weekly, 5-hour and Fable caps, the slopes and off-PC detection;
+  cost totals and charts are unchanged and the weekly cap tooltip shows their share (the Fable cap card, which shows
+  what the plan counted, leaves them out). Without this key, results are unchanged (#135).
+
 ## [0.7.2] - 2026-12-21
 
 ### Added

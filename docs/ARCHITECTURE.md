@@ -33,11 +33,11 @@ package breaks.
 
 - `config.mjs` is the only reader of `config.local.json`. It maps English keys to the old names (`nomsAnciens`), adds
   the `config.local.json : …` prefix to errors and exports `DONNEES`, `REMISE_A_ZERO`, `RESETS`, `RESETS_PRECIS`,
-  `PROMOTIONS`, `FORFAITS`, `TROUS`, `FUSEAU`, `nomProjet`, plus `ici` (the package root, not `lib/`), `MODE`
-  (`clone` or `paquet`), `BASE` and the two `tarifs.json` paths.
-- `reglages.mjs` holds the pure validators (`lireCycle`, `lireResets`, `lirePromotions`, `lireForfaits`, `lireFuseau`,
-  `choisirBase`, `choisirDossierDonnees`, `nomsAnciens`): it imports nothing and reads no file. This is the canonical
-  API; `semaine.mjs` re-exports `lireCycle` / `CYCLE_DEFAUT` for older imports.
+  `PROMOTIONS`, `CREDITS_FABLE`, `FORFAITS`, `TROUS`, `FUSEAU`, `nomProjet`, plus `ici` (the package root, not
+  `lib/`), `MODE` (`clone` or `paquet`), `BASE` and the two `tarifs.json` paths.
+- `reglages.mjs` holds the pure validators (`lireCycle`, `lireResets`, `lirePromotions`, `lireCreditsFable`,
+  `lireForfaits`, `lireFuseau`, `choisirBase`, `choisirDossierDonnees`, `nomsAnciens`): it imports nothing and reads
+  no file. This is the canonical API; `semaine.mjs` re-exports `lireCycle` / `CYCLE_DEFAUT` for older imports.
 - `semaine.mjs` is the only module that computes plan-week dates (`fabriquer(cycle)` → `debutSemaine`, `instantDebut`).
   The weekly cycle is in UTC (default Sunday 10:00), while calendar days use the configured `timeZone` (default
   `Europe/Paris`).
@@ -61,7 +61,10 @@ package breaks.
 - `agregats.mjs` is pure: answers, limits and readings → the fields of `donnees.json` (`agreger`). It works on copies,
   sorts all inputs canonically so `donnees.json` is byte-for-byte deterministic regardless of archive Map iteration
   order, and precomputes exact picodollar `BigInt` / `Float64Array` prefix sums in `indexer` so `cumulEntre` answers
-  interval sums in `O(log N)` without `slice`.
+  interval sums in `O(log N)` without `slice`. Fable answers inside a `creditsFable` period (`fableCredits` key) are left
+  out of these indexes, so out of every cap, but stay in all cost totals; `parSemaine` keeps their share
+  (`coutCredits`, `sortieCredits`), which `hebdo.mjs` subtracts from the week and copies to `plafondsHebdo`. These
+  fields exist only with the key set, and `exporter.mjs` refuses to run if the periods differ from the config.
 - `hebdo.mjs` is pure: off-PC detection, slopes, the weekly-cap row of each week (`analyserHebdo`) and optional Fable
   weekly-cap rows (`analyserFable`): an `etat` code plus fields (`pct`, `forfait`, `fourchette…`, `coupee…`,
   `indicatif…`, `resetNote`), the same columns in every row (`forfait` carries the active plan for each week, or `null`

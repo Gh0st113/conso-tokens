@@ -102,6 +102,7 @@ export const DICO = {
   'tip.consomme': { fr: 'Consommé', en: 'Used' },
   'tip.consomme.sortie': { fr: 'Consommé (sortie)', en: 'Used (output)' },
   'tip.consomme.usd': { fr: 'Consommé en $', en: 'Used in $' },
+  'tip.credits': { fr: 'dont Fable sur crédits', en: 'incl. Fable on credits' },
   'tip.horsPC': { fr: 'Hors PC (repéré)', en: 'Off PC (spotted)' },
   'tip.plafond': { fr: 'Plafond', en: 'Cap' },
   'tip.plafond.indicatif': { fr: 'Plafond indicatif (deux forfaits)', en: 'Indicative cap (two plans)' },

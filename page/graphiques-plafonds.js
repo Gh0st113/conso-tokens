@@ -195,6 +195,7 @@ export function dessinerPlafond(el, ctx) {
       usd: Number(r.consomme),
       consomme,
       plafond,
+      credits: nombreOuNul(enJetons ? r.sortieCredits : r.coutCredits) ?? 0,
       forfait: forfaitLigne(r),
       changement: semainesChangement.has(r.semaine) || !libelles.vide(r.indicatifDe),
     };
@@ -212,11 +213,14 @@ export function dessinerPlafond(el, ctx) {
       if (r.forfait) lignes.push([null, tr('tip.forfait'), r.forfait]);
       lignes.push([null, enJetons ? tr('tip.consomme.sortie') : tr('tip.consomme'), ctx.fmt(r.consomme)]);
       if (enJetons) lignes.push([null, tr('tip.consomme.usd'), ctx.usd(r.usd)]);
+      if (r.credits > 0) lignes.push([null, tr('tip.credits'), ctx.fmt(r.credits)]);
       const hors = horsPC(r, ctx);
       if (hors) lignes.push([null, tr('tip.horsPC'), hors]);
       const libPlafond = (r.changement ? tr('tip.plafond.indicatif') : tr('tip.plafond'))
         + (enJetons ? tr('tip.sortie') : '');
-      const valPlafond = r.plafond == null ? `${tr('tip.au.moins')} ${ctx.fmt(r.consomme)}` : ctx.fmt(r.plafond);
+      // Borne basse du plafond : sans les crédits Fable, qui n'entament pas le forfait
+      const valPlafond = r.plafond == null
+        ? `${tr('tip.au.moins')} ${ctx.fmt(r.consomme - r.credits)}` : ctx.fmt(r.plafond);
       lignes.push([null, libPlafond, valPlafond]);
       return { entete: `${tr('tip.semaine')} ${jourSemaine(r.semaine, ctx.langue, multi)}`, lignes };
     },

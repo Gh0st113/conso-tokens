@@ -145,6 +145,7 @@ Copy `config.exemple.json` to `config.local.json` (in `~/.conso-tokens/` for the
 | `timeZone` | Calendar time zone (IANA name, e.g. `"America/New_York"`, `"Asia/Tokyo"`; default `"Europe/Paris"`) |
 | `resets` | Used resets: `{ "YYYY-MM-DD": "note" }` or `[{ "when": "…Z", "type": "weekly" \| "fable" \| "all" }]` |
 | `promotions` | Temporary usage promotions: `[{ "start": "…Z", "end": "…Z", "multiplier": 2, "fable": false, "note": "…" }]` (see below) |
+| `fableCredits` | Periods when Fable runs on usage credits: `[{ "start": "…Z", "end": "…Z" }]` (`end` optional, see below) |
 | `gaps` *(trous)* | Known missing-log periods: `[["YYYY-MM-DD", "YYYY-MM-DD", "reason"]]` |
 | `plans` *(forfaits)* | Manual plan changes: `{ "2026-01-04": "Pro", "2026-01-13": "Max 5x" }` (label shown on the page; transition week marked indicative) |
 | `cache` | Cache rebuild rules for `main` and `subagents`: `{ "main": { "ttl": "auto", "minWrite": 20000 }, "subagents": { "ttl": "auto", "minWrite": 10000 } }` (`ttl`: `auto`, `5m` or `1h`) |
@@ -174,6 +175,16 @@ rate (default `true`); `note` is limited to 40 characters. Periods must not over
 estimated caps are what you can really spend in each window. A window that is only partly in a promotion is marked
 indicative, and its cap assumes the rest is spent at the rate in force when the window ends. Charts show promotions
 as a gray band. After changing this key, run `conso-tokens update`.
+
+**Fable on usage credits (`fableCredits`)**: on Pro and standard Team seats, Fable normally runs on usage credits, not on
+the plan limits, so it should not count in the caps. Declare each period in UTC (`end` excluded, no
+overlap); without `end`, it is still running, so it must come last.
+During these periods, Fable answers leave the weekly, 5-hour and Fable caps, the slopes and off-PC detection. They stay
+in all cost totals and charts, and the weekly cap tooltip shows their share; only the Fable cap card leaves them out,
+since it shows what the plan counted. Nothing is deduced from `plans`: Anthropic
+[included Fable in Pro limits](https://support.claude.com/en/articles/17506494-claude-fable-5-2-launch-offers) from
+November 9 to 16, 2026 (11:59 pm PT), so for Pro the current period is `[{ "start": "2026-11-17T08:00Z" }]`. Without
+this key, every Fable answer counts, as on Max. After changing it, run `conso-tokens update`.
 
 **Manual readings (`readings.json` / `releves.json`)** in the data folder (optional, without sonar; `< 10 %` ignored;
 `fable` and `fableReset` optional):
