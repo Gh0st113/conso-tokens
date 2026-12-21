@@ -6,6 +6,13 @@ All notable changes to `conso-tokens` are listed here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- `antigravity` config key (`{ "enabled": true }`, off by default): `aggregate` also reads the token counters of the local
+  Google Antigravity transcripts (desktop app, IDE and `agy` CLI) and keeps them in `archive-antigravity.json`, apart from
+  the Claude Code archive. Never any conversation content, nothing is written under `~/.gemini`. The dashboard does not
+  show them yet; without the key, and for every Claude Code figure, results are unchanged (#130).
+
 ### Fixed
 
 - Quota readings of another tool in the sonar log (lines whose `source` is not `claude-code`, e.g. when two sonar plugins

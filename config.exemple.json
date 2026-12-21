@@ -16,5 +16,6 @@
   "gaps": [["2026-01-10", "2026-01-12", "journaux perdus (exemple)"]],
   "cache": { "main": { "ttl": "auto", "minWrite": 20000 }, "subagents": { "ttl": "auto", "minWrite": 10000 } },
   "contextGoal": { "maxShare": 0.5 },
-  "updateTimeoutSeconds": 120
+  "updateTimeoutSeconds": 120,
+  "antigravity": { "enabled": false }
 }

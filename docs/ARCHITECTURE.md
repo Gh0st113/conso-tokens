@@ -45,7 +45,8 @@ read and write files, and print. Everything else is in `lib/`; only `config`, `t
   (parameterized by `fuseau = 'Europe/Paris'`). Use it instead of writing `864e5` or a new date formatter.
 - `tarifs.mjs`: built-in prices, `chargerTarifs` (reads `tarifs.json`), `couts(appel)`.
 - `lecture.mjs`: archive (`lireArchive` / `ecrireArchive`), the readings file (`choisirFichierReleves`,
-  `lireRelevesManuels`) and the sonar log (`lireSonar` keeps the lines without `source` or with
+  `lireRelevesManuels`), the Antigravity archive (`lireArchiveAntigravity` / `ecrireArchiveAntigravity`, same
+  guarantees) and the sonar log (`lireSonar` keeps the lines without `source` or with
   `source: "claude-code"`; readings of another tool are counted and left out). It re-exports the functions of
   `sources/`, so `agreger.mjs` has a single import.
 - `sources/parcours.mjs` is what every log source shares and knows no log format: `lister`, `enregistrer` (stores a
@@ -62,6 +63,18 @@ read and write files, and print. Everything else is in `lib/`; only `config`, `t
   hot-file guard to avoid racing active writes), vanished file entries are pruned without dropping archived counters,
   `parcourir` reports `modifiee` so `agreger.mjs` skips rewriting the archive when unchanged, and `--full` forces a
   complete re-read and rewrite.
+- `sources/antigravity.mjs` reads the Google Antigravity transcripts (desktop app, IDE, `agy` CLI) when the
+  `antigravity` config key enables them: `~/.gemini/<app>/brain/<conversation>/.system_generated/logs/transcript.jsonl`,
+  never `transcript_full.jsonl` or `chunks/`, which repeat the same answers. It exports `antigravity`, the contract of a
+  source: `id`, `costKind`, `lister(home)`, `lireFichier(entry, tables)` for `parcourir`, and `champsAbsents(answers)`,
+  the counters no answer carries. `etapeDeLaLigne` (pure) turns one line into a step: `PLANNER_RESPONSE` → `reponses`,
+  `CHECKPOINT` (compaction: tokens but no model) → `compactages`, never in the answer totals. A missing counter is
+  `null` ("not provided"), never 0; the model slug is kept as written; tokens on an unknown step type, or a line without
+  a usable number or time, count as unreadable. Key: `<conversation>:<step_index>:<created_at>`, because Antigravity
+  sometimes reuses a step number for another answer. Same number and second with different counters: only the largest
+  output is kept, marked `ambigue` and reported on every run. `archive-antigravity.json` holds `reponses`,
+  `compactages` and its own `fichiers` index; only the conversation id is stored, folder and parent conversation are not
+  known yet (#130).
 - `fichiers.mjs`: shared atomic writes (`ecrireAtomique`, unique temp file + `renameSync`) and exclusive data-directory
   locking (`acquerirVerrou` / `avecVerrou`, `wx` lock file with PID + timestamp and stale-lock recovery).
 - `agregats.mjs` is pure: answers, limits and readings → the fields of `donnees.json` (`agreger`). It works on copies,

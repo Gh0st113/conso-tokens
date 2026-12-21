@@ -6,7 +6,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { appendFileSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  appendFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync,
+} from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -87,7 +89,7 @@ const relevesAutreSource = journal => journal.trimEnd().split('\n').map((ligne, 
   });
 });
 
-test('exports identiques octet par octet, avec ou sans relevés d’une autre source dans le journal sonar', () => {
+test('exports identiques octet par octet, avec ou sans autre source (relevés sonar, Antigravity)', () => {
   const racine = mkdtempSync(join(tmpdir(), 'conso-empreintes-'));
   try {
     const maison = join(racine, 'maison'), base = join(racine, 'base');
@@ -95,8 +97,8 @@ test('exports identiques octet par octet, avec ou sans relevés d’une autre so
     lancer('./demo/generer-demo.mjs', [maison], env);
     mkdirSync(base);
     writeFileSync(join(base, 'tarifs.json'), JSON.stringify(TARIFS));
-    const agregerEtExporter = () => {
-      const sortie = lancer('./agreger.mjs', [], env);
+    const agregerEtExporter = (...options) => {
+      const sortie = lancer('./agreger.mjs', options, env);
       assert.match(lancer('./exporter.mjs', [], env), /CONTRÔLES : OK/);
       return { sortie, fichiers: lireSorties(join(base, 'data')) };
     };
@@ -114,6 +116,25 @@ test('exports identiques octet par octet, avec ou sans relevés d’une autre so
       assert.ok(melange.fichiers[nom] === contenu, `${nom} a changé avec les relevés d'une autre source`);
     }
     assert.deepEqual(Object.keys(melange.fichiers), Object.keys(seul.fichiers));
+
+    // Source Antigravity allumée (#130) : son archive s'ajoute, rien d'autre ne change, archive de Claude Code comprise
+    const archive = join(base, 'data', 'archive-appels.json');
+    const archiveAvant = readFileSync(archive, 'utf8');
+    const logs = join(maison, '.gemini', 'antigravity', 'brain', 'conv', '.system_generated', 'logs');
+    mkdirSync(logs, { recursive: true });
+    writeFileSync(join(logs, 'transcript.jsonl'), JSON.stringify({
+      step_index: 1, type: 'PLANNER_RESPONSE', status: 'DONE', created_at: '2026-12-18T10:00:00Z',
+      model: 'claude-opus-5-5-high', input_tokens: 5e6, cache_read_tokens: 5e6, output_tokens: 5e6,
+    }) + '\n');
+    writeFileSync(join(base, 'config.local.json'), JSON.stringify({ antigravity: { enabled: true } }));
+    const avecAntigravity = agregerEtExporter('--full');
+    assert.match(avecAntigravity.sortie, /Antigravity : 1 réponses/);
+    assert.ok(existsSync(join(base, 'data', 'archive-antigravity.json')));
+    assert.deepEqual(empreintes(avecAntigravity.fichiers), ATTENDUES);
+    for (const [nom, contenu] of Object.entries(seul.fichiers)) {
+      assert.ok(avecAntigravity.fichiers[nom] === contenu, `${nom} a changé avec la source Antigravity`);
+    }
+    assert.ok(readFileSync(archive, 'utf8') === archiveAvant, 'archive-appels.json a changé avec Antigravity');
   } finally {
     rmSync(racine, { recursive: true, force: true });
   }
