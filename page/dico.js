@@ -105,6 +105,7 @@ export const DICO = {
   'tip.horsPC': { fr: 'Hors PC (repéré)', en: 'Off PC (spotted)' },
   'tip.plafond': { fr: 'Plafond', en: 'Cap' },
   'tip.plafond.indicatif': { fr: 'Plafond indicatif (deux forfaits)', en: 'Indicative cap (two plans)' },
+  'tip.promo': { fr: 'Promotion', en: 'Promotion' },
   'tip.sortie': { fr: ' (sortie)', en: ' (output)' },
   'tip.au.moins': { fr: 'au moins', en: 'at least' },
   'tip.pts': { fr: 'pts', en: 'pts' },

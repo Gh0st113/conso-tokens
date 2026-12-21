@@ -54,6 +54,10 @@ export function fuseauIncompatible(donnees, fuseau) {
   return enregistre;
 }
 
+// Vrai si donnees.json a été pondéré avec d'autres promotions que celles de la config (absentes avant #134 : aucune)
+export const promotionsIncompatibles = (donnees, promotions) =>
+  JSON.stringify(donnees?.promotions ?? []) !== JSON.stringify(promotions);
+
 async function main(argv) {
   let opts;
   try {
@@ -70,6 +74,7 @@ async function main(argv) {
   // Import dynamique après --help : config.mjs crée DONNEES sur le disque dès son chargement
   const {
     DONNEES, RESETS, RESETS_PRECIS, FORFAITS, TROUS, REMISE_A_ZERO, OBJECTIF_CONTEXTE, FUSEAU, ici, MODE,
+    PROMOTIONS,
   } = await import('./lib/config.mjs');
 
   const donnees = JSON.parse(readFileSync(join(DONNEES, 'donnees.json'), 'utf8'));
@@ -93,6 +98,11 @@ async function main(argv) {
       `ERREUR : donnees.json a été agrégé avec un autre fuseau horaire (${ancienFuseau} ≠ ${FUSEAU}) : `
       + 'relancer conso-tokens aggregate ou conso-tokens update',
     );
+    process.exit(1);
+  }
+  if (promotionsIncompatibles(donnees, PROMOTIONS)) {
+    console.error('ERREUR : donnees.json a été agrégé avec d\'autres promotions que config.local.json : '
+      + 'relancer conso-tokens aggregate ou conso-tokens update');
     process.exit(1);
   }
 

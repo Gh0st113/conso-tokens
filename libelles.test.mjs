@@ -222,6 +222,27 @@ test('plafonds5h, types, tranches (français)', () => {
   assert.deepEqual([...L.GROS], ['150-250k', '250k+']);
 });
 
+test('promotion (#134) : pure avec son multiplicateur, mixte indicative, rien sinon ; légendes masquées', () => {
+  const pure = { etat: 'projete', pct: 40, promo: 'pure', multiplicateur: 1.5 };
+  const mixte = { etat: 'projete', pct: 40, promo: 'mixte', multiplicateur: null };
+  regler('fr');
+  for (const statut of [L.statutHebdo, L.statutFable, L.statut5h]) {
+    assert.equal(statut(pure), 'projeté (40 %) ; promo ×1,5');
+    assert.equal(statut(mixte), 'projeté (40 %) ; plafond indicatif : promo partielle');
+    assert.equal(statut({ etat: 'projete', pct: 40, promo: null }), 'projeté (40 %)');
+  }
+  assert.deepEqual([pure, mixte, {}].map(L.promo), ['promo ×1,5', 'plafond indicatif : promo partielle', '']);
+  assert.deepEqual([L.promoMixte(mixte), L.promoMixte(pure)], [true, false]);
+  regler('en');
+  try {
+    assert.equal(L.statutHebdo(pure), 'projected (40 %); promo ×1.5');
+    assert.equal(L.statut5h(mixte), 'projected (40 %); indicative cap: partial promo');
+  } finally {
+    regler('fr');
+  }
+  assert.equal(html.split('<span data-promo-legende hidden>').length - 1, 4);
+});
+
 test('repli : la page neuve sur un ancien export affiche la même chose (français)', () => {
   regler('fr');
   assert.equal(L.statutHebdo({ statut: 'atteint, dont 3 pts hors de ce PC' }), 'atteint, dont 3 pts hors de ce PC');

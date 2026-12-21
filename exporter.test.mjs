@@ -6,7 +6,7 @@ import { spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { cycleIncompatible, fuseauIncompatible, lireOptionsExporter } from './exporter.mjs';
+import { cycleIncompatible, fuseauIncompatible, promotionsIncompatibles, lireOptionsExporter } from './exporter.mjs';
 
 const AGREGER = fileURLToPath(new URL('./agreger.mjs', import.meta.url));
 const EXPORTER = fileURLToPath(new URL('./exporter.mjs', import.meta.url));
@@ -93,6 +93,15 @@ test('fuseauIncompatible (#98) : ancien donnees.json, casse normalisée et écar
   assert.equal(fuseauIncompatible({ timeZone: '' }, 'Europe/Paris'), '""');
   assert.equal(fuseauIncompatible({ timeZone: '   ' }, 'Europe/Paris'), '"   "');
   assert.equal(fuseauIncompatible({ timeZone: null }, 'Europe/Paris'), 'null');
+});
+
+test('promotionsIncompatibles (#134) : champ absent = aucune promotion ; toute différence impose de ré-agréger', () => {
+  const promo = { debut: 1, fin: 2, multiplicateur: 2, fable: true, note: '' };
+  assert.equal(promotionsIncompatibles({}, []), false);
+  assert.equal(promotionsIncompatibles({ promotions: [promo] }, [{ ...promo }]), false);
+  assert.equal(promotionsIncompatibles({}, [promo]), true);
+  assert.equal(promotionsIncompatibles({ promotions: [promo] }, [{ ...promo, fable: false }]), true);
+  assert.equal(promotionsIncompatibles({ promotions: [promo] }, []), true);
 });
 
 test('exporter.mjs (#98) : refuse si timeZone a changé depuis agreger.mjs, réussit après ré-agrégation', () => {

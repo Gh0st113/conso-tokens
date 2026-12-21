@@ -8,6 +8,9 @@
     { "when": "2026-01-08T14:15Z", "type": "fable", "note": "reset Fable : 5 h + hebdo Fable (exemple)" },
     { "when": "2026-01-09T20:00Z", "type": "all", "note": "reset complet : hebdo + 5 h + Fable (exemple)" }
   ],
+  "promotions": [
+    { "start": "2026-01-14T19:00Z", "end": "2026-01-16T00:00Z", "multiplier": 2, "fable": false, "note": "exemple" }
+  ],
   "plans": { "2026-01-04": "Pro", "2026-01-13": "Max 5x" },
   "gaps": [["2026-01-10", "2026-01-12", "journaux perdus (exemple)"]],
   "cache": { "main": { "ttl": "auto", "minWrite": 20000 }, "subagents": { "ttl": "auto", "minWrite": 10000 } },

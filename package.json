@@ -24,6 +24,7 @@
     "lib/lecture.mjs",
     "lib/fichiers.mjs",
     "lib/agregats.mjs",
+    "lib/promotions.mjs",
     "lib/hebdo.mjs",
     "lib/tables.mjs",
     "lib/controles.mjs",
