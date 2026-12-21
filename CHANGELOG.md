@@ -6,6 +6,12 @@ All notable changes to `conso-tokens` are listed here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- Quota readings of another tool in the sonar log (lines whose `source` is not `claude-code`, e.g. when two sonar plugins
+  share one `quotaLogPath`) no longer enter the Claude Code caps: they are left out and counted in the `aggregate`
+  output. Lines without `source` are still Claude Code readings, so results are unchanged for existing logs (#130).
+
 ## [0.7.3] - 2026-12-22
 
 ### Added

@@ -46,7 +46,8 @@ package breaks.
 - `tarifs.mjs`: built-in prices, `chargerTarifs` (reads `tarifs.json`), `couts(appel)`.
 - `lecture.mjs` is everything `agreger.mjs` reads: logs (`lireJournaux`, the only code that opens them, so the "never
   conversation content" rule lives there), archive (`lireArchive` / `ecrireArchive`), the readings file
-  (`choisirFichierReleves`, `lireRelevesManuels`), the sonar log.
+  (`choisirFichierReleves`, `lireRelevesManuels`), the sonar log (`lireSonar` keeps the lines without `source` or with
+  `source: "claude-code"`; readings of another tool are counted and left out).
   `appelsDeLaLigne` (pure) turns one log line into answers: the main model's (top-level `usage`), then one per advisor
   step (`usage.iterations` of type `advisor_message`, own model, key `<id>:advisor:<n>`, as ccusage does); `message`
   steps are already in the top-level counters. At equal output, a known answer takes the counters of the line read
