@@ -10,12 +10,14 @@ const NB_SERIES = 8;
 // Plafond en caractères de la colonne Dossier de #sessions : tient sur une seule ligne sans pousser les chiffres.
 export const MAX_DOSSIER_SESSION = 38;
 
-// Ordre connu des séries (couleurs stables) ; les modèles hors de cette liste sont triés par coût décroissant.
+// Ordre connu des séries (couleurs stables) ; ajouter une nouvelle série dédiée à la fin préserve les couleurs
+// historiques, et les modèles hors de cette liste viennent ensuite par coût décroissant.
 const ORDRE_SERIES = [
   ['opus55', 'Opus 5.5'],
   ['opus48', 'Opus 4.8'],
   ['sonnet', 'Sonnet'],
   ['haiku', 'Haiku'],
+  ['opus56', 'Opus 5.6'],
 ];
 
 export const couleurSerie = i => `var(--cc-serie-${i % NB_SERIES})`;
