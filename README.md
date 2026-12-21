@@ -143,7 +143,7 @@ Copy `config.exemple.json` to `config.local.json` (in `~/.conso-tokens/` for the
 | `renameProjects` *(renommerProjets)* | `[[regex, name], …]` applied first (e.g. mask sensitive folder names) |
 | `weeklyReset` *(remiseAZero)* | Weekly reset day & UTC time: `{ "day": "monday", "hourUTC": "08:00" }` (default: Sunday 10:00 UTC) |
 | `timeZone` | Calendar time zone (IANA name, e.g. `"America/New_York"`, `"Asia/Tokyo"`; default `"Europe/Paris"`) |
-| `resets` | Used resets: `{ "YYYY-MM-DD": "note" }` or `[{ "when": "…Z", "type": "weekly" \| "fable" }]` |
+| `resets` | Used resets: `{ "YYYY-MM-DD": "note" }` or `[{ "when": "…Z", "type": "weekly" \| "fable" \| "all" }]` |
 | `gaps` *(trous)* | Known missing-log periods: `[["YYYY-MM-DD", "YYYY-MM-DD", "reason"]]` |
 | `plans` *(forfaits)* | Manual plan changes: `{ "2026-01-04": "Pro", "2026-01-13": "Max 5x" }` (label shown on the page; transition week marked indicative) |
 | `cache` | Cache rebuild rules for `main` and `subagents`: `{ "main": { "ttl": "auto", "minWrite": 20000 }, "subagents": { "ttl": "auto", "minWrite": 10000 } }` (`ttl`: `auto`, `5m` or `1h`) |
@@ -162,8 +162,9 @@ folder name with a deterministic label (`Folder 1`, `Folder 2`…) across charts
 
 **Reset types (`resets`)**: in list form (`[{ "when": "YYYY-MM-DDTHH:MMZ", "type": "…", "note": "…" }]`), `"weekly"`
 (or `"hebdo"`) splits the all-models weekly window into segments, whereas `"fable"` splits the **5-hour session window**
-and the **Fable weekly window** without cutting the all-models weekly cap. On the daily chart, declared `"fable"` resets
-are drawn with a separate dashed accent rule.
+and the **Fable weekly window** without cutting the all-models weekly cap. `"all"` splits all three at once: use it for
+the reset button of *Settings > Usage* when it clears every meter. On the daily chart, declared `"fable"` resets are
+drawn with a separate dashed accent rule, and `"all"` resets with a solid accent rule.
 
 **Manual readings (`readings.json` / `releves.json`)** in the data folder (optional, without sonar; `< 10 %` ignored;
 `fable` and `fableReset` optional):

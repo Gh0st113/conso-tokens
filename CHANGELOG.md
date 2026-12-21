@@ -6,6 +6,11 @@ All notable changes to `conso-tokens` are listed here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- `"type": "all"` in `resets`: one entry cuts the all-models weekly, 5-hour and Fable weekly windows at once, with its
+  own rule and legend on the daily chart; combining it with `"weekly"` or `"fable"` at the same instant is refused (#134).
+
 ## [0.7.1] - 2026-12-21
 
 ### Added

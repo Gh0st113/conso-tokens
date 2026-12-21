@@ -74,6 +74,7 @@ export const DICO = {
   'remise': { fr: 'remise à zéro', en: 'reset' },
   'reset.decl': { fr: 'reset hebdo déclaré', en: 'declared weekly reset' },
   'reset.fable.decl': { fr: 'reset Fable déclaré', en: 'declared Fable reset' },
+  'reset.complet.decl': { fr: 'reset complet déclaré', en: 'declared full reset' },
   'en.cours': { fr: 'en cours', en: 'in progress' },
   'bar.incomplete': { fr: 'incomplète', en: 'incomplete' },
   'bar.incomplet': { fr: 'incomplet', en: 'incomplete' },

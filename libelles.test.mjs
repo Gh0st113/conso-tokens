@@ -606,6 +606,7 @@ test('Fable (#6) : statutFable bilingue, estResetFable et masquage par défaut s
   assert.equal(L.estResetFable({ type: 'fable' }), true);
   assert.equal(L.estResetFable({ type: 'hebdo' }), false);
   assert.equal(L.estResetFable(null), false);
+  assert.deepEqual([L.estResetComplet({ type: 'all' }), L.estResetComplet({ type: 'fable' })], [true, false]);
 
   const coupee = h({
     etat: 'projete', pct: 40, coupeePremier: '2026-11-17T12:00', coupeeDepuis: '2026-11-17T12:00',
@@ -628,6 +629,7 @@ test('Fable (#6) : statutFable bilingue, estResetFable et masquage par défaut s
   // La carte Fable et la légende de reset Fable démarrent masquées sur disque (aucun bruit sans données Fable)
   assert.match(html, /<section class="cc-card" id="plafondFable" hidden>/);
   assert.match(html, /<span class="cc-reset-fable" hidden>/);
+  assert.match(html, /<span class="cc-reset-complet" hidden>/);
   assert.deepEqual(
     [DICO['reset.fable.decl'].fr, DICO['reset.fable.decl'].en],
     ['reset Fable déclaré', 'declared Fable reset'],

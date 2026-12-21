@@ -5,7 +5,8 @@
   "timeZone": "Europe/Paris",
   "resets": [
     { "when": "2026-01-06T19:30Z", "type": "weekly", "note": "reset hebdo tous modèles (exemple)" },
-    { "when": "2026-01-08T14:15Z", "type": "fable", "note": "reset Fable : 5 h + hebdo Fable (exemple)" }
+    { "when": "2026-01-08T14:15Z", "type": "fable", "note": "reset Fable : 5 h + hebdo Fable (exemple)" },
+    { "when": "2026-01-09T20:00Z", "type": "all", "note": "reset complet : hebdo + 5 h + Fable (exemple)" }
   ],
   "plans": { "2026-01-04": "Pro", "2026-01-13": "Max 5x" },
   "gaps": [["2026-01-10", "2026-01-12", "journaux perdus (exemple)"]],

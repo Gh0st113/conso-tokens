@@ -204,6 +204,7 @@ export const libelles = {
     return texte;
   },
   estResetFable: r => r?.type === 'fable',
+  estResetComplet: r => r?.type === 'all',
   statut5h(r) {
     if (r.etat === undefined) return r.statut ?? '';
     const p = langueCourante();

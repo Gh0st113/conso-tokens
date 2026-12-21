@@ -183,8 +183,23 @@ export function dessinerSemaines(el, ctx) {
     .on('pointerleave', () => infobulle.hide());
 }
 
-// Trois sortes de traits : la remise à zéro calculée d’après le cycle (pointillé gris), les resets hebdo déclarés à la
-// main (plein) et les resets Fable déclarés à la main (pointillé accent).
+// Traits des resets déclarés à la main, un style et une légende par type (la remise à zéro calculée d’après le cycle
+// reste en pointillé gris)
+const RESET_HEBDO = {
+  legende: 'cc-reset-precis', couleur: 'var(--color-fg)', pointille: null, libelle: () => tr('reset.decl'),
+};
+const RESET_FABLE = {
+  legende: 'cc-reset-fable', couleur: 'var(--cc-accent)', pointille: '6 3', libelle: () => tr('reset.fable.decl'),
+};
+const RESET_COMPLET = {
+  legende: 'cc-reset-complet', couleur: 'var(--cc-accent)', pointille: null, libelle: () => tr('reset.complet.decl'),
+};
+const STYLES_RESET = [RESET_HEBDO, RESET_FABLE, RESET_COMPLET];
+function styleReset(r) {
+  if (libelles.estResetComplet(r)) return RESET_COMPLET;
+  return libelles.estResetFable(r) ? RESET_FABLE : RESET_HEBDO;
+}
+
 export function dessinerJours(el, ctx) {
   const d3 = globalThis.d3;
   const tableJours = ctx.table('jours');
@@ -193,8 +208,9 @@ export function dessinerJours(el, ctx) {
   el.classList.remove('dash-skeleton');
   const brutes = dansPeriode(tableJours.data, ctx.periode, 'jour', ctx.dernierJour());
   if (!brutes.length) {
-    // Les deux légendes de reset (hebdo et Fable) : sans jour affiché, aucun trait n'est dessiné (relecture DSH)
-    globalThis.document?.querySelectorAll('#legJours .cc-reset-precis, #legJours .cc-reset-fable').forEach(node => {
+    // Légendes des resets déclarés : sans jour affiché, aucun trait n'est dessiné (relecture DSH)
+    const legendes = STYLES_RESET.map(s => `#legJours .${s.legende}`).join(', ');
+    globalThis.document?.querySelectorAll(legendes).forEach(node => {
       node.hidden = true;
     });
     return;
@@ -253,31 +269,25 @@ export function dessinerJours(el, ctx) {
       .filter(p => p.quand)
       .map(p => ({
         t: new Date(Date.parse(p.quand + ':00Z')),
-        fable: libelles.estResetFable(p),
+        style: styleReset(p),
         note: p.note || '',
       }))
     : [];
   const precisDe = j => precis.filter(p => ctx.jourParis(p.t) === j);
-  const dessinesHebdo = rows.flatMap(r => precisDe(r.jour).filter(p => !p.fable).map(p => ({ jour: r.jour, t: p.t })));
-  const dessinesFable = rows.flatMap(r => precisDe(r.jour).filter(p => p.fable).map(p => ({ jour: r.jour, t: p.t })));
-  svg.append('g').selectAll('line').data(dessinesHebdo).join('line')
-    .attr('x1', posReset).attr('x2', posReset)
-    .attr('y1', marges.t).attr('y2', hauteur - marges.b)
-    .attr('stroke', 'var(--color-fg)')
-    .attr('stroke-width', 1.5);
-  svg.append('g').selectAll('line').data(dessinesFable).join('line')
-    .attr('x1', posReset).attr('x2', posReset)
-    .attr('y1', marges.t).attr('y2', hauteur - marges.b)
-    .attr('stroke', 'var(--cc-accent)')
-    .attr('stroke-width', 1.5)
-    .attr('stroke-dasharray', '6 3');
-  // Chaque légende de reset déclaré n’apparaît que s’il y a au moins un trait de ce type à expliquer.
-  globalThis.document?.querySelectorAll('#legJours .cc-reset-precis').forEach(node => {
-    node.hidden = !dessinesHebdo.length;
-  });
-  globalThis.document?.querySelectorAll('#legJours .cc-reset-fable').forEach(node => {
-    node.hidden = !dessinesFable.length;
-  });
+  const dessines = rows.flatMap(r => precisDe(r.jour).map(p => ({ jour: r.jour, t: p.t, style: p.style })));
+  for (const style of STYLES_RESET) {
+    const traits = dessines.filter(p => p.style === style);
+    svg.append('g').selectAll('line').data(traits).join('line')
+      .attr('x1', posReset).attr('x2', posReset)
+      .attr('y1', marges.t).attr('y2', hauteur - marges.b)
+      .attr('stroke', style.couleur)
+      .attr('stroke-width', 1.5)
+      .attr('stroke-dasharray', style.pointille);
+    // Chaque légende de reset déclaré n’apparaît que s’il y a au moins un trait de ce type à expliquer.
+    globalThis.document?.querySelectorAll(`#legJours .${style.legende}`).forEach(node => {
+      node.hidden = !traits.length;
+    });
+  }
 
   // Jours sans journaux : bande pleine hauteur, pour qu’une barre basse n’y passe pas pour un jour calme.
   svg.append('g').selectAll('rect').data(rows.filter(r => r.manque)).join('rect')
@@ -309,7 +319,7 @@ export function dessinerJours(el, ctx) {
       const noteRem = remise ? ` (${tr('remise')} ${tr('mot.a')} ${ctx.heureParis(remise)})` : '';
       const notesPrecis = precisDe(r.jour).map(p => {
         const paren = p.note ? ` (${p.note})` : '';
-        const lib = p.fable ? tr('reset.fable.decl') : tr('reset.decl');
+        const lib = p.style.libelle();
         return ` ; ${lib} ${tr('mot.a')} ${ctx.heureTexte(p.t)}${paren}`;
       }).join('');
       const lignes = [
