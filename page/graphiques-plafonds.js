@@ -164,6 +164,13 @@ function dessinerGraphePlafond(el, ctx, { rows, hauteur, nbTicksY, avecForfaits,
     .on('pointerleave', () => infobulle.hide());
 }
 
+// Valeur de la ligne « Plafond » d'une infobulle : le plafond, sinon « au moins » la borne basse calculée par l'export
+// (lib/hebdo.mjs) ; null si aucune borne n'est justifiée (reset déclaré sans son heure) : pas de ligne.
+function valeurPlafond(r, ctx) {
+  if (r.plafond != null) return ctx.fmt(r.plafond);
+  return r.borne == null ? null : `${tr('tip.au.moins')} ${ctx.fmt(r.borne)}`;
+}
+
 // Une semaine de changement de forfait mélange deux plafonds : sa valeur n’est qu’indicative (point pointillé)
 // et la ligne du plafond y est coupée. Le forfait de chaque semaine est exporté dans plafondsHebdo.forfait.
 export function dessinerPlafond(el, ctx) {
@@ -195,6 +202,7 @@ export function dessinerPlafond(el, ctx) {
       usd: Number(r.consomme),
       consomme,
       plafond,
+      borne: nombreOuNul(enJetons ? r.borneBasseSortie : r.borneBasse),
       credits: nombreOuNul(enJetons ? r.sortieCredits : r.coutCredits) ?? 0,
       forfait: forfaitLigne(r),
       changement: semainesChangement.has(r.semaine) || !libelles.vide(r.indicatifDe),
@@ -218,10 +226,8 @@ export function dessinerPlafond(el, ctx) {
       if (hors) lignes.push([null, tr('tip.horsPC'), hors]);
       const libPlafond = (r.changement ? tr('tip.plafond.indicatif') : tr('tip.plafond'))
         + (enJetons ? tr('tip.sortie') : '');
-      // Borne basse du plafond : sans les crédits Fable, qui n'entament pas le forfait
-      const valPlafond = r.plafond == null
-        ? `${tr('tip.au.moins')} ${ctx.fmt(r.consomme - r.credits)}` : ctx.fmt(r.plafond);
-      lignes.push([null, libPlafond, valPlafond]);
+      const valPlafond = valeurPlafond(r, ctx);
+      if (valPlafond != null) lignes.push([null, libPlafond, valPlafond]);
       return { entete: `${tr('tip.semaine')} ${jourSemaine(r.semaine, ctx.langue, multi)}`, lignes };
     },
   });
@@ -256,6 +262,7 @@ export function dessinerPlafondFable(el, ctx) {
       usd: Number(r.consomme),
       consomme,
       plafond,
+      borne: nombreOuNul(enJetons ? r.borneBasseSortie : r.borneBasse),
     };
   });
 
@@ -269,8 +276,8 @@ export function dessinerPlafondFable(el, ctx) {
       lignes.push([null, enJetons ? tr('tip.consomme.sortie') : tr('tip.consomme'), ctx.fmt(r.consomme)]);
       if (enJetons) lignes.push([null, tr('tip.consomme.usd'), ctx.usd(r.usd)]);
       const libPlafond = tr('tip.plafond') + (enJetons ? tr('tip.sortie') : '');
-      const valPlafond = r.plafond == null ? `${tr('tip.au.moins')} ${ctx.fmt(r.consomme)}` : ctx.fmt(r.plafond);
-      lignes.push([null, libPlafond, valPlafond]);
+      const valPlafond = valeurPlafond(r, ctx);
+      if (valPlafond != null) lignes.push([null, libPlafond, valPlafond]);
       return { entete: `${tr('tip.fenetre.fable')} ${jourSemaine(r.semaine, ctx.langue, multi)}`, lignes };
     },
   });

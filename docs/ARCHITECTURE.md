@@ -68,7 +68,10 @@ package breaks.
 - `hebdo.mjs` is pure: off-PC detection, slopes, the weekly-cap row of each week (`analyserHebdo`) and optional Fable
   weekly-cap rows (`analyserFable`): an `etat` code plus fields (`pct`, `forfait`, `fourchette…`, `coupee…`,
   `indicatif…`, `resetNote`), the same columns in every row (`forfait` carries the active plan for each week, or `null`
-  before the first declared plan, so the page never recomputes it). It never modifies `donnees`.
+  before the first declared plan, so the page never recomputes it). Without a cap, `borneBasse` / `borneBasseSortie`
+  (« at least X ») carry the costliest segment of the week: each segment restarts at 0 % and fits within 100 %, so the
+  cap is at least that one, never their sum (`null` for a reset declared without its time). It never modifies
+  `donnees`.
 - `promotions.mjs` is pure: temporary usage promotions (`multiplicateurA`, `promoFenetre`, `plafondReel`). A weighted
   cost (each answer ÷ the multiplier at its time) moves like the plan meter, so weighted cost ÷ % is the base cap, even
   when a window straddles a promotion boundary; every comparison (off-PC, slopes, checks) uses it. The displayed cap is

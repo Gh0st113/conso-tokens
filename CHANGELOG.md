@@ -13,6 +13,13 @@ All notable changes to `conso-tokens` are listed here. The format follows
   cost totals and charts are unchanged and the weekly cap tooltip shows their share (the Fable cap card, which shows
   what the plan counted, leaves them out). Without this key, results are unchanged (#135).
 
+### Fixed
+
+- Weekly and Fable cap tooltips: in a week cut by a declared reset, "at least X" added up all the segments, although
+  each one restarts at 0%. It is now the costliest segment (new `borneBasse` / `borneBasseSortie` columns, in dollars
+  and output tokens). A week whose reset is declared without its time no longer shows "at least X". Weeks that are not
+  cut are unchanged.
+
 ## [0.7.2] - 2026-12-21
 
 ### Added
