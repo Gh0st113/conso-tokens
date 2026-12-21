@@ -6,6 +6,15 @@ All notable changes to `conso-tokens` are listed here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- `"type": "all"` in `resets`: one entry cuts the all-models weekly, 5-hour and Fable weekly windows at once, with its
+  own rule and legend on the daily chart; combining it with `"weekly"` or `"fable"` at the same instant is refused (#134).
+- `promotions` config key: temporary usage promotions during which the plan meters fill `multiplier` times slower
+  (`"fable": false` when Fable is not covered). Caps, slopes, off-PC detection and checks are normalized, charts show a
+  gray band, and a window that straddles a promotion boundary is marked indicative; costs stay in real dollars. New
+  `promotions` table (17 tables). Without this key, results are unchanged (#134).
+
 ## [0.7.1] - 2026-12-21
 
 ### Added

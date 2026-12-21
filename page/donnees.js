@@ -37,10 +37,10 @@ export const periodeValide = p => (
   || extrairePlageDates(p) !== null
 );
 
-// Liste de repli si export/_tables.json manque (16 tables, resets et forfaits compris).
+// Liste de repli si export/_tables.json manque (17 tables, resets, forfaits et promotions compris).
 export const TABLES_DEFAUT = Object.freeze([
   'contexte', 'forfaits', 'jours', 'modeles', 'mois', 'pentes', 'plafonds5h', 'plafondsFable', 'plafondsHebdo',
-  'projets', 'reconstructions', 'reglages', 'resets', 'semaines', 'sessions', 'types',
+  'projets', 'promotions', 'reconstructions', 'reglages', 'resets', 'semaines', 'sessions', 'types',
 ]);
 
 async function lireJson(url, fetchFn) {

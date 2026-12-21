@@ -85,7 +85,7 @@ node cli.mjs serve
 
 | Commande | Rôle |
 |---|---|
-| `conso-tokens update` | Agrège les journaux puis exporte les 16 tables + `_tables.json` et `CONTRÔLES` (`--full` pour tout relire) |
+| `conso-tokens update` | Agrège les journaux puis exporte les 17 tables + `_tables.json` et `CONTRÔLES` (`--full` pour tout relire) |
 | `conso-tokens serve` | Lance le serveur local sur `127.0.0.1:8421` (`--port <n>`, `--no-open`, `--update-timeout <secondes>`, `--demo`) |
 | `conso-tokens aggregate` | Lit les journaux → `donnees.json` (`--logs <dir>`, `--output <file>`, `--quota-log <file>`, `--full`) |
 | `conso-tokens export` | Génère `export/*.json` depuis `donnees.json` + contrôles |
@@ -146,7 +146,8 @@ Copiez `config.exemple.json` en `config.local.json` (dans `~/.conso-tokens/` pou
 | `renameProjects` *(renommerProjets)* | `[[regex, nom], …]` appliqués en priorité (ex. masquer un nom sensible) |
 | `weeklyReset` *(remiseAZero)* | Jour et heure UTC du reset hebdo : `{ "day": "monday", "hourUTC": "08:00" }` (défaut : dimanche 10:00 UTC) |
 | `timeZone` | Fuseau horaire des jours calendaires (nom IANA, ex. `"America/New_York"`, `"Asia/Tokyo"` ; défaut `"Europe/Paris"`) |
-| `resets` | Resets utilisés : `{ "AAAA-MM-JJ": "note" }` ou `[{ "when": "…Z", "type": "weekly" \| "fable" }]` |
+| `resets` | Resets utilisés : `{ "AAAA-MM-JJ": "note" }` ou `[{ "when": "…Z", "type": "weekly" \| "fable" \| "all" }]` |
+| `promotions` | Promotions d'usage temporaires : `[{ "start": "…Z", "end": "…Z", "multiplier": 2, "fable": false, "note": "…" }]` (voir plus bas) |
 | `gaps` *(trous)* | Périodes connues sans journaux : `[["AAAA-MM-JJ", "AAAA-MM-JJ", "raison"]]` |
 | `plans` *(forfaits)* | Changements de forfait déclarés à la main : `{ "2026-01-04": "Pro", "2026-01-13": "Max 5x" }` (libellé affiché sur la page, semaine de changement marquée indicative) |
 | `cache` | Reconstructions du cache pour `main` et `subagents` : `{ "main": { "ttl": "auto", "minWrite": 20000 }, "subagents": { "ttl": "auto", "minWrite": 10000 } }` (`ttl` : `auto`, `5m` ou `1h`) |
@@ -166,8 +167,18 @@ tableau des sessions, les filtres et les exports CSV.
 
 **Types de resets (`resets`)** : sous forme de liste (`[{ "when": "AAAA-MM-JJTHH:MMZ", "type": "…", "note": "…" }]`),
 `"weekly"` (ou `"hebdo"`) découpe la semaine tous modèles en segments, tandis que `"fable"` découpe la **fenêtre de
-5 h** et la **fenêtre hebdo Fable** sans toucher au plafond hebdo tous modèles. Sur le graphe par jour, les resets
-`"fable"` déclarés apparaissent avec un trait pointillé accent distinct.
+5 h** et la **fenêtre hebdo Fable** sans toucher au plafond hebdo tous modèles. `"all"` découpe les trois d'un coup : à
+utiliser pour le bouton de reset de *Settings > Usage* quand il vide tous les compteurs. Sur le graphe par jour, les
+resets `"fable"` déclarés ont un trait pointillé accent distinct, et les resets `"all"` un trait plein accent.
+
+**Promotions d'usage (`promotions`)** : pendant une promotion, les compteurs du forfait se remplissent `multiplier`
+fois moins vite (`2` = deux fois plus d'usage, de `0.1` à `10`), sans reset. Déclarez son début (`start`) et sa fin
+(`end`) en UTC, sinon une promotion ressemble à de l'usage hors PC ou à un plafond qui change. `"fable": false` laisse
+les réponses Fable et le plafond hebdo Fable au tarif normal (défaut `true`) ; `note` est limitée à 40 caractères. Les
+périodes ne doivent pas se chevaucher. Les coûts restent en dollars réels ; les plafonds estimés sont ce que vous
+pouvez vraiment dépenser dans chaque fenêtre. Une fenêtre en partie seulement sous promotion est marquée indicative, et
+son plafond suppose que le reste est dépensé au tarif en vigueur à la fin de la fenêtre. Les graphiques montrent les
+promotions par une bande grise. Après avoir modifié cette clé, lancez `conso-tokens update`.
 
 **Relevés à la main (`readings.json` / `releves.json`)** dans le dossier des données (facultatif, sans sonar ; valeurs
 `< 10 %` ignorées ; `fable` et `fableReset` facultatifs) :

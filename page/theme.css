@@ -895,6 +895,15 @@ rect.cc-barre-active { stroke: var(--color-fg); stroke-width: 1.5; }
   border-radius: 0;
 }
 
+.cc-legend .cc-bande-promo { width: 14px; background: var(--color-fg-muted); opacity: 0.25; }
+
+.cc-legend .cc-rule-complet {
+  width: 14px;
+  height: 0;
+  border-top: 2px solid var(--cc-accent);
+  border-radius: 0;
+}
+
 .cc-tip {
   position: absolute;
   pointer-events: none;

@@ -13,6 +13,33 @@ function couleurFondPointPlafond(r) {
   return libelles.atteint(r) ? 'var(--cc-accent)' : 'var(--color-panel)';
 }
 
+// Légende « promotion déclarée » de la carte : visible seulement si une promotion y est dessinée
+function basculerLegendePromo(el, visible) {
+  el.closest?.('.cc-card')?.querySelectorAll('[data-promo-legende]').forEach(node => { node.hidden = !visible; });
+}
+
+// Fond gris des promotions, sous les autres tracés : sans lui, une bosse ×2 passerait plus tard pour une anomalie
+function dessinerBandesPromo(svg, bandes, { haut, bas }) {
+  svg.append('g').attr('class', 'cc-promos').selectAll('rect').data(bandes).join('rect')
+    .attr('x', b => b.x)
+    .attr('width', b => b.largeur)
+    .attr('y', haut)
+    .attr('height', bas - haut)
+    .attr('fill', 'var(--color-fg-muted)')
+    .attr('fill-opacity', 0.14);
+}
+
+// Promotions déclarées (table promotions) qui touchent l'étendue [debut, fin] d'un axe de temps, coupées à ses bornes
+function promosVisibles(ctx, [debut, fin]) {
+  const table = ctx.table('promotions');
+  if (table?.status !== 'ok') return [];
+  return table.data
+    .map(p => ({
+      debut: Math.max(+debut, Date.parse(p.debut + ':00Z')), fin: Math.min(+fin, Date.parse(p.fin + ':00Z')),
+    }))
+    .filter(p => p.debut < p.fin);
+}
+
 // Socle commun aux plafonds hebdo (tous modèles et Fable) : barres de consommé, courbe / suites de plafond,
 // cercles pleins ou creux, étiquettes chiffrées et infobulle sur toute la hauteur de bande.
 function dessinerGraphePlafond(el, ctx, { rows, hauteur, nbTicksY, avecForfaits, contenuInfobulle }) {
@@ -44,6 +71,14 @@ function dessinerGraphePlafond(el, ctx, { rows, hauteur, nbTicksY, avecForfaits,
     d3.axisBottom(x).tickSize(0).tickPadding(8)
       .tickFormat((cle, i) => (i % pas ? '' : ctx.jourCourt(jourDeCle(cle), multi))),
   );
+
+  const enPromo = rows.filter(r => !libelles.vide(r.promo));
+  dessinerBandesPromo(
+    svg,
+    enPromo.map(r => ({ x: x(r.cleBande) - (x.step() - x.bandwidth()) / 2, largeur: x.step() })),
+    { haut: marges.t, bas: hauteur - marges.b },
+  );
+  basculerLegendePromo(el, enPromo.length > 0);
 
   svg.append('g').selectAll('rect').data(rows).join('rect')
     .attr('x', r => x(r.cleBande))
@@ -93,14 +128,14 @@ function dessinerGraphePlafond(el, ctx, { rows, hauteur, nbTicksY, avecForfaits,
   const contourPoint = r => (r.changement ? 'var(--color-fg-muted)' : 'var(--cc-accent)');
   const couleurTexte = r => (r.changement ? 'var(--color-fg-muted)' : 'var(--color-fg)');
 
-  const cercles = svg.append('g').selectAll('circle').data(pointsPlafond).join('circle')
+  svg.append('g').selectAll('circle').data(pointsPlafond).join('circle')
     .attr('cx', centreX)
     .attr('cy', r => y(r.plafond))
     .attr('r', avecForfaits ? rayonPoint : 5)
     .attr('fill', avecForfaits ? couleurFondPointPlafond : fondPoint)
     .attr('stroke', avecForfaits ? contourPoint : 'var(--cc-accent)')
-    .attr('stroke-width', 2);
-  if (avecForfaits) cercles.attr('stroke-dasharray', r => (r.changement ? '5 3' : null));
+    .attr('stroke-width', 2)
+    .attr('stroke-dasharray', r => (r.changement || libelles.promoMixte(r) ? '5 3' : null));
 
   svg.append('g').selectAll('text').data(pointsPlafond).join('text')
     .text(r => ctx.fmt(r.plafond))
@@ -134,6 +169,7 @@ function dessinerGraphePlafond(el, ctx, { rows, hauteur, nbTicksY, avecForfaits,
 export function dessinerPlafond(el, ctx) {
   const tablePlafonds = ctx.table('plafondsHebdo');
   el.replaceChildren();
+  basculerLegendePromo(el, false);
   if (tablePlafonds.status !== 'ok') return;
   el.classList.remove('dash-skeleton');
   const brutes = semainesDansPeriode(tablePlafonds.data, ctx.periode, 'semaine', ctx.dernierJour());
@@ -200,6 +236,7 @@ export function dessinerPlafondFable(el, ctx) {
   }
   if (carte) carte.hidden = false;
   el.replaceChildren();
+  basculerLegendePromo(el, false);
   el.classList.remove('dash-skeleton');
   const fenetres = semainesDansPeriode(tableFable.data, ctx.periode, 'semaine', ctx.dernierJour());
   if (!fenetres.length) return;
@@ -258,6 +295,13 @@ function dessinerNuageUtc(el, ctx, {
   const axeCoupe = y.domain()[0] > 0;
   if (brise && !axeCoupe && typeof y.range === 'function') y.range([hauteur - marges.b, marges.t]);
   const svg = d3.select(el).append('svg').attr('width', '100%').attr('viewBox', `0 0 ${largeur} ${hauteur}`);
+  const promos = promosVisibles(ctx, x.domain());
+  dessinerBandesPromo(
+    svg,
+    promos.map(p => ({ x: x(p.debut), largeur: x(p.fin) - x(p.debut) })),
+    { haut: marges.t, bas: hauteur - marges.b },
+  );
+  basculerLegendePromo(el, promos.length > 0);
 
   stylerAxe(
     svg.append('g').attr('transform', `translate(${marges.l},0)`),
@@ -397,6 +441,7 @@ function dessinerNuageUtc(el, ctx, {
 export function dessinerPentes(el, ctx) {
   const tablePentes = ctx.table('pentes');
   el.replaceChildren();
+  basculerLegendePromo(el, false);
   if (tablePentes.status !== 'ok') return;
   el.classList.remove('dash-skeleton');
   const brutes = momentsDansPeriode(tablePentes.data, ctx.periode, 'fin', ctx.dernierJour(), ctx.fuseau?.());
@@ -425,6 +470,7 @@ export function dessinerPentes(el, ctx) {
         [null, tr('tip.ecart'), ecartTxt],
       ];
       if (estSilence(r)) lignes.push([null, tr('tip.releves'), tr('tip.prudence')]);
+      if (!libelles.vide(r.promo)) lignes.push([null, tr('tip.promo'), libelles.promo(r)]);
       const multiTip = multi || ctx.jourParis(r.tDebut).slice(0, 4) !== ctx.jourParis(r.t).slice(0, 4);
       return {
         entete: `${ctx.dateHeureParis(r.tDebut, multiTip)} → ${ctx.dateHeureParis(r.t, multiTip)}`,
@@ -437,6 +483,7 @@ export function dessinerPentes(el, ctx) {
 export function dessinerPlafond5h(el, ctx) {
   const tablePlafonds5h = ctx.table('plafonds5h');
   el.replaceChildren();
+  basculerLegendePromo(el, false);
   if (tablePlafonds5h.status !== 'ok') return;
   el.classList.remove('dash-skeleton');
   const brutes = momentsDansPeriode(tablePlafonds5h.data, ctx.periode, 'moment', ctx.dernierJour(), ctx.fuseau?.());

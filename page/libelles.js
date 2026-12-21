@@ -57,6 +57,8 @@ export const PHRASES = {
       ` ; coupée par reset Fable le ${premier} UTC (segment retenu : depuis le ${depuis})`
     ),
     indicatif: (de, a) => ` ; plafond indicatif : mêle deux forfaits (${de} → ${a})`,
+    promo: m => (m == null ? 'plafond indicatif : promo partielle' : `promo ×${m}`),
+    ajout: texte => ` ; ${texte}`,
     date: iso => `${iso.slice(8, 10)}/${iso.slice(5, 7)} ${iso.slice(11, 16)}`,
     cinqAtteint: 'atteint',
     cinqProjete: pct => `projeté (${pct} %)`,
@@ -113,6 +115,8 @@ export const PHRASES = {
       `; cut by Fable reset on ${premier} UTC (segment kept: from ${depuis})`
     ),
     indicatif: (de, a) => `; indicative cap: mixes two plans (${de} → ${a})`,
+    promo: m => (m == null ? 'indicative cap: partial promo' : `promo ×${m}`),
+    ajout: texte => `; ${texte}`,
     date: iso => `${iso.slice(5, 7)}/${iso.slice(8, 10)} ${iso.slice(11, 16)}`,
     cinqAtteint: 'reached',
     cinqProjete: pct => `projected (${pct} %)`,
@@ -172,6 +176,10 @@ function base(r) {
   }
 }
 
+// Promotion d'une ligne (champ promo de l'export) : « pure » porte son multiplicateur, « mixte » n'en a pas un seul
+const promo = r => (vide(r.promo) ? '' : langueCourante().promo(vide(r.multiplicateur) ? null : dec(r.multiplicateur)));
+const ajoutPromo = r => (vide(r.promo) ? '' : langueCourante().ajout(promo(r)));
+
 export const libelles = {
   langue: 'fr',
   formats: undefined, // { decimal, monnaie } de la langue : réglé par la page (table LANGUES)
@@ -194,21 +202,24 @@ export const libelles = {
     let texte = base(r);
     if (!vide(r.coupeeDepuis)) texte += p.coupee(p.date(r.coupeePremier), p.date(r.coupeeDepuis));
     if (!vide(r.indicatifA)) texte += p.indicatif(r.indicatifDe, r.indicatifA);
-    return texte;
+    return texte + ajoutPromo(r);
   },
   statutFable(r) {
     if (r.etat === undefined) return r.statut ?? '';
     const p = langueCourante();
     let texte = base(r);
     if (!vide(r.coupeeDepuis)) texte += p.coupeeFable(p.date(r.coupeePremier), p.date(r.coupeeDepuis));
-    return texte;
+    return texte + ajoutPromo(r);
   },
   estResetFable: r => r?.type === 'fable',
+  estResetComplet: r => r?.type === 'all',
   statut5h(r) {
     if (r.etat === undefined) return r.statut ?? '';
     const p = langueCourante();
-    return r.etat === 'atteint' ? p.cinqAtteint : p.cinqProjete(r.pct);
+    return (r.etat === 'atteint' ? p.cinqAtteint : p.cinqProjete(r.pct)) + ajoutPromo(r);
   },
+  promo,
+  promoMixte: r => r?.promo === 'mixte',
   ETATS,
   atteint(r) {
     if (r.etat === undefined) return String(r.statut ?? '').startsWith('atteint');

@@ -83,7 +83,7 @@ node cli.mjs serve
 
 | Command | Purpose |
 |---|---|
-| `conso-tokens update` | Aggregates logs then exports the 16 tables + `_tables.json` and consistency checks (`--full` to re-read all logs) |
+| `conso-tokens update` | Aggregates logs then exports the 17 tables + `_tables.json` and consistency checks (`--full` to re-read all logs) |
 | `conso-tokens serve` | Starts the local server on `127.0.0.1:8421` (`--port <n>`, `--no-open`, `--update-timeout <seconds>`, `--demo`) |
 | `conso-tokens aggregate` | Reads logs → `donnees.json` (`--logs <dir>`, `--output <file>`, `--quota-log <file>`, `--full`) |
 | `conso-tokens export` | Generates `export/*.json` from `donnees.json` + checks |
@@ -143,7 +143,8 @@ Copy `config.exemple.json` to `config.local.json` (in `~/.conso-tokens/` for the
 | `renameProjects` *(renommerProjets)* | `[[regex, name], …]` applied first (e.g. mask sensitive folder names) |
 | `weeklyReset` *(remiseAZero)* | Weekly reset day & UTC time: `{ "day": "monday", "hourUTC": "08:00" }` (default: Sunday 10:00 UTC) |
 | `timeZone` | Calendar time zone (IANA name, e.g. `"America/New_York"`, `"Asia/Tokyo"`; default `"Europe/Paris"`) |
-| `resets` | Used resets: `{ "YYYY-MM-DD": "note" }` or `[{ "when": "…Z", "type": "weekly" \| "fable" }]` |
+| `resets` | Used resets: `{ "YYYY-MM-DD": "note" }` or `[{ "when": "…Z", "type": "weekly" \| "fable" \| "all" }]` |
+| `promotions` | Temporary usage promotions: `[{ "start": "…Z", "end": "…Z", "multiplier": 2, "fable": false, "note": "…" }]` (see below) |
 | `gaps` *(trous)* | Known missing-log periods: `[["YYYY-MM-DD", "YYYY-MM-DD", "reason"]]` |
 | `plans` *(forfaits)* | Manual plan changes: `{ "2026-01-04": "Pro", "2026-01-13": "Max 5x" }` (label shown on the page; transition week marked indicative) |
 | `cache` | Cache rebuild rules for `main` and `subagents`: `{ "main": { "ttl": "auto", "minWrite": 20000 }, "subagents": { "ttl": "auto", "minWrite": 10000 } }` (`ttl`: `auto`, `5m` or `1h`) |
@@ -162,8 +163,17 @@ folder name with a deterministic label (`Folder 1`, `Folder 2`…) across charts
 
 **Reset types (`resets`)**: in list form (`[{ "when": "YYYY-MM-DDTHH:MMZ", "type": "…", "note": "…" }]`), `"weekly"`
 (or `"hebdo"`) splits the all-models weekly window into segments, whereas `"fable"` splits the **5-hour session window**
-and the **Fable weekly window** without cutting the all-models weekly cap. On the daily chart, declared `"fable"` resets
-are drawn with a separate dashed accent rule.
+and the **Fable weekly window** without cutting the all-models weekly cap. `"all"` splits all three at once: use it for
+the reset button of *Settings > Usage* when it clears every meter. On the daily chart, declared `"fable"` resets are
+drawn with a separate dashed accent rule, and `"all"` resets with a solid accent rule.
+
+**Usage promotions (`promotions`)**: while a promotion runs, the plan meters fill `multiplier` times slower (`2` =
+twice the usage, from `0.1` to `10`) without a reset. Declare its `start` and `end` in UTC, otherwise a promotion
+looks like off-PC usage or a changed cap. `"fable": false` leaves Fable answers and the Fable weekly cap at the normal
+rate (default `true`); `note` is limited to 40 characters. Periods must not overlap. Costs stay in real dollars; the
+estimated caps are what you can really spend in each window. A window that is only partly in a promotion is marked
+indicative, and its cap assumes the rest is spent at the rate in force when the window ends. Charts show promotions
+as a gray band. After changing this key, run `conso-tokens update`.
 
 **Manual readings (`readings.json` / `releves.json`)** in the data folder (optional, without sonar; `< 10 %` ignored;
 `fable` and `fableReset` optional):

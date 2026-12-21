@@ -33,11 +33,11 @@ package breaks.
 
 - `config.mjs` is the only reader of `config.local.json`. It maps English keys to the old names (`nomsAnciens`), adds
   the `config.local.json : …` prefix to errors and exports `DONNEES`, `REMISE_A_ZERO`, `RESETS`, `RESETS_PRECIS`,
-  `FORFAITS`, `TROUS`, `FUSEAU`, `nomProjet`, plus `ici` (the package root, not `lib/`), `MODE` (`clone` or `paquet`),
-  `BASE` and the two `tarifs.json` paths.
-- `reglages.mjs` holds the pure validators (`lireCycle`, `lireResets`, `lireForfaits`, `lireFuseau`, `choisirBase`,
-  `choisirDossierDonnees`, `nomsAnciens`): it imports nothing and reads no file. This is the canonical API;
-  `semaine.mjs` re-exports `lireCycle` / `CYCLE_DEFAUT` for older imports.
+  `PROMOTIONS`, `FORFAITS`, `TROUS`, `FUSEAU`, `nomProjet`, plus `ici` (the package root, not `lib/`), `MODE`
+  (`clone` or `paquet`), `BASE` and the two `tarifs.json` paths.
+- `reglages.mjs` holds the pure validators (`lireCycle`, `lireResets`, `lirePromotions`, `lireForfaits`, `lireFuseau`,
+  `choisirBase`, `choisirDossierDonnees`, `nomsAnciens`): it imports nothing and reads no file. This is the canonical
+  API; `semaine.mjs` re-exports `lireCycle` / `CYCLE_DEFAUT` for older imports.
 - `semaine.mjs` is the only module that computes plan-week dates (`fabriquer(cycle)` → `debutSemaine`, `instantDebut`).
   The weekly cycle is in UTC (default Sunday 10:00), while calendar days use the configured `timeZone` (default
   `Europe/Paris`).
@@ -66,7 +66,14 @@ package breaks.
   weekly-cap rows (`analyserFable`): an `etat` code plus fields (`pct`, `forfait`, `fourchette…`, `coupee…`,
   `indicatif…`, `resetNote`), the same columns in every row (`forfait` carries the active plan for each week, or `null`
   before the first declared plan, so the page never recomputes it). It never modifies `donnees`.
-- `tables.mjs` is pure: `donnees.json` → the 16 tables (`construireTables`), with `GROUPES` and `formatAncien`.
+- `promotions.mjs` is pure: temporary usage promotions (`multiplicateurA`, `promoFenetre`, `plafondReel`). A weighted
+  cost (each answer ÷ the multiplier at its time) moves like the plan meter, so weighted cost ÷ % is the base cap, even
+  when a window straddles a promotion boundary; every comparison (off-PC, slopes, checks) uses it. The displayed cap is
+  `cost + (base − weighted) × multiplier at the end of the window`. Cap rows carry `promo` (`null`, `pure`, `mixte`)
+  and `multiplicateur`, plus `plafondBase` for the two tables `controles.mjs` compares (`plafondsHebdo`, `pentes`), all
+  `null` without a promotion. `agreger.mjs` stores the promotions it used in
+  `donnees.json`, and `exporter.mjs` refuses to run if they differ from the config.
+- `tables.mjs` is pure: `donnees.json` → the 17 tables (`construireTables`), with `GROUPES` and `formatAncien`.
 - `controles.mjs` is pure (no disk access, `maintenant` passed in). There are two levels: `anomalie` (a certain bug in
   agreger/exporter) and `aVerifier` (implausible but possibly true). It owns `ETATS_HEBDO` (the list of weekly states,
   same list as `ETATS` in the page) and `forfaitDe` (used by `hebdo.mjs` to populate `plafondsHebdo.forfait` and by

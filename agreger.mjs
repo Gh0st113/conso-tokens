@@ -141,6 +141,7 @@ async function main(argv) {
   // Import dynamique après validation des options : config.mjs crée DONNEES sur le disque dès son chargement
   const {
     DONNEES, BASE, MODE, TARIFS_ECRITS, TARIFS_LIVRES, REMISE_A_ZERO, RESETS, RESETS_PRECIS, CACHE, FUSEAU, nomProjet,
+    PROMOTIONS,
   } = await import('./lib/config.mjs');
 
   const sortie = opts.sortie ?? join(DONNEES, 'donnees.json');
@@ -179,6 +180,7 @@ async function main(argv) {
         appels: archive.appels.values(), limites: archive.limites.values(),
         compactages: archive.compactages.values(), formes: archive.formes.values(), releves, tarifs, paliers,
         cycle: REMISE_A_ZERO, resets: RESETS, resetsPrecis: RESETS_PRECIS, cache: CACHE, nomProjet, fuseau: FUSEAU,
+        promotions: PROMOTIONS,
       });
       ecrireAtomique(sortie, JSON.stringify({
         genereLe: new Date().toISOString(), lignesUsage: lignes, illisibles,
