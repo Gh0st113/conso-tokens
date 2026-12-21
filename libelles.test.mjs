@@ -2927,4 +2927,16 @@ test('séries et couleurs (#131) : opus56 dédié sans décaler les couleurs his
   assert.equal(couleurModele('Haiku 5.5', series), 'var(--cc-serie-3)');
   assert.equal(couleurModele('Opus 5.6', series), 'var(--cc-serie-4)');
   assert.equal(couleurModele('Fable 5.2', series), 'var(--cc-serie-5)');
+
+  // Historique partiel (sans Opus 4.8 ni Haiku) : construireTables écrit toutes les clés de GROUPES à 0, donc opus56
+  // garde quand même l'indice 4
+  const partiel = agreger({
+    appels: [creerAppel('2026-11-16T13:00:00Z', 'Opus 5.6', 50000)],
+    limites: [], releves: [], tarifs, paliers: {}, cycle: CYCLE_DEFAUT, resets: {}, resetsPrecis: [],
+  });
+  const { tables: tablesPartielles } = construireTables(partiel, {
+    cycle: CYCLE_DEFAUT, resets: {}, resetsPrecis: [], forfaits: [], trous: [],
+    maintenant: Date.parse('2026-11-18T12:00:00Z'),
+  });
+  assert.deepEqual(seriesSemaines(tablesPartielles.semaines, false), [['opus56', 'Opus 5.6', 4]]);
 });

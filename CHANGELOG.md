@@ -9,8 +9,8 @@ All notable changes to `conso-tokens` are listed here. The format follows
 ### Added
 
 - Claude Opus 5.6 (`$4 / $20 / $0.20` per MTok) and Claude Sonnet 5.6 (`$2 / $10 / $0.10` per MTok) API pricing in
-  `tarifs.json` and the built-in `INTEGRES` fallback, with a dedicated `Opus 5.6` stacked-bar series that keeps
-  existing chart colors unchanged (#131).
+  `tarifs.json` and the built-in `INTEGRES` fallback, with a dedicated `Opus 5.6` stacked-bar series that keeps the
+  four named series colors (`Opus 5.5`, `Opus 4.8`, `Sonnet`, `Haiku`) unchanged (#131).
 
 ## [0.7.0] - 2026-12-16
 
