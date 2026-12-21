@@ -27,9 +27,9 @@ reset segments, plan-change weeks.
 ## Module boundaries
 
 The scripts at the root (`agreger`, `exporter`, `maj-tarifs`, `servir`, `comparer-ccusage`, `cli`) only parse options,
-read and write files, and print. Everything else is in `lib/`; only `config`, `tarifs`, `lecture`, `fichiers`, `depot`
-and `serveur` touch the disk or run a process. A new module must also be added to `files` in `package.json`, or the npm
-package breaks.
+read and write files, and print. Everything else is in `lib/`; only `config`, `tarifs`, `lecture`, `sources/*`,
+`fichiers`, `depot` and `serveur` touch the disk or run a process. A new module must also be added to `files` in
+`package.json`, or the npm package breaks.
 
 - `config.mjs` is the only reader of `config.local.json`. It maps English keys to the old names (`nomsAnciens`), adds
   the `config.local.json : …` prefix to errors and exports `DONNEES`, `REMISE_A_ZERO`, `RESETS`, `RESETS_PRECIS`,
@@ -44,10 +44,15 @@ package breaks.
 - `temps.mjs`: durations (`JOUR_MS`, `SEMAINE_MS`…), `jourParis`, `parisVersUtc`, `dateHeureParisVersUtc`
   (parameterized by `fuseau = 'Europe/Paris'`). Use it instead of writing `864e5` or a new date formatter.
 - `tarifs.mjs`: built-in prices, `chargerTarifs` (reads `tarifs.json`), `couts(appel)`.
-- `lecture.mjs` is everything `agreger.mjs` reads: logs (`lireJournaux`, the only code that opens them, so the "never
-  conversation content" rule lives there), archive (`lireArchive` / `ecrireArchive`), the readings file
-  (`choisirFichierReleves`, `lireRelevesManuels`), the sonar log (`lireSonar` keeps the lines without `source` or with
-  `source: "claude-code"`; readings of another tool are counted and left out).
+- `lecture.mjs`: archive (`lireArchive` / `ecrireArchive`), the readings file (`choisirFichierReleves`,
+  `lireRelevesManuels`) and the sonar log (`lireSonar` keeps the lines without `source` or with
+  `source: "claude-code"`; readings of another tool are counted and left out). It re-exports the functions of
+  `sources/`, so `agreger.mjs` has a single import.
+- `sources/parcours.mjs` is what every log source shares and knows no log format: `lister`, `enregistrer` (stores a
+  counter in an archive Map and tells whether it changed) and `parcourir(fichiers, index, lireFichier, options)`, the
+  incremental loop.
+- `sources/claude-code.mjs` reads the Claude Code and Cowork logs (`lireJournaux`, the only code that opens them, so the
+  "never conversation content" rule lives there).
   `appelsDeLaLigne` (pure) turns one log line into answers: the main model's (top-level `usage`), then one per advisor
   step (`usage.iterations` of type `advisor_message`, own model, key `<id>:advisor:<n>`, as ccusage does); `message`
   steps are already in the top-level counters. At equal output, a known answer takes the counters of the line read
@@ -55,7 +60,7 @@ package breaks.
   advisor step follows its main answer. `archive-appels.json` also stores an optional `fichiers` incremental index
   (`taille`, `mtimeMs`, `lignes`, `illisibles` keyed by resolved path): unchanged cold files are skipped (with a ±2 s
   hot-file guard to avoid racing active writes), vanished file entries are pruned without dropping archived counters,
-  `lireJournaux` reports `modifiee` so `agreger.mjs` skips rewriting the archive when unchanged, and `--full` forces a
+  `parcourir` reports `modifiee` so `agreger.mjs` skips rewriting the archive when unchanged, and `--full` forces a
   complete re-read and rewrite.
 - `fichiers.mjs`: shared atomic writes (`ecrireAtomique`, unique temp file + `renameSync`) and exclusive data-directory
   locking (`acquerirVerrou` / `avecVerrou`, `wx` lock file with PID + timestamp and stale-lock recovery).

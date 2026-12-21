@@ -40,8 +40,9 @@ test('paquet : chaque fichier atteint depuis la commande conso-tokens est dans f
   assert.deepEqual(manquants, [], `à ajouter à files dans package.json : ${manquants.join(', ')}`);
 });
 
-test('paquet : chaque module de lib/ (hors tests) est dans files', () => {
-  const modules = readdirSync(join(ici, 'lib')).filter(f => f.endsWith('.mjs') && !f.endsWith('.test.mjs'));
+test('paquet : chaque module de lib/ (hors tests), sous-dossiers compris, est dans files', () => {
+  const modules = readdirSync(join(ici, 'lib'), { recursive: true }).map(versPosix)
+    .filter(f => f.endsWith('.mjs') && !f.endsWith('.test.mjs'));
   const manquants = modules.map(f => `lib/${f}`).filter(f => !fichiers.has(f));
   assert.deepEqual(manquants, [], `à ajouter à files dans package.json : ${manquants.join(', ')}`);
 });
