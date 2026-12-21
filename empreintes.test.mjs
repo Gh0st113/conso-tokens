@@ -1,0 +1,120 @@
+// Filet de sécurité des autres sources (#64, #130) : sans elles, donnees.json et les tables exportées ne doivent pas
+// changer d'un octet. La démo (graine fixe) est agrégée puis exportée avec une horloge figée, et l'empreinte de chaque
+// fichier est comparée à celle enregistrée ici.
+// Un changement VOULU des tables fait échouer ce test : vérifier que seules les tables attendues diffèrent, puis
+// recopier ici les empreintes affichées.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { appendFileSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const INSTANT = '2026-12-20T12:00:00.000Z';
+// Préchargé dans chaque processus : les dates explicites restent normales, seul « maintenant » est fixe
+const HORLOGE_FIGEE = 'data:text/javascript,' + encodeURIComponent(`
+  const Vraie = Date, instant = Vraie.parse('${INSTANT}');
+  globalThis.Date = class extends Vraie {
+    constructor(...args) { super(...(args.length ? args : [instant])); }
+    static now() { return instant; }
+  };`);
+
+// Tarifs propres au test : une mise à jour de tarifs.json ne doit pas changer les empreintes
+const TARIFS = {
+  tarifs: {
+    'Opus 5.5': [4, 20, 0.2], 'Sonnet 5.5': [2, 10, 0.1], 'Haiku 5.5': [0.1, 0.5, 0.01],
+    'Fable 5.2': [8, 40, 0.2], 'Opus 4.6': [5, 25, 0.5],
+  },
+  paliers: { 'Haiku 5.5': { seuil: 100000, tarif: [0.5, 2.5, 0.05] } },
+};
+
+const ATTENDUES = {
+  '_tables.json': '7ba80f57c95a4bd8',
+  'contexte.json': '96acff3ee1a8be1f',
+  'donnees.json': 'e78b56caeb414394',
+  'forfaits.json': '4f53cda18c2baa0c',
+  'jours.json': 'e9943158f39f9f4e',
+  'modeles.json': 'cad7a031fd61dbef',
+  'mois.json': 'b548240e17935371',
+  'pentes.json': '4e6ddc3fa5a7b04a',
+  'plafonds5h.json': 'b0ea4b9f779e29a4',
+  'plafondsFable.json': '4f53cda18c2baa0c',
+  'plafondsHebdo.json': 'f5759072ef789977',
+  'projets.json': 'ab21f1578fdf6559',
+  'promotions.json': '4f53cda18c2baa0c',
+  'reconstructions.json': 'f72fde82567834b1',
+  'reglages.json': '5a25a88734119d7b',
+  'resets.json': '4f53cda18c2baa0c',
+  'semaines.json': 'b0c702d53cfd411e',
+  'sessions.json': '5a8739ecf2811bb0',
+  'types.json': '5af7dc8a46835452',
+};
+
+const script = nom => fileURLToPath(new URL(nom, import.meta.url));
+const empreinte = contenu => createHash('sha256').update(contenu).digest('hex').slice(0, 16);
+
+function lancer(nom, args, env) {
+  const r = spawnSync(process.execPath, ['--import', HORLOGE_FIGEE, script(nom), ...args], { env, encoding: 'utf8' });
+  assert.equal(r.status, 0, `${nom} : ${r.stderr}`);
+  return r.stdout;
+}
+
+// { nom du fichier: contenu } de donnees.json et de export/
+function lireSorties(donnees) {
+  const dossier = join(donnees, 'export');
+  return {
+    'donnees.json': readFileSync(join(donnees, 'donnees.json'), 'utf8'),
+    ...Object.fromEntries(readdirSync(dossier).sort().map(f => [f, readFileSync(join(dossier, f), 'utf8')])),
+  };
+}
+
+function empreintes(sorties) {
+  // Les tarifs recopiés dans donnees.json viennent aussi de la liste intégrée : un nouveau modèle n'est pas un écart
+  const { tarifs, paliers, ...donnees } = JSON.parse(sorties['donnees.json']);
+  assert.ok(tarifs && paliers);
+  return Object.fromEntries(Object.entries({ ...sorties, 'donnees.json': JSON.stringify(donnees) })
+    .map(([nom, contenu]) => [nom, empreinte(contenu)]));
+}
+
+// Même période et mêmes fenêtres que Claude Code, avec d'autres % : mélangés, ils fausseraient plafonds et pentes
+const relevesAutreSource = journal => journal.trimEnd().split('\n').map((ligne, i) => {
+  const { ts, five_hour: cinqH, seven_day: hebdo } = JSON.parse(ligne);
+  return JSON.stringify({
+    ts, source: 'antigravity', pool: i % 2 ? 'gemini' : '3p',
+    five_hour: { ...cinqH, pct: 100 - cinqH.pct }, seven_day: { ...hebdo, pct: 100 - hebdo.pct },
+  });
+});
+
+test('exports identiques octet par octet, avec ou sans relevés d’une autre source dans le journal sonar', () => {
+  const racine = mkdtempSync(join(tmpdir(), 'conso-empreintes-'));
+  try {
+    const maison = join(racine, 'maison'), base = join(racine, 'base');
+    const env = { ...process.env, HOME: maison, USERPROFILE: maison, CONSO_TOKENS_DIR: base };
+    lancer('./demo/generer-demo.mjs', [maison], env);
+    mkdirSync(base);
+    writeFileSync(join(base, 'tarifs.json'), JSON.stringify(TARIFS));
+    const agregerEtExporter = () => {
+      const sortie = lancer('./agreger.mjs', [], env);
+      assert.match(lancer('./exporter.mjs', [], env), /CONTRÔLES : OK/);
+      return { sortie, fichiers: lireSorties(join(base, 'data')) };
+    };
+
+    const seul = agregerEtExporter();
+    assert.deepEqual(empreintes(seul.fichiers), ATTENDUES);
+    assert.doesNotMatch(seul.sortie, /autre source/);
+
+    const journal = join(maison, '.claude', 'sonar', 'quota-log.jsonl');
+    const autres = relevesAutreSource(readFileSync(journal, 'utf8'));
+    appendFileSync(journal, autres.join('\n') + '\n');
+    const melange = agregerEtExporter();
+    assert.ok(melange.sortie.includes(`${autres.length} relevé(s) d'une autre source`));
+    for (const [nom, contenu] of Object.entries(seul.fichiers)) {
+      assert.ok(melange.fichiers[nom] === contenu, `${nom} a changé avec les relevés d'une autre source`);
+    }
+    assert.deepEqual(Object.keys(melange.fichiers), Object.keys(seul.fichiers));
+  } finally {
+    rmSync(racine, { recursive: true, force: true });
+  }
+});

@@ -97,6 +97,9 @@ names); fix it when you touch it, in a change of its own if it is more than form
   included), every `lib/` module and every page asset the server serves (`ASSETS_STATIQUES`, verified against the
   `page/index.html` and `page/*.js` graph). `style.test.mjs` is a ratchet on lines over 120 characters: per-file
   ceilings (`PLAFONDS`) that may only go down; lower a ceiling when you shorten lines.
+- `empreintes.test.mjs` (root) aggregates and exports the demo under a frozen clock and compares the fingerprint of
+  every file with the recorded one: another AI source must not change the Claude Code exports by a byte. After an
+  intended change of the tables, check that only the expected files differ, then record the new fingerprints.
 - `agregats`, `hebdo` and `tables` tests are pure: small hand-written answers or readings, with expected values worked
   out by hand (e.g. 50,000 Opus 5.5 output tokens = $1). Add a case there when you change a rule.
 - `libelles.test.mjs` (root) imports `page/libelles.js` and `page/dico.js` directly as ES modules: each code must give
