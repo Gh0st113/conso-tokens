@@ -18,6 +18,7 @@ import {
 } from './page/dico.js';
 import {
   horsPC, tronquerTexte, seriesSemaines, filtrerSeriesActives, libelleFois, causesPertes,
+  couleurModele, nomSerie,
   forfaitLigne, suitesEtPontsPlafond, formaterPartReconstructions, cellulesSession,
   construireAnonymatDossiers, filtrerSessions, formaterCompteSessions, modelesSansTarif,
   neutraliserFormuleCsv, celluleCsv, encoderCsv,
@@ -2884,4 +2885,46 @@ test('#65 : neutralisation injection CSV, encodage RFC 4180, constructeurs CSV c
     etatApp.langue = langueAvant;
     regler('fr');
   }
+});
+
+test('séries et couleurs (#131) : opus56 dédié sans décaler les couleurs historiques 0..3', () => {
+  assert.equal(nomSerie('opus56'), 'Opus 5.6');
+  const tarifs = {
+    'Opus 5.6': [4, 20, 0.2], 'Opus 5.5': [4, 20, 0.2], 'Opus 4.8': [5, 25, 0.5],
+    'Sonnet 5.6': [2, 10, 0.1], 'Haiku 5.5': [0.1, 0.5, 0.01], 'Fable 5.2': [8, 40, 0.2],
+  };
+  const creerAppel = (ts, modele, sortie) => ({
+    ts, projet: 'p1', session: 's1', sousAgent: false, modele,
+    entree: 0, ecritureCache: 0, ecriture1h: 0, ecriture5m: 0, lectureCache: 0, sortie, reflexion: 0,
+  });
+  const donnees = agreger({
+    appels: [
+      creerAppel('2026-11-16T09:00:00Z', 'Opus 5.5', 50000),
+      creerAppel('2026-11-16T10:00:00Z', 'Opus 4.8', 40000),
+      creerAppel('2026-11-16T11:00:00Z', 'Sonnet 5.6', 100000),
+      creerAppel('2026-11-16T12:00:00Z', 'Haiku 5.5', 200000),
+      creerAppel('2026-11-16T13:00:00Z', 'Opus 5.6', 50000),
+      creerAppel('2026-11-16T14:00:00Z', 'Fable 5.2', 25000),
+    ],
+    limites: [], releves: [], tarifs, paliers: {}, cycle: CYCLE_DEFAUT, resets: {}, resetsPrecis: [],
+  });
+  const { tables } = construireTables(donnees, {
+    cycle: CYCLE_DEFAUT, resets: {}, resetsPrecis: [], forfaits: [], trous: [],
+    maintenant: Date.parse('2026-11-18T12:00:00Z'),
+  });
+  const series = seriesSemaines(tables.semaines, false);
+  assert.deepEqual(series, [
+    ['opus55', 'Opus 5.5', 0],
+    ['opus48', 'Opus 4.8', 1],
+    ['sonnet', 'Sonnet', 2],
+    ['haiku', 'Haiku', 3],
+    ['opus56', 'Opus 5.6', 4],
+    ['m_fable_5-2', 'Fable 5.2', 5],
+  ]);
+  assert.equal(couleurModele('Opus 5.5', series), 'var(--cc-serie-0)');
+  assert.equal(couleurModele('Opus 4.8', series), 'var(--cc-serie-1)');
+  assert.equal(couleurModele('Sonnet 5.6', series), 'var(--cc-serie-2)');
+  assert.equal(couleurModele('Haiku 5.5', series), 'var(--cc-serie-3)');
+  assert.equal(couleurModele('Opus 5.6', series), 'var(--cc-serie-4)');
+  assert.equal(couleurModele('Fable 5.2', series), 'var(--cc-serie-5)');
 });
