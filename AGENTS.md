@@ -19,7 +19,7 @@ Node.js 22+, plain ES modules (`.mjs`), no dependency, no build or lint step. `p
 node agreger.mjs                 # logs → <data>/donnees.json (+ archive-appels.json)
 node exporter.mjs                # donnees.json → <data>/export/*.json (17 tables + _tables.json), CONTRÔLES, DÉPÔT
 node servir.mjs [--port <n>] [--no-open]   # offline server on 127.0.0.1: page, export/, POST /api/update
-node --test                      # all tests (lib/*.test.mjs and the root ones)
+node --test                      # all tests (lib/**/*.test.mjs and the root ones)
 node --test lib/semaine.test.mjs # one file
 node --test --test-name-pattern "lireResets" lib/reglages.test.mjs   # one test
 node maj-tarifs.mjs              # rewrite tarifs.json from the official Pricing page (refuses on any doubt)
@@ -60,15 +60,16 @@ Simulated data, isolated from your real logs and `config.local.json`: `demo/gene
 ## Module boundaries
 
 The scripts at the root (`agreger`, `exporter`, `maj-tarifs`, `servir`, `comparer-ccusage`, `cli`) only parse options,
-read and write files, and print. Everything else is in `lib/`; only `config`, `tarifs`, `lecture`, `depot` and `serveur`
-touch the disk or run a process. A new module must also be added to `files` in `package.json`, or the npm package
+read and write files, and print. Everything else is in `lib/`; only `config`, `tarifs`, `lecture`, `sources/*`, `depot`
+and `serveur` touch the disk or run a process. A new module must also be added to `files` in `package.json`, or the npm package
 breaks. Per-module detail (exports, rules, page files): `docs/ARCHITECTURE.md`.
 
 - `config.mjs` is the only reader of `config.local.json`; `reglages.mjs` holds the pure validators (canonical API).
 - `semaine.mjs` is the only module that computes plan-week dates (weekly cycle in UTC, default Sunday 10:00; calendar
   days always Europe/Paris). Use `temps.mjs` for durations and Paris dates, never `864e5` or a new date formatter.
-- `lecture.mjs` holds `lireJournaux`, the only code that opens the logs (so the "never conversation content" rule lives
-  there).
+- `sources/` has one module per AI tool, the only code that opens and understands that tool's logs, so the "never
+  conversation content" rule lives there (`claude-code.mjs`: `lireJournaux`). `sources/parcours.mjs` holds what they
+  share and knows no log format. `lecture.mjs` (archive, `%` readings) re-exports the Claude Code functions.
 - `agregats`, `hebdo`, `tables` and `controles` are pure (`controles`: no disk access, `maintenant` passed in; two
   levels, `anomalie` = certain bug, `aVerifier` = implausible but possibly true).
 - `serveur.mjs`: strict `Host` / `Origin` / `Content-Type` checks, explicit static asset whitelist (never serves
