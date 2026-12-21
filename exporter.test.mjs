@@ -6,7 +6,9 @@ import { spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { cycleIncompatible, fuseauIncompatible, promotionsIncompatibles, lireOptionsExporter } from './exporter.mjs';
+import {
+  creditsFableIncompatibles, cycleIncompatible, fuseauIncompatible, promotionsIncompatibles, lireOptionsExporter,
+} from './exporter.mjs';
 
 const AGREGER = fileURLToPath(new URL('./agreger.mjs', import.meta.url));
 const EXPORTER = fileURLToPath(new URL('./exporter.mjs', import.meta.url));
@@ -150,4 +152,14 @@ test('exporter.mjs (#98) : refuse si timeZone a changé depuis agreger.mjs, réu
   } finally {
     rmSync(base, { recursive: true, force: true });
   }
+});
+
+test('creditsFableIncompatibles (#135) : champ absent = aucune période ; période ouverte relue du JSON', () => {
+  const ouverte = { debut: 1, fin: null };
+  assert.equal(creditsFableIncompatibles({}, []), false);
+  const relu = JSON.parse(JSON.stringify({ creditsFable: [ouverte] }));
+  assert.equal(creditsFableIncompatibles(relu, [ouverte]), false);
+  assert.equal(creditsFableIncompatibles({}, [ouverte]), true);
+  assert.equal(creditsFableIncompatibles({ creditsFable: [ouverte] }, [{ debut: 1, fin: 2 }]), true);
+  assert.equal(creditsFableIncompatibles({ creditsFable: [ouverte] }, []), true);
 });

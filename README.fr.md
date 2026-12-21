@@ -148,6 +148,7 @@ Copiez `config.exemple.json` en `config.local.json` (dans `~/.conso-tokens/` pou
 | `timeZone` | Fuseau horaire des jours calendaires (nom IANA, ex. `"America/New_York"`, `"Asia/Tokyo"` ; défaut `"Europe/Paris"`) |
 | `resets` | Resets utilisés : `{ "AAAA-MM-JJ": "note" }` ou `[{ "when": "…Z", "type": "weekly" \| "fable" \| "all" }]` |
 | `promotions` | Promotions d'usage temporaires : `[{ "start": "…Z", "end": "…Z", "multiplier": 2, "fable": false, "note": "…" }]` (voir plus bas) |
+| `fableCredits` | Périodes où Fable passe par des crédits d'usage : `[{ "start": "…Z", "end": "…Z" }]` (`end` facultatif, voir plus bas) |
 | `gaps` *(trous)* | Périodes connues sans journaux : `[["AAAA-MM-JJ", "AAAA-MM-JJ", "raison"]]` |
 | `plans` *(forfaits)* | Changements de forfait déclarés à la main : `{ "2026-01-04": "Pro", "2026-01-13": "Max 5x" }` (libellé affiché sur la page, semaine de changement marquée indicative) |
 | `cache` | Reconstructions du cache pour `main` et `subagents` : `{ "main": { "ttl": "auto", "minWrite": 20000 }, "subagents": { "ttl": "auto", "minWrite": 10000 } }` (`ttl` : `auto`, `5m` ou `1h`) |
@@ -179,6 +180,17 @@ périodes ne doivent pas se chevaucher. Les coûts restent en dollars réels ; l
 pouvez vraiment dépenser dans chaque fenêtre. Une fenêtre en partie seulement sous promotion est marquée indicative, et
 son plafond suppose que le reste est dépensé au tarif en vigueur à la fin de la fenêtre. Les graphiques montrent les
 promotions par une bande grise. Après avoir modifié cette clé, lancez `conso-tokens update`.
+
+**Fable sur crédits d'usage (`fableCredits`)** : en Pro et sur les sièges Team standard, Fable passe normalement par des
+crédits d'usage et non par les limites du forfait : il ne doit donc pas compter dans les plafonds. Déclarez chaque
+période en UTC (`end` exclu, sans chevauchement) ; sans `end`, elle est toujours en cours et doit donc être la dernière.
+Pendant ces périodes, les réponses Fable sortent des plafonds
+hebdo, 5 h et Fable, des pentes et de la détection hors PC. Elles restent dans tous les totaux et graphiques de coût,
+et l'infobulle du plafond hebdo montre leur part ; seule la carte du plafond Fable les laisse de côté, car elle montre
+ce que le forfait a compté. Rien n'est déduit de `plans` : Anthropic a
+[inclus Fable dans les limites Pro](https://support.claude.com/en/articles/17506494-claude-fable-5-2-launch-offers) du 9
+au 16 novembre 2026 (23:59 PT), donc en Pro la période actuelle est `[{ "start": "2026-11-17T08:00Z" }]`. Sans cette
+clé, toute réponse Fable compte, comme en Max. Après l'avoir modifiée, lancez `conso-tokens update`.
 
 **Relevés à la main (`readings.json` / `releves.json`)** dans le dossier des données (facultatif, sans sonar ; valeurs
 `< 10 %` ignorées ; `fable` et `fableReset` facultatifs) :
