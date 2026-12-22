@@ -298,7 +298,7 @@ export function calculerForfait(ctx) {
     // Déjà dépassé : ce n'est plus le plafond de cette semaine
     if (mesuree && estime > comptee) { plafond = estime; reference = mesuree.semaine; }
   }
-  const atteint = libelles.atteint(ligne);
+  const atteint = !coupee && libelles.atteint(ligne);
   const horsPC = absent(ligne.horsEstime) || coupee ? 0 : Number(ligne.horsEstime) / 100;
   return {
     semaine: ligne.semaine, conso, plafond, reference, atteint, coupee, horsPC,

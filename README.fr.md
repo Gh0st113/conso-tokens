@@ -77,8 +77,8 @@ node cli.mjs serve
   (principal vs sous-agents : compactage, pause > TTL, consignes/outils changés, changement de modèle).
 - **Partage anonymisé, CSV & autocontrôles** : bascule **Masquer dossiers** dans la barre latérale (`Dossier 1`,
   `Dossier 2`… partout dans les graphes, filtres, sessions et exports pour des captures anonymisées), export **⬇ CSV**
-  hors ligne protégé contre l'injection de formules (plafond hebdo, plafond Fable, toutes les sessions filtrées), et
-  contrôles de cohérence automatiques après chaque export (`CONTRÔLES : OK`).
+  hors ligne protégé contre l'injection de formules (plafond hebdo, plafond Fable, jours, heures, toutes les sessions
+  filtrées), et contrôles de cohérence automatiques après chaque export (`CONTRÔLES : OK`).
 - **Google Antigravity (en option)** : avec la clé `antigravity` allumée, un sélecteur **Claude Code | Antigravity** montre
   son usage dans la même mise en page, avec ses propres données : sessions avec leurs sous-agents, et compactages comptés
   à part. Les deux sources ne sont jamais additionnées.
