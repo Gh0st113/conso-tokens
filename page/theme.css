@@ -171,6 +171,10 @@ html, body {
 .cc:not(.cc-lang-en) [lang="en"] { display: none; }
 .cc:not(.cc-jetons) .cc-jet, .cc.cc-jetons .cc-usd { display: none; }
 
+/* Éléments propres à une source (#130) : cachés par CSS et non par l'attribut hidden, que d'autres règles pilotent */
+.cc:not(.cc-source-antigravity) [data-pour="antigravity"],
+.cc.cc-source-antigravity [data-pour="claude"] { display: none !important; }
+
 /* Libellé du bouton thème synchronisé en CSS pur avec le thème actif. */
 .cc-theme-clair { display: none; }
 .cc-theme-sombre { display: inline; }
@@ -253,6 +257,9 @@ html, body {
   background: var(--cc-accent-soft);
   color: var(--cc-accent);
 }
+
+.cc-sources { order: 1; margin: 0 6px; }
+.cc-sources button { flex: 1; }
 
 .cc-nav {
   order: 2;
@@ -709,6 +716,9 @@ html, body {
   color: var(--color-fg);
 }
 
+/* Réserves sur le coût d'Antigravity : sur toute la largeur, sous les tuiles */
+.cc .cc-reserves { grid-column: 1 / -1; max-width: none; display: flex; flex-wrap: wrap; gap: 4px 16px; }
+
 /* Cartes et grilles */
 .cc-card {
   display: grid;
@@ -751,7 +761,8 @@ html, body {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
-.cc-span-2 { grid-column: 1 / -1; }
+.cc-span-2,
+.cc-source-antigravity #types { grid-column: 1 / -1; }
 
 .cc-titre {
   display: flex;
@@ -802,6 +813,7 @@ html, body {
 
 .cc-pastille.cc-ok { color: var(--color-ok); background: var(--color-ok-soft); }
 .cc-pastille.cc-ko { color: var(--color-warn); background: var(--color-warn-soft); }
+.cc-pastille.cc-info { color: var(--color-fg-muted); background: var(--cc-surface-subtle); }
 .cc-pastille.cc-sans-tarif {
   font-family: var(--font-anthropic-sans);
   font-size: 0.72rem;
@@ -1047,6 +1059,7 @@ rect.cc-barre-active { stroke: var(--color-fg); stroke-width: 1.5; }
   }
 
   .cc-brand { order: 0; display: flex; align-items: center; gap: 10px; padding: 0; min-width: 0; }
+  .cc-sources { order: 0; margin: 0; }
   .cc-prefs { order: 0; margin-top: 0; padding: 0; gap: 6px; }
 
   .cc-sidebar-pied {

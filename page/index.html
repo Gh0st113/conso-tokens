@@ -14,9 +14,16 @@
     <aside class="cc-sidebar">
       <div class="cc-sidebar-entete">
         <div class="cc-brand">
-          <h1 id="titre"><span lang="fr">Conso Claude Code</span><span lang="en">Claude Code usage</span></h1>
+          <h1 id="titre"><span data-pour="claude"><span lang="fr">Conso Claude Code</span><span lang="en">Claude Code
+            usage</span></span><span data-pour="antigravity"><span lang="fr">Conso
+            Antigravity</span><span lang="en">Antigravity usage</span></span></h1>
           <span class="cc-badge"><span lang="fr">100 % local</span><span lang="en">100 % local</span></span>
         </div>
+        <span class="cc-seg cc-sources" role="group" data-sources data-t-aria="source.aria"
+          aria-label="Source des données" hidden><button type="button" data-source="claude"
+          aria-pressed="true"><span lang="fr">Claude</span><span lang="en">Claude</span></button><button
+          type="button" data-source="antigravity"
+          aria-pressed="false"><span lang="fr">Antigravity</span><span lang="en">Antigravity</span></button></span>
         <div class="cc-prefs">
           <span class="cc-seg" id="langues" role="group" data-t-aria="langue.aria"
             aria-label="Langue d'affichage"></span>
@@ -32,15 +39,17 @@
 
       <nav class="cc-nav" data-t-aria="nav.aria" aria-label="Sections du tableau de bord">
         <a href="#synthese"><span lang="fr">Synthèse</span><span lang="en">Overview</span></a>
-        <a href="#plafond"><span lang="fr">Plafond hebdo</span><span lang="en">Weekly cap</span></a>
-        <a href="#semaines"><span lang="fr">Tendances</span><span lang="en">Trends</span></a>
+        <a href="#plafond" data-pour="claude"><span lang="fr">Plafond hebdo</span><span lang="en">Weekly cap</span></a>
+        <a href="#semaines" data-pour="claude"><span lang="fr">Tendances</span><span lang="en">Trends</span></a>
+        <a href="#jours" data-pour="antigravity"><span lang="fr">Par jour</span><span lang="en">Per day</span></a>
         <a href="#repartition"><span lang="fr">Répartition</span><span lang="en">Breakdown</span></a>
         <a href="#sessions"><span lang="fr">Sessions</span><span lang="en">Sessions</span></a>
         <a href="#methode"><span lang="fr">Méthode</span><span lang="en">Method</span></a>
       </nav>
 
       <div class="cc-sidebar-pied">
-        <section class="cc-reset" id="reset" data-t-aria="reset.aria" aria-label="Remise à zéro du forfait">
+        <section class="cc-reset" id="reset" data-pour="claude" data-t-aria="reset.aria"
+          aria-label="Remise à zéro du forfait">
           <p class="cc-reset-titre"><span><span lang="fr">Remise à zéro · </span><span lang="en">Weekly reset ·
             </span></span><span data-draw="cycleJour">—</span><span><span lang="fr"> à </span><span lang="en"> at
             </span></span><span data-draw="heureReset">—</span></p>
@@ -95,19 +104,27 @@
     <div class="cc-main">
       <header class="cc-topbar">
         <div class="cc-topbar-resume">
-          <p class="cc-lead"><span><span lang="fr">Semaine en cours (depuis le </span><span lang="en">Current week
-            (since </span></span><b data-draw="semDebut">—</b>, <span
+          <p class="cc-lead" data-pour="claude"><span><span lang="fr">Semaine en cours (depuis le
+            </span><span lang="en">Current week (since </span></span><b data-draw="semDebut">—</b>, <span
             data-draw="heureReset">—</span><span><span lang="fr">) : </span><span lang="en">): </span></span><b
             data-draw="semCout">—</b> <span><span class="cc-usd" lang="fr">en équivalent
             API</span><span class="cc-jet" lang="fr">jetons</span><span class="cc-usd" lang="en">in
             API-equivalent</span><span class="cc-jet" lang="en">tokens</span></span><span><span lang="fr">, contre
             </span><span lang="en">, against </span></span><b data-draw="semPrec">—</b><span><span lang="fr"> la semaine
             précédente.</span><span lang="en"> the previous week.</span></span></p>
-          <p class="cc-jet cc-muted"><span lang="fr">Jetons = entrée + écriture et lecture du cache + sortie ; la
-            relecture du cache en fait plus de 90 %, la courbe suit donc surtout la longueur des sessions. Les
-            plafonds passent en jetons de sortie ; les pentes restent en dollars.</span><span lang="en">Tokens = input +
-            cache write and read + output; cache reads make up over 90 %, so the curve mostly follows session length.
-            The caps switch to output tokens; the slopes stay in dollars.</span></p>
+          <p class="cc-lead" data-pour="antigravity"><span class="cc-usd" lang="fr">Google Antigravity sur ce PC, en
+            équivalent au prix de l'API : pas une facture. Chiffres à part, jamais ajoutés à ceux de Claude
+            Code.</span><span class="cc-jet" lang="fr">Google Antigravity sur ce PC, en jetons : entrée, cache et
+            sortie. Chiffres à part, jamais ajoutés à ceux de Claude Code.</span><span class="cc-usd" lang="en">Google
+            Antigravity on this PC, as an equivalent at API prices: not a bill. Separate figures, never added to Claude
+            Code's.</span><span class="cc-jet" lang="en">Google Antigravity on this PC, in tokens: input, cache and
+            output. Separate figures, never added to Claude Code's.</span></p>
+          <p class="cc-jet cc-muted" data-pour="claude"><span lang="fr">Jetons = entrée + écriture et lecture du cache
+            + sortie ; la relecture du cache en fait plus de 90 %, la courbe suit donc surtout la longueur des
+            sessions. Les plafonds passent en jetons de sortie ; les pentes restent en
+            dollars.</span><span lang="en">Tokens = input + cache write and read + output; cache reads make up over 90
+            %, so the curve mostly follows session length. The caps switch to output tokens; the slopes stay in
+            dollars.</span></p>
         </div>
 
         <div class="cc-topbar-ctrl">
@@ -178,7 +195,9 @@
               API</span><span class="cc-jet" lang="en">cache included, read again at each message</span></span>
           </div>
           <div class="cc-tile">
-            <span class="cc-muted"><span><span lang="fr">Réponses de Claude</span><span lang="en">Claude
+            <span class="cc-muted"><span data-pour="claude"><span lang="fr">Réponses de
+              Claude</span><span lang="en">Claude replies</span></span><span
+              data-pour="antigravity"><span lang="fr">Réponses d'Antigravity</span><span lang="en">Antigravity
               replies</span></span> <span data-per="7" hidden><span lang="fr">· 7 j</span><span lang="en">· 7
               d</span></span><span data-per="30" hidden><span lang="fr">· 30 j</span><span lang="en">· 30
               d</span></span><span data-per="90"><span lang="fr">· 90 j</span><span lang="en">· 90 d</span></span><span
@@ -191,7 +210,11 @@
               calls, subagents included</span></span>
           </div>
           <div class="cc-tile">
-            <span class="cc-muted"><span><span class="cc-usd" lang="fr">Part d'Opus dans le
+            <span class="cc-muted"><span data-pour="antigravity"><span class="cc-usd" lang="fr">Part de Gemini dans le
+              coût</span><span class="cc-jet" lang="fr">Part de Gemini dans les
+              jetons</span><span class="cc-usd" lang="en">Share of Gemini in the
+              cost</span><span class="cc-jet" lang="en">Share of Gemini in the tokens</span></span><span
+              data-pour="claude"><span class="cc-usd" lang="fr">Part d'Opus dans le
               coût</span><span class="cc-jet" lang="fr">Part d'Opus dans les
               jetons</span><span class="cc-usd" lang="en">Share of Opus in the
               cost</span><span class="cc-jet" lang="en">Share of Opus in the tokens</span></span> <span
@@ -202,13 +225,18 @@
               data-per="tout" hidden><span lang="fr">· depuis le début</span><span lang="en">· since the
               start</span></span><span data-per="annee" hidden>· <span data-per-annee></span></span><span
               data-per="perso" hidden>· <span data-per-perso></span></span></span>
-            <span class="cc-big" data-draw="tOpus">—</span>
-            <span class="cc-muted"><span lang="fr">tous les modèles Opus</span><span lang="en">all Opus
-              models</span></span>
+            <span class="cc-big" data-pour="claude" data-draw="tOpus">—</span>
+            <span class="cc-big" data-pour="antigravity" data-draw="tGemini">—</span>
+            <span class="cc-muted" data-pour="claude"><span lang="fr">tous les modèles Opus</span><span lang="en">all
+              Opus models</span></span>
+            <span class="cc-muted" data-pour="antigravity"><span lang="fr">le reste : modèles Claude et
+              autres</span><span lang="en">the rest: Claude and other models</span></span>
           </div>
           <div class="cc-tile">
-            <span class="cc-muted"><span><span lang="fr">Appels avec plus de 150k de
-              contexte</span><span lang="en">Calls with more than 150k of context</span></span> <span
+            <span class="cc-muted"><span data-pour="claude"><span lang="fr">Appels avec plus de 150k de
+              contexte</span><span lang="en">Calls with more than 150k of context</span></span><span
+              data-pour="antigravity"><span lang="fr">Compactages, hors total</span><span lang="en">Compactions, not in
+              the total</span></span> <span
               data-per="7" hidden><span lang="fr">· 7 j</span><span lang="en">· 7 d</span></span><span
               data-per="30" hidden><span lang="fr">· 30 j</span><span lang="en">· 30 d</span></span><span
               data-per="90"><span lang="fr">· 90 j</span><span lang="en">· 90 d</span></span><span
@@ -216,13 +244,19 @@
               data-per="tout" hidden><span lang="fr">· depuis le début</span><span lang="en">· since the
               start</span></span><span data-per="annee" hidden>· <span data-per-annee></span></span><span
               data-per="perso" hidden>· <span data-per-perso></span></span></span>
-            <span class="cc-big" data-draw="tGros">—</span>
-            <span class="cc-muted"><span><span lang="fr">repère : moins de </span><span lang="en">benchmark: under
-              </span></span><span data-draw="objCtx">—</span></span>
+            <span class="cc-big" data-pour="claude" data-draw="tGros">—</span>
+            <span class="cc-big" data-pour="antigravity" data-draw="tCompactages">—</span>
+            <span class="cc-muted" data-pour="claude"><span><span lang="fr">repère : moins de
+              </span><span lang="en">benchmark: under </span></span><span data-draw="objCtx">—</span></span>
+            <span class="cc-muted" data-pour="antigravity"><span><span lang="fr">jetons :
+              </span><span lang="en">tokens:
+              </span></span><span data-draw="jetonsCompactages">—</span><span><span lang="fr"> ; modèle inconnu, donc
+              sans coût</span><span lang="en">; model unknown, so no cost</span></span></span>
           </div>
+          <p class="cc-muted cc-reserves" data-pour="antigravity" data-draw="reservesCout" hidden></p>
         </section>
 
-        <section class="cc-card cc-vedette" id="plafond">
+        <section class="cc-card cc-vedette" id="plafond" data-pour="claude">
           <div class="cc-titre">
             <h2><span lang="fr">Plafond hebdo, semaine par semaine</span><span lang="en">Weekly cap, week by
               week</span></h2>
@@ -305,7 +339,7 @@
           </div>
         </section>
 
-        <div class="cc-grid">
+        <div class="cc-grid" data-pour="claude">
           <section class="cc-card" id="pentes">
             <div class="cc-titre">
               <h2><span lang="fr">Le plafond hebdo baisse-t-il ?</span><span lang="en">Is the weekly cap going
@@ -371,7 +405,7 @@
           </section>
         </div>
 
-        <section class="cc-card" id="plafondFable" hidden>
+        <section class="cc-card" id="plafondFable" hidden data-pour="claude">
           <div class="cc-titre">
             <h2><span lang="fr">Plafond hebdo Fable</span><span lang="en">Fable weekly cap</span></h2>
             <button type="button" class="cc-btn cc-csv-btn" data-csv="plafondFable" data-t-aria="csv.fable.aria"
@@ -411,7 +445,7 @@
           </div>
         </section>
 
-        <section class="cc-card" id="semaines">
+        <section class="cc-card" id="semaines" data-pour="claude">
           <div class="cc-titre">
             <h2>
               <span data-grain-texte="semaines"><span class="cc-usd" lang="fr">Coût par semaine de
@@ -461,7 +495,7 @@
             </span><span class="cc-usd" lang="en">API-equivalent in dollars, calendar day (time zone
             </span><span class="cc-jet" lang="en">Tokens used, calendar day (time zone </span></span><span
             data-fuseau>Europe/Paris</span>).</p>
-          <div class="cc-legend" id="legJours">
+          <div class="cc-legend" id="legJours" data-pour="claude">
             <span><i class="cc-rule"></i><span><span lang="fr">remise à zéro du forfait (</span><span lang="en">plan
               reset (</span></span><span data-draw="cycleJour">—</span> <span data-draw="heureReset">—</span>)</span>
             <span class="cc-reset-precis" hidden><i class="cc-rule-plein"></i><span><span lang="fr">reset hebdo
@@ -484,20 +518,24 @@
               <div class="cc-titre">
                 <h2><span lang="fr">Où partent les jetons</span><span lang="en">Where the tokens go</span></h2>
               </div>
-              <p class="cc-muted"><span lang="fr">La relecture du cache fait presque tout le volume, mais pèse beaucoup
-                moins dans le coût : chaque message renvoie tout le contexte, relu à prix
+              <p class="cc-muted" data-pour="antigravity"><span lang="fr">Part de chaque type dans les jetons de la
+                période. « Non fourni » : Antigravity n'écrit pas ce compteur dans ses transcripts, ce n'est pas un
+                zéro.</span><span lang="en">Share of each type in the tokens of the period. "Not provided": Antigravity
+                does not write this counter in its transcripts, it is not a zero.</span></p>
+              <p class="cc-muted" data-pour="claude"><span lang="fr">La relecture du cache fait presque tout le volume,
+                mais pèse beaucoup moins dans le coût : chaque message renvoie tout le contexte, relu à prix
                 réduit.</span><span lang="en">Cache reads make up almost all the volume, but weigh much less in the
                 cost: each message sends back the whole context, read again at a reduced price.</span></p>
               <div class="cc-legend">
                 <span><i class="cc-sw" data-i="4"></i><span><span lang="fr">part des jetons</span><span lang="en">share
                   of tokens</span></span></span>
-                <span><i class="cc-sw" data-i="0"></i><span><span lang="fr">part du coût</span><span lang="en">share of
-                  cost</span></span></span>
+                <span data-pour="claude"><i class="cc-sw" data-i="0"></i><span><span lang="fr">part du
+                  coût</span><span lang="en">share of cost</span></span></span>
               </div>
               <div class="cc-split dash-skeleton" data-draw="chTypes"></div>
             </section>
 
-            <section class="cc-card" id="contexte">
+            <section class="cc-card" id="contexte" data-pour="claude">
               <div class="cc-titre">
                 <h2><span lang="fr">Taille du contexte à chaque appel</span><span lang="en">Context size per
                   call</span></h2>
@@ -572,7 +610,7 @@
               <div class="cc-chart cc-short dash-skeleton" data-draw="chModeles"></div>
             </section>
 
-            <section class="cc-card cc-span-2" id="reconstructions">
+            <section class="cc-card cc-span-2" id="reconstructions" data-pour="claude">
               <div class="cc-titre">
                 <h2><span lang="fr">Reconstructions du cache</span><span lang="en">Cache rebuilds</span></h2>
               </div>
@@ -688,7 +726,42 @@
         <section class="cc-card" id="methode">
           <h2><span lang="fr">Comment ces chiffres sont faits</span><span lang="en">How these figures are
             made</span></h2>
-          <ul class="cc-muted">
+          <ul class="cc-muted" data-pour="antigravity">
+            <li><span lang="fr">Source : les transcripts de Google Antigravity sur ce PC (appli de bureau, IDE et CLI
+              agy, sous ~/.gemini, où rien n'est jamais écrit). Seuls le modèle, l'heure et les compteurs de jetons sont
+              lus, jamais le contenu des échanges ; le dossier et la conversation d'origine d'un sous-agent viennent de
+              la base d'Antigravity.</span><span lang="en">Source: the Google Antigravity transcripts on this PC
+              (desktop app, IDE and agy CLI, under ~/.gemini, never written to). Only the model, the time and the token
+              counters are read, never the content of the exchanges; the folder and the parent conversation of a
+              subagent come from Antigravity's database.</span></li>
+            <li><span lang="fr">Chiffres à part : forfaits et semaines diffèrent de ceux de Claude Code, donc aucun
+              total commun. Les quotas d'Antigravity ne sont pas encore affichés.</span><span lang="en">Separate
+              figures: plans and weeks differ from Claude Code's, so there is no common total. Antigravity's quotas are
+              not shown yet.</span></li>
+            <li><span lang="fr">« Équivalent API » : tarifs publics par million de jetons, ceux de Google pour Gemini et
+              ceux d'Anthropic pour Claude. Ce n'est pas une facture : l'abonnement ne se paie pas ainsi. Un prix absent
+              de la page de Google est repris d'un modèle voisin et signalé « prix supposé
+              ».</span><span lang="en">"API-equivalent": public prices per million tokens, Google's for Gemini and
+              Anthropic's for Claude. It is not a bill: the subscription is not paid this way. A price missing from
+              Google's page is taken from a similar model and marked "assumed price".</span></li>
+            <li><span lang="fr">Coût sans doute un peu bas : l'écriture du cache n'est pas dans les transcripts, et rien
+              ne prouve que les jetons de sortie contiennent la réflexion, que Google
+              facture.</span><span lang="en">Cost probably a little low: cache writes are not in the transcripts, and
+              nothing proves that the output tokens include the reasoning, which Google bills.</span></li>
+            <li><span lang="fr">« Non fourni » ou « inconnu » ne veut jamais dire zéro : le compteur manque, ou le
+              modèle n'a pas de tarif connu. Ses jetons restent comptés.</span><span lang="en">"Not provided" or
+              "unknown" never means zero: the counter is missing, or the model has no known price. Its tokens are still
+              counted.</span></li>
+            <li><span lang="fr">Compactages (résumé d'une conversation trop longue) : comptés à part. Leur modèle n'est
+              pas écrit, donc aucun prix sûr, et leurs jetons n'entrent dans aucun
+              total.</span><span lang="en">Compactions (summary of a conversation that got too long): counted apart.
+              Their model is not written, so no safe price, and their tokens are in no total.</span></li>
+            <li><span lang="fr">Une session est une conversation et ses sous-agents. Une archive locale garde chaque
+              réponse déjà comptée, même si Antigravity supprime le transcript.</span><span lang="en">A session is a
+              conversation and its subagents. A local archive keeps each reply already counted, even if Antigravity
+              deletes the transcript.</span></li>
+          </ul>
+          <ul class="cc-muted" data-pour="claude">
             <li><span lang="fr">Source : les journaux des sessions Claude Code (dossier projects de Claude Code) et,
               sous Windows, Cowork (sessions locales de Claude Desktop, écrites jusqu'à fin octobre 2026, lues pour
               l'historique) de ce PC ; les sessions Cowork d'un Mac ou de Linux ne sont pas lues. Seuls les compteurs de

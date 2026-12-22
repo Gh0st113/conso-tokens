@@ -150,6 +150,8 @@ function comparerSorties(lues, attendues, quand) {
 // Source Antigravity allumée (#130) : ses fichiers s'ajoutent, rien d'autre ne change, archive de Claude Code comprise.
 // avant : fichiers écrits sans elle, avec la même config
 function verifierAntigravityAPart({ maison, base, agregerEtExporter }, avant, config = {}) {
+  // Sans les faux transcripts de la démo (ils ont leur propre test) : une seule réponse, au coût calculé à la main
+  rmSync(join(maison, '.gemini'), { recursive: true });
   const archive = join(base, 'data', 'archive-appels.json');
   const archiveAvant = readFileSync(archive, 'utf8');
   const logs = join(maison, '.gemini', 'antigravity', 'brain', 'conv', '.system_generated', 'logs');

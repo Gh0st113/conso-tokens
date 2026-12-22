@@ -11,6 +11,8 @@ export const PHRASES = {
       cacheWrite: 'Écriture en cache',
       output: 'Sortie (réponses + réflexion)',
       input: 'Entrée neuve',
+      outputOnly: 'Sortie',
+      reasoning: 'Réflexion (hors total)',
     },
     tranches: {
       '0-50k': 'moins de 50k',
@@ -62,6 +64,14 @@ export const PHRASES = {
     date: iso => `${iso.slice(8, 10)}/${iso.slice(5, 7)} ${iso.slice(11, 16)}`,
     cinqAtteint: 'atteint',
     cinqProjete: pct => `projeté (${pct} %)`,
+    // Réserves sur le coût d'Antigravity (#130) : nombre pour l'accord, puis sa forme affichée
+    prixSuppose: (montant, modeles) => `Dont ${montant} à un prix supposé (${modeles} : absent de la page de Google).`,
+    sansTarif: (n, texte, modeles) => (
+      `${texte} réponse${n > 1 ? 's' : ''} sans tarif (${modeles}) : jetons comptés, coût inconnu et hors du total.`
+    ),
+    incompletes: (n, texte) => (
+      `${texte} réponse${n > 1 ? 's' : ''} à compteur manquant : total un peu sous-estimé.`
+    ),
   },
   en: {
     types: {
@@ -69,6 +79,8 @@ export const PHRASES = {
       cacheWrite: 'Cache write',
       output: 'Output (replies + reasoning)',
       input: 'Fresh input',
+      outputOnly: 'Output',
+      reasoning: 'Reasoning (not in the total)',
     },
     tranches: {
       '0-50k': 'under 50k',
@@ -120,11 +132,21 @@ export const PHRASES = {
     date: iso => `${iso.slice(5, 7)}/${iso.slice(8, 10)} ${iso.slice(11, 16)}`,
     cinqAtteint: 'reached',
     cinqProjete: pct => `projected (${pct} %)`,
+    prixSuppose: (montant, modeles) => `Of which ${montant} at an assumed price (${modeles}: not on Google's page).`,
+    sansTarif: (n, texte, modeles) => (
+      `${texte} ${n > 1 ? 'replies' : 'reply'} without a price (${modeles}): tokens counted, cost unknown and not in `
+        + 'the total.'
+    ),
+    incompletes: (n, texte) => (
+      `${texte} ${n > 1 ? 'replies' : 'reply'} with a missing counter: total slightly underestimated.`
+    ),
   },
 };
 
 export const TRANCHES = Object.keys(PHRASES.fr.tranches);
 export const GROS = ['150-250k', '250k+'];
+// Types affichés sans entrer dans le total des jetons
+export const HORS_TOTAL = ['reasoning'];
 export const CAUSES = Object.keys(PHRASES.fr.causes);
 export const FILS = Object.keys(PHRASES.fr.fils);
 export const ETATS = ['atteint', 'plein', 'depasse', 'projete', 'enCours', 'pasAtteint', 'reset'];
@@ -190,6 +212,7 @@ export const libelles = {
   GROS, // au-delà de 150k de contexte
   type: v => libDe('types', v),
   codeType: v => codeDe('types', v),
+  HORS_TOTAL,
   tranche: v => libDe('tranches', v),
   codeTranche: v => codeDe('tranches', v),
   CAUSES, // même liste que CAUSES de lib/agregats.mjs (vérifié par un test)

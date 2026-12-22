@@ -25,6 +25,19 @@ export const couleurSerie = i => `var(--cc-serie-${i % NB_SERIES})`;
 // Garde null tel quel : Number(null) vaudrait 0 et dessinerait un plafond à zéro.
 export const nombreOuNul = v => (v == null ? null : Number(v));
 
+// Somme où null veut dire « inconnu » : elle le reste tant qu'aucune valeur n'est connue, au lieu de devenir un faux 0
+export const ajouterConnu = (somme, valeur) => (valeur == null ? somme : (somme ?? 0) + Number(valeur));
+
+// Seules les tables d'Antigravity portent des null (#130) : compteur « non fourni », coût « inconnu », jamais 0
+export const texteJetons = (v, ctx) => (v == null ? tr('valeur.nonFournie') : ctx.compact(v));
+export const texteCout = (v, ctx) => (v == null ? tr('valeur.inconnue') : ctx.usd(v));
+export function texteValeur(v, ctx) {
+  if (v != null) return ctx.fmt(v);
+  return ctx.enJetons() ? tr('valeur.nonFournie') : tr('valeur.inconnue');
+}
+
+const formateurModele = ctx => m => (ctx.nomModele ? ctx.nomModele(m) : String(m ?? ''));
+
 export const estSilence = r => r.silence === true || r.silence === 'true';
 
 export const estSansTarif = r => r?.sansTarif === true || r?.sansTarif === 'true';
@@ -83,6 +96,15 @@ export function seriesSemaines(rows, enJetons, rowsCouleurs = rows) {
 // Ne garde pour l’infobulle semaine / mois que les séries réellement consommées sur la ligne survolée.
 export function filtrerSeriesActives(series, ligne, cleSerie = c => c) {
   return series.filter(([c]) => Number(ligne[cleSerie(c)]) > 0);
+}
+
+// Séries qui donnent sa couleur à chaque modèle : celles des semaines, ou l'ordre des modèles d'Antigravity (#130),
+// qui n'a pas de table des semaines.
+export function seriesCouleurs(ctx) {
+  const semaines = ctx.table('semaines');
+  if (semaines?.status === 'ok') return seriesSemaines(semaines.data, ctx.enJetons());
+  const ordre = ctx.table('ordreModeles');
+  return ordre?.status === 'ok' ? ordre.data.map(({ modele }, i) => [modele, String(modele ?? ''), i]) : [];
 }
 
 // Associe un nom de modèle affiché (« Opus 5.5 », « Sonnet 5.5 », « Opus 4.6 ») à sa couleur de série.
@@ -329,6 +351,15 @@ export function modelesSansTarif(ctx) {
   return ensemble;
 }
 
+// Ce qui rend le coût d'une session incertain : [texte, grave]. Pour Claude Code, seul « sans tarif » existe.
+export function mentionsTarif(r, sansTarif) {
+  const mentions = [];
+  if (estSansTarif(r) || sansTarif.has(r.modele)) mentions.push([tr('modele.sansTarif'), true]);
+  if (r.partiel) mentions.push([tr('cout.partiel'), true]);
+  if (r.coutSuppose > 0) mentions.push([tr('prix.suppose'), false]);
+  return mentions;
+}
+
 export function serieEstSansTarif(cle, nom, sansTarif) {
   if (!sansTarif || !sansTarif.size) return false;
   const nomBas = String(nom ?? '').toLowerCase();
@@ -391,6 +422,7 @@ export function filtrerSessions(lignes, {
   champCout = 'cout',
   locale = LANGUES[libelles.langue]?.locale,
   nomDossier = x => String(x ?? ''),
+  nomModele = x => String(x ?? ''),
 } = {}) {
   const dansLaPeriode = dansPeriode(lignes, periode, 'jourFin', dernierJour);
   const texte = String(filtre?.texte ?? '').trim().toLowerCase();
@@ -408,15 +440,15 @@ export function filtrerSessions(lignes, {
   if (projet) ensembleProjets.add(projet);
   if (modele) ensembleModeles.add(modele);
   const comparerProjet = (a, b) => nomDossier(a).localeCompare(nomDossier(b), locale, { numeric: true });
-  const comparerTexte = (a, b) => a.localeCompare(b, locale);
+  const comparerModele = (a, b) => nomModele(a).localeCompare(nomModele(b), locale);
   const projets = [...ensembleProjets].sort(comparerProjet);
-  const modeles = [...ensembleModeles].sort(comparerTexte);
+  const modeles = [...ensembleModeles].sort(comparerModele);
 
   const correspondantes = dansLaPeriode.filter(r => {
     if (projet && String(r.projet ?? '') !== projet) return false;
     if (modele && String(r.modele ?? '') !== modele) return false;
     if (texte) {
-      const champs = [r.session, nomDossier(r.projet), r.modele, r.debut];
+      const champs = [r.session, nomDossier(r.projet), nomModele(r.modele), r.debut];
       if (!champs.some(v => String(v ?? '').toLowerCase().includes(texte))) return false;
     }
     return true;
@@ -435,6 +467,7 @@ export function filtrerSessions(lignes, {
     if (champ === 'projet') {
       return nomDossier(a.projet).localeCompare(nomDossier(b.projet), locale, { numeric: true });
     }
+    if (champ === 'modele') return comparerModele(a.modele, b.modele);
     return String(a[champ] ?? '').localeCompare(String(b[champ] ?? ''), locale);
   };
   const toutesTriees = parCout.slice().sort((a, b) => comparer(a, b) * sens);
@@ -464,23 +497,31 @@ export function formaterCompteSessions({ affichees, totalFiltre, totalPeriode, f
   return `${ctx.int(totalFiltre)} / ${ctx.int(totalPeriode)} ${mot}`;
 }
 
+// 0 ou absent : aucun sous-agent ; null d'Antigravity : des sous-agents dont les jetons ne sont pas fournis
+function jetonsSousAgents(r, ctx) {
+  if (ctx.source === 'antigravity' && r.sousAgents === null) return null;
+  return Number(r.sousAgents ?? 0);
+}
+
 // Cellules d’une ligne du tableau #sessions : une colonne par unité (cc-usd / cc-jet), masquée en CSS selon l’unité.
 export function cellulesSession(r, ctx, series) {
   const dossier = ctx.nomDossier ? ctx.nomDossier(r.projet) : String(r.projet ?? '');
   const coupeDossier = tronquerTexte(dossier, MAX_DOSSIER_SESSION, longueurChars);
   const clsDossier = coupeDossier.tronque ? 'cc-dossier cc-lib-tronque' : 'cc-dossier';
   const titreDossier = coupeDossier.tronque ? dossier : '';
-  const sousAgents = Number(r.sousAgents ?? 0);
+  const sousAgents = jetonsSousAgents(r, ctx);
+  // Une ancienne table de Claude Code peut ne pas avoir de jetons : case vide, comme avant
+  const jetonsAbsents = ctx.source === 'antigravity' ? tr('valeur.nonFournie') : '';
   return [
     [r.session, 'cc-mono'],
     [coupeDossier.texte, clsDossier, null, titreDossier],
     [r.debut, 'cc-hide-narrow cc-muted-cell'],
-    [r.modele, 'cc-hide-narrow', couleurModele(r.modele, series)],
+    [formateurModele(ctx)(r.modele), 'cc-hide-narrow', couleurModele(r.modele, series)],
     [ctx.int(r.appels), 'cc-num'],
-    [sousAgents > 0 ? ctx.compact(sousAgents) : '—', 'cc-num cc-hide-narrow'],
-    [ctx.compact(r.ctxMax), 'cc-num'],
-    [ctx.usd(r.cout), 'cc-num cc-usd'],
-    [r.jetons == null ? '' : ctx.compact(r.jetons), 'cc-num cc-jet'],
+    [sousAgents === 0 ? '—' : texteJetons(sousAgents, ctx), 'cc-num cc-hide-narrow'],
+    [texteJetons(r.ctxMax, ctx), 'cc-num'],
+    [texteCout(r.cout, ctx), 'cc-num cc-usd'],
+    [r.jetons == null ? jetonsAbsents : ctx.compact(r.jetons), 'cc-num cc-jet'],
   ];
 }
 
@@ -586,7 +627,8 @@ export function construireCsvPlafondFable(ctx) {
 
 export function construireCsvSessions(ctx) {
   return avecLangueCtx(ctx, () => {
-    const nomFichier = tr('csv.fichier.sessions');
+    const antigravity = ctx.source === 'antigravity';
+    const nomFichier = antigravity ? tr('csv.fichier.sessions.antigravity') : tr('csv.fichier.sessions');
     const entetes = [
       tr('csv.col.session'),
       tr('dossier.anonyme'),
@@ -602,6 +644,10 @@ export function construireCsvSessions(ctx) {
     const table = ctx.table?.('sessions');
     const sansTarifSet = modelesSansTarif(ctx);
     const nomDossier = d => (ctx.nomDossier ? ctx.nomDossier(d) : String(d ?? ''));
+    const nomModele = formateurModele(ctx);
+    // Un null d'Antigravity est écrit en toutes lettres : une case vide se lirait comme un zéro dans un tableur
+    const compteur = v => (antigravity && v === null ? tr('valeur.nonFournie') : nombreCsv(v));
+    const cout = v => (antigravity && v === null ? tr('valeur.inconnue') : nombreCsv(v));
     const filtre = {
       texte: String(ctx.filtreSessions?.texte ?? ''),
       projet: String(ctx.filtreSessions?.projet ?? ''),
@@ -616,24 +662,21 @@ export function construireCsvSessions(ctx) {
         champCout: ctx.champ ? ctx.champ() : 'cout',
         locale: ctx.locale ? ctx.locale() : LANGUES[libelles.langue]?.locale,
         nomDossier,
+        nomModele,
       }).correspondantes
       : [];
-    const mentionSansTarif = tr('modele.sansTarif');
-    const lignes = brutes.map(r => {
-      const nonTarife = estSansTarif(r) || sansTarifSet.has(r.modele);
-      return [
-        r.session ?? '',
-        nomDossier(r.projet),
-        r.debut ?? '',
-        r.modele ?? '',
-        nonTarife ? mentionSansTarif : '',
-        nombreCsv(r.appels),
-        nombreCsv(r.sousAgents ?? 0),
-        nombreCsv(r.ctxMax),
-        nombreCsv(r.cout),
-        nombreCsv(r.jetons),
-      ];
-    });
+    const lignes = brutes.map(r => [
+      r.session ?? '',
+      nomDossier(r.projet),
+      r.debut ?? '',
+      nomModele(r.modele),
+      mentionsTarif(r, sansTarifSet).map(([texte]) => texte).join(' ; '),
+      nombreCsv(r.appels),
+      compteur(jetonsSousAgents(r, ctx)),
+      compteur(r.ctxMax),
+      cout(r.cout),
+      compteur(r.jetons),
+    ]);
     return { nomFichier, contenu: encoderCsv(entetes, lignes), nbLignes: lignes.length };
   });
 }

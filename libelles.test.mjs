@@ -38,7 +38,7 @@ const lirePage = nom => readFileSync(new URL(`./page/${nom}`, import.meta.url), 
 const html = lirePage('index.html');
 const css = lirePage('theme.css');
 const FICHIERS_JS = [
-  'theme-init.js', 'dico.js', 'libelles.js', 'donnees.js', 'contexte.js', 'maj.js',
+  'theme-init.js', 'dico.js', 'libelles.js', 'donnees.js', 'contexte.js', 'maj.js', 'antigravity.js',
   'graphiques-calcul.js', 'graphiques-socle.js', 'graphiques-plafonds.js',
   'graphiques-tendances.js', 'graphiques-repartition.js', 'tableaux.js',
   'graphiques.js', 'app.js',
@@ -648,7 +648,7 @@ test('Fable (#6) : statutFable bilingue, estResetFable et masquage par défaut s
   }
 
   // La carte Fable et la légende de reset Fable démarrent masquées sur disque (aucun bruit sans données Fable)
-  assert.match(html, /<section class="cc-card" id="plafondFable" hidden>/);
+  assert.match(html, /<section class="cc-card" id="plafondFable" hidden data-pour="claude">/);
   assert.match(html, /<span class="cc-reset-fable" hidden>/);
   assert.match(html, /<span class="cc-reset-complet" hidden>/);
   assert.deepEqual(

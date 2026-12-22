@@ -6,6 +6,7 @@ import {
 } from './dico.js';
 import { PERIODE_DEFAUT, periodeValide, fuseauDonnees, calculerCtxPeriode } from './donnees.js';
 import { construireAnonymatDossiers } from './graphiques-calcul.js';
+import { SANS_DOSSIER, SOURCES, SOURCE_DEFAUT, nomModele, tablesClaude } from './antigravity.js';
 
 const JOUR_MS = 86_400_000;
 const GRAINS = ['semaines', 'mois'];
@@ -32,6 +33,9 @@ export function ecrireStockage(cle, valeur) {
 
 export const etat = {
   langue: LANGUE_PAR_DEFAUT,
+  // Source choisie, puis source affichée : la première peut être éteinte (installerTables dans app.js)
+  sourceVoulue: SOURCE_DEFAUT,
+  source: SOURCE_DEFAUT,
   unite: 'usd',
   periode: PERIODE_DEFAUT,
   grain: 'semaines',
@@ -42,6 +46,8 @@ export const etat = {
   tri: { champ: 'cout', sens: -1 },
   // Filtres de #sessions non persistés pour ne jamais masquer silencieusement des sessions au rechargement.
   filtreSessions: { texte: '', projet: '', modele: '' },
+  // Tables de l'export, toutes sources ; `tables` ne contient que celles de la source affichée
+  brutes: {},
   tables: {},
   charge: false,
 };
@@ -52,12 +58,27 @@ const codeNav = (globalThis.navigator?.language || '').toLowerCase().split('-')[
 if (Object.hasOwn(LANGUES, codeNav)) etat.langue = codeNav;
 const langueSauvee = lireStockage('cc-langue');
 if (langueSauvee && Object.hasOwn(LANGUES, langueSauvee)) etat.langue = langueSauvee;
+const sourceSauvee = lireStockage('cc-source');
+if (SOURCES.includes(sourceSauvee)) etat.sourceVoulue = sourceSauvee;
+// Affichée d'emblée pour ne pas montrer les titres de l'autre source pendant le chargement
+etat.source = etat.sourceVoulue;
 if (lireStockage('cc-unite') === 'jetons') etat.unite = 'jetons';
 const periodeSauvee = lireStockage('cc-periode');
 if (periodeSauvee && periodeValide(periodeSauvee)) etat.periode = periodeSauvee;
 const grainSauve = lireStockage('cc-grain');
 if (grainSauve && GRAINS.includes(grainSauve)) etat.grain = grainSauve;
 if (lireStockage('cc-anonyme') === '1') etat.anonyme = true;
+
+// Numéros d'Antigravity à la suite de ceux de Claude Code : un dossier commun aux deux garde le même, et ceux de Claude
+// Code ne dépendent pas de l'autre source.
+function rangsDossiers() {
+  if (etat.source !== 'antigravity') return construireAnonymatDossiers(etat.tables);
+  const rangs = construireAnonymatDossiers(tablesClaude(etat.brutes));
+  for (const nom of construireAnonymatDossiers(etat.tables).keys()) {
+    if (nom !== SANS_DOSSIER && !rangs.has(nom)) rangs.set(nom, rangs.size + 1);
+  }
+  return rangs;
+}
 
 let tablesAnonymat = null;
 let rangsAnonymat = new Map();
@@ -66,7 +87,7 @@ let nomsParRang = new Map();
 function tableAnonymat() {
   if (tablesAnonymat !== etat.tables) {
     tablesAnonymat = etat.tables;
-    rangsAnonymat = construireAnonymatDossiers(etat.tables);
+    rangsAnonymat = rangsDossiers();
     nomsParRang = new Map();
     for (const [nom, rang] of rangsAnonymat) nomsParRang.set(rang, nom);
   }
@@ -89,7 +110,20 @@ libelles.formats = LANGUES[etat.langue];
 
 // Accesseurs plutôt que valeurs copiées : les fonctions de dessin lisent toujours la langue, l’unité et la période
 // du moment, même quand elles sont rappelées plus tard (redimensionnement, infobulle).
+const estAntigravity = () => etat.source === 'antigravity';
+
+// Antigravity : beaucoup de montants sont sous le dollar, un arrondi au dollar afficherait 0 pour un coût connu
+function usdFin(v) {
+  const format = formateurCache(`usdFin:${etat.langue}`, () => new Intl.NumberFormat(LANGUES[etat.langue].locale, {
+    style: 'currency',
+    currency: 'USD',
+    currencyDisplay: 'narrowSymbol',
+  }));
+  return v < 0.005 ? `< ${format.format(0.01)}` : format.format(v);
+}
+
 export const ctx = {
+  get source() { return etat.source; },
   get langue() { return etat.langue; },
   get periode() { return etat.periode; },
   get grain() { return etat.grain; },
@@ -100,6 +134,8 @@ export const ctx = {
   nomDossier(nom) {
     if (nom == null || String(nom) === '') return '';
     const cle = String(nom);
+    // Ne révèle aucun nom : lisible aussi en mode anonyme
+    if (estAntigravity() && cle === SANS_DOSSIER) return tr('dossier.sans');
     if (!etat.anonyme) return cle;
     return `${tr('dossier.anonyme')} ${rangDossier(cle)}`;
   },
@@ -118,6 +154,7 @@ export const ctx = {
     const m = /^#(\d+)$/.exec(texte);
     return m ? (nomsParRang.get(Number(m[1])) ?? '') : '';
   },
+  nomModele: modele => (estAntigravity() ? nomModele(modele) : String(modele ?? '')),
   dernierJour: () => etat.dernierJour,
   table(nom) {
     if (Object.hasOwn(etat.tables, nom)) return etat.tables[nom];
@@ -127,12 +164,15 @@ export const ctx = {
   champ: () => (etat.unite === 'jetons' ? 'jetons' : 'cout'),
   serie: c => (etat.unite === 'jetons' ? 'j' + c : c),
   locale: () => LANGUES[etat.langue].locale,
-  usd: v => formateurCache(`usd:${etat.langue}`, () => new Intl.NumberFormat(LANGUES[etat.langue].locale, {
-    style: 'currency',
-    currency: 'USD',
-    currencyDisplay: 'narrowSymbol',
-    maximumFractionDigits: 0,
-  })).format(v),
+  usd: v => {
+    if (estAntigravity() && v > 0 && v < 10 && !Number.isInteger(v)) return usdFin(v);
+    return formateurCache(`usd:${etat.langue}`, () => new Intl.NumberFormat(LANGUES[etat.langue].locale, {
+      style: 'currency',
+      currency: 'USD',
+      currencyDisplay: 'narrowSymbol',
+      maximumFractionDigits: 0,
+    })).format(v);
+  },
   compact: v => formateurCache(`compact:${etat.langue}`, () => new Intl.NumberFormat(LANGUES[etat.langue].locale, {
     notation: 'compact',
     maximumFractionDigits: 1,
@@ -203,6 +243,8 @@ export const ctx = {
   // Le reset est défini en UTC mais les jours sont ceux de Paris : tard le soir UTC, il tombe le lendemain à
   // Paris. D’où l’essai de la date UTC de la veille ; le lendemain est aussi essayé, par symétrie.
   resetsDuJourParis(jour) {
+    // Le cycle est celui du forfait Claude : il ne dit rien d'Antigravity
+    if (estAntigravity()) return [];
     const cycle = ctx.cycle();
     const resets = [];
     for (const k of [-1, 0, 1]) {

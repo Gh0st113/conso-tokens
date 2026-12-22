@@ -4,12 +4,15 @@ import { libelles } from './libelles.js';
 import { LANGUES, DICO, tr, formaterPlageCourte, formaterPlagePhrase } from './dico.js';
 import {
   chargerLot, calculerDerives, calculerSynthesePeriode, lancerMaj,
-  PERIODE_DEFAUT, jourIsoValide, extrairePlageDates, bornesPeriode,
+  PERIODE_DEFAUT, periodeValide, jourIsoValide, extrairePlageDates, bornesPeriode,
   premierJourDonnees, dernierJourDonnees, anneesDonnees,
 } from './donnees.js';
-import { etat, ctx, formateurCache, ecrireStockage } from './contexte.js';
+import { etat, ctx, formateurCache, ecrireStockage, lireStockage } from './contexte.js';
 import { marquerAbsence } from './graphiques-socle.js';
 import { monterCarteMaj } from './maj.js';
+import {
+  DESSINS_ANTIGRAVITY, antigravityPresente, sourceAffichable, tablesClaude, vueAntigravity,
+} from './antigravity.js';
 import {
   dessinerLegendeSemaines,
   dessinerSemaines,
@@ -112,8 +115,18 @@ const DESSINS = {
   tabSessions: tb => dessinerTableSessions(tb, ctx),
 };
 
+// Dessins faits pour les deux sources (#130) : les autres parlent du forfait Claude ou de données propres à lui
+const DESSINS_COMMUNS = new Set(['chJours', 'chTypes', 'chProjets', 'chModeles', 'tabSessions']);
+const TOUS_DESSINS = [...new Set([...Object.keys(DESSINS), ...Object.keys(DESSINS_ANTIGRAVITY)])];
+
+// Dessin d'un emplacement pour la source affichée, ou undefined s'il est caché dans cette vue
+function choisirDessin(nom) {
+  if (etat.source !== 'antigravity') return DESSINS[nom];
+  return DESSINS_ANTIGRAVITY[nom] ?? (DESSINS_COMMUNS.has(nom) ? DESSINS[nom] : undefined);
+}
+
 const DESSINS_PERIODE = [
-  'tCout', 'tAppels', 'tOpus', 'tGros',
+  'tCout', 'tAppels', 'tOpus', 'tGros', 'tGemini', 'tCompactages', 'jetonsCompactages', 'reservesCout',
   'chPlafond', 'tabPlafond', 'chPlafondFable', 'tabPlafondFable', 'chPentes', 'chPlafond5h',
   'legSemaines', 'chSemaines', 'chJours',
   'chTypes', 'chProjets', 'chModeles', 'chContexte',
@@ -149,13 +162,13 @@ function tableEnErreur(nom) {
 }
 
 function dessinerUn(nom) {
-  const dessiner = DESSINS[nom];
+  const dessiner = choisirDessin(nom);
   if (!dessiner) return;
   const avecAbsence = DESSINS_AVEC_ABSENCE.has(nom) && etat.charge;
   for (const el of document.querySelectorAll(`[data-draw="${nom}"]`)) {
     let erreurDessin = false;
     try {
-      dessiner(el);
+      dessiner(el, ctx);
     } catch (e) {
       erreurDessin = true;
       console.error(nom, e);
@@ -174,7 +187,7 @@ function dessinerListe(noms) {
 }
 
 function toutRedessiner() {
-  for (const nom of Object.keys(DESSINS)) dessinerUn(nom);
+  for (const nom of TOUS_DESSINS) dessinerUn(nom);
   if (actualiserScrollspy) actualiserScrollspy();
 }
 
@@ -591,17 +604,72 @@ function synchroniserBoutonReessayer(desactive) {
   });
 }
 
-function afficherEchecInitial() {
+function viderDonnees() {
   etat.premierJour = '';
   etat.dernierJour = '';
   etat.annees = [];
+  etat.brutes = {};
   etat.tables = {};
-  synchroniserBanniereErreur(true);
+  etat.source = sourceAffichable(etat.sourceVoulue, etat.brutes);
+  synchroniserSource();
+}
+
+// Sélecteur caché tant que l'export n'a pas les tables d'Antigravity ; la classe de `.cc` montre les textes et les
+// cartes de la source affichée (theme.css).
+function synchroniserSource() {
+  document.querySelector('.cc')?.classList.toggle('cc-source-antigravity', etat.source === 'antigravity');
+  document.querySelectorAll('[data-sources]').forEach(el => {
+    el.hidden = !antigravityPresente(etat.brutes);
+  });
+  document.querySelectorAll('[data-source]').forEach(b => {
+    b.setAttribute('aria-pressed', String(b.dataset.source === etat.source));
+  });
+}
+
+// Met dans `etat` les tables de la source affichée et ses dates : chaque source a ses jours et ses années.
+// Rend vrai si l'une de ses tables est en erreur.
+function installerTables() {
+  const precedente = etat.source;
+  etat.source = sourceAffichable(etat.sourceVoulue, etat.brutes);
+  const antigravity = etat.source === 'antigravity';
+  const lues = antigravity ? vueAntigravity(etat.brutes) : tablesClaude(etat.brutes);
+  etat.premierJour = premierJourDonnees(lues);
+  etat.dernierJour = dernierJourDonnees(lues);
+  etat.annees = anneesDonnees(lues);
+  etat.tables = antigravity ? lues : { ...lues, ...calculerDerives(lues) };
+  // Un dossier ou un modèle de l'autre source viderait le tableau des sessions sans raison visible
+  if (etat.source !== precedente) etat.filtreSessions = { texte: '', projet: '', modele: '' };
+  // Une année mémorisée qui n'existe plus (ou un jeu sur une seule année où le sélecteur est masqué) revient à 90 j.
+  if (MOTIF_ANNEE.test(etat.periode) && (etat.annees.length < 2 || !etat.annees.includes(etat.periode))) {
+    etat.periode = PERIODE_DEFAUT;
+  }
+  synchroniserSource();
+  return aErreurLot(lues);
+}
+
+function afficherDonnees() {
   synchroniserFuseau();
   construireSelectAnnees();
   synchroniserControlesPeriode();
   etat.charge = true;
   toutRedessiner();
+}
+
+function choisirSource(source) {
+  etat.sourceVoulue = source;
+  ecrireStockage('cc-source', source);
+  if (!etat.charge || source === etat.source) return;
+  // Une année absente de l'autre source a pu être remplacée par 90 j : le choix mémorisé reprend la main au retour
+  const periode = lireStockage('cc-periode');
+  if (periode && periodeValide(periode)) etat.periode = periode;
+  synchroniserBanniereErreur(installerTables());
+  afficherDonnees();
+}
+
+function afficherEchecInitial() {
+  viderDonnees();
+  synchroniserBanniereErreur(true);
+  afficherDonnees();
 }
 
 async function chargerDonnees({ rechargement = false, chargerLotFn = chargerLot } = {}) {
@@ -612,14 +680,11 @@ async function chargerDonnees({ rechargement = false, chargerLotFn = chargerLot 
   try {
     const brutes = await chargerLotFn();
     if (monSeq !== seqChargement) return;
-    erreurLot = aErreurLot(brutes);
-    if (rechargement && erreurLot && !Object.values(brutes ?? {}).some(t => t?.status === 'ok')) {
+    if (rechargement && !Object.values(brutes ?? {}).some(t => t?.status === 'ok')) {
       throw new Error(tr('etat.erreur'));
     }
-    etat.premierJour = premierJourDonnees(brutes);
-    etat.dernierJour = dernierJourDonnees(brutes);
-    etat.annees = anneesDonnees(brutes);
-    etat.tables = { ...brutes, ...calculerDerives(brutes) };
+    etat.brutes = brutes ?? {};
+    erreurLot = installerTables();
   } catch (e) {
     if (monSeq !== seqChargement) return;
     // Rechargement avec données déjà affichées : garder les tables et laisser Actualiser montrer l'erreur.
@@ -630,10 +695,7 @@ async function chargerDonnees({ rechargement = false, chargerLotFn = chargerLot 
     }
     console.error('chargement des tables', e);
     erreurLot = true;
-    etat.premierJour = '';
-    etat.dernierJour = '';
-    etat.annees = [];
-    etat.tables = {};
+    viderDonnees();
   } finally {
     if (monSeq === seqChargement) {
       etatSourcesDOM(null);
@@ -642,15 +704,7 @@ async function chargerDonnees({ rechargement = false, chargerLotFn = chargerLot 
   }
   if (monSeq !== seqChargement) return;
   synchroniserBanniereErreur(erreurLot);
-  // Une année mémorisée qui n'existe plus (ou un jeu sur une seule année où le sélecteur est masqué) revient à 90 j.
-  if (MOTIF_ANNEE.test(etat.periode) && (etat.annees.length < 2 || !etat.annees.includes(etat.periode))) {
-    etat.periode = PERIODE_DEFAUT;
-  }
-  synchroniserFuseau();
-  construireSelectAnnees();
-  synchroniserControlesPeriode();
-  etat.charge = true;
-  toutRedessiner();
+  afficherDonnees();
 }
 
 function brancherBoutonMaj({ lancerMajFn = lancerMaj, chargerLotFn = chargerLot } = {}) {
@@ -770,11 +824,13 @@ function brancherScrollspy() {
   const cibles = [];
   for (const id of parId.keys()) {
     const el = document.getElementById(id);
-    if (el) cibles.push({ el, navId: id });
+    // Lien propre à une source : ignoré, comme sa section, quand l'autre est affichée
+    const pour = parId.get(id).dataset?.pour;
+    if (el) cibles.push({ el, navId: id, pour });
     for (const [aliasId, cibleNav] of Object.entries(ALIAS_SCROLLSPY)) {
       if (cibleNav !== id) continue;
       const aliasEl = document.getElementById(aliasId);
-      if (aliasEl) cibles.push({ el: aliasEl, navId: id });
+      if (aliasEl) cibles.push({ el: aliasEl, navId: id, pour });
     }
   }
   if (!cibles.length) return;
@@ -802,8 +858,8 @@ function brancherScrollspy() {
     }
     const ligneLecture = hauteurBarreSticky() + Math.min(140, window.innerHeight * 0.22);
     let actif = cibles[0].navId;
-    for (const { el, navId } of cibles) {
-      if (el.hidden) continue;
+    for (const { el, navId, pour } of cibles) {
+      if (el.hidden || (pour && pour !== etat.source)) continue;
       const rect = el.getBoundingClientRect();
       if (rect.height === 0) continue;
       if (rect.top <= ligneLecture) actif = navId;
@@ -830,6 +886,9 @@ function brancherScrollspy() {
 
 function demarrer() {
   construireBoutonsLangues();
+  document.querySelectorAll('[data-source]').forEach(b => {
+    b.addEventListener('click', () => choisirSource(b.dataset.source));
+  });
   document.querySelectorAll('[data-unite]').forEach(b => {
     b.addEventListener('click', () => choisirUnite(b.dataset.unite));
   });
@@ -869,6 +928,7 @@ function demarrer() {
     });
   });
 
+  synchroniserSource();
   synchroniserBoutonTheme();
   synchroniserBoutonAnonyme();
   window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', synchroniserBoutonTheme);
@@ -899,5 +959,5 @@ export {
   etat, ctx, DESSINS_PERIODE, aErreurLot, marquerAbsence, dessinerUn, appliquerLibelles,
   appliquerLangue, choisirPeriode, chargerDonnees, brancherBoutonMaj, brancherPanneauDates,
   brancherFiltresSessions, choisirProjetSessions, reinitialiserFiltreSessions,
-  basculerAnonyme, synchroniserBoutonAnonyme, telechargerCsv, exporterCsv,
+  basculerAnonyme, synchroniserBoutonAnonyme, telechargerCsv, exporterCsv, choisirSource,
 };

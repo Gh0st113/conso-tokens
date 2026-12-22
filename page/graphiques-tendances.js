@@ -4,7 +4,7 @@ import { LANGUES, tr, multiAnnees } from './dico.js';
 import { dansPeriode, semainesDansPeriode, moisDansPeriode } from './donnees.js';
 import {
   JOUR_MS, couleurModele, couleurSerie, estSansTarif, filtrerSeriesActives,
-  modelesSansTarif, serieEstSansTarif, seriesSemaines,
+  modelesSansTarif, nombreOuNul, serieEstSansTarif, seriesSemaines, texteCout, texteJetons,
 } from './graphiques-calcul.js';
 import { creerDefilement, creerInfobulle, largeurGraphe, stylerAxe } from './graphiques-socle.js';
 
@@ -216,7 +216,7 @@ export function dessinerJours(el, ctx) {
     return;
   }
 
-  const rows = brutes.map(r => ({ ...r, cout: Number(r.cout), v: Number(r[ctx.champ()]) }));
+  const rows = brutes.map(r => ({ ...r, cout: nombreOuNul(r.cout), v: nombreOuNul(r[ctx.champ()]) }));
   const marges = { t: 12, r: 8, b: 26, l: 50 };
   const largeur = largeurGraphe(el, rows.length, 7, marges);
   const hauteur = 240;
@@ -323,9 +323,9 @@ export function dessinerJours(el, ctx) {
         return ` ; ${lib} ${tr('mot.a')} ${ctx.heureTexte(p.t)}${paren}`;
       }).join('');
       const lignes = [
-        [null, tr('tip.cout'), ctx.usd(r.cout)],
+        [null, tr('tip.cout'), texteCout(r.cout, ctx)],
         [null, tr('tip.reponses'), ctx.int(r.appels)],
-        [null, tr('tip.jetons'), ctx.compact(r.jetons)],
+        [null, tr('tip.jetons'), texteJetons(r.jetons, ctx)],
       ];
       if (r.manque) lignes.push([null, null, `${tr('tip.incomplet')}${sep}${r.manque}`]);
       infobulle.show(
