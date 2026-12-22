@@ -8,7 +8,7 @@ estimation du **plafond hebdo** en dollars.
 
 Il ne lit que les compteurs de jetons et horodatages de `~/.claude/projects` (et, sous Windows, l'historique Cowork local si présent ; en option, les transcripts et dossiers de conversation d'Antigravity, éteints par défaut), **jamais le contenu de vos conversations** (sauf le bandeau de limite `<synthetic>` pour dater les limites atteintes). Aucune dépendance npm, aucun compte cloud, interface bilingue **FR / EN** en thème **sombre ou clair**.
 
-![Tableau de bord conso-tokens en mode sombre : barre latérale, tuiles de synthèse et plafond hebdo](docs/apercu-cockpit-fr.png)
+![Tableau de bord conso-tokens en mode sombre : barre latérale, jauge de la semaine de forfait, chiffres clés et une carte par modèle](docs/apercu-cockpit-fr.png)
 
 <sub>Captures générées avec des **données simulées** (`demo/generer-demo.mjs`), pas un usage réel.</sub>
 
@@ -56,19 +56,22 @@ node cli.mjs serve
 
 ## Ce que vous voyez
 
+- **Semaine de forfait en cours, d'un coup d'œil** : une jauge de ce que ce PC a consommé et, dans un second ton, de
+  l'usage **hors PC** repéré, face au plafond et à la semaine précédente.
 - **Plafond hebdo, plafond Fable & fenêtres de 5 h** : prix de 100 % du forfait en `$` et en jetons de sortie (atteint,
   projeté ou en fourchette), historique semaine par semaine, nuages de points à axe Y recadré (`//`) et moustaches
   quotidiennes min-max/médiane sur petit écran pour voir si le plafond bouge, détection **hors PC** (claude.ai,
   téléphone, Cowork distant), repères de changement de forfait (`plans`) et carte **Plafond hebdo Fable** automatique
   dès que les journaux, sonar ou `readings.json` remontent une limite hebdo Fable.
-- **Tendances & filtres globaux** : coûts ou jetons empilés par modèle par **semaine de forfait ou mois calendaire**
-  (`Semaines | Mois`, jetons *advisor* inclus) et par jour calendaire (selon `timeZone` IANA), pilotés par un filtre de
-  période unique (**7 j / 30 j / 90 j / 1 an / année / tout / plage personnalisée `Dates…`**) et une seule bascule
-  **dollars / jetons** — avec les **4 tuiles KPI de synthèse synchronisées** sur la période active et une barre compacte
-  sticky sur mobile/écran étroit.
-- **Sessions interactives & dossiers** : répartition par dossier de travail (cliquer une barre filtre les sessions) et
-  par modèle (pastille explicite `sans tarif` sur la légende, le graphe et les sessions), plus le top 30 des sessions
-  les plus coûteuses filtrable par recherche, dossier ou modèle avec colonne triable **Sous-agents** en jetons.
+- **Tendances & filtres globaux** : coûts ou jetons empilés par modèle par **jour, semaine de forfait ou mois
+  calendaire** (`Jours | Semaines | Mois`, jetons *advisor* inclus, selon `timeZone` IANA), et par **heure de la journée
+  et jour de la semaine**, pilotés par un filtre de période unique (**7 j / 30 j / 90 j / 1 an / année / tout / plage
+  personnalisée `Dates…`**) et une seule bascule **dollars / jetons**, avec des chiffres clés synchronisés sur la période
+  active et une barre compacte sticky sur mobile/écran étroit.
+- **Modèles** : une carte par modèle avec ses réponses, ses jetons, sa sortie et son coût par réponse ; cliquer sur une
+  carte filtre la page. Un modèle sans tarif a un coût `inconnu`, jamais 0 $.
+- **Sessions interactives & dossiers** : répartition par dossier de travail (cliquer sur un dossier filtre les sessions),
+  plus le top 30 des sessions les plus coûteuses, avec recherche, tri et filtres par dossier ou modèle.
 - **Santé du contexte & du cache** : répartition volume vs coût (lecture/écriture cache, sortie, entrée), part des
   appels > 150k jetons face à l'objectif réglable (`contextGoal`), et causes des **reconstructions du cache** par fil
   (principal vs sous-agents : compactage, pause > TTL, consignes/outils changés, changement de modèle).
@@ -76,13 +79,13 @@ node cli.mjs serve
   `Dossier 2`… partout dans les graphes, filtres, sessions et exports pour des captures anonymisées), export **⬇ CSV**
   hors ligne protégé contre l'injection de formules (plafond hebdo, plafond Fable, toutes les sessions filtrées), et
   contrôles de cohérence automatiques après chaque export (`CONTRÔLES : OK`).
-- **Google Antigravity (en option)** : avec la clé `antigravity` allumée, un sélecteur **Claude | Antigravity** montre sa
-  propre vue : coût ou jetons par jour, types de jetons, dossiers, modèles, sessions avec leurs sous-agents, et
-  compactages comptés à part. Les deux sources ne sont jamais additionnées.
+- **Google Antigravity (en option)** : avec la clé `antigravity` allumée, un sélecteur **Claude Code | Antigravity** montre
+  son usage dans la même mise en page, avec ses propres données : sessions avec leurs sous-agents, et compactages comptés
+  à part. Les deux sources ne sont jamais additionnées.
 
 > **Relevés de `%` de quota** : avec le projet compagnon [**sonar**](https://github.com/Gh0st113/sonar) (`~/.claude/sonar/quota-log.jsonl`), l'estimation du plafond hebdo est automatique et précise. Sans sonar, le tableau exploite les événements de limite des journaux Claude Code (plus d'éventuels relevés saisis dans `readings.json`).
 
-![Tendances en mode clair : coût par semaine empilé par modèle et coût par jour](docs/apercu-tendances-fr.png)
+![Tendances en mode clair : coût par semaine de forfait empilé par modèle, et usage par heure](docs/apercu-tendances-fr.png)
 
 ## Commandes
 
@@ -177,10 +180,10 @@ tables, `null` veut dire « non fourni » ou « inconnu », pas 0. Éteindre la 
 l'archive reste.
 
 Sur le tableau de bord, un sélecteur **Claude Code | Antigravity** apparaît alors dans la barre latérale (Claude Code
-d'abord ; le choix est mémorisé). Période, langue, thème, dollars / jetons, **Masquer dossiers**, filtres des sessions et
-export CSV fonctionnent dans les deux vues. La vue Antigravity a ses propres blocs : chiffres clés, une carte par modèle,
-jours, heures (une colonne par semaine au-delà de 120 jours), types de jetons, dossiers, sessions et qualité des données.
-Cliquer sur un modèle ne garde que lui partout, sauf dans les dossiers, dont la table ne connaît pas le modèle. Le détail
+d'abord ; le choix est mémorisé). Les deux vues ont la même mise en page et les mêmes commandes : chiffres clés, une carte
+par modèle, jours / semaines / mois, heures (une colonne par semaine au-delà de 120 jours), types de jetons, dossiers,
+sessions, qualité des données et export CSV. Les semaines d'Antigravity sont celles du calendrier, car son forfait n'est
+pas connu. Cliquer sur un modèle ne garde que lui partout, sauf dans les dossiers, dont la table ne connaît pas le modèle. Le détail
 montré au survol est aussi dans les fichiers CSV. « Qualité des données » dit quelle part du coût est à un prix supposé,
 combien de réponses n'ont pas de tarif ou ont un compteur manquant, et ce qu'Antigravity ne fournit pas. Ses quotas ne
 sont pas encore affichés.
@@ -204,10 +207,9 @@ Ce que ces coûts ne disent pas :
 `Application Support` ou `.config` / `.local/share`, et `…-Temp-claude-…-scratchpad`) sont regroupés par défaut sous
 `Claude Desktop (scratch)`. `renameProjects` puis `projectPattern` passent avant : une règle à vous peut donc les
 renommer ou les garder séparés. Ces règles sont réappliquées à chaque mise à jour sur tout l'historique, réponses
-archivées comprises, sans réécrire l'archive. Les noms de dossiers trop longs sont raccourcis au milieu (début…fin) ;
-le nom complet s'affiche au survol. Pour partager des captures d'écran, la bascule **Masquer dossiers** dans la barre
-latérale remplace chaque nom de dossier par un libellé déterministe (`Dossier 1`, `Dossier 2`…) dans les graphiques, le
-tableau des sessions, les filtres et les exports CSV.
+archivées comprises, sans réécrire l'archive. Pour partager des captures d'écran, la bascule **Masquer dossiers** dans
+la barre latérale remplace chaque nom de dossier par un libellé déterministe (`Dossier 1`, `Dossier 2`…) dans les
+graphiques, le tableau des sessions, les filtres et les exports CSV.
 
 **Types de resets (`resets`)** : sous forme de liste (`[{ "when": "AAAA-MM-JJTHH:MMZ", "type": "…", "note": "…" }]`),
 `"weekly"` (ou `"hebdo"`) découpe la semaine tous modèles en segments, tandis que `"fable"` découpe la **fenêtre de

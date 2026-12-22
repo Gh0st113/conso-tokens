@@ -315,7 +315,8 @@ html, body {
   color: var(--cc-accent);
 }
 
-.cc-sources { order: 1; padding: 3px; gap: 3px; border-radius: 8px; }
+/* flex: none : dans un menu plus haut que l'écran, il serait écrasé et ses boutons rognés */
+.cc-sources { order: 1; flex: none; padding: 3px; gap: 3px; border-radius: 8px; }
 .cc-sources button { flex: 1; min-height: 32px; border-radius: 6px; font-weight: 500; white-space: nowrap; }
 .cc-sources button + button { border-left: 0; }
 .cc-sources button[aria-pressed="true"] { font-weight: 600; }

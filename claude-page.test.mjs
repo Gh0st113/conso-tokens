@@ -34,7 +34,9 @@ function creerCtx(brutes, champs = {}) {
 
 const HISTORIQUE = {
   details: ok([
-    detail({ jour: '2025-11-10', modele: 'Sonnet 5.5', cout: 100, jetons: 1000, appels: 20, tranches: { '0-50k': 20 } }),
+    detail({
+      jour: '2025-11-10', modele: 'Sonnet 5.5', cout: 100, jetons: 1000, appels: 20, tranches: { '0-50k': 20 },
+    }),
     detail({ jour: '2026-03-15', modele: 'Opus 5.5', cout: 25, jetons: 300, appels: 5, tranches: { '250k+': 5 } }),
     detail({ jour: '2026-03-15', modele: 'Sonnet 5.5', cout: 25, jetons: 200, appels: 5, tranches: { '0-50k': 5 } }),
     detail({ jour: '2026-10-01', modele: 'Opus 4.8', cout: 20, jetons: 100, appels: 2, tranches: { '150-250k': 2 } }),
@@ -68,12 +70,14 @@ test('modèle sans tarif : coût inconnu, jamais 0 $ ; ses jetons et ses répons
       detail({ jour: '2026-11-20', modele: 'Opus 9.9', cout: 0, coutSortie: 0, sansTarif: true, appels: 3 }),
       detail({ jour: '2026-11-20', modele: 'Opus 5.5', cout: 6, appels: 2 }),
     ]),
-    heures: ok([{ jour: '2026-11-20', heure: 9, modele: 'Opus 9.9', cout: 0, jetons: 100, appels: 3, sansTarif: 'true' }]),
-    sessions: ok([
-      { session: 'a', jour: '2026-11-20', jourFin: '2026-11-20', modele: 'Opus 9.9', cout: 0, appels: 3, sansTarif: true },
-      { session: 'b', jour: '2026-11-20', jourFin: '2026-11-20', modele: 'Opus 9.9', cout: 2, appels: 3, sansTarif: true },
-      { session: 'c', jour: '2026-11-20', jourFin: '2026-11-20', modele: 'Opus 5.5', cout: 2, appels: 3, sansTarif: false },
+    heures: ok([
+      { jour: '2026-11-20', heure: 9, modele: 'Opus 9.9', cout: 0, jetons: 100, appels: 3, sansTarif: 'true' },
     ]),
+    sessions: ok([
+      { session: 'a', modele: 'Opus 9.9', cout: 0, sansTarif: true },
+      { session: 'b', modele: 'Opus 9.9', cout: 2, sansTarif: true },
+      { session: 'c', modele: 'Opus 5.5', cout: 2, sansTarif: false },
+    ].map(r => ({ ...r, jour: '2026-11-20', jourFin: '2026-11-20', appels: 3 }))),
   };
   const ctx = creerCtx(brutes), s = calculerChiffresCles(ctx);
   assert.deepEqual([s.cout, s.appels, s.jetons, s.partiel, s.parReponse], [6, 5, 200, true, 3]);

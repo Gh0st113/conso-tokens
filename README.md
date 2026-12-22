@@ -7,7 +7,7 @@ folder, model and session, cache rebuilds, context size, and an estimate of your
 
 It reads only token counters and timestamps from `~/.claude/projects` (and, on Windows, local Cowork history if present; optionally Antigravity transcripts and conversation folders, off by default), **never your conversation content** (except `<synthetic>` limit banners to date hit limits). Zero npm dependencies, no cloud account, bilingual **EN / FR** UI with **dark and light** themes.
 
-![conso-tokens dashboard in dark mode: sidebar, overview tiles and weekly cap](docs/apercu-cockpit-en.png)
+![conso-tokens dashboard in dark mode: sidebar, plan week gauge, key figures and one card per model](docs/apercu-cockpit-en.png)
 
 <sub>Screenshots generated from **simulated data** (`demo/generer-demo.mjs`), not real usage.</sub>
 
@@ -55,18 +55,21 @@ node cli.mjs serve
 
 ## What you get
 
+- **Current plan week at a glance**: a gauge of what this PC used and, in a second tone, of the **off-PC** usage that was
+  spotted, against the cap and the previous week.
 - **Weekly cap, Fable cap & 5-hour windows**: price of 100 % of the plan in `$` and output tokens (reached, projected or
   range), week-by-week history, scatter plots with a zoomed Y-axis (`//`) and daily min-max/median whiskers on narrow
   screens to spot cap shifts, **off-PC** usage detection (claude.ai, phone, remote Cowork), plan-change markers
   (`plans`), and an automatic **Fable weekly cap** card whenever logs, sonar or `readings.json` report Fable weekly
   limits.
-- **Trends & global filters**: costs or tokens stacked by model per **plan week or calendar month** (`Weeks | Months`,
-  *advisor* tokens included) and per calendar day (in your IANA `timeZone`), driven by a single period filter (**7 d /
-  30 d / 90 d / 1 yr / year / all / custom `Dates…` range**) and one **dollars / tokens** toggle — with the **4 overview
-  KPI tiles synced** to the active period and a sticky compact bar on mobile/narrow screens.
-- **Interactive sessions & folders**: breakdown by work folder (click a bar to filter sessions) and by model (explicit
-  `no price` badge across legend, chart and sessions), plus the top 30 costliest sessions searchable and filterable by
-  folder or model, with a sortable **Subagents** token column.
+- **Trends & global filters**: costs or tokens stacked by model per **day, plan week or calendar month** (`Days | Weeks |
+  Months`, *advisor* tokens included, in your IANA `timeZone`), and by **hour of the day and day of the week**, driven by
+  a single period filter (**7 d / 30 d / 90 d / 1 yr / year / all / custom `Dates…` range**) and one **dollars / tokens**
+  toggle, with key figures synced to the active period and a sticky compact bar on mobile/narrow screens.
+- **Models**: one card per model with its replies, tokens, output and cost per reply; click one to filter the page. A
+  model without a price has an `unknown` cost, never $0.
+- **Interactive sessions & folders**: breakdown by work folder (click one to filter sessions), plus the top 30 costliest
+  sessions, searchable, sortable and filterable by folder or model.
 - **Context & cache health**: volume vs cost split (cache read/write, output, input), share of calls > 150k tokens
   against a configurable goal (`contextGoal`), and **cache rebuild** causes split by thread (main vs subagents:
   compaction, pause > TTL, instructions/tools changed, model change).
@@ -74,13 +77,13 @@ node cli.mjs serve
   charts, filters, sessions and exports for anonymized screenshots), offline **⬇ CSV** export protected against formula
   injection (weekly cap, Fable cap, all filtered sessions), and automatic consistency checks after every export
   (`CHECKS: OK`).
-- **Google Antigravity (optional)**: with the `antigravity` key on, a **Claude | Antigravity** selector shows its own
-  view: cost or tokens per day, token types, folders, models, sessions with their subagents, and compactions counted
-  apart. The two sources are never added together.
+- **Google Antigravity (optional)**: with the `antigravity` key on, a **Claude Code | Antigravity** selector shows its
+  usage in the same page layout, with its own data: sessions with their subagents, and compactions counted apart. The two
+  sources are never added together.
 
 > **Quota `%` readings**: with the companion mod [**sonar**](https://github.com/Gh0st113/sonar) (`~/.claude/sonar/quota-log.jsonl`), weekly cap estimation is automatic and accurate. Without sonar, the dashboard uses limit events from Claude Code logs (plus optional manual entries in `readings.json`).
 
-![Trends in light mode: weekly cost stacked by model and daily cost](docs/apercu-tendances-en.png)
+![Trends in light mode: cost per plan week stacked by model, and usage by hour](docs/apercu-tendances-en.png)
 
 ## CLI commands
 
@@ -173,9 +176,9 @@ added to Claude Code's figures, which do not change. In these tables, `null` mea
 Turning the key off removes them at the next `update`; the archive stays.
 
 On the dashboard, a **Claude Code | Antigravity** selector then appears in the sidebar (Claude Code first; the choice is
-remembered). Period, language, theme, dollars / tokens, **Hide folders**, session filters and the CSV export work in both
-views. The Antigravity view has its own blocks: key figures, one card per model, days, hours (one column per week beyond
-120 days), token types, folders, sessions and data quality. Clicking a model keeps only that one everywhere except in the
+remembered). Both views share one layout and the same controls: key figures, one card per model, days / weeks / months,
+hours (one column per week beyond 120 days), token types, folders, sessions, data quality and CSV export. Antigravity
+weeks are calendar weeks, since its plan is not known. Clicking a model keeps only that one everywhere except in the
 folders, whose table does not know the model. The details shown on hover are also in the CSV files. "Data quality" says
 how much of the cost is at an assumed price, how many replies have no price or a missing counter, and what Antigravity
 does not provide. Antigravity's quotas are not shown yet.
@@ -198,9 +201,9 @@ What these costs cannot tell:
 `Application Support` or `.config` / `.local/share`, and `…-Temp-claude-…-scratchpad`) are grouped under
 `Claude Desktop (scratch)` by default. `renameProjects` and then `projectPattern` are applied first, so a
 rule of yours can rename them or keep them apart. These rules are applied again at each update to the whole history,
-archived answers included, without rewriting the archive. Long folder names are shortened in the middle (start…end);
-hover a name to see it in full. For sharing screenshots, the **Hide folders** toggle in the sidebar replaces every
-folder name with a deterministic label (`Folder 1`, `Folder 2`…) across charts, session table, filters and CSV exports.
+archived answers included, without rewriting the archive. For sharing screenshots, the **Hide folders** toggle in the
+sidebar replaces every folder name with a deterministic label (`Folder 1`, `Folder 2`…) across charts, session table,
+filters and CSV exports.
 
 **Reset types (`resets`)**: in list form (`[{ "when": "YYYY-MM-DDTHH:MMZ", "type": "…", "note": "…" }]`), `"weekly"`
 (or `"hebdo"`) splits the all-models weekly window into segments, whereas `"fable"` splits the **5-hour session window**

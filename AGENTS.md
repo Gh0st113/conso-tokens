@@ -115,9 +115,12 @@ names); fix it when you touch it, in a change of its own if it is more than form
   the exact sentence expected, each state of `ETATS_HEBDO` must have one, and every language in `LANGUES` must cover
   every phrase, `DICO` entry and fixed HTML text.
 - `antigravity-page.test.mjs` (root) covers the Antigravity view: source choice, `null` against 0, period, model filter,
-  hour slots, symbols and colours, rounding, wording in both languages, anonymous mode, CSV, and a Claude view that is the same with the source on or off.
+  weeks and months, hour slots, symbols and colours, rounding, wording in both languages, anonymous mode, CSV, and a
+  Claude view that is the same with the source on or off.
+- `claude-page.test.mjs` (root) covers what the shared page computes for Claude Code: key figures, unpriced models, token
+  types, plan weeks and the day they share, week in progress, plan gauge, and an export older than `details`.
 - `couleurs.test.mjs` (root) reads `page/theme.css` and computes the contrast of the accent and warning texts, and the
-  distance between the model colours of the Antigravity view, also as seen with three kinds of colour blindness.
+  distance between the model colours of each view, also as seen with three kinds of colour blindness.
 - `semaine`, `reglages` and `maj-tarifs` tests are pure. `maj-tarifs.test.mjs` breaks a saved copy of the Pricing page
   (`tests-pricing-20261113.md`) in one way per test.
 - `lib/controles.test.mjs` runs on **your real exported data** (`<data>/donnees.json` + `export/`) and breaks one thing
@@ -129,14 +132,19 @@ names); fix it when you touch it, in a change of its own if it is more than form
 ## Cross-file changes
 
 - New model or price: run `node maj-tarifs.mjs`. To give the model its own chart series, add it to `GROUPES` in
-  `lib/tables.mjs`; unknown models already get an automatic series key that the page displays. Fable and Mythos stay
-  out of `GROUPES` on purpose: one series per version.
+  `lib/tables.mjs`; unknown models already get an automatic series key. Fable and Mythos stay out of `GROUPES` on
+  purpose: one series per version. The page works on exact model names (table `details`): its symbols and colours are
+  in `page/modeles.js`, where a model without an entry gets a neutral grey. Check any new colour with
+  `couleurs.test.mjs`.
 - Gemini price: edit `GEMINI` and `SOURCE_GEMINI` (date of the page) in `lib/tarifs-antigravity.mjs` by hand, never
   `tarifs.json`, which `maj-tarifs.mjs` rewrites. A price that is not on Google's page gets `suppose: true`.
 - Antigravity tables: a missing counter or an unknown cost is `null`, never 0; test it before adding (`null + 5` is 5).
-- Page element for one source only: `data-pour="claude"` or `data-pour="antigravity"` in `page/index.html`. Each
-  view has its own blocks and drawings (`DESSINS` in `page/app.js`, `DESSINS_VUE`): never share one, so that a
-  change to one view cannot alter the other. The two sources are never added up.
+- Page: **shared blocks, separate data** (#152). Both sources use the same blocks and drawings (`DESSINS_VUE`), fed by
+  tables of the same shape (`vueClaude`, `vueAntigravity`), and `etat.tables` holds one source at a time: the two are
+  never added up. A change to a shared block must be checked in both views. An element for one source only takes
+  `data-pour="claude"` or `data-pour="antigravity"` in `page/index.html`, and its drawing goes in `DESSINS_CLAUDE`
+  (`page/app.js`) if only Claude Code has the data.
+- Unknown is `null` on the page too, never 0: a model without a price has an unknown cost, not a free one.
 - New or renamed table: update `lib/tables.mjs`, the page, `lib/controles.mjs` if it is checked, and the table
   count/list in **both** `README.md` and `README.fr.md`. The two READMEs are kept in sync.
 - New weekly state or field: `lib/hebdo.mjs`, `ETATS_HEBDO` in `lib/controles.mjs`, `ETATS` and its sentence in each
