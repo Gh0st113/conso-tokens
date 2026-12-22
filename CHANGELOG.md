@@ -6,6 +6,8 @@ All notable changes to `conso-tokens` are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-22
+
 ### Added
 
 - Dashboard: with `antigravity` on, a **Claude Code | Antigravity** selector shows an Antigravity view with its own look:
@@ -221,7 +223,8 @@ All notable changes to `conso-tokens` are listed here. The format follows
 0.1.0 to 0.3.2 (2026-11-17 to 2026-11-24): first npm releases (installable `conso-tokens` command, English names,
 advisor tokens counted from 0.3.1). See the git history for details.
 
-[Unreleased]: https://github.com/Gh0st113/conso-tokens/compare/v0.8.0...HEAD
+[Unreleased]: https://github.com/Gh0st113/conso-tokens/compare/v0.9.0...HEAD
+[0.9.0]: https://github.com/Gh0st113/conso-tokens/compare/v0.8.0...v0.9.0
 [0.8.0]: https://github.com/Gh0st113/conso-tokens/compare/v0.7.3...v0.8.0
 [0.7.3]: https://github.com/Gh0st113/conso-tokens/compare/v0.7.2...v0.7.3
 [0.7.2]: https://github.com/Gh0st113/conso-tokens/compare/v0.7.1...v0.7.2
