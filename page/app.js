@@ -422,8 +422,16 @@ function choisirLangue(code) {
   appliquerLangue(code);
 }
 
+// Vue Antigravity : coût et jetons ont chacun leur colonne ; la liste suit d'abord l'unité affichée
+const champTotal = () => (etat.source === 'antigravity' && etat.unite === 'jetons' ? 'totalJetons' : 'cout');
+const triParDefaut = () => ({ champ: champTotal(), sens: -1 });
+
 function choisirUnite(unite) {
+  const change = unite !== etat.unite;
   etat.unite = unite;
+  // Un tri sur l'autre total suit l'unité ; un tri choisi sur une autre colonne reste
+  if (change && ['cout', 'totalJetons'].includes(etat.tri.champ)) etat.tri = { ...etat.tri, champ: champTotal() };
+  synchroniserTri();
   ecrireStockage('cc-unite', unite);
   document.querySelectorAll('[data-unite]').forEach(b => {
     b.setAttribute('aria-pressed', String(b.dataset.unite === unite));
@@ -663,7 +671,7 @@ function installerTables() {
   // Un dossier, un modèle ou un tri de l'autre source fausserait le tableau des sessions sans raison visible
   if (etat.source !== precedente) {
     etat.filtreSessions = { texte: '', projet: '', modele: '' };
-    etat.tri = { champ: 'cout', sens: -1 };
+    etat.tri = triParDefaut();
     synchroniserTri();
   }
   // Une année mémorisée qui n'existe plus (ou un jeu sur une seule année où le sélecteur est masqué) revient à 90 j.
@@ -968,6 +976,7 @@ function demarrer() {
   synchroniserBoutonAnonyme();
   window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', synchroniserBoutonTheme);
   construireSelectAnnees();
+  etat.tri = triParDefaut(); // unité et source mémorisées : la page peut s'ouvrir déjà en jetons
   choisirUnite(etat.unite);
   choisirGrain(etat.grain, { sauver: false });
   appliquerLangue(etat.langue);
@@ -994,5 +1003,5 @@ export {
   etat, ctx, DESSINS_PERIODE, aErreurLot, marquerAbsence, dessinerUn, appliquerLibelles,
   appliquerLangue, choisirPeriode, chargerDonnees, brancherBoutonMaj, brancherPanneauDates,
   brancherFiltresSessions, choisirProjetSessions, reinitialiserFiltreSessions,
-  basculerAnonyme, synchroniserBoutonAnonyme, telechargerCsv, exporterCsv, choisirSource,
+  basculerAnonyme, synchroniserBoutonAnonyme, telechargerCsv, exporterCsv, choisirSource, choisirUnite,
 };

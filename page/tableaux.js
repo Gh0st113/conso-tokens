@@ -92,6 +92,14 @@ function remplirSelectFiltre(sel, libelleTous, valeurs, valeurCourante, {
   else delete sel.dataset.actif;
 }
 
+// À appeler aussi quand la table est illisible : « Masquer dossiers » efface le texte cherché, qui peut être un nom
+export function synchroniserRecherche(filtre) {
+  for (const input of globalThis.document?.querySelectorAll?.('[data-sessions-recherche]') ?? []) {
+    const texte = filtre?.texte ?? '';
+    if (input.value !== texte) input.value = texte;
+  }
+}
+
 // nomModele : la vue Antigravity (#130) affiche un nom lisible, la valeur du filtre reste le code du modèle
 export function synchroniserOutilsSessions(res, filtre, ctx, nomDossier, nomModele = m => m) {
   const doc = globalThis.document;
@@ -108,9 +116,7 @@ export function synchroniserOutilsSessions(res, filtre, ctx, nomDossier, nomMode
       formater: nomModele,
     });
   }
-  for (const input of doc.querySelectorAll('[data-sessions-recherche]')) {
-    if (input.value !== filtre.texte) input.value = filtre.texte;
-  }
+  synchroniserRecherche(filtre);
   const compte = formaterCompteSessions(res, ctx);
   for (const el of doc.querySelectorAll('[data-sessions-compte]')) {
     el.textContent = compte;
@@ -127,6 +133,7 @@ export function dessinerTableSessions(corpsTableau, ctx) {
   corpsTableau.replaceChildren();
   if (tableSessions.status !== 'ok') {
     synchroniserBoutonCsv('sessions', false);
+    synchroniserRecherche(ctx.filtreSessions);
     return;
   }
   const tableSemaines = ctx.table('semaines');

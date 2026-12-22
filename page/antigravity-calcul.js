@@ -2,7 +2,7 @@
 // dossiers et qualité des données, plus ses exports CSV. Purs : ni DOM ni D3.
 // Partout, null veut dire « non fourni » (compteur) ou « inconnu » (coût), jamais 0.
 import { tr } from './dico.js';
-import { bornesPeriode, dansPeriode } from './donnees.js';
+import { bornesPeriode, dansPeriode, sessionsDansPeriode } from './donnees.js';
 import { JOUR_MS, ajouterConnu, encoderCsv, filtrerSessions } from './graphiques-calcul.js';
 import { SANS_DOSSIER, comparerModeles } from './antigravity.js';
 
@@ -32,10 +32,16 @@ export function etendue(ctx) {
 export const modeleFiltre = ctx => String(ctx.filtreSessions?.modele ?? '');
 const duModele = (lignes, modele) => (modele ? lignes.filter(r => r.modele === modele) : lignes);
 
-function lignesPeriode(ctx, nom, champJour = 'jour') {
+function lignesPeriode(ctx, nom) {
   const table = ctx.table(nom);
-  return table.status === 'ok' ? dansPeriode(table.data, ctx.periode, champJour, ctx.dernierJour()) : [];
+  return table.status === 'ok' ? dansPeriode(table.data, ctx.periode, 'jour', ctx.dernierJour()) : [];
 }
+function sessionsPeriode(ctx) {
+  const table = ctx.table('sessions');
+  return table.status === 'ok' ? sessionsDansPeriode(table.data, ctx.periode, ctx.dernierJour()) : [];
+}
+// L'unité que le bouton dollars / jetons n'affiche pas : montrée en second dans les infobulles
+const autreChamp = ctx => (ctx.enJetons() ? 'cout' : 'jetons');
 
 // « Du … au … », et la même durée juste avant, seulement si les données la couvrent en entier
 export function calculerResume(ctx) {
@@ -54,11 +60,18 @@ export function calculerResume(ctx) {
 }
 
 // Coût rapporté aux seules réponses et aux seuls jetons dont le prix est connu : sinon la moyenne serait trop basse
-function moyennes(lignes) {
-  const chiffrees = lignes.filter(r => r.cout !== null);
-  const cout = sommer(chiffrees, 'cout');
-  const reponses = sommer(chiffrees, 'appels') - sommer(chiffrees, 'appelsSansTarif');
-  return { parReponse: rapport(cout, reponses), parMillion: rapport(cout, sommer(chiffrees, 'jetons') / 1e6) };
+const chiffrees = lignes => lignes.filter(r => r.cout !== null);
+const coutParMillion = lignes => (
+  rapport(sommer(chiffrees(lignes), 'cout'), sommer(chiffrees(lignes), 'jetons') / 1e6)
+);
+// Dans l'unité affichée ; en jetons, les réponses sans prix comptent, celles sans compteur non
+function parReponse(lignes, ctx) {
+  if (ctx.enJetons()) {
+    const comptees = lignes.filter(r => r.jetons !== null);
+    return rapport(sommer(comptees, 'jetons'), sommer(comptees, 'appels'));
+  }
+  const connues = chiffrees(lignes);
+  return rapport(sommer(connues, 'cout'), sommer(connues, 'appels') - sommer(connues, 'appelsSansTarif'));
 }
 
 // Contexte relu dans le cache, sur tout ce qui est envoyé au modèle ; lignes sans l'un des deux compteurs écartées
@@ -74,21 +87,22 @@ export function calculerChiffresCles(ctx) {
   const modele = modeleFiltre(ctx);
   const toutes = lignesPeriode(ctx, 'modeles');
   const lignes = duModele(toutes, modele);
-  const sessions = duModele(lignesPeriode(ctx, 'sessions', 'jourFin'), modele);
-  const cout = sommer(lignes, 'cout');
+  const sessions = duModele(sessionsPeriode(ctx), modele);
+  const total = sommer(lignes, ctx.champ());
   const joursActifs = new Set(lignes.filter(r => r.appels > 0).map(r => r.jour)).size;
   return {
-    modele, cout, jetons: sommer(lignes, 'jetons'), appels: sommer(lignes, 'appels'),
-    ...moyennes(lignes),
-    parReponseTous: moyennes(toutes).parReponse,
-    // Une session mêle plusieurs modèles : le coût d'un seul modèle divisé par ses sessions ne voudrait rien dire
-    parSession: modele ? null : rapport(cout, sessions.length),
+    modele, cout: sommer(lignes, 'cout'), jetons: sommer(lignes, 'jetons'), appels: sommer(lignes, 'appels'),
+    parMillion: coutParMillion(lignes),
+    parReponse: parReponse(lignes, ctx),
+    parReponseTous: parReponse(toutes, ctx),
+    // Une session mêle plusieurs modèles : le total d'un seul modèle divisé par ses sessions ne voudrait rien dire
+    parSession: modele ? null : rapport(total, sessions.length),
     sessionsLues: ctx.table('sessions').status === 'ok',
     sessions: sessions.length,
     sessionsAvecSousAgents: sessions.filter(r => r.sousAgents === null || r.sousAgents > 0).length,
     partRelue: partRelue(lignes),
     joursActifs, jours: e.n,
-    parJourActif: rapport(sommer(lignes, ctx.champ()), joursActifs),
+    parJourActif: rapport(total, joursActifs),
     partiel: lignes.some(r => r.appelsSansTarif > 0 || r.appelsIncomplets > 0),
   };
 }
@@ -113,7 +127,7 @@ export function calculerModeles(ctx) {
     return {
       modele, valeur, etincelle, part: rapport(valeur, total),
       cout: sommer(lignes, 'cout'), jetons: sommer(lignes, 'jetons'), appels: sommer(lignes, 'appels'),
-      sortie: sommer(lignes, 'sortie'), parReponse: moyennes(lignes).parReponse,
+      sortie: sommer(lignes, 'sortie'), parReponse: parReponse(lignes, ctx),
       suppose: lignes.some(r => r.coutSuppose > 0), sansTarif: lignes.some(r => r.appelsSansTarif > 0),
     };
   });
@@ -129,7 +143,8 @@ export function calculerJours(ctx) {
     const jour = jourPlus(e.debut, i);
     const duJour = (parJour.get(jour) ?? []).toSorted((a, b) => comparerModeles(a.modele, b.modele));
     return {
-      jour, total: sommer(duJour, ctx.champ()), appels: sommer(duJour, 'appels'),
+      jour, total: sommer(duJour, ctx.champ()), autre: sommer(duJour, autreChamp(ctx)),
+      appels: sommer(duJour, 'appels'),
       parts: duJour.map(r => ({ modele: r.modele, v: r[ctx.champ()] })),
     };
   });
@@ -141,20 +156,24 @@ const NB_TRANCHES = 24 / HEURES_PAR_TRANCHE;
 const TRANCHES_PAR_MOMENT = NB_TRANCHES / 4;
 // Au-delà, une colonne par jour serait trop étroite pour être lue : une colonne par semaine
 const MAX_COLONNES_JOURS = 120;
-const colonneVide = () => Array.from({ length: NB_TRANCHES }, () => ({ v: 0, appels: 0 }));
+const colonneVide = () => Array.from({ length: NB_TRANCHES }, () => ({ v: 0, autre: 0, appels: 0 }));
 
-function ajouterCase(cellule, r, champ, diviseur = 1) {
-  const valeur = r[champ] === null ? null : r[champ] / diviseur;
-  cellule.v = ajouterConnu(cellule.appels ? cellule.v : null, valeur);
+function ajouterCase(cellule, r, champs, diviseur = 1) {
+  const vierge = !cellule.appels;
+  for (const [cle, champ] of Object.entries(champs)) {
+    const valeur = r[champ] === null ? null : r[champ] / diviseur;
+    cellule[cle] = ajouterConnu(vierge ? null : cellule[cle], valeur);
+  }
   cellule.appels += r.appels / diviseur;
 }
 
-// Cases de deux heures : par date (ou par semaine) et en moyenne par jour de semaine. v null : coût inconnu.
+// Cases de deux heures : par date (ou par semaine) et en moyenne par jour de semaine. v null : coût inconnu ;
+// autre : la même case dans l'autre unité.
 export function calculerHeures(ctx) {
   const e = etendue(ctx);
   const lignes = duModele(lignesPeriode(ctx, 'heures'), modeleFiltre(ctx));
   if (!e || !lignes.length) return null;
-  const champ = ctx.champ();
+  const champ = ctx.champ(), champs = { v: champ, autre: autreChamp(ctx) };
   const parSemaine = e.n > MAX_COLONNES_JOURS;
   const decalage = jourSemaine(e.debut); // première semaine entamée
   const rang = jour => {
@@ -174,8 +193,8 @@ export function calculerHeures(ctx) {
   const moments = Array(4).fill(0);
   for (const r of lignes) {
     const tranche = Math.floor(r.heure / HEURES_PAR_TRANCHE), js = jourSemaine(r.jour);
-    ajouterCase(colonnes[rang(r.jour)].cases[tranche], r, champ);
-    ajouterCase(semaine[js][tranche], r, champ, occurrences[js]);
+    ajouterCase(colonnes[rang(r.jour)].cases[tranche], r, champs);
+    ajouterCase(semaine[js][tranche], r, champs, occurrences[js]);
     moments[Math.floor(tranche / TRANCHES_PAR_MOMENT)] += r[champ] ?? 0;
   }
   const total = moments.reduce((a, b) => a + b, 0), plus = Math.max(...moments);
@@ -217,8 +236,14 @@ export function calculerQualite(ctx) {
     sansTarif: lu('jours') ? sommer(jours, 'appelsSansTarif') : null, modelesSansTarif: nomsDe('appelsSansTarif'),
     incomplets: lu('jours') ? sommer(jours, 'appelsIncomplets') : null,
     sansDossier: lu('sessions')
-      ? lignesPeriode(ctx, 'sessions', 'jourFin').filter(r => r.projet === SANS_DOSSIER).length : null,
+      ? sessionsPeriode(ctx).filter(r => r.projet === SANS_DOSSIER).length : null,
   };
+}
+
+// Date de début dans le fuseau des données, telle qu'elle est affichée
+export function dateSession(r, ctx) {
+  const debut = new Date(`${String(r.debut).replace(' ', 'T')}Z`);
+  return Number.isNaN(debut.getTime()) ? String(r.debut ?? '') : ctx.dateHeureParis(debut, ctx.annees().length > 1);
 }
 
 export function lireSessions(ctx) {
@@ -227,8 +252,10 @@ export function lireSessions(ctx) {
   const { texte = '', projet = '', modele = '' } = ctx.filtreSessions ?? {};
   return filtrerSessions(table.data, {
     periode: ctx.periode, dernierJour: ctx.dernierJour(), filtre: { texte, projet, modele }, tri: ctx.tri,
-    // Coût et jetons ont chacun leur colonne : le tri ne suit pas l'unité affichée
+    // Coût et jetons ont chacun leur colonne : c'est choisirUnite (app.js) qui passe le tri de l'une à l'autre
     champCout: 'cout', locale: ctx.locale(), nomDossier: ctx.nomDossier, nomModele: ctx.nomModele,
+    // Ce qui est à l'écran, plus la date au format AAAA-MM-JJ ; jamais l'heure UTC du fichier, qui n'est pas affichée
+    dateAffichee: r => `${dateSession(r, ctx)} ${r.jour ?? ''}`,
   });
 }
 

@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { SANS_DOSSIER as SANS_DOSSIER_EXPORT } from './lib/sources/antigravity-dossiers.mjs';
-import { LANGUES } from './page/dico.js';
+import { LANGUES, jourCourt, jourLong } from './page/dico.js';
 import { libelles } from './page/libelles.js';
 import {
   MODELE_INCONNU, SANS_DOSSIER, comparerModeles, elementModele, nomModele, sourceAffichable, tablesClaude,
@@ -17,7 +17,10 @@ import {
 } from './page/antigravity-calcul.js';
 import { filtrerSessions } from './page/graphiques-calcul.js';
 import { DESSINS_ANTIGRAVITY } from './page/graphiques-antigravity.js';
-import { etat, ctx, aErreurLot, basculerAnonyme, chargerDonnees, choisirSource } from './page/app.js';
+import {
+  etat, ctx, aErreurLot, basculerAnonyme, chargerDonnees, choisirSource, choisirUnite,
+} from './page/app.js';
+import { sessionsDansPeriode } from './page/donnees.js';
 
 const ok = data => ({ status: 'ok', data });
 // Ligne d'une table « …_antigravity » : écriture du cache et réflexion jamais fournies, comme dans les vrais exports
@@ -118,7 +121,7 @@ function fauxElement() {
     enfants: [], hidden: false, dataset: {}, style: { setProperty() {} }, classList: { remove() {} },
     append(...ajouts) { el.enfants.push(...ajouts); },
     replaceChildren(...nouveaux) { el.enfants = nouveaux; },
-    setAttribute() {},
+    setAttribute() {}, addEventListener() {},
   };
   return el;
 }
@@ -296,11 +299,11 @@ test('heures : tranches de 2 h, moyenne divisée par le nombre de ces jours, mom
     const h = calculerHeures(ctx);
     assert.deepEqual([h.parSemaine, h.colonnes.length], [false, 14]);
     // Du lundi 30 novembre au dimanche 13 décembre : deux jeudis, dont un sans réponse
-    assert.deepEqual(h.colonnes[10].cases[4], { v: 3, appels: 2 });
-    assert.deepEqual(h.semaine[3][4], { v: 1.5, appels: 1 });
-    assert.deepEqual(h.semaine[5][11], { v: 2.5, appels: 0.5 });
-    assert.deepEqual(h.colonnes[13].cases[0], { v: null, appels: 3 }, 'coût inconnu, et non 0');
-    assert.deepEqual(h.colonnes[0].cases[0], { v: 0, appels: 0 });
+    assert.deepEqual(h.colonnes[10].cases[4], { v: 3, autre: 200, appels: 2 });
+    assert.deepEqual(h.semaine[3][4], { v: 1.5, autre: 100, appels: 1 });
+    assert.deepEqual(h.semaine[5][11], { v: 2.5, autre: 50, appels: 0.5 });
+    assert.deepEqual(h.colonnes[13].cases[0], { v: null, autre: 100, appels: 3 }, 'coût inconnu, et non 0');
+    assert.deepEqual(h.colonnes[0].cases[0], { v: 0, autre: 0, appels: 0 });
     assert.equal(h.charge.moment, 3);
     proche(h.charge.part, 5 / 8);
   }, { brutes, periode: '2026-11-30..2026-12-13' });
@@ -384,6 +387,13 @@ test('arrondis : au centime sous 10 $, au dollar au-dessus, jamais 0 pour un co�
   await avecPage(lesDeux(), { langue: 'en' }, () => assert.equal(ctx.usd(5.438792), '$5'));
   assert.deepEqual([0, 0.0001, 0.0738].map(ctx.usdMillieme), ['0,000\u00a0$', '< 0,001\u00a0$', '0,074\u00a0$']);
   assert.deepEqual([0.063, 0.0996, 0.42].map(ctx.pctFin), ['6,3\u00a0%', '10\u00a0%', '42\u00a0%']);
+  // Une part connue et non nulle n'est jamais écrite 0 ; un vrai 0 le reste
+  assert.deepEqual([0, 0.0004, 0.0005].map(ctx.pctFin), ['0\u00a0%', '< 0,1\u00a0%', '0,1\u00a0%']);
+  assert.deepEqual([0, 0.004, 0.005].map(ctx.pct), ['0\u00a0%', '< 1\u00a0%', '1\u00a0%']);
+  const axe = graduations => graduations.map(ctx.formatAxe(graduations));
+  assert.deepEqual(axe([0, 0.5, 1]), ['0,00\u00a0$', '0,50\u00a0$', '1,00\u00a0$']);
+  assert.deepEqual(axe([0, 0.001, 0.002]), ['0,000\u00a0$', '0,001\u00a0$', '0,002\u00a0$']);
+  assert.deepEqual(axe([0, 50, 100]), ['0\u00a0$', '50\u00a0$', '100\u00a0$']);
 });
 
 
@@ -499,6 +509,138 @@ test('sessions : infobulle cachée quand le tableau se vide sous la souris', asy
       assert.equal(bulle.hidden, true, cas);
     });
   }
+});
+
+test('sessions : toute session active dans la période, même finie après', async () => {
+  const lignes = [['a', '08', '09'], ['b', '09', '10'], ['c', '08', '12'], ['d', '10', '10'], ['e', '07', '08']]
+    .map(([id, jour, fin]) => session({ session: id, jour: `2026-12-${jour}`, jourFin: `2026-12-${fin}` }));
+  const actives = (periode, dernier = '2026-12-12') => (
+    sessionsDansPeriode(lignes, periode, dernier).map(r => r.session).join('')
+  );
+  assert.equal(actives('2026-12-09..2026-12-09'), 'abc');
+  assert.equal(actives('2026-12-11..2026-12-11'), 'c');
+  assert.equal(actives('tout'), 'abcde');
+  assert.equal(actives('7'), 'abcde');
+  assert.equal(actives('7', '2026-12-15'), 'abcd'); // depuis le 9 : e, finie le 8, est dehors
+  assert.equal(actives('7', undefined), 'abcde');
+  assert.equal(sessionsDansPeriode([], '7').length, 0);
+  // À cheval sur le Nouvel An : active les deux années
+  const cheval = [{ jour: '2025-12-31', jourFin: '2026-01-01' }];
+  assert.deepEqual(['2024', '2025', '2026'].map(a => sessionsDansPeriode(cheval, a).length), [0, 1, 1]);
+  // Tableau et moyenne par session suivent la même règle, dans les deux vues
+  const brutes = { ...lesDeux(), sessions_antigravity: ok(lignes), sessions: ok(lignes) };
+  for (const vue of [ANTIGRAVITY, {}]) {
+    await avecPage(brutes, { ...vue, periode: '2026-12-10..2026-12-10' }, () => {
+      const { totalFiltre } = filtrerSessions(ctx.table('sessions').data, { periode: etat.periode });
+      assert.equal(totalFiltre, 3);
+      if (vue === ANTIGRAVITY) assert.equal(calculerChiffresCles(ctx).sessions, 3);
+    });
+  }
+});
+
+test('jetons : moyennes par réponse et par session dans l\'unité affichée, réponses sans prix comprises', async () => {
+  await avecVue(() => {
+    const s = calculerChiffresCles(ctx);
+    assert.deepEqual([s.parReponse, s.parSession], [60, 100]); // 300 jetons, 5 réponses, 3 sessions
+    proche(s.parMillion, 2000); // toujours un coût
+    assert.equal(calculerModeles(ctx).find(m => m.sansTarif).parReponse, 100 / 3);
+    const { jours } = calculerJours(ctx);
+    assert.deepEqual([jours[0].total, jours.at(-1).autre], [200, null]);
+  }, { unite: 'jetons', periode: '2026-12-10..2026-12-13' });
+});
+
+test('sessions : tri, jauge et colonne suivent le bouton dollars / jetons, sauf un tri choisi ailleurs', async () => {
+  const brutes = { ...lesDeux(), sessions_antigravity: ok([
+    session({ session: 'chere', cout: 9, jetons: 100 }), session({ session: 'longue', cout: 1, jetons: 400 }),
+  ]) };
+  await avecVue(() => {
+    globalThis.document.createElement = fauxElement;
+    const ordre = () => lireSessions(ctx).affichees.map(r => r.session);
+    // Colonnes qui portent une jauge : 4 = jetons, 5 = coût
+    const jauges = () => {
+      const corps = fauxElement();
+      corps.closest = () => null;
+      DESSINS_ANTIGRAVITY.agSessions(corps, ctx);
+      return corps.enfants[0].enfants.flatMap((td, i) => (
+        td.enfants.some(e => e.className === 'cc-ag-jauge') ? [i] : []
+      ));
+    };
+    assert.deepEqual([ordre(), jauges()], [['chere', 'longue'], [5]]);
+    choisirUnite('jetons');
+    assert.deepEqual([ordre(), jauges()], [['longue', 'chere'], [4]]);
+    choisirUnite('usd');
+    assert.deepEqual(ordre(), ['chere', 'longue']);
+    etat.tri = { champ: 'appels', sens: 1 };
+    choisirUnite('jetons');
+    assert.deepEqual(etat.tri, { champ: 'appels', sens: 1 });
+    // En arrivant dans la vue déjà en jetons ; la vue Claude garde sa clé commune aux deux colonnes
+    choisirSource('claude');
+    assert.equal(etat.tri.champ, 'cout');
+    choisirUnite('usd');
+    choisirUnite('jetons');
+    assert.equal(etat.tri.champ, 'cout');
+    choisirSource('antigravity');
+    assert.equal(etat.tri.champ, 'totalJetons');
+  }, { brutes });
+});
+
+test('modèles : réserve sur le prix près de la part en dollars, sur la ligne « Coût » en jetons', async () => {
+  // Le mini-graphique n'est pas testé ici : chaque appel de d3 rend le même faux objet
+  const trace = new Proxy({}, { get: (_, nom) => () => (nom === 'node' ? '' : trace) });
+  const d3Avant = globalThis.d3;
+  globalThis.d3 = { create: () => trace };
+  try {
+    for (const [unite, attendu] of [['usd', [true, false]], ['jetons', [false, true]]]) {
+      await avecVue(() => {
+        globalThis.document.createElement = fauxElement;
+        const el = Object.assign(fauxElement(), { contains: () => false });
+        DESSINS_ANTIGRAVITY.agModeles(el, ctx);
+        const [tete, , , faits] = el.enfants[0].enfants;
+        assert.deepEqual([tete, faits].map(x => texteDe(x).includes('prix supposé')), attendu, unite);
+      }, { unite });
+    }
+  } finally {
+    globalThis.d3 = d3Avant;
+  }
+});
+
+test('chiffres clés : rien à mesurer donne « — » ; un total inconnu n\'est pas « partiel »', async () => {
+  const lire = periode => {
+    etat.periode = periode;
+    globalThis.document.createElement = fauxElement;
+    const el = fauxElement();
+    DESSINS_ANTIGRAVITY.agCles(el, ctx);
+    return el.enfants.map(texteDe).join(' | ');
+  };
+  await avecVue(() => {
+    const vide = lire('2026-12-11..2026-12-12');
+    assert.doesNotMatch(vide, /inconnu|non fourni/);
+    assert.match(vide, /Coût par réponse —/);
+    const sansPrix = lire('2026-12-13..2026-12-13');
+    assert.match(sansPrix, /Équivalent API inconnu/);
+    assert.match(sansPrix, /Coût par réponse inconnu/);
+    assert.doesNotMatch(sansPrix, /partiel|par million|par session/);
+  });
+});
+
+test('recherche de session : ce qui est affiché (fuseau, espaces insécables) et la date AAAA-MM-JJ', async () => {
+  await avecVue(() => {
+    const trouver = texte => {
+      etat.filtreSessions = { texte, projet: '', modele: '' };
+      return lireSessions(ctx).totalFiltre;
+    };
+    const affichee = ctx.dateHeureParis(new Date('2026-12-10T09:00:00Z'), true);
+    assert.match(affichee, /10:00/);
+    const saisies = [affichee, affichee.replace(/\s/g, ' '), '10 déc', '10:00', '2026-12-10', '09:00'];
+    assert.deepEqual(saisies.map(trouver), [3, 3, 3, 3, 3, 0]);
+  });
+});
+
+test('dates : « 1er » du mois en français seulement, sans toucher aux autres nombres', () => {
+  assert.deepEqual(['2026-12-01', '2026-12-11', '2026-12-21'].map(j => jourCourt(j, 'fr')),
+    ['1er déc.', '11 déc.', '21 déc.']);
+  assert.equal(jourLong('2026-12-01', 'fr', true), 'mardi 1er décembre 2026');
+  assert.equal(jourCourt('2026-12-01', 'en'), 'Dec 1');
 });
 
 test('CSV : fichiers à part, null en toutes lettres, détail des jetons, réserves dans la colonne Tarif', async () => {

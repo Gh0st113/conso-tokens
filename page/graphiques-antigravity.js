@@ -3,17 +3,22 @@
 import { libelles } from './libelles.js';
 import { LANGUES, tr, multiAnnees } from './dico.js';
 import { creerDefilement, creerInfobulle, largeurGraphe, stylerAxe } from './graphiques-socle.js';
-import { synchroniserBoutonCsv, synchroniserOutilsSessions } from './tableaux.js';
+import { synchroniserBoutonCsv, synchroniserOutilsSessions, synchroniserRecherche } from './tableaux.js';
 import { elementModele } from './antigravity.js';
 import {
   HEURES_PAR_TRANCHE, calculerChiffresCles, calculerDossiers, calculerHeures, calculerJours, calculerModeles,
-  calculerQualite, calculerResume, calculerTypes, lireSessions, mentionsSession, modeleFiltre,
+  calculerQualite, calculerResume, calculerTypes, dateSession, lireSessions, mentionsSession, modeleFiltre,
 } from './antigravity-calcul.js';
 
 const siConnu = (v, formater, repli) => (v === null ? repli : formater(v));
 const cout = (v, ctx) => siConnu(v, ctx.usd, tr('valeur.inconnue'));
 const jetons = (v, ctx) => siConnu(v, ctx.compact, tr('valeur.nonFournie'));
 const valeur = (v, ctx) => (ctx.enJetons() ? jetons(v, ctx) : cout(v, ctx));
+// Seconde unité des infobulles, sous celle du bouton dollars / jetons
+const ligneAutre = (v, ctx) => (ctx.enJetons()
+  ? [null, tr('tip.cout'), cout(v, ctx)] : [null, tr('tip.jetons'), jetons(v, ctx)]);
+// Au millième de dollar : une réponse coûte souvent moins d'un centime
+const moyenne = (v, ctx) => (ctx.enJetons() ? jetons(v, ctx) : siConnu(v, ctx.usdMillieme, tr('valeur.inconnue')));
 const phrases = ctx => libelles.PHRASES[ctx.langue].antigravity;
 
 function noeud(balise, classe = '', ...enfants) {
@@ -61,12 +66,12 @@ function dessinerChiffresCles(el, ctx) {
   el.classList.remove('dash-skeleton');
   if (!s) { el.replaceChildren(); return; }
   const p = phrases(ctx), enJetons = ctx.enJetons();
-  const millieme = v => siConnu(v, ctx.usdMillieme, tr('valeur.inconnue'));
-  const parMillion = p.parMillion(siConnu(s.parMillion, ctx.usd, tr('valeur.inconnue')));
-  const partiel = s.partiel ? tr('ag.partiel') : '';
-  let sousCoutReponse = tr('ag.sansSession');
-  if (s.modele) sousCoutReponse = p.tousModeles(millieme(s.parReponseTous));
-  else if (s.sessionsLues && s.sessions) sousCoutReponse = p.parSession(cout(s.parSession, ctx));
+  // Sans valeur, pas de phrase : « inconnu par million » ou « total partiel » d'un total inconnu ne diraient rien
+  const parMillion = s.parMillion === null ? '' : p.parMillion(ctx.usd(s.parMillion));
+  const partiel = s.partiel && s.cout !== null ? tr('ag.partiel') : '';
+  let sousReponse = s.parReponse === null ? '' : tr('ag.sansSession');
+  if (s.modele && s.parReponseTous !== null) sousReponse = p.tousModeles(moyenne(s.parReponseTous, ctx));
+  else if (s.appels && s.sessions && s.parSession !== null) sousReponse = p.parSession(valeur(s.parSession, ctx));
   const sousSessions = p.sousAgents(s.sessionsAvecSousAgents, ctx.int(s.sessionsAvecSousAgents));
   const blocs = [
     enJetons
@@ -78,8 +83,10 @@ function dessinerChiffresCles(el, ctx) {
       s.sessionsLues ? sousSessions : ''],
     enJetons ? [tr('ag.equivalent'), cout(s.cout, ctx), parMillion + partiel]
       : [tr('tip.jetons'), jetons(s.jetons, ctx), parMillion],
-    [tr('ag.parReponse'), millieme(s.parReponse), sousCoutReponse],
-    [tr('ag.relu'), siConnu(s.partRelue, ctx.pctFin, tr('valeur.nonFournie')), tr('ag.relu.sous')],
+    [enJetons ? tr('ag.jetonsParReponse') : tr('ag.parReponse'),
+      s.appels ? moyenne(s.parReponse, ctx) : '—', sousReponse],
+    [tr('ag.relu'), s.appels ? siConnu(s.partRelue, ctx.pctFin, tr('valeur.nonFournie')) : '—',
+      s.partRelue === null ? '' : tr('ag.relu.sous')],
     [tr('ag.parJour'), s.joursActifs ? valeur(s.parJourActif, ctx) : '—',
       p.joursActifs(s.joursActifs, ctx.int(s.joursActifs), ctx.int(s.jours))],
   ];
@@ -114,14 +121,17 @@ function carteModele(m, ctx) {
     'span', 'cc-ag-part', noeud('b', '', siConnu(m.part, ctx.pctFin, '—')),
     ctx.enJetons() ? tr('ag.desJetons') : tr('ag.duCout'),
   );
-  // À côté de la case et non sous le nom : les cartes voisines gardent leurs lignes alignées
-  if (m.sansTarif) part.append(pastille([tr('modele.sansTarif'), true]));
-  else if (m.suppose) part.append(pastille([tr('prix.suppose'), false]));
+  // Une réserve sur le prix reste près du coût : sur la part en dollars, ou sur la ligne « Coût » en jetons.
+  // Jamais sous le nom : les cartes voisines gardent leurs lignes alignées.
+  const reserves = [];
+  if (m.sansTarif) reserves.push(pastille([tr('modele.sansTarif'), true]));
+  else if (m.suppose) reserves.push(pastille([tr('prix.suppose'), false]));
+  if (!ctx.enJetons()) part.append(...reserves);
   const autre = ctx.enJetons()
-    ? [tr('tip.cout'), cout(m.cout, ctx)] : [tr('tip.jetons'), jetons(m.jetons, ctx)];
+    ? [tr('tip.cout'), cout(m.cout, ctx), reserves] : [tr('tip.jetons'), jetons(m.jetons, ctx)];
   const faits = [
     [tr('tip.reponses'), ctx.int(m.appels)], autre, [tr('ag.sortie'), jetons(m.sortie, ctx)],
-    [tr('ag.parReponseCourt'), siConnu(m.parReponse, ctx.usdMillieme, tr('valeur.inconnue'))],
+    [tr('ag.parReponseCourt'), m.appels ? moyenne(m.parReponse, ctx) : '—'],
   ];
   bouton.append(
     noeud('span', 'cc-ag-tete', caseElement(m.modele, 'cc-ag-case'), part),
@@ -129,8 +139,8 @@ function carteModele(m, ctx) {
       noeud('span', 'cc-ag-chiffre', valeur(m.valeur, ctx))),
     dessinerEtincelle(m.etincelle),
     // Un bouton n'accepte que du texte : des spans, et non une liste de définitions
-    noeud('span', 'cc-ag-faits', ...faits.map(([titre, v]) => noeud(
-      'span', '', noeud('span', '', `${titre} `), noeud('span', '', v),
+    noeud('span', 'cc-ag-faits', ...faits.map(([titre, v, mentions = []]) => noeud(
+      'span', '', noeud('span', '', `${titre} `, ...mentions), noeud('span', '', v),
     ))),
   );
   return bouton;
@@ -184,7 +194,9 @@ function dessinerJours(el, ctx) {
   const { jours } = calculerJours(ctx);
   synchroniserBoutonCsv('agJours', jours.length > 0);
   if (!jours.length) return;
-  const marges = { t: 12, r: 22, b: 26, l: 54 }, hauteur = 250;
+  const multi = multiAnnees(jours.map(j => j.jour));
+  // À droite, la moitié de la dernière date, plus longue avec l'année
+  const marges = { t: 12, r: multi ? 42 : 22, b: 26, l: 54 }, hauteur = 250;
   const largeur = largeurGraphe(el, jours.length, 7, marges);
   const x = d3.scaleBand(jours.map(j => j.jour), [marges.l, largeur - marges.r]);
   const y = d3.scaleLinear([0, d3.max(jours, j => j.total) || 1], [hauteur - marges.b, marges.t]).nice(4);
@@ -195,10 +207,9 @@ function dessinerJours(el, ctx) {
     .attr('width', defil.largeur).attr('viewBox', `0 0 ${largeur} ${hauteur}`);
   stylerAxe(
     svg.append('g').attr('transform', `translate(${marges.l},0)`),
-    d3.axisLeft(y).ticks(4).tickSize(-(largeur - marges.l - marges.r)).tickFormat(ctx.fmt),
+    d3.axisLeft(y).ticks(4).tickSize(-(largeur - marges.l - marges.r)).tickFormat(ctx.formatAxe(y.ticks(4))),
   );
   svg.select('.domain').remove();
-  const multi = multiAnnees(jours.map(j => j.jour));
   const pas = Math.ceil(jours.length / Math.max(1, Math.floor((largeur - marges.l) / (multi ? 110 : 90))));
   stylerAxe(
     svg.append('g').attr('transform', `translate(0,${hauteur - marges.b})`),
@@ -209,6 +220,11 @@ function dessinerJours(el, ctx) {
   svg.append('g').selectAll('path')
     .data(jours.flatMap(j => segments(j, y, gauche(j.jour), largeurBarre))).join('path')
     .attr('d', s => s.trace).attr('fill', s => s.couleur);
+  // Valeur inconnue : contour en pointillé au-dessus du connu, pour ne pas passer pour un jour sans réponse
+  svg.append('g').selectAll('rect').data(jours.filter(j => j.parts.some(p => p.v === null))).join('rect')
+    .attr('class', 'cc-ag-inconnu').attr('fill', 'none').attr('rx', 2)
+    .attr('x', j => gauche(j.jour)).attr('width', largeurBarre)
+    .attr('y', j => y(j.total ?? 0) - 11).attr('height', 9);
 
   const infobulle = creerInfobulle(el, ctx);
   svg.append('g').selectAll('rect').data(jours).join('rect')
@@ -218,6 +234,7 @@ function dessinerJours(el, ctx) {
     .on('pointermove', (ev, j) => infobulle.show(ctx.jourLong(j.jour, multi), [
       [null, tr('tip.total'), valeur(j.total, ctx)],
       ...j.parts.map(p => [elementModele(p.modele).couleur, ctx.nomModele(p.modele), valeur(p.v, ctx)]),
+      ligneAutre(j.autre, ctx),
       [null, tr('tip.reponses'), ctx.int(j.appels)],
     ], defil.x(x(j.jour) + x.step() / 2), defil.y(y(j.total ?? 0))))
     .on('pointerleave', () => infobulle.hide());
@@ -267,7 +284,7 @@ function dessinerGrille(el, ctx, { colonnes, avecMoments, parColonne, etiquettes
       const debut = c.rangee * HEURES_PAR_TRANCHE;
       const lignes = [[null, null, c.appels ? valeur(c.v, ctx) : tr('ag.rien')]];
       const reponses = decimales ? ctx.dec(+c.appels.toFixed(1)) : ctx.int(c.appels);
-      if (c.appels) lignes.push([null, tr('tip.reponses'), reponses]);
+      if (c.appels) lignes.push(ligneAutre(c.autre, ctx), [null, tr('tip.reponses'), reponses]);
       infobulle.show(`${c.titre}, ${phrases(ctx).heures(debut, debut + HEURES_PAR_TRANCHE)}`, lignes,
         defil.x(marges.l + (c.i + 0.5) * pas), defil.y(hautTranche(c.rangee)));
     })
@@ -386,23 +403,26 @@ function texteSousAgents(r, ctx) {
   return siConnu(r.partSousAgents, ctx.pctFin, tr('valeur.nonFournie'));
 }
 
-function ligneSession(r, ctx, coutMax) {
-  const debut = new Date(`${String(r.debut).replace(' ', 'T')}Z`);
-  const quand = Number.isNaN(debut.getTime()) ? r.debut : ctx.dateHeureParis(debut, ctx.annees().length > 1);
+function ligneSession(r, ctx, max) {
   const titre = noeud('b', '', ctx.nomDossier(r.projet));
   const qui = noeud('div', 'cc-ag-qui', caseElement(r.modele, 'cc-ag-puce cc-ag-puce-grande'), noeud(
     'div', '', noeud('span', 'cc-ag-dossier', titre, ...mentionsSession(r).map(pastille)),
-    noeud('small', '', `${ctx.nomModele(r.modele)} · ${quand} · ${r.session}`),
+    noeud('small', '', `${ctx.nomModele(r.modele)} · ${dateSession(r, ctx)} · ${r.session}`),
   ));
-  const celluleCout = noeud('td', 'cc-num', noeud('b', '', cout(r.cout, ctx)));
-  if (r.cout !== null) {
-    const barre = noeud('i');
-    barre.style.width = `${r.cout / coutMax * 100}%`;
-    celluleCout.append(noeud('span', 'cc-ag-jauge', barre));
-  }
+  // La colonne de l'unité affichée est en gras, avec sa jauge ; sur petit écran, elle reste seule (theme.css)
+  const mesure = (champ, texte) => {
+    if (champ !== ctx.champ()) return noeud('td', 'cc-num cc-ag-large', texte);
+    const cellule = noeud('td', 'cc-num', noeud('b', '', texte));
+    if (r[champ] !== null) {
+      const barre = noeud('i');
+      barre.style.width = `${r[champ] / max * 100}%`;
+      cellule.append(noeud('span', 'cc-ag-jauge', barre));
+    }
+    return cellule;
+  };
   const large = texte => noeud('td', 'cc-num cc-ag-large', texte);
   return noeud('tr', '', noeud('td', '', qui), large(ctx.int(r.appels)), large(jetons(r.ctxMax, ctx)),
-    large(texteSousAgents(r, ctx)), large(jetons(r.jetons, ctx)), celluleCout);
+    large(texteSousAgents(r, ctx)), mesure('jetons', jetons(r.jetons, ctx)), mesure('cout', cout(r.cout, ctx)));
 }
 
 function dessinerSessions(corps, ctx) {
@@ -413,7 +433,7 @@ function dessinerSessions(corps, ctx) {
   // Avant tout retour : la ligne survolée vient de disparaître sans prévenir
   infobulle?.hide();
   synchroniserBoutonCsv('agSessions', Boolean(res?.totalFiltre));
-  if (!res) return;
+  if (!res) { synchroniserRecherche(ctx.filtreSessions); return; }
   synchroniserOutilsSessions(res, ctx.filtreSessions, ctx, ctx.nomDossier, ctx.nomModele);
   if (!res.affichees.length) {
     const vide = noeud('td', 'cc-muted cc-sessions-vide', tr('sessions.aucune'));
@@ -421,9 +441,9 @@ function dessinerSessions(corps, ctx) {
     corps.append(noeud('tr', '', vide));
     return;
   }
-  const coutMax = Math.max(...res.affichees.map(r => r.cout ?? 0)) || 1;
+  const max = Math.max(...res.affichees.map(r => r[ctx.champ()] ?? 0)) || 1;
   corps.append(...res.affichees.map(r => {
-    const ligne = ligneSession(r, ctx, coutMax);
+    const ligne = ligneSession(r, ctx, max);
     ligne.dataset.key = r.session;
     ligne.addEventListener('pointermove', ev => {
       const zone = cadre.getBoundingClientRect();

@@ -175,7 +175,8 @@ export function dessinerSemaines(el, ctx) {
         [null, tr('tip.total'), ctx.fmt(r.cout)],
         ...seriesActives,
       ];
-      if (ctx.enJetons()) lignes.push([null, tr('tip.cout'), ctx.usd(r.usd)]);
+      lignes.push(ctx.enJetons()
+        ? [null, tr('tip.cout'), ctx.usd(r.usd)] : [null, tr('tip.jetons'), ctx.compact(Number(r.jetons))]);
       lignes.push([null, tr('tip.reponses'), ctx.int(r.appels)]);
       if (r.manque) lignes.push([null, null, `${motTipIncomp}${sep}${r.manque}`]);
       infobulle.show(entete, lignes, defil.x(x(r.cle) + x.bandwidth() / 2), defil.y(y(r.cout)));
@@ -322,11 +323,9 @@ export function dessinerJours(el, ctx) {
         const lib = p.style.libelle();
         return ` ; ${lib} ${tr('mot.a')} ${ctx.heureTexte(p.t)}${paren}`;
       }).join('');
-      const lignes = [
-        [null, tr('tip.cout'), ctx.usd(r.cout)],
-        [null, tr('tip.reponses'), ctx.int(r.appels)],
-        [null, tr('tip.jetons'), ctx.compact(r.jetons)],
-      ];
+      const mesures = [[null, tr('tip.cout'), ctx.usd(r.cout)], [null, tr('tip.jetons'), ctx.compact(r.jetons)]];
+      if (ctx.enJetons()) mesures.reverse();
+      const lignes = [...mesures, [null, tr('tip.reponses'), ctx.int(r.appels)]];
       if (r.manque) lignes.push([null, null, `${tr('tip.incomplet')}${sep}${r.manque}`]);
       infobulle.show(
         ctx.jourLong(r.jour, multi) + noteRem + notesPrecis,

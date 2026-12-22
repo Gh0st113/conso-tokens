@@ -267,7 +267,7 @@ export function bornesPeriode(periode, dernierJour) {
   return debut ? [debut, dernierJour] : null;
 }
 
-// Tables journalières (`ref = 'jour'`) et sessions (`ref = 'jourFin'`) : garde les lignes dans [borneDebut, borneFin].
+// Tables journalières (`ref = 'jour'`) : garde les lignes dans [borneDebut, borneFin]. Sessions : sessionsDansPeriode.
 // Si `dernierJour` n'est pas fourni, l'ancre est prise sur le maximum de `ref` dans `rows`.
 export function dansPeriode(rows, periode, ref = 'jour', dernierJour) {
   if (periode === 'tout' || !rows.length) return rows;
@@ -284,6 +284,21 @@ export function dansPeriode(rows, periode, ref = 'jour', dernierJour) {
   return rows.filter(r => {
     const val = String(r[ref] ?? r.jour ?? '');
     return val >= debut && val <= fin;
+  });
+}
+
+// Sessions actives dans la période : de leur premier (`jour`) à leur dernier jour (`jourFin`), elles la croisent.
+// Avec le seul `jourFin`, une session finie après minuit manquerait au jour choisi.
+export function sessionsDansPeriode(rows, periode, dernierJour) {
+  const ancre = dernierJour
+    ?? rows.reduce((max, r) => (String(r.jourFin ?? '') > max ? String(r.jourFin) : max), '');
+  if (JOURS_PERIODE[periode] && !ancre) return [];
+  const bornes = bornesPeriode(periode, ancre);
+  if (!bornes) return rows;
+  const [debut, fin] = bornes;
+  return rows.filter(r => {
+    const dernier = String(r.jourFin ?? r.jour ?? '');
+    return dernier >= debut && String(r.jour ?? dernier) <= fin;
   });
 }
 
