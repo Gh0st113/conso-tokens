@@ -1157,12 +1157,21 @@ rect.cc-barre-active { stroke: var(--color-fg); stroke-width: 1.5; }
 }
 .cc-ag-faits > span { display: flex; justify-content: space-between; gap: 8px; }
 .cc-ag-faits > span > :first-child { color: var(--color-fg-muted); }
+/* Sans hauteur en plus : les lignes des cartes voisines restent alignées */
+.cc-ag-faits .cc-pastille { margin: 0; padding-block: 0; line-height: 1.2; }
 .cc-ag-titre-rappel { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; }
 .cc-ag-rappel { display: inline-flex; align-items: center; gap: 8px; font-size: var(--cds-font-size-caption); }
 
 /* Cartes des heures */
 .cc-ag-chaud { display: grid; grid-template-columns: minmax(0, 2.4fr) minmax(0, 1fr); gap: 28px; }
-.cc-ag-chaud > div { display: grid; gap: 8px; align-content: start; min-width: 0; }
+/* minmax(0, …) : sans lui, un long historique élargit la page au lieu de défiler dans la carte */
+.cc-ag-chaud > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  align-content: start;
+  min-width: 0;
+}
 .cc-chart.cc-ag-carte { min-height: 120px; }
 .cc-ag-grille text, .cc-ag-carte .cc-axe-fixe text { fill: var(--color-fg-muted); font-size: 12px; }
 .cc-ag-grille .cc-ag-fort, .cc-ag-carte .cc-axe-fixe .cc-ag-fort { fill: var(--color-fg); font-weight: 500; }
@@ -1280,7 +1289,8 @@ rect.cc-barre-active { stroke: var(--color-fg); stroke-width: 1.5; }
   .cc-ag-elements, .cc-ag-faits-qualite { grid-template-columns: minmax(0, 1fr); }
   .cc-ag-element { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .cc-ag-element svg { height: 44px; align-self: end; }
-  .cc .cc-ag-large { display: none; }
+  /* Session et total de l'unité affichée, seuls */
+  .cc .cc-ag-large, .cc.cc-jetons .cc-ag-cout, .cc:not(.cc-jetons) .cc-ag-jetons { display: none; }
   .cc-ag-jauge { width: 72px; }
 }
 

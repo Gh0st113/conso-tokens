@@ -313,7 +313,7 @@
               <thead><tr>
                 <th><span lang="fr">Semaine dès le</span><span lang="en">Week from</span></th>
                 <th><span lang="fr">100 % hebdo</span><span lang="en">100 % weekly</span></th>
-                <th class="cc-num"><span lang="fr">Consommé</span><span lang="en">Used</span></th>
+                <th class="cc-num"><span lang="fr">Consommé en $</span><span lang="en">Used in $</span></th>
                 <th class="cc-num cc-hide-narrow"><span lang="fr">Hors PC (repéré)</span><span lang="en">Off PC
                   (spotted)</span></th>
                 <th class="cc-num"><span lang="fr">Plafond en $</span><span lang="en">Cap in $</span></th>
@@ -421,7 +421,8 @@
               <thead><tr>
                 <th><span lang="fr">Fenêtre dès le</span><span lang="en">Window from</span></th>
                 <th><span lang="fr">100 % Fable</span><span lang="en">100 % Fable</span></th>
-                <th class="cc-num"><span lang="fr">Consommé Fable</span><span lang="en">Fable used</span></th>
+                <th class="cc-num"><span lang="fr">Consommé Fable en $</span><span lang="en">Fable used in
+                  $</span></th>
                 <th class="cc-num"><span lang="fr">Plafond en $</span><span lang="en">Cap in $</span></th>
                 <th class="cc-num cc-hide-narrow"><span lang="fr">Plafond en jetons de sortie</span><span lang="en">Cap
                   in output tokens</span></th>
@@ -822,9 +823,13 @@
           </section>
           <section class="cc-card">
             <h2><span lang="fr">Par dossier de travail</span><span lang="en">By work folder</span></h2>
-            <p class="cc-muted"><span lang="fr">Toujours tous modèles et sous-agents compris. Cliquez sur un dossier
-              pour filtrer les sessions.</span><span lang="en">Always all models and subagents included. Click a folder
-              to filter the sessions.</span></p>
+            <p class="cc-muted"><span><span class="cc-usd" lang="fr">Équivalent API en
+              dollars</span><span class="cc-jet" lang="fr">Jetons
+              consommés</span><span class="cc-usd" lang="en">API-equivalent in
+              dollars</span><span class="cc-jet" lang="en">Tokens
+              used</span></span><span lang="fr">, toujours tous modèles et sous-agents compris. Cliquez sur un dossier
+              pour filtrer les sessions.</span><span lang="en">, always all models and subagents included. Click a
+              folder to filter the sessions.</span></p>
             <div class="cc-ag-dossiers dash-skeleton" data-draw="agDossiers"></div>
           </section>
         </div>
@@ -843,7 +848,10 @@
             subagents included, with their main model and start time (time zone </span></span><span
             data-fuseau>Europe/Paris</span><span><span lang="fr">). « Sous-agents » : leur part des jetons. Cliquez sur
             un titre de colonne pour trier ; le détail des jetons est dans le CSV.</span><span lang="en">). "Subagents":
-            their share of the tokens. Click a column title to sort; the token detail is in the CSV.</span></span></p>
+            their share of the tokens. Click a column title to sort; the token detail is in the CSV.</span></span> <span
+            class="cc-jet"><span lang="fr">En vue jetons, les 30 retenues restent les plus chères en dollars, classées
+            par jetons.</span><span lang="en">In the tokens view, the 30 kept are still the costliest in dollars,
+            sorted by tokens.</span></span></p>
           <div class="cc-sessions-outils">
             <input type="search" class="cc-input cc-sessions-recherche" data-sessions-recherche
               data-t-aria="sessions.recherche.aria" aria-label="Rechercher une session">
@@ -867,9 +875,9 @@
                 <th data-field="partSousAgents" data-tri="desc" tabindex="0" aria-sort="none"
                   class="cc-num cc-ag-large"><span lang="fr">Sous-agents</span><span lang="en">Subagents</span></th>
                 <th data-field="totalJetons" data-tri="desc" tabindex="0" aria-sort="none"
-                  class="cc-num cc-ag-large"><span lang="fr">Jetons</span><span lang="en">Tokens</span></th>
+                  class="cc-num cc-ag-jetons"><span lang="fr">Jetons</span><span lang="en">Tokens</span></th>
                 <th data-field="cout" data-tri="desc" tabindex="0" aria-sort="descending"
-                  class="cc-num"><span lang="fr">Coût</span><span lang="en">Cost</span></th>
+                  class="cc-num cc-ag-cout"><span lang="fr">Coût</span><span lang="en">Cost</span></th>
               </tr></thead>
               <tbody data-draw="agSessions"></tbody>
             </table>
@@ -904,6 +912,11 @@
               ».</span><span lang="en">"API-equivalent": public prices per million tokens, Google's for Gemini and
               Anthropic's for Claude. It is not a bill: the subscription is not paid this way. A price missing from
               Google's page is taken from a similar model and marked "assumed price".</span></li>
+            <li><span lang="fr">Vue « jetons » (bouton en haut) : somme de l'entrée neuve, du contexte relu dans le
+              cache et de la sortie. Le contexte est relu à chaque message : il fait l'essentiel du
+              total.</span><span lang="en">"Tokens" view (button at the top): sum of fresh input, context read back from
+              the cache, and output. The context is read again at each message: it makes up most of the
+              total.</span></li>
             <li><span lang="fr">Coût sans doute un peu bas : l'écriture du cache n'est pas dans les transcripts, et rien
               ne prouve que les jetons de sortie contiennent la réflexion, que Google
               facture.</span><span lang="en">Cost probably a little low: cache writes are not in the transcripts, and

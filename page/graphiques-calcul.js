@@ -2,7 +2,7 @@
 // Testables directement sous Node sans simulation de page.
 import { libelles } from './libelles.js';
 import { LANGUES, tr } from './dico.js';
-import { dansPeriode, semainesDansPeriode } from './donnees.js';
+import { dansPeriode, semainesDansPeriode, sessionsDansPeriode } from './donnees.js';
 
 export const JOUR_MS = 86_400_000;
 const NB_SERIES = 8;
@@ -387,6 +387,9 @@ export function construireAnonymatDossiers(tables) {
 // partSousAgents et totalJetons : colonnes propres à la vue Antigravity (#130)
 const CHAMPS_NOMBRES = ['appels', 'sousAgents', 'ctxMax', 'cout', 'jetons', 'partSousAgents', 'totalJetons'];
 
+// Les dates formatées contiennent des espaces insécables, que personne ne tape
+const pourRecherche = v => String(v ?? '').toLowerCase().replace(/\s/g, ' ');
+
 // Filtre par période puis texte/dossier/modèle AVANT la coupe aux 30 sessions les plus coûteuses,
 // puis applique le tri courant (sur `correspondantes` au complet pour le CSV, et sur le top 30 pour le tableau).
 export function filtrerSessions(lignes, {
@@ -398,9 +401,10 @@ export function filtrerSessions(lignes, {
   locale = LANGUES[libelles.langue]?.locale,
   nomDossier = x => String(x ?? ''),
   nomModele = x => String(x ?? ''),
+  dateAffichee = r => r.debut,
 } = {}) {
-  const dansLaPeriode = dansPeriode(lignes, periode, 'jourFin', dernierJour);
-  const texte = String(filtre?.texte ?? '').trim().toLowerCase();
+  const dansLaPeriode = sessionsDansPeriode(lignes, periode, dernierJour);
+  const texte = pourRecherche(filtre?.texte).trim();
   const projet = String(filtre?.projet ?? '');
   const modele = String(filtre?.modele ?? '');
   const filtreActif = Boolean(texte || projet || modele);
@@ -423,8 +427,8 @@ export function filtrerSessions(lignes, {
     if (projet && String(r.projet ?? '') !== projet) return false;
     if (modele && String(r.modele ?? '') !== modele) return false;
     if (texte) {
-      const champs = [r.session, nomDossier(r.projet), nomModele(r.modele), r.debut];
-      if (!champs.some(v => String(v ?? '').toLowerCase().includes(texte))) return false;
+      const champs = [r.session, nomDossier(r.projet), nomModele(r.modele), dateAffichee(r)];
+      if (!champs.some(v => pourRecherche(v).includes(texte))) return false;
     }
     return true;
   });

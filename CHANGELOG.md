@@ -6,6 +6,27 @@ All notable changes to `conso-tokens` are listed here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- Antigravity view: the dollars / tokens switch now also applies to the averages per reply and per session, and to the
+  sessions table (default sort, gauge, and the column kept on small screens). The table still lists the 30 costliest
+  sessions, and says so. In tokens, "assumed price" and "no price" sit next to the cost they are about (#130).
+- Tooltips of days, weeks, months and hours show both units, the selected one first (#130).
+- The headers of the cap tables say that "Used" is in dollars. In French, the first of a month reads "1er" (#130).
+
+### Fixed
+
+- Both views: with custom dates or a calendar year, a session that ended after the last day was missing from the sessions
+  table and its CSV. Any session active in the period is now listed, with its full cost. The Antigravity average per
+  session, which divided by too few sessions, is fixed too (#130).
+- A known share that rounds to zero reads "< 0.1 %" (Antigravity) or "< 1 %" (Claude Code) instead of "0 %" (#130).
+- Antigravity view: a day whose cost is unknown has a dashed outline, so it no longer looks like a day without replies; a
+  period or model without replies shows "—" rather than "unknown"; the last date of the daily chart is no longer cut
+  when the data covers two years; cost axes below one dollar use the same number of decimals; the session search
+  matches the date shown on screen; on a phone, a long history no longer makes the hours card wider than the page
+  (#130).
+- **Hide folders** also clears the session search when the sessions table cannot be read (#130).
+
 ## [0.9.0] - 2026-12-22
 
 ### Added

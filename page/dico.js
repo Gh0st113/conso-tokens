@@ -26,6 +26,8 @@ export const LANGUES = {
     heureInfo: s => s.replace(':', ' h '),
     heureUTC: (h, m) => (m === '00' ? `${+h} h UTC` : `${+h} h ${m} UTC`),
     plagePhrase: (debut, fin) => (fin ? `du ${debut} au ${fin}` : `le ${debut}`),
+    // Intl écrit « 1 déc. » ; en français, seul le premier du mois est un ordinal
+    ordinal: date => date.replace(/(?<!\d)1(?=\s\p{L})/u, '1er'),
   },
   en: {
     locale: 'en-US',
@@ -35,6 +37,7 @@ export const LANGUES = {
     heureInfo: s => s,
     heureUTC: (h, m) => `${h}:${m} UTC`,
     plagePhrase: (debut, fin) => (fin ? `from ${debut} to ${fin}` : `on ${debut}`),
+    ordinal: date => date,
   },
 };
 
@@ -162,6 +165,7 @@ export const DICO = {
   'ag.sessionsPrincipal': { fr: 'Sessions dont il est le modèle principal', en: 'Sessions where it is the main model' },
   'ag.sansSession': { fr: 'en moyenne', en: 'on average' },
   'ag.parReponse': { fr: 'Coût par réponse', en: 'Cost per reply' },
+  'ag.jetonsParReponse': { fr: 'Jetons par réponse', en: 'Tokens per reply' },
   'ag.parReponseCourt': { fr: 'Par réponse', en: 'Per reply' },
   'ag.relu': { fr: 'Contexte relu depuis le cache', en: 'Context read back from the cache' },
   'ag.relu.sous': { fr: 'de tout ce qui est envoyé au modèle', en: 'of everything sent to the model' },
@@ -249,7 +253,10 @@ const optAnnee = avecAnnee => (avecAnnee ? { year: 'numeric' } : {});
 
 const formateurDate = (nom, code, avecAnnee, fabrique, fuseau = 'UTC') => formateurCache(
   `${nom}:${LANGUES[code].locale}:${avecAnnee ? 1 : 0}:${fuseau}`,
-  () => new Intl.DateTimeFormat(LANGUES[code].locale, fabrique()),
+  () => {
+    const intl = new Intl.DateTimeFormat(LANGUES[code].locale, fabrique());
+    return { format: d => LANGUES[code].ordinal(intl.format(d)) };
+  },
 );
 
 // Jour court d'axe X (« 15 nov. » / « Nov 15 », ou « 15 nov. 2026 » / « Nov 15, 2026 » sur plusieurs années).

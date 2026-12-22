@@ -159,7 +159,7 @@ read and write files, and print. Everything else is in `lib/`; only `config`, `t
     `etat.brutes` keeps every table and `etat.tables` only those of the source shown (`installerTables` in `app.js`),
     so nothing can add the two up.
   - `antigravity-calcul.js`: pure computations of that view and its three CSV files. The period is clipped to the data;
-    averages leave out replies without a known price; the model filter (`filtreSessions.modele`, also the one of the
+    averages follow the dollars / tokens unit, and cost averages leave out replies without a known price; the model filter (`filtreSessions.modele`, also the one of the
     sessions table) applies everywhere except folders and data quality. A sum goes through `ajouterConnu`, never
     `Number()`, so `null` stays unknown.
   - `graphiques-antigravity.js`: its drawings (`DESSINS_ANTIGRAVITY`, names starting with `ag`), on top of

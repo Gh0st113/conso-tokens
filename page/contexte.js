@@ -182,15 +182,22 @@ export const ctx = {
   })).format(v),
   int: v => formateurCache(`int:${etat.langue}`, () => new Intl.NumberFormat(LANGUES[etat.langue].locale)).format(v),
   dec: s => String(s).replace('.', LANGUES[etat.langue].decimal),
-  pct: v => formateurCache(`pct:${etat.langue}`, () => new Intl.NumberFormat(LANGUES[etat.langue].locale, {
-    style: 'percent',
-    maximumFractionDigits: 0,
-  })).format(v),
+  // Une part connue et non nulle ne s'affiche jamais 0 : « < 1 % »
+  pct(v) {
+    const format = formateurCache(`pct:${etat.langue}`, () => new Intl.NumberFormat(ctx.locale(), {
+      style: 'percent',
+      maximumFractionDigits: 0,
+    }));
+    return v > 0 && v < 0.005 ? `< ${format.format(0.01)}` : format.format(v);
+  },
   // Vue Antigravity : une part de 0,4 % ou un coût de 0,074 $ par réponse disparaîtraient à l'arrondi
-  pctFin: v => formateurCache(`pct1:${etat.langue}:${v < 0.0995}`, () => new Intl.NumberFormat(ctx.locale(), {
-    style: 'percent',
-    maximumFractionDigits: v < 0.0995 ? 1 : 0,
-  })).format(v),
+  pctFin(v) {
+    const format = formateurCache(`pct1:${etat.langue}:${v < 0.0995}`, () => new Intl.NumberFormat(ctx.locale(), {
+      style: 'percent',
+      maximumFractionDigits: v < 0.0995 ? 1 : 0,
+    }));
+    return v > 0 && v < 0.0005 ? `< ${format.format(0.001)}` : format.format(v);
+  },
   usdMillieme(v) {
     const format = formateurCache(`usd3:${etat.langue}`, () => new Intl.NumberFormat(ctx.locale(), {
       style: 'currency',
@@ -202,6 +209,20 @@ export const ctx = {
     return v > 0 && v < 0.0005 ? `< ${format.format(0.001)}` : format.format(v);
   },
   fmt: v => (etat.unite === 'jetons' ? ctx.compact(v) : ctx.usd(v)),
+  // Sous le dollar, autant de décimales à chaque graduation : « 0,20 $ » à côté de « 1 $ » se lirait mal
+  formatAxe(graduations) {
+    const pas = graduations.length > 1 ? graduations[1] - graduations[0] : 1;
+    if (etat.unite === 'jetons' || pas >= 1) return ctx.fmt;
+    const decimales = Math.max(2, Math.ceil(-Math.log10(pas) - 1e-9));
+    const format = formateurCache(`axe:${etat.langue}:${decimales}`, () => new Intl.NumberFormat(ctx.locale(), {
+      style: 'currency',
+      currency: 'USD',
+      currencyDisplay: 'narrowSymbol',
+      minimumFractionDigits: decimales,
+      maximumFractionDigits: decimales,
+    }));
+    return v => format.format(v);
+  },
   jourCourt: (s, avecAnnee = false) => jourCourt(s, etat.langue, avecAnnee),
   jourLong: (s, avecAnnee = false) => jourLong(s, etat.langue, avecAnnee),
   moisCourt: (m, avecAnnee = false) => moisCourt(m, etat.langue, avecAnnee),
