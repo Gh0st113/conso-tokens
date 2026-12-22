@@ -1,7 +1,8 @@
-// Source Antigravity (#130) : choix de la source affichée, tables de sa vue, noms et symboles de ses modèles.
+// Source Antigravity (#130) : choix de la source affichée et tables de sa vue.
 // Ses chiffres ne sont jamais additionnés avec ceux de Claude Code : une seule source est dans `etat.tables` à la fois.
 // Module sans DOM à l'import, testable directement sous Node.
-import { tr } from './dico.js';
+import { MODELE_INCONNU } from './modeles.js';
+import { ajouterJoursISO, dernierJourDonnees, premierJourDonnees } from './donnees.js';
 
 export const SOURCES = Object.freeze(['claude', 'antigravity']);
 export const SOURCE_DEFAUT = 'claude';
@@ -11,8 +12,6 @@ const TABLES = ['jours', 'projets', 'modeles', 'sessions', 'compactages'];
 
 // Même texte que SANS_DOSSIER de lib/sources/antigravity-dossiers.mjs (vérifié par un test)
 export const SANS_DOSSIER = 'Antigravity (sans dossier)';
-// Code d'un modèle non fourni (null dans l'export) : un filtre vide veut dire « tous les modèles »
-export const MODELE_INCONNU = '?';
 
 export const antigravityPresente = brutes => TABLES.every(nom => Object.hasOwn(brutes ?? {}, nom + SUFFIXE));
 
@@ -41,13 +40,27 @@ function partSousAgents({ sousAgents, jetons }) {
   return sousAgents == null || !jetons ? null : sousAgents / jetons;
 }
 
-// totalJetons : l'en-tête « Jetons » de la vue Claude partage sa clé de tri avec « Coût », pas celui de cette vue
-const preparerSessions = lignes => avecModele(lignes).map(r => ({
+// Communes aux deux sources. totalJetons : clé de tri de la colonne « Jetons »
+export const preparerSessions = lignes => avecModele(lignes).map(r => ({
   ...r,
   partiel: r.cout != null && (r.appelsSansTarif > 0 || r.appelsIncomplets > 0),
   partSousAgents: partSousAgents(r),
   totalJetons: r.jetons,
 }));
+
+// Lundi de la semaine : le forfait d'Antigravity et sa remise à zéro ne sont pas connus, ses semaines sont donc celles
+// du calendrier
+const lundiDe = jour => ajouterJoursISO(jour, -((new Date(jour + 'T12:00:00Z').getUTCDay() + 6) % 7));
+
+// Semaines et mois du premier au dernier jour, vides compris : ceux de Claude Code viennent de son export
+function semainesEtMois(tables) {
+  const premier = premierJourDonnees(tables), dernier = dernierJourDonnees(tables);
+  if (!premier) return { semaines: [], mois: [] };
+  const semaines = [], mois = new Set();
+  for (let debut = lundiDe(premier); debut <= dernier; debut = ajouterJoursISO(debut, 7)) semaines.push({ debut });
+  for (let jour = premier; jour <= dernier; jour = ajouterJoursISO(jour, 1)) mois.add(jour.slice(0, 7));
+  return { semaines, mois: [...mois].map(m => ({ mois: m })) };
+}
 
 // Tables de l'export → tables de la vue, sous leur nom sans suffixe. Une table en erreur le reste.
 export function vueAntigravity(brutes) {
@@ -55,59 +68,18 @@ export function vueAntigravity(brutes) {
     const table = brutes?.[nom + SUFFIXE];
     return table?.status === 'ok' ? { status: 'ok', data: fn(table.data) } : { status: 'error', data: [] };
   };
-  return {
+  const tables = {
     // Fuseau calendaire, commun aux deux sources
     ...(brutes?.reglages ? { reglages: brutes.reglages } : {}),
     jours: deriver('jours'),
     projets: deriver('projets'),
-    modeles: deriver('modeles', avecModele),
+    modeles: deriver('modeles', lignes => avecModele(lignes).map(r => ({ ...r, semaine: lundiDe(r.jour) }))),
     // Absente d'un export de la 0.8.0 : la carte le dit, sans bannière d'erreur
     heures: Object.hasOwn(brutes ?? {}, `heures${SUFFIXE}`)
       ? deriver('heures', avecModele) : { status: 'absente', data: [] },
     sessions: deriver('sessions', preparerSessions),
     compactages: deriver('compactages'),
   };
+  const { semaines, mois } = semainesEtMois(tables);
+  return { ...tables, semaines: { status: 'ok', data: semaines }, mois: { status: 'ok', data: mois } };
 }
-
-const MOTIF_SLUG = /^[a-z0-9.]+(?:-[a-z0-9.]+)*$/;
-const SIGLES = new Set(['gpt', 'oss', 'glm']);
-
-// « gemini-4-carbon » → « Gemini 4 Carbon », « claude-opus-5-5 » → « Claude Opus 5.5 ». Aucune liste de modèles : un
-// nouveau s'affiche bien sans mise à jour, et un nom d'une autre forme reste tel quel.
-export function nomModele(slug) {
-  if (slug == null || slug === '' || slug === MODELE_INCONNU) return tr('modele.inconnu');
-  const brut = String(slug);
-  if (!MOTIF_SLUG.test(brut)) return brut;
-  // Deux petits nombres à la suite sont une version ; une date (8 chiffres) reste à part
-  const avecVersion = brut.replace(/(?<=(?:^|-)\d{1,2})-(?=\d{1,2}(?:-|$))/g, '.');
-  return avecVersion.split('-')
-    .map(mot => (SIGLES.has(mot) ? mot.toUpperCase() : mot.replace(/^./, c => c.toUpperCase())))
-    .join(' ');
-}
-
-// Case du tableau périodique d'une famille de modèles : [mots du nom, symbole, couleur]. Les six teintes (--cc-ag-f0 à
-// f5 de theme.css) sont vérifiées pour les daltoniens (couleurs.test.mjs) : au-delà, gris neutre, pas une septième.
-// Une variante se place après sa famille, car le dernier élément qui convient l'emporte.
-const ELEMENTS = [
-  [['gemini', 'carbon'], 'C', 'f0'], [['gemini', 'helium'], 'He', 'f1'], [['gemini', 'hydrogen'], 'H', 'f2'],
-  [['gemini', 'hydrogen', 'tiered'], 'Ht', 'f3'], [['gemini', 'neon'], 'Ne', 'f4'], [['claude', 'opus'], 'Op', 'f5'],
-  [['claude', 'sonnet'], 'So', 'neutre'], [['claude', 'haiku'], 'Ha', 'neutre'], [['claude', 'fable'], 'Fa', 'neutre'],
-];
-
-// Symbole, couleur et rang d'un modèle, tirés de son nom et jamais de son coût : la couleur ne change pas avec la
-// période.
-export function elementModele(slug) {
-  const mots = String(slug ?? '').split('-');
-  const rang = ELEMENTS.findLastIndex(([[marque, ...suite]]) => (
-    mots[0] === marque && suite.every(mot => mots.includes(mot))
-  ));
-  if (rang >= 0) return { symbole: ELEMENTS[rang][1], couleur: `var(--cc-ag-${ELEMENTS[rang][2]})`, rang };
-  const lettres = slug === MODELE_INCONNU ? '' : nomModele(slug).replace(/[^\p{L}]/gu, '').slice(0, 2);
-  const symbole = lettres ? lettres[0].toUpperCase() + lettres.slice(1).toLowerCase() : MODELE_INCONNU;
-  return { symbole, couleur: 'var(--cc-ag-neutre)', rang: ELEMENTS.length };
-}
-
-export const comparerModeles = (a, b) => (
-  elementModele(a).rang - elementModele(b).rang
-  || nomModele(a).localeCompare(nomModele(b), undefined, { numeric: true })
-);

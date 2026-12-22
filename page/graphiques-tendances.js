@@ -1,190 +1,49 @@
-// Graphiques de tendances : consommation par semaine / mois (et sa légende) et par jour.
+// Tendances de la page commune (#152) : barres empilées par modèle, par jour, semaine ou mois, et leur légende.
 import { libelles } from './libelles.js';
 import { LANGUES, tr, multiAnnees } from './dico.js';
-import { dansPeriode, semainesDansPeriode, moisDansPeriode } from './donnees.js';
-import {
-  JOUR_MS, couleurModele, couleurSerie, estSansTarif, filtrerSeriesActives,
-  modelesSansTarif, serieEstSansTarif, seriesSemaines,
-} from './graphiques-calcul.js';
+import { JOUR_MS } from './graphiques-calcul.js';
 import { creerDefilement, creerInfobulle, largeurGraphe, stylerAxe } from './graphiques-socle.js';
+import { synchroniserBoutonCsv } from './tableaux.js';
+import { elementModele, legendeModeles } from './modeles.js';
+import { calculerTendances } from './vue-calcul.js';
+import { ligneAutre, noeud, phrases, preparerZone, valeur } from './vue-outils.js';
 
-function lignesTendances(ctx) {
-  const estMois = ctx.grain === 'mois';
-  const tableActive = ctx.table(estMois ? 'mois' : 'semaines');
-  if (tableActive.status !== 'ok') return { estMois, ok: false, lignes: [], refCouleurs: [] };
-  const dernier = ctx.dernierJour();
-  const lignes = estMois
-    ? moisDansPeriode(tableActive.data, ctx.periode, dernier)
-    : semainesDansPeriode(tableActive.data, ctx.periode, 'debut', dernier);
-  const tableSem = ctx.table('semaines');
-  const refCouleurs = tableSem.status === 'ok' && tableSem.data.length ? tableSem.data : tableActive.data;
-  return { estMois, ok: true, lignes, refCouleurs };
+const avecForfait = ctx => ctx.source !== 'antigravity';
+
+export function dessinerTitreTendances(el, ctx) {
+  el.textContent = phrases(ctx).titreTendances(ctx.grain, ctx.enJetons(), avecForfait(ctx));
 }
 
-export function dessinerLegendeSemaines(el, ctx) {
-  const { ok, lignes, refCouleurs } = lignesTendances(ctx);
-  const sansTarif = modelesSansTarif(ctx);
-  const liste = ok ? seriesSemaines(lignes, ctx.enJetons(), refCouleurs) : [];
-  const entrees = liste.map(([cle, nom, ci]) => ({
-    cle,
-    nom,
-    couleur: couleurSerie(ci),
-    sansTarif: serieEstSansTarif(cle, nom, sansTarif),
-  }));
-  // En vue dollars, un modèle sans tarif vaut 0 $ et n’apparaît pas dans `seriesSemaines` : on le garde en légende
-  // dès qu’il a été consommé sur la période active afin que le manque de tarif reste explicite.
-  if (ok && sansTarif.size) {
-    const dejaVues = new Set(entrees.map(e => e.cle));
-    for (const [cle, nom, ci] of seriesSemaines(lignes, true, refCouleurs)) {
-      if (dejaVues.has(cle) || !serieEstSansTarif(cle, nom, sansTarif)) continue;
-      dejaVues.add(cle);
-      entrees.push({ cle, nom, couleur: couleurSerie(ci), sansTarif: true });
-    }
-    const tableModeles = ctx.table?.('modeles');
-    if (tableModeles?.status === 'ok') {
-      const refSeries = seriesSemaines(refCouleurs, true, refCouleurs);
-      for (const r of dansPeriode(tableModeles.data, ctx.periode, 'jour', ctx.dernierJour())) {
-        if (!r.modele || (!estSansTarif(r) && !sansTarif.has(r.modele))) continue;
-        const seul = new Set([r.modele]);
-        if (entrees.some(e => serieEstSansTarif(e.cle, e.nom, seul))) continue;
-        entrees.push({
-          cle: null,
-          nom: r.modele,
-          couleur: couleurModele(r.modele, refSeries),
-          sansTarif: true,
-        });
-      }
-    }
-  }
-  el.replaceChildren(...entrees.map(({ nom, couleur, sansTarif: nonTarife }) => {
-    const s = document.createElement('span');
-    const p = document.createElement('i');
-    p.style.background = couleur;
-    s.append(p, nom);
-    if (nonTarife) {
-      const badge = document.createElement('b');
-      badge.className = 'cc-pastille cc-ko cc-sans-tarif';
-      badge.textContent = tr('modele.sansTarif');
-      s.append(badge);
-    }
-    return s;
+export function dessinerSousTitreTendances(el, ctx) {
+  el.textContent = phrases(ctx).sousTendances(ctx.grain, avecForfait(ctx), ctx.fuseau());
+}
+
+export function dessinerLegendeTendances(el, ctx) {
+  el.replaceChildren(...legendeModeles(calculerTendances(ctx).modeles).map(({ couleur, nom }) => {
+    const puce = noeud('i');
+    puce.style.background = couleur;
+    return noeud('span', '', puce, nom);
   }));
 }
 
-// La semaine ou le mois en cours est dessiné en transparence : son total n’est pas encore définitif.
-export function dessinerSemaines(el, ctx) {
-  const d3 = globalThis.d3;
-  const { estMois, ok, lignes: brutes, refCouleurs } = lignesTendances(ctx);
-  el.replaceChildren();
-  if (!ok) return;
-  el.classList.remove('dash-skeleton');
-  if (!brutes.length) return;
-
-  const cleDe = r => (estMois ? r.mois : r.debut);
-  const rows = brutes.map(r => ({ ...r, cle: cleDe(r), usd: Number(r.cout), cout: Number(r[ctx.champ()]) }));
-  const marges = { t: 22, r: 32, b: 26, l: 50 };
-  const parBarre = estMois ? 42 : 30;
-  const largeur = largeurGraphe(el, rows.length, parBarre, marges);
-  const hauteur = 240;
-  const maintenant = Date.now();
-  const moisActuel = ctx.jourParis(new Date(maintenant)).slice(0, 7);
-  const enCours = estMois
-    ? r => r.mois === moisActuel
-    : r => ctx.resetDu(r.debut).getTime() + 7 * JOUR_MS > maintenant;
-  const SERIES = seriesSemaines(brutes, ctx.enJetons(), refCouleurs);
-  const pile = d3.stack()
-    .keys(SERIES.map(s => ctx.serie(s[0])))
-    .value((d, k) => Number(d[k]) || 0)(rows);
-  const x = d3.scaleBand(rows.map(r => r.cle), [marges.l, largeur - marges.r]).padding(0.25);
-  const y = d3.scaleLinear([0, d3.max(rows, r => r.cout) * 1.1 || 1], [hauteur - marges.b, marges.t]).nice();
-  const defil = creerDefilement(el, largeur, marges, hauteur);
-  const svg = d3.select(defil.cadre).append('svg')
-    .attr('width', defil.largeur)
-    .attr('viewBox', `0 0 ${largeur} ${hauteur}`);
-
-  stylerAxe(
-    svg.append('g').attr('transform', `translate(${marges.l},0)`),
-    d3.axisLeft(y).ticks(5).tickSize(-(largeur - marges.l - marges.r)).tickFormat(ctx.fmt),
-  );
-  svg.select('.domain').remove();
-  const multi = multiAnnees(rows.map(r => r.cle));
-  let largTick = 60;
-  if (estMois) largTick = multi ? 72 : 52;
-  else if (multi) largTick = 86;
-  const pas = Math.ceil(rows.length / Math.max(1, Math.floor((largeur - marges.l) / largTick)));
-  const formaterTick = d => (estMois ? ctx.moisCourt(d, multi) : ctx.jourCourt(d, multi));
-  stylerAxe(
-    svg.append('g').attr('transform', `translate(0,${hauteur - marges.b})`),
-    d3.axisBottom(x).tickSize(0).tickPadding(8).tickFormat((d, i) => (i % pas ? '' : formaterTick(d))),
-  );
-
-  svg.append('g').selectAll('g').data(pile).join('g')
-    .attr('fill', (d, i) => couleurSerie(SERIES[i][2]))
-    .selectAll('rect').data(d => d).join('rect')
-    .attr('x', d => x(d.data.cle))
-    .attr('width', x.bandwidth())
-    .attr('y', d => y(d[1]))
-    .attr('height', d => Math.max(0, y(d[0]) - y(d[1])))
-    .attr('fill-opacity', d => (enCours(d.data) ? 0.45 : 1));
-
-  const derniere = rows[rows.length - 1];
-  const motBarreIncomp = estMois ? tr('bar.incomplet') : tr('bar.incomplete');
-  svg.append('g').selectAll('text').data(rows.filter(r => r.manque && !enCours(r))).join('text')
-    .text(motBarreIncomp)
-    .attr('x', r => x(r.cle) + x.bandwidth() / 2)
-    .attr('y', r => y(r.cout) - 6)
-    .attr('text-anchor', 'middle')
-    .attr('fill', 'var(--color-warn)')
-    .style('font-size', 'var(--cds-font-size-caption)');
-  if (derniere && enCours(derniere)) {
-    svg.append('text').text(tr('en.cours'))
-      .attr('x', x(derniere.cle) + x.bandwidth() / 2)
-      .attr('y', y(derniere.cout) - 6)
-      .attr('text-anchor', 'middle')
-      .attr('fill', 'var(--color-fg-muted)')
-      .style('font-size', 'var(--cds-font-size-caption)');
-  }
-
-  const infobulle = creerInfobulle(el, ctx);
-  const sep = LANGUES[ctx.langue].sep;
-  const motTipIncomp = estMois ? tr('tip.incomplet') : tr('tip.incomplete');
-  // Zones transparentes sur toute la hauteur : l’infobulle répond même au-dessus d’une barre basse.
-  svg.append('g').selectAll('rect').data(rows).join('rect')
-    .attr('x', r => x(r.cle))
-    .attr('width', x.bandwidth())
-    .attr('y', marges.t)
-    .attr('height', hauteur - marges.t - marges.b)
-    .attr('fill', 'transparent')
-    .on('pointermove', (ev, r) => {
-      let entete;
-      if (estMois) {
-        entete = ctx.moisLong(r.mois);
-      } else {
-        const debutFen = ctx.resetDu(r.debut);
-        const finFen = new Date(debutFen.getTime() + 7 * JOUR_MS);
-        const jDeb = ctx.jourParis(debutFen);
-        const jFin = ctx.jourParis(finFen);
-        const multiTip = multi || multiAnnees([jDeb, jFin]);
-        const fuseau = ctx.fuseau ? ctx.fuseau() : 'Europe/Paris';
-        entete = `${tr('mot.du')} ${ctx.jourLong(jDeb, multiTip)} ${ctx.heureParis(debutFen)} `
-          + `${tr('mot.au')} ${ctx.jourLong(jFin, multiTip)} ${ctx.heureParis(finFen)} (${fuseau})`;
-      }
-      const seriesActives = filtrerSeriesActives(SERIES, r, ctx.serie)
-        .map(([c, n, ci]) => [couleurSerie(ci), n, ctx.fmt(Number(r[ctx.serie(c)]))]);
-      const lignes = [
-        [null, tr('tip.total'), ctx.fmt(r.cout)],
-        ...seriesActives,
-      ];
-      lignes.push(ctx.enJetons()
-        ? [null, tr('tip.cout'), ctx.usd(r.usd)] : [null, tr('tip.jetons'), ctx.compact(Number(r.jetons))]);
-      lignes.push([null, tr('tip.reponses'), ctx.int(r.appels)]);
-      if (r.manque) lignes.push([null, null, `${motTipIncomp}${sep}${r.manque}`]);
-      infobulle.show(entete, lignes, defil.x(x(r.cle) + x.bandwidth() / 2), defil.y(y(r.cout)));
-    })
-    .on('pointerleave', () => infobulle.hide());
+// Segments d'une barre empilée, de bas en haut : 2 px entre deux modèles, coins arrondis au sommet seulement
+function segments(colonne, y, x, largeur) {
+  let cumul = 0;
+  const visibles = colonne.parts.filter(p => p.v > 0);
+  return visibles.map(({ modele, v }, i) => {
+    const bas = y(cumul), hautPlein = y(cumul += v), dernier = i === visibles.length - 1;
+    const haut = hautPlein + (dernier ? 0 : Math.min(2, (bas - hautPlein) / 2));
+    const r = dernier ? Math.min(3, bas - haut, largeur / 2) : 0;
+    const droite = x + largeur;
+    return {
+      couleur: elementModele(modele).couleur, enCours: colonne.enCours,
+      trace: `M${x} ${bas}V${haut + r}Q${x} ${haut} ${x + r} ${haut}H${droite - r}`
+        + `Q${droite} ${haut} ${droite} ${haut + r}V${bas}Z`,
+    };
+  });
 }
 
-// Traits des resets déclarés à la main, un style et une légende par type (la remise à zéro calculée d’après le cycle
+// Traits des resets déclarés à la main, un style et une légende par type (la remise à zéro calculée d'après le cycle
 // reste en pointillé gris)
 const RESET_HEBDO = {
   legende: 'cc-reset-precis', couleur: 'var(--color-fg)', pointille: null, libelle: () => tr('reset.decl'),
@@ -201,138 +60,161 @@ function styleReset(r) {
   return libelles.estResetFable(r) ? RESET_FABLE : RESET_HEBDO;
 }
 
-export function dessinerJours(el, ctx) {
-  const d3 = globalThis.d3;
-  const tableJours = ctx.table('jours');
-  el.replaceChildren();
-  if (tableJours.status !== 'ok') return;
-  el.classList.remove('dash-skeleton');
-  const brutes = dansPeriode(tableJours.data, ctx.periode, 'jour', ctx.dernierJour());
-  if (!brutes.length) {
-    // Légendes des resets déclarés : sans jour affiché, aucun trait n'est dessiné (relecture DSH)
-    const legendes = STYLES_RESET.map(s => `#legJours .${s.legende}`).join(', ');
-    globalThis.document?.querySelectorAll(legendes).forEach(node => {
-      node.hidden = true;
-    });
-    return;
-  }
+// Resets des jours affichés : remises à zéro du cycle, et resets déclarés. Heure du fuseau de l'axe : un reset déclaré
+// à 23 h UTC tombe le lendemain à Paris. Vide pour Antigravity, dont le cycle n'est pas connu.
+function resetsDesJours(ctx, colonnes) {
+  if (!avecForfait(ctx)) return { remises: new Map(), declares: [] };
+  const remises = new Map(colonnes.map(c => [c.cle, ctx.resetsDuJourParis(c.cle)[0]]).filter(([, t]) => t));
+  const table = ctx.table('resets'), affiches = new Set(colonnes.map(c => c.cle));
+  const declares = (table.status === 'ok' ? table.data : []).filter(r => r.quand).map(r => {
+    const t = new Date(Date.parse(`${r.quand}:00Z`));
+    return { t, jour: ctx.jourParis(t), style: styleReset(r), note: r.note || '' };
+  }).filter(r => affiches.has(r.jour));
+  return { remises, declares };
+}
 
-  const rows = brutes.map(r => ({ ...r, cout: Number(r.cout), v: Number(r[ctx.champ()]) }));
-  const marges = { t: 12, r: 8, b: 26, l: 50 };
-  const largeur = largeurGraphe(el, rows.length, 7, marges);
-  const hauteur = 240;
-  const x = d3.scaleBand(rows.map(r => r.jour), [marges.l, largeur - marges.r]).padding(0.2);
-  const y = d3.scaleLinear([0, d3.max(rows, r => r.v) * 1.05 || 1], [hauteur - marges.b, marges.t]).nice();
+// Une légende de reset n'apparaît que s'il y a au moins un trait de ce type à expliquer
+function synchroniserLegendesResets({ remises, declares }) {
+  const montrer = (classe, visible) => {
+    globalThis.document?.querySelectorAll(`#legJours .${classe}`).forEach(el => { el.hidden = !visible; });
+  };
+  montrer('cc-reset-cycle', remises.size > 0);
+  for (const style of STYLES_RESET) montrer(style.legende, declares.some(r => r.style === style));
+}
+
+export function estEnCours(cle, grain, ctx) {
+  const aujourdhui = ctx.jourParis(new Date());
+  if (grain === 'mois') return cle === aujourdhui.slice(0, 7);
+  if (grain === 'jours') return false;
+  if (avecForfait(ctx)) return ctx.resetDu(cle).getTime() + 7 * JOUR_MS > Date.now();
+  return Date.parse(`${cle}T12:00:00Z`) + 6 * JOUR_MS >= Date.parse(`${aujourdhui}T12:00:00Z`);
+}
+
+function enteteSemaine(cle, ctx, multi) {
+  if (!avecForfait(ctx)) {
+    const dimanche = new Date(Date.parse(`${cle}T12:00:00Z`) + 6 * JOUR_MS).toISOString().slice(0, 10);
+    const annee = multi || multiAnnees([cle, dimanche]);
+    return `${tr('mot.du')} ${ctx.jourLong(cle, annee)} ${tr('mot.au')} ${ctx.jourLong(dimanche, annee)}`;
+  }
+  const debut = ctx.resetDu(cle), fin = new Date(debut.getTime() + 7 * JOUR_MS);
+  const jours = [ctx.jourParis(debut), ctx.jourParis(fin)], annee = multi || multiAnnees(jours);
+  return `${tr('mot.du')} ${ctx.jourLong(jours[0], annee)} ${ctx.heureParis(debut)} `
+    + `${tr('mot.au')} ${ctx.jourLong(jours[1], annee)} ${ctx.heureParis(fin)} (${ctx.fuseau()})`;
+}
+
+function enteteJour(cle, { remises, declares }, ctx, multi) {
+  const remise = remises.get(cle);
+  const cycle = remise ? ` (${tr('remise')} ${tr('mot.a')} ${ctx.heureParis(remise)})` : '';
+  const notes = declares.filter(r => r.jour === cle).map(r => (
+    ` ; ${r.style.libelle()} ${tr('mot.a')} ${ctx.heureTexte(r.t)}${r.note ? ` (${r.note})` : ''}`
+  ));
+  return ctx.jourLong(cle, multi) + cycle + notes.join('');
+}
+
+// parBarre : largeur minimale d'une colonne avant défilement ; date : place d'une étiquette de l'axe, sans et avec
+// l'année ; plein : part de la colonne prise par la barre
+const MESURES = {
+  jours: { parBarre: 7, date: [84, 110], plein: 0.7, max: 24 },
+  semaines: { parBarre: 30, date: [66, 92], plein: 0.76, max: 72 },
+  mois: { parBarre: 42, date: [56, 76], plein: 0.76, max: 96 },
+};
+
+// Dates de l'axe : un jour de remise à zéro sur `pas` quand la période en a, sinon une colonne sur `pas`, comptée
+// depuis la fin pour que la plus récente soit toujours datée
+function etiquettesAxe(colonnes, grain, resets, place) {
+  const reperes = colonnes.map((c, i) => i).filter(i => !resets.remises.size || resets.remises.has(colonnes[i].cle));
+  const pas = Math.max(1, Math.ceil(reperes.length / place));
+  return new Set(reperes.filter((_, rang) => (reperes.length - 1 - rang) % pas === 0).map(i => colonnes[i].cle));
+}
+
+export function dessinerTendances(el, ctx) {
+  const d3 = globalThis.d3, { grain, colonnes: brutes } = calculerTendances(ctx);
+  preparerZone(el);
+  synchroniserBoutonCsv('vueJours', brutes.some(c => c.appels));
+  const resets = resetsDesJours(ctx, grain === 'jours' ? brutes : []);
+  synchroniserLegendesResets(resets);
+  if (!brutes.length) return;
+  const colonnes = brutes.map(c => ({ ...c, enCours: estEnCours(c.cle, grain, ctx) }));
+  const mesures = MESURES[grain], multi = multiAnnees(colonnes.map(c => c.cle));
+  // À droite, la moitié de la dernière date ; en haut, la place des mentions « en cours » et « incomplète »
+  const marges = { t: grain === 'jours' ? 12 : 24, r: multi ? 42 : 22, b: 26, l: 54 }, hauteur = 260;
+  const largeur = largeurGraphe(el, colonnes.length, mesures.parBarre, marges);
+  const x = d3.scaleBand(colonnes.map(c => c.cle), [marges.l, largeur - marges.r]);
+  const y = d3.scaleLinear([0, d3.max(colonnes, c => c.total) || 1], [hauteur - marges.b, marges.t]).nice(4);
+  const largeurBarre = Math.min(mesures.max, x.step() * mesures.plein);
+  const gauche = cle => x(cle) + (x.step() - largeurBarre) / 2, milieu = cle => x(cle) + x.step() / 2;
   const defil = creerDefilement(el, largeur, marges, hauteur);
   const svg = d3.select(defil.cadre).append('svg')
-    .attr('width', defil.largeur)
-    .attr('viewBox', `0 0 ${largeur} ${hauteur}`);
-
+    .attr('width', defil.largeur).attr('viewBox', `0 0 ${largeur} ${hauteur}`);
   stylerAxe(
     svg.append('g').attr('transform', `translate(${marges.l},0)`),
-    d3.axisLeft(y).ticks(5).tickSize(-(largeur - marges.l - marges.r)).tickFormat(ctx.fmt),
+    d3.axisLeft(y).ticks(4).tickSize(-(largeur - marges.l - marges.r)).tickFormat(ctx.formatAxe(y.ticks(4))),
   );
   svg.select('.domain').remove();
-
-  // L’axe des jours n’étiquette que les jours de remise à zéro (un sur `pas` si la place manque) : une date par
-  // jour serait illisible sur des mois d’historique. Si une fenêtre courte n’en croise aucune, repli sur `pasJours`.
-  const multi = multiAnnees(rows.map(r => r.jour));
-  const largTick = multi ? 95 : 70;
-  const maxTicks = Math.max(1, Math.floor((largeur - marges.l) / largTick));
-  const remiseDe = j => ctx.resetsDuJourParis(j)[0] ?? null;
-  const nbRemises = rows.filter(r => remiseDe(r.jour)).length;
-  const pas = Math.max(1, Math.ceil(nbRemises / maxTicks));
-  const pasJours = Math.max(1, Math.ceil(rows.length / maxTicks));
-  let rangRemise = 0;
-  const formaterJour = (d, i) => {
-    if (nbRemises > 0) return remiseDe(d) && rangRemise++ % pas === 0 ? ctx.jourCourt(d, multi) : '';
-    return i % pasJours === 0 ? ctx.jourCourt(d, multi) : '';
-  };
+  const place = Math.max(1, Math.floor((largeur - marges.l) / mesures.date[multi ? 1 : 0]));
+  const datees = etiquettesAxe(colonnes, grain, resets, place);
+  const dateAxe = cle => (grain === 'mois' ? ctx.moisCourt(cle, multi) : ctx.jourCourt(cle, multi));
   stylerAxe(
     svg.append('g').attr('transform', `translate(0,${hauteur - marges.b})`),
-    d3.axisBottom(x).tickSize(0).tickPadding(8).tickFormat(formaterJour),
+    d3.axisBottom(x).tickSize(0).tickPadding(8).tickFormat(cle => (datees.has(cle) ? dateAxe(cle) : '')),
   );
 
-  const remises = rows.filter(r => remiseDe(r.jour)).map(r => ({ jour: r.jour, t: remiseDe(r.jour) }));
-  // Le trait tombe à l’heure exacte dans la bande du jour, pas au début de la bande.
-  const posReset = o => x(o.jour) + x.step() * ctx.heureParisDec(o.t) / 24;
-  svg.append('g').selectAll('line').data(remises).join('line')
-    .attr('x1', posReset).attr('x2', posReset)
+  // Le trait tombe à l'heure exacte dans la bande du jour, pas au début de la bande
+  const tracer = (donnees, couleur, pointille) => svg.append('g').selectAll('line').data(donnees).join('line')
+    .attr('x1', r => x(r.jour) + x.step() * ctx.heureParisDec(r.t) / 24)
+    .attr('x2', r => x(r.jour) + x.step() * ctx.heureParisDec(r.t) / 24)
     .attr('y1', marges.t).attr('y2', hauteur - marges.b)
-    .attr('stroke', 'var(--cds-chart-reference)')
-    .attr('stroke-width', 1.5)
-    .attr('stroke-dasharray', '4 3');
-
-  // Heure de Paris, comme l’axe des jours : un reset déclaré à 23 h UTC tombe le lendemain à Paris.
-  const tableResets = ctx.table('resets');
-  const precis = tableResets.status === 'ok'
-    ? tableResets.data
-      .filter(p => p.quand)
-      .map(p => ({
-        t: new Date(Date.parse(p.quand + ':00Z')),
-        style: styleReset(p),
-        note: p.note || '',
-      }))
-    : [];
-  const precisDe = j => precis.filter(p => ctx.jourParis(p.t) === j);
-  const dessines = rows.flatMap(r => precisDe(r.jour).map(p => ({ jour: r.jour, t: p.t, style: p.style })));
+    .attr('stroke', couleur).attr('stroke-width', 1.5).attr('stroke-dasharray', pointille);
+  tracer([...resets.remises].map(([jour, t]) => ({ jour, t })), 'var(--cds-chart-reference)', '4 3');
   for (const style of STYLES_RESET) {
-    const traits = dessines.filter(p => p.style === style);
-    svg.append('g').selectAll('line').data(traits).join('line')
-      .attr('x1', posReset).attr('x2', posReset)
-      .attr('y1', marges.t).attr('y2', hauteur - marges.b)
-      .attr('stroke', style.couleur)
-      .attr('stroke-width', 1.5)
-      .attr('stroke-dasharray', style.pointille);
-    // Chaque légende de reset déclaré n’apparaît que s’il y a au moins un trait de ce type à expliquer.
-    globalThis.document?.querySelectorAll(`#legJours .${style.legende}`).forEach(node => {
-      node.hidden = !traits.length;
-    });
+    tracer(resets.declares.filter(r => r.style === style), style.couleur, style.pointille);
   }
 
-  // Jours sans journaux : bande pleine hauteur, pour qu’une barre basse n’y passe pas pour un jour calme.
-  svg.append('g').selectAll('rect').data(rows.filter(r => r.manque)).join('rect')
-    .attr('x', r => x(r.jour) - x.step() * 0.1)
-    .attr('width', x.step())
-    .attr('y', marges.t)
-    .attr('height', hauteur - marges.t - marges.b)
-    .attr('fill', 'var(--color-warn)')
-    .attr('fill-opacity', 0.25);
+  // Jours sans journaux : bande pleine hauteur, pour qu'une barre basse n'y passe pas pour un jour calme
+  svg.append('g').selectAll('rect').data(grain === 'jours' ? colonnes.filter(c => c.manque) : []).join('rect')
+    .attr('x', c => x(c.cle)).attr('width', x.step())
+    .attr('y', marges.t).attr('height', hauteur - marges.t - marges.b)
+    .attr('fill', 'var(--color-warn)').attr('fill-opacity', 0.25);
 
-  svg.append('g').selectAll('rect').data(rows).join('rect')
-    .attr('x', r => x(r.jour))
-    .attr('width', x.bandwidth())
-    .attr('y', r => y(r.v))
-    .attr('height', r => Math.max(0, y(0) - y(r.v)))
-    .attr('rx', 2)
-    .attr('fill', couleurSerie(0));
+  // La semaine ou le mois en cours est plus clair : son total n'est pas encore définitif
+  svg.append('g').selectAll('path')
+    .data(colonnes.flatMap(c => segments(c, y, gauche(c.cle), largeurBarre))).join('path')
+    .attr('d', s => s.trace).attr('fill', s => s.couleur).attr('fill-opacity', s => (s.enCours ? 0.45 : 1));
+  // Valeur inconnue : contour en pointillé au-dessus du connu, pour ne pas passer pour une colonne sans réponse
+  svg.append('g').selectAll('rect').data(colonnes.filter(c => c.parts.some(p => p.v === null))).join('rect')
+    .attr('class', 'cc-vue-inconnu').attr('fill', 'none').attr('rx', 2)
+    .attr('x', c => gauche(c.cle)).attr('width', largeurBarre)
+    .attr('y', c => y(c.total ?? 0) - 11).attr('height', 9);
+  // Mention plus large que sa colonne : au-dessus de la plus haute des barres qu'elle recouvre
+  const portee = Math.ceil(Math.max(0, 34 / x.step() - 0.5));
+  const sommet = i => Math.min(...colonnes.slice(Math.max(0, i - portee), i + portee + 1).map(c => y(c.total ?? 0)));
+  const incomplete = grain === 'mois' ? tr('bar.incomplet') : tr('bar.incomplete');
+  const mention = c => (c.enCours ? tr('en.cours') : incomplete);
+  svg.append('g').selectAll('text').data(grain === 'jours' ? [] : colonnes.filter(c => c.enCours || c.manque))
+    .join('text').text(mention)
+    .attr('x', c => milieu(c.cle)).attr('y', c => sommet(colonnes.indexOf(c)) - 14)
+    .attr('text-anchor', 'middle').style('font-size', 'var(--cds-font-size-caption)')
+    .attr('fill', c => (c.enCours ? 'var(--color-fg-muted)' : 'var(--color-warn)'));
 
-  const infobulle = creerInfobulle(el, ctx);
-  const sep = LANGUES[ctx.langue].sep;
-  svg.append('g').selectAll('rect').data(rows).join('rect')
-    .attr('x', r => x(r.jour) - x.step() * 0.1)
-    .attr('width', x.step())
-    .attr('y', marges.t)
-    .attr('height', hauteur - marges.t - marges.b)
+  const entete = cle => {
+    if (grain === 'mois') return ctx.moisLong(cle);
+    return grain === 'jours' ? enteteJour(cle, resets, ctx, multi) : enteteSemaine(cle, ctx, multi);
+  };
+  const infobulle = creerInfobulle(el, ctx), sep = LANGUES[ctx.langue].sep;
+  // Zones transparentes sur toute la hauteur : l'infobulle répond même au-dessus d'une barre basse
+  svg.append('g').selectAll('rect').data(colonnes).join('rect')
+    .attr('x', c => x(c.cle)).attr('width', x.step())
+    .attr('y', marges.t).attr('height', hauteur - marges.t - marges.b)
     .attr('fill', 'transparent')
-    .on('pointermove', (ev, r) => {
-      const remise = remiseDe(r.jour);
-      const noteRem = remise ? ` (${tr('remise')} ${tr('mot.a')} ${ctx.heureParis(remise)})` : '';
-      const notesPrecis = precisDe(r.jour).map(p => {
-        const paren = p.note ? ` (${p.note})` : '';
-        const lib = p.style.libelle();
-        return ` ; ${lib} ${tr('mot.a')} ${ctx.heureTexte(p.t)}${paren}`;
-      }).join('');
-      const mesures = [[null, tr('tip.cout'), ctx.usd(r.cout)], [null, tr('tip.jetons'), ctx.compact(r.jetons)]];
-      if (ctx.enJetons()) mesures.reverse();
-      const lignes = [...mesures, [null, tr('tip.reponses'), ctx.int(r.appels)]];
-      if (r.manque) lignes.push([null, null, `${tr('tip.incomplet')}${sep}${r.manque}`]);
-      infobulle.show(
-        ctx.jourLong(r.jour, multi) + noteRem + notesPrecis,
-        lignes,
-        defil.x(x(r.jour) + x.bandwidth() / 2),
-        defil.y(y(r.v)),
-      );
+    .on('pointermove', (ev, c) => {
+      const lignes = [
+        [null, tr('tip.total'), valeur(c.total, ctx)],
+        ...c.parts.map(p => [elementModele(p.modele).couleur, ctx.nomModele(p.modele), valeur(p.v, ctx)]),
+        ligneAutre(c.autre, ctx), [null, tr('tip.reponses'), ctx.int(c.appels)],
+      ];
+      const incomplet = grain === 'semaines' ? tr('tip.incomplete') : tr('tip.incomplet');
+      if (c.manque) lignes.push([null, null, `${incomplet}${sep}${c.manque}`]);
+      infobulle.show(entete(c.cle), lignes, defil.x(milieu(c.cle)), defil.y(y(c.total ?? 0)));
     })
     .on('pointerleave', () => infobulle.hide());
 }

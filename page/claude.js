@@ -1,0 +1,42 @@
+// Source Claude Code (#152) : tables de l'export → tables de la page commune, de même forme que celles d'Antigravity.
+// Un modèle sans tarif est compté à 0 $ dans l'export : ici son coût devient null (« inconnu »), pour ne pas passer
+// pour une consommation gratuite. Module sans DOM, testable directement sous Node.
+import { preparerSessions, tablesClaude } from './antigravity.js';
+
+const COUTS = ['cout', 'coutEntree', 'coutEcriture', 'coutLecture', 'coutSortie'];
+const estSansTarif = r => r.sansTarif === true || r.sansTarif === 'true';
+
+function preparerLigne(r) {
+  const sansTarif = estSansTarif(r);
+  const couts = sansTarif ? Object.fromEntries(COUTS.filter(c => c in r).map(c => [c, null])) : {};
+  return { ...r, ...couts, coutSuppose: 0, appelsSansTarif: sansTarif ? r.appels : 0, appelsIncomplets: 0 };
+}
+
+// Le modèle principal peut être sans tarif alors que d'autres réponses de la session ont un coût : il est partiel
+const preparerSession = r => ({
+  ...r, cout: estSansTarif(r) && !r.cout ? null : r.cout, appelsSansTarif: estSansTarif(r) ? r.appels : 0,
+});
+
+// Compteurs absents d'un export d'avant la 0.10 : non fournis, jamais 0
+const SANS_DETAIL = {
+  semaine: null, entree: null, ecritureCache: null, lectureCache: null, sortie: null,
+};
+
+export function vueClaude(brutes) {
+  const tables = tablesClaude(brutes);
+  const deriver = (table, fn) => (
+    table?.status === 'ok' ? { status: 'ok', data: fn(table.data) } : { status: 'error', data: [] }
+  );
+  const { details, heures, modeles, sessions, ...autres } = tables;
+  return {
+    ...autres,
+    modeles: details
+      ? deriver(details, lignes => lignes.map(preparerLigne))
+      : deriver(modeles, lignes => lignes.map(r => preparerLigne({ ...SANS_DETAIL, ...r }))),
+    // Absente d'un export plus ancien : la carte le dit, sans bannière d'erreur
+    heures: heures ? deriver(heures, lignes => lignes.map(preparerLigne)) : { status: 'absente', data: [] },
+    sessions: deriver(sessions, lignes => preparerSessions(lignes.map(preparerSession))),
+  };
+}
+
+export const detailAbsent = brutes => Object.hasOwn(brutes ?? {}, 'modeles') && !Object.hasOwn(brutes, 'details');

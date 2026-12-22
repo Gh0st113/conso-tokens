@@ -11,10 +11,9 @@ reset segments, plan-change weeks.
 ## Pipeline: the dashboard page
 
 **`page/`** is a standalone static HTML5 dashboard (`page/index.html`, `theme.css`, `theme-init.js`, `dico.js`,
-   `libelles.js`, `donnees.js`, `contexte.js`, `antigravity.js`, `antigravity-calcul.js`,
-   `graphiques-antigravity.js`, `maj.js`, `graphiques.js`, `graphiques-calcul.js`,
-   `graphiques-socle.js`, `graphiques-plafonds.js`, `graphiques-tendances.js`, `graphiques-repartition.js`,
-   `tableaux.js`, `app.js`,
+   `libelles.js`, `donnees.js`, `contexte.js`, `claude.js`, `antigravity.js`, `modeles.js`, `vue-calcul.js`,
+   `vue-outils.js`, `graphiques-vue.js`, `maj.js`, `graphiques.js`, `graphiques-calcul.js`, `graphiques-socle.js`,
+   `graphiques-plafonds.js`, `graphiques-tendances.js`, `graphiques-repartition.js`, `tableaux.js`, `app.js`,
    `vendor/d3.v7.min.js`, plus `page/package.json` with `{"type":"module"}` so Node tests can import its ES modules
    directly). Served locally and 100 % offline by
    `conso-tokens serve` (`lib/serveur.mjs`) with strict CSP (`script-src 'self'; style-src 'self'; style-src-attr
@@ -130,7 +129,10 @@ read and write files, and print. Everything else is in `lib/`; only `config`, `t
   and `multiplicateur`, plus `plafondBase` for the two tables `controles.mjs` compares (`plafondsHebdo`, `pentes`), all
   `null` without a promotion. `agreger.mjs` stores the promotions it used in
   `donnees.json`, and `exporter.mjs` refuses to run if they differ from the config.
-- `tables.mjs` is pure: `donnees.json` → the 17 tables (`construireTables`), with `GROUPES` and `formatAncien`.
+- `tables.mjs` is pure: `donnees.json` → the 19 tables (`construireTables`), with `GROUPES` and `formatAncien`.
+  `details` has one row per day, plan week and model (counters, cost per token type, replies per context size), so the
+  page can filter every figure by model; the day of the weekly reset has rows in two weeks. `heures` has one row per
+  day, clock hour and model, like `heures_antigravity`. Their costs are rounded to a millionth of a dollar.
 - `controles.mjs` is pure (no disk access, `maintenant` passed in). There are two levels: `anomalie` (a certain bug in
   agreger/exporter) and `aVerifier` (implausible but possibly true). It owns `ETATS_HEBDO` (the list of weekly states,
   same list as `ETATS` in the page), `controlerAntigravity` (each Antigravity table against its own total, no session
@@ -141,7 +143,11 @@ read and write files, and print. Everything else is in `lib/`; only `config`, `t
   checks, `POST /api/update` RW lock + `X-Conso-Gen` generation header, strict CSP (`script-src 'self'`), explicit
   static asset whitelist (never serves `page/package.json` or `page/vendor/d3.LICENSE`), and `injecterApiLocale`
   inserting `<meta name="conso-local-api" content="1">` before `</head>` for static-mode safety.
-- `page/` is a standalone modular ES frontend, bilingual (FR / EN) and 100 % offline:
+- `page/` is a standalone modular ES frontend, bilingual (FR / EN) and 100 % offline. Claude Code and Antigravity share
+  one layout (#152): same blocks, same drawings, separate data. `etat.brutes` keeps every table and `etat.tables` only
+  those of the source shown (`installerTables` in `app.js`), so nothing can add the two up. In `index.html`,
+  `data-pour="claude"` or `data-pour="antigravity"` limits an element to one source (hidden by `theme.css`, from the
+  `cc-source-antigravity` class of `.cc`, which also carries the blue accent and that source's model colours).
   - `index.html`: full HTML5 document with no inline `<script>` or `<style>` and no `<meta name="conso-local-api">` on
     disk; fixed texts carry every language (`<span lang="fr">…</span><span lang="en">…</span>`, dollars / tokens
     variants in `cc-usd` / `cc-jet`), toggled by classes on `.cc` (`cc-lang-xx`, `cc-jetons`) read by `theme.css`.
@@ -153,29 +159,34 @@ read and write files, and print. Everything else is in `lib/`; only `config`, `t
   - `contexte.js`: page state, `localStorage` persistence, `Intl` formatter cache and shared `ctx` accessors.
   - `antigravity.js`: the Antigravity source (#130). `sourceAffichable` picks the source (Antigravity only if its five
     0.8.0 tables are in `_tables.json`, else Claude; without `heures_antigravity`, only the hours card says so);
-    `vueAntigravity` prepares the tables of the view (a `null` model becomes `MODELE_INCONNU`, so it can be filtered);
-    `nomModele` makes a readable name from any slug; `elementModele` gives the symbol and colour of a model from its
-    name, never from its rank: six hues checked for colour blindness (`--cc-ag-f0` to `f5`), then a neutral grey.
-    `etat.brutes` keeps every table and `etat.tables` only those of the source shown (`installerTables` in `app.js`),
-    so nothing can add the two up.
-  - `antigravity-calcul.js`: pure computations of that view and its three CSV files. The period is clipped to the data;
-    averages follow the dollars / tokens unit, and cost averages leave out replies without a known price; the model filter (`filtreSessions.modele`, also the one of the
-    sessions table) applies everywhere except folders and data quality. A sum goes through `ajouterConnu`, never
-    `Number()`, so `null` stays unknown.
-  - `graphiques-antigravity.js`: its drawings (`DESSINS_ANTIGRAVITY`, names starting with `ag`), on top of
-    `graphiques-socle.js`. In `index.html`, `data-pour="claude"` or `data-pour="antigravity"` limits an element to one
-    view (hidden by `theme.css`, from the `cc-source-antigravity` class of `.cc`, which also carries the blue accent).
-    What a tooltip shows is also in a CSV file. In anonymous mode, a folder used in both tools keeps its Claude number.
+    `vueAntigravity` prepares its tables for the page (a `null` model becomes `MODELE_INCONNU`, so it can be filtered);
+    its weeks and months are calendar ones, since the plan is unknown.
+  - `claude.js`: the Claude Code source. `vueClaude` gives its tables the same shape as those of `vueAntigravity`, from
+    `details` and `heures`; the cost of a model without a price, 0 in the export, becomes `null`. With an export from
+    before 0.10, the missing counters are `null`, the hours card says so, and `detailAbsent` shows a note.
+  - `modeles.js`: name, symbol, version and colour of a model, for both sources. `nomModele` makes a readable name from
+    any slug; `elementModele` works from the name, never from the rank: six hues per source checked for colour blindness
+    (`--cc-vue-f0` to `f5`), then a neutral grey. Versions that share a hue share a legend entry (`legendeModeles`).
+  - `vue-calcul.js`: pure computations of the shared blocks and their three CSV files. The period is clipped to the
+    data; averages follow the dollars / tokens unit, and cost averages leave out replies without a known price; the model
+    filter (`filtreSessions.modele`, also the one of the sessions table) applies everywhere except the plan gauge, caps,
+    cache rebuilds, folders and data quality. A sum goes through `ajouterConnu`, never `Number()`, so `null` stays
+    unknown.
+  - `vue-outils.js`: small parts of those drawings (known or unknown value, HTML node, model tile, proportion bar).
+  - `graphiques-vue.js`: the drawings of the shared blocks (`DESSINS_VUE`), on top of `graphiques-socle.js`. What a
+    tooltip shows is also in a CSV file. In anonymous mode, a folder used in both tools keeps its Claude number.
   - `maj.js`: sidebar Refresh card controller (`POST /api/update`, progress bar, status and controls summary).
-  - `graphiques-calcul.js`: pure helpers without DOM or D3 (series ordering/colors, text truncation, off-PC formatting,
-    cap segments/bridges, reconstruction totals, session table cell builders).
+  - `graphiques-calcul.js`: pure helpers without DOM or D3 (off-PC formatting, cap segments/bridges, reconstruction
+    totals, folder anonymity, session filters, CSV encoding and the CSV files of the caps).
   - `graphiques-socle.js`: shared SVG/DOM primitives (horizontal scrolling with pinned Y axis, tooltips, axis styling,
     horizontal bars, UTC extent, empty/error markers).
   - `graphiques-plafonds.js`: weekly cap charts (all-models and Fable, sharing a common renderer) and UTC scatter plots
     (slopes and 5 h caps, sharing a common renderer).
-  - `graphiques-tendances.js`: weekly/monthly stacked bar chart, legend and daily bar chart with reset lines.
-  - `graphiques-repartition.js`: token-type split, context-size buckets, projects, models and cache reconstructions.
-  - `tableaux.js`: HTML tables (weekly caps, Fable caps and top-30 sortable sessions).
+  - `graphiques-tendances.js`: the single trend chart (days, weeks or months, stacked by model) with its title and
+    legend; for Claude Code, also the reset lines, days without logs and incomplete weeks.
+  - `graphiques-repartition.js`: cache reconstructions.
+  - `tableaux.js`: HTML tables of the caps (weekly and Fable), and the tools of the sessions table (search, filters,
+    count, CSV button).
   - `graphiques.js`: thin barrel re-exporting chart/table renderers and pure helpers (bundled D3 v7 in
     `vendor/d3.v7.min.js`).
   - `app.js`: UI orchestration, data loading, filters, language/unit/theme switches, observers and redraws.

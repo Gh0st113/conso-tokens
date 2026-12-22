@@ -1,7 +1,6 @@
 // Socle SVG / DOM partagé par tous les graphiques : défilement avec axe fixe, infobulle, style d’axes,
 // barres horizontales, étendue UTC et état vide / erreur.
 import { LANGUES, tr } from './dico.js';
-import { tronquerTexte } from './graphiques-calcul.js';
 
 // Avec beaucoup de semaines ou de jours, chaque barre garde `parBarre` px : le graphique défile au lieu de
 // réduire les barres à un trait illisible. Avec `padding > 0` (ex. #plafond), le pas est calé sur un nombre
@@ -129,10 +128,7 @@ export function stylerAxe(groupe, axe) {
 }
 
 // Barres horizontales : une ligne par élément, libellé à gauche (ou au-dessus sur petit écran), valeur au bout.
-export function dessinerBarresHorizontales(
-  el, rows, cle, val, fmt, couleur,
-  { tronquerLibelle = false, surClic = null, estActif = null } = {},
-) {
+export function dessinerBarresHorizontales(el, rows, cle, val, fmt, couleur) {
   const d3 = globalThis.d3;
   el.replaceChildren();
   el.classList.remove('dash-skeleton');
@@ -154,23 +150,6 @@ export function dessinerBarresHorizontales(
     .style('font-size', 'var(--cds-font-size-caption)');
   let droite = 0;
   textesValeurs.each(function () { droite = Math.max(droite, this.getComputedTextLength()); });
-
-  // Plafonne la colonne libellés (ex. chemins longs) avec « … » + <title> au lieu d’empiler toute la carte.
-  const largDispo = largeur - droite - 10;
-  const maxGauche = tronquerLibelle && largDispo >= 180
-    ? Math.max(96, Math.floor(largDispo * 0.42))
-    : null;
-  if (maxGauche !== null && gauche > maxGauche) {
-    gauche = 0;
-    etiquettes.each(function (d) {
-      const complet = String(d[cle] ?? '');
-      const noeud = d3.select(this);
-      const coupe = tronquerTexte(complet, maxGauche, s => noeud.text(s).node().getComputedTextLength());
-      noeud.text(coupe.texte).classed('cc-lib-tronque', coupe.tronque);
-      gauche = Math.max(gauche, this.getComputedTextLength());
-      if (coupe.tronque) noeud.insert('title', () => this.firstChild).text(complet);
-    });
-  }
 
   // Si les libellés laissent moins de 80 px aux barres, ils passent au-dessus au lieu d’être tronqués.
   const dessus = gauche + 10 + droite + 80 > largeur;
@@ -212,40 +191,12 @@ export function dessinerBarresHorizontales(
     [0, d3.max(rows, d => d[val]) || 1],
     [0, Math.max(10, largeur - gauche - droite - 10)],
   );
-  const barres = svg.append('g').selectAll('rect').data(rows).join('rect')
+  svg.append('g').selectAll('rect').data(rows).join('rect')
     .attr('x', gauche)
     .attr('y', (d, i) => yBarre(i))
     .attr('width', d => Math.max(1, x(d[val])))
     .attr('height', 16)
     .attr('rx', 4)
-    .attr('fill', typeof couleur === 'function' ? couleur : () => couleur);
+    .attr('fill', couleur);
   textesValeurs.attr('x', d => gauche + x(d[val]) + 6).attr('y', (d, i) => yBarre(i) + 12);
-
-  if (surClic) {
-    const actifDe = d => typeof estActif === 'function' && Boolean(estActif(d));
-    const unActif = rows.some(actifDe);
-    const classeBarre = d => {
-      if (actifDe(d)) return 'cc-barre-cliquable cc-barre-active';
-      if (unActif) return 'cc-barre-cliquable cc-barre-attenuee';
-      return 'cc-barre-cliquable';
-    };
-    etiquettes
-      .classed('cc-barre-cliquable', true)
-      .classed('cc-barre-active', actifDe)
-      .classed('cc-barre-attenuee', d => unActif && !actifDe(d))
-      .on('click', (ev, d) => surClic(d));
-    barres
-      .attr('class', classeBarre)
-      .attr('tabindex', '0')
-      .attr('role', 'button')
-      .attr('aria-pressed', d => String(actifDe(d)))
-      .attr('aria-label', d => `${d[cle]} (${fmt(d[val])})`)
-      .on('click', (ev, d) => surClic(d))
-      .on('keydown', (ev, d) => {
-        if (ev.key === 'Enter' || ev.key === ' ') {
-          ev.preventDefault();
-          surClic(d);
-        }
-      });
-  }
 }

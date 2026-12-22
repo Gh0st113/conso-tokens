@@ -4,12 +4,13 @@ import {
   LANGUES, LANGUE_PAR_DEFAUT, tr,
   jourCourt, jourLong, moisCourt, moisLong, dateCourteUTC, dateHeureParis,
 } from './dico.js';
-import { PERIODE_DEFAUT, periodeValide, fuseauDonnees, calculerCtxPeriode } from './donnees.js';
+import { PERIODE_DEFAUT, periodeValide, fuseauDonnees } from './donnees.js';
 import { construireAnonymatDossiers } from './graphiques-calcul.js';
-import { SANS_DOSSIER, SOURCES, SOURCE_DEFAUT, nomModele, tablesClaude } from './antigravity.js';
+import { SANS_DOSSIER, SOURCES, SOURCE_DEFAUT, tablesClaude } from './antigravity.js';
+import { nomModele } from './modeles.js';
 
 const JOUR_MS = 86_400_000;
-const GRAINS = ['semaines', 'mois'];
+const GRAINS = ['jours', 'semaines', 'mois'];
 const cacheFormateurs = new Map();
 
 export function formateurCache(cle, fabrique) {
@@ -112,7 +113,7 @@ libelles.formats = LANGUES[etat.langue];
 // du moment, même quand elles sont rappelées plus tard (redimensionnement, infobulle).
 const estAntigravity = () => etat.source === 'antigravity';
 
-// Antigravity : beaucoup de montants sont sous le dollar, un arrondi au dollar afficherait 0 pour un coût connu
+// Sous 10 $, au centime : un arrondi au dollar afficherait 0 pour un petit coût connu
 function usdFin(v) {
   const format = formateurCache(`usdFin:${etat.langue}`, () => new Intl.NumberFormat(LANGUES[etat.langue].locale, {
     style: 'currency',
@@ -154,7 +155,7 @@ export const ctx = {
     const m = /^#(\d+)$/.exec(texte);
     return m ? (nomsParRang.get(Number(m[1])) ?? '') : '';
   },
-  nomModele: modele => (estAntigravity() ? nomModele(modele) : String(modele ?? '')),
+  nomModele,
   choisirModele: null,
   premierJour: () => etat.premierJour,
   annees: () => etat.annees,
@@ -165,10 +166,9 @@ export const ctx = {
   },
   enJetons: () => etat.unite === 'jetons',
   champ: () => (etat.unite === 'jetons' ? 'jetons' : 'cout'),
-  serie: c => (etat.unite === 'jetons' ? 'j' + c : c),
   locale: () => LANGUES[etat.langue].locale,
   usd: v => {
-    if (estAntigravity() && v > 0 && v < 10 && !Number.isInteger(v)) return usdFin(v);
+    if (v > 0 && v < 10 && !Number.isInteger(v)) return usdFin(v);
     return formateurCache(`usd:${etat.langue}`, () => new Intl.NumberFormat(LANGUES[etat.langue].locale, {
       style: 'currency',
       currency: 'USD',
@@ -190,7 +190,7 @@ export const ctx = {
     }));
     return v > 0 && v < 0.005 ? `< ${format.format(0.01)}` : format.format(v);
   },
-  // Vue Antigravity : une part de 0,4 % ou un coût de 0,074 $ par réponse disparaîtraient à l'arrondi
+  // Une part de 0,4 % ou un coût de 0,074 $ par réponse disparaîtraient à l'arrondi
   pctFin(v) {
     const format = formateurCache(`pct1:${etat.langue}:${v < 0.0995}`, () => new Intl.NumberFormat(ctx.locale(), {
       style: 'percent',
@@ -306,18 +306,5 @@ export const ctx = {
       ? Number(tableReglages.data[0].partMaxContexte)
       : NaN;
     return part > 0 && part <= 1 ? part : 0.5;
-  },
-  ctxLigne() {
-    const tableCtxPeriodes = ctx.table('ctxPeriodes');
-    const precalcule = tableCtxPeriodes.status === 'ok'
-      ? tableCtxPeriodes.data.find(r => r.periode === etat.periode)
-      : null;
-    if (precalcule) return precalcule;
-    // Plage personnalisée absente du tableau précalculé : calcul à la volée sur la table contexte.
-    const tableContexte = ctx.table('contexte');
-    if (tableContexte.status === 'ok') {
-      return calculerCtxPeriode(tableContexte.data, etat.periode, etat.dernierJour);
-    }
-    return null;
   },
 };

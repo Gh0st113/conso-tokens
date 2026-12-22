@@ -6,6 +6,26 @@ All notable changes to `conso-tokens` are listed here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Claude Code view: hours of the day and days of the week, one card per model, and a gauge of the current plan week in
+  two tones, this PC and spotted off-PC usage. Clicking a model filters the key figures, trends, hours, token types,
+  context sizes and sessions (#152).
+- Antigravity view: weeks and months, next to days. They are calendar weeks, since the plan is not known (#152).
+- Two more tables in the export, `details` (per day, plan week and model) and `heures` (per hour and model): 19 tables,
+  or 25 with `antigravity` on. The 17 earlier ones do not change. Until the next `update`, the page works with the
+  former export and says what is missing (#152).
+
+### Changed
+
+- Claude Code and Antigravity now share one page layout: plan gauge, key figures, models, trends, hours, token types and
+  context, folders, sessions, data quality, then what only Claude Code has (caps, cache rebuilds). Their figures are
+  still never added together (#152).
+- Days, weeks and months are one chart, stacked by exact model. Claude models have new colours, checked for colour-blind
+  readers; versions of Sonnet, Haiku or Fable share the colour of their family (#152).
+- Claude Code view: the cost of a model without a price reads "unknown" instead of $0, amounts under $10 show their
+  cents, and sessions show their start in local time. Sorting sessions by identifier is gone (#152).
+
 ## [0.9.1] - 2026-12-22
 
 ### Changed

@@ -1,0 +1,166 @@
+// Vue Claude de la page commune (#152) : passage des tables de l'export à celles de la vue, chiffres clés, part d'Opus,
+// contexte, tendances, semaine de forfait et qualité des données. Calculs purs, valeurs attendues faites à la main.
+// Lancer : node --test
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { detailAbsent, vueClaude } from './page/claude.js';
+import { dernierJourDonnees, premierJourDonnees } from './page/donnees.js';
+import { estEnCours } from './page/graphiques-tendances.js';
+import {
+  calculerChiffresCles, calculerContexte, calculerForfait, calculerModeles, calculerQualiteClaude, calculerTendances,
+  calculerTypes, partFamille,
+} from './page/vue-calcul.js';
+
+const ok = data => ({ status: 'ok', data });
+const proche = (lu, attendu) => assert.ok(Math.abs(lu - attendu) < 1e-9, `${lu} au lieu de ${attendu}`);
+
+// Ligne de la table « details » ; tranches : réponses par taille de contexte
+const detail = ({ tranches = {}, ...champs }) => ({
+  semaine: '2026-11-15', appels: 1, cout: 1, jetons: 100, entree: 5, ecritureCache: 5, lectureCache: 80, sortie: 10,
+  coutEntree: 0.1, coutEcriture: 0.2, coutLecture: 0.3, coutSortie: 0.4, sansTarif: false,
+  '0-50k': 0, '50-100k': 0, '100-150k': 0, '150-250k': 0, '250k+': 0, ...tranches, ...champs,
+});
+
+function creerCtx(brutes, champs = {}) {
+  const tables = vueClaude(brutes);
+  const enJetons = () => champs.unite === 'jetons';
+  return {
+    source: 'claude', periode: 'tout', filtreSessions: { modele: champs.modele ?? '' }, enJetons,
+    champ: () => (enJetons() ? 'jetons' : 'cout'), nomModele: m => m,
+    premierJour: () => premierJourDonnees(tables), dernierJour: () => dernierJourDonnees(tables),
+    table: nom => tables[nom] ?? { status: 'error', data: [] }, ...champs,
+  };
+}
+
+const HISTORIQUE = {
+  details: ok([
+    detail({
+      jour: '2025-11-10', modele: 'Sonnet 5.5', cout: 100, jetons: 1000, appels: 20, tranches: { '0-50k': 20 },
+    }),
+    detail({ jour: '2026-03-15', modele: 'Opus 5.5', cout: 25, jetons: 300, appels: 5, tranches: { '250k+': 5 } }),
+    detail({ jour: '2026-03-15', modele: 'Sonnet 5.5', cout: 25, jetons: 200, appels: 5, tranches: { '0-50k': 5 } }),
+    detail({ jour: '2026-10-01', modele: 'Opus 4.8', cout: 20, jetons: 100, appels: 2, tranches: { '150-250k': 2 } }),
+    detail({ jour: '2026-10-01', modele: 'Sonnet 5.5', cout: 20, jetons: 300, appels: 6, tranches: { '0-50k': 6 } }),
+    detail({ jour: '2026-11-18', modele: 'Opus 5.5', cout: 20, jetons: 200, appels: 4, tranches: { '250k+': 3 } }),
+    detail({ jour: '2026-11-20', modele: 'Sonnet 5.5', cout: 10, jetons: 100, appels: 2, tranches: { '0-50k': 3 } }),
+  ]),
+  sessions: ok([]),
+};
+
+test('chiffres clés, part d\'Opus (toutes versions) et contexte au-delà de 150k, par période', () => {
+  const attendus = {
+    7: [30, 300, 6, 20 / 30, 3 / 6], 90: [70, 700, 14, 40 / 70, 5 / 14],
+    2026: [120, 1200, 24, 65 / 120, 10 / 24], tout: [220, 2200, 44, 65 / 220, 10 / 44],
+  };
+  for (const [periode, [cout, jetons, appels, opus, gros]] of Object.entries(attendus)) {
+    const ctx = creerCtx(HISTORIQUE, { periode }), s = calculerChiffresCles(ctx);
+    assert.deepEqual([s.cout, s.jetons, s.appels], [cout, jetons, appels], periode);
+    proche(partFamille(ctx, 'Opus'), opus);
+    proche(calculerContexte(ctx).partGros, gros);
+  }
+  proche(partFamille(creerCtx(HISTORIQUE, { periode: '7', unite: 'jetons' }), 'Opus'), 200 / 300);
+  // Aucune donnée : rien à montrer, jamais un faux 0 %
+  const vide = creerCtx(HISTORIQUE, { periode: '2024' });
+  assert.deepEqual([calculerChiffresCles(vide), partFamille(vide, 'Opus'), calculerContexte(vide)], [null, null, null]);
+});
+
+test('modèle sans tarif : coût inconnu, jamais 0 $ ; ses jetons et ses réponses restent comptés', () => {
+  const brutes = {
+    details: ok([
+      detail({ jour: '2026-11-20', modele: 'Opus 9.9', cout: 0, coutSortie: 0, sansTarif: true, appels: 3 }),
+      detail({ jour: '2026-11-20', modele: 'Opus 5.5', cout: 6, appels: 2 }),
+    ]),
+    heures: ok([
+      { jour: '2026-11-20', heure: 9, modele: 'Opus 9.9', cout: 0, jetons: 100, appels: 3, sansTarif: 'true' },
+    ]),
+    sessions: ok([
+      { session: 'a', modele: 'Opus 9.9', cout: 0, sansTarif: true },
+      { session: 'b', modele: 'Opus 9.9', cout: 2, sansTarif: true },
+      { session: 'c', modele: 'Opus 5.5', cout: 2, sansTarif: false },
+    ].map(r => ({ ...r, jour: '2026-11-20', jourFin: '2026-11-20', appels: 3 }))),
+  };
+  const ctx = creerCtx(brutes), s = calculerChiffresCles(ctx);
+  assert.deepEqual([s.cout, s.appels, s.jetons, s.partiel, s.parReponse], [6, 5, 200, true, 3]);
+  const seul = calculerModeles(ctx).find(m => m.modele === 'Opus 9.9');
+  assert.deepEqual([seul.valeur, seul.part, seul.parReponse, seul.sansTarif], [null, null, null, true]);
+  assert.equal(ctx.table('heures').data[0].cout, null);
+  assert.deepEqual(ctx.table('sessions').data.map(r => [r.cout, r.partiel]), [[null, false], [2, true], [2, false]]);
+  assert.equal(calculerTypes(creerCtx(brutes, { modele: 'Opus 9.9' })).find(t => t.code === 'sortie').cout, null);
+  assert.deepEqual(calculerQualiteClaude(ctx).modelesSansTarif, ['Opus 9.9']);
+});
+
+test('types de jetons : part du volume et part du coût ; la réflexion, déjà dans la sortie, n\'a pas de ligne', () => {
+  const types = calculerTypes(creerCtx({ details: ok([detail({ jour: '2026-11-20', modele: 'Opus 5.5' })]) }));
+  assert.deepEqual(types.map(t => [t.code, t.part, t.partCout]), [
+    ['lectureCache', 0.8, 0.3], ['ecritureCache', 0.05, 0.2], ['sortie', 0.1, 0.4], ['entree', 0.05, 0.1],
+  ]);
+});
+
+test('export d\'avant la 0.10 : totaux gardés, compteurs « non fournis », heures absentes sans erreur', () => {
+  const brutes = {
+    modeles: ok([{ jour: '2026-11-20', modele: 'Opus 5.5', cout: 4, jetons: 100, appels: 2 }]), sessions: ok([]),
+  };
+  assert.deepEqual([detailAbsent(brutes), detailAbsent(HISTORIQUE), detailAbsent({})], [true, false, false]);
+  const ctx = creerCtx(brutes), s = calculerChiffresCles(ctx);
+  assert.deepEqual([s.cout, s.appels, s.partRelue], [4, 2, null]);
+  assert.deepEqual([ctx.table('heures').status, calculerContexte(ctx)], ['absente', null]);
+  assert.ok(calculerTypes(ctx).every(t => t.jetons === null));
+});
+
+test('tendances : le jour de la remise à zéro est partagé entre deux semaines ; journaux manquants signalés', () => {
+  const brutes = {
+    details: ok([
+      detail({ jour: '2026-11-15', semaine: '2026-11-08', modele: 'Opus 5.5', cout: 1 }),
+      detail({ jour: '2026-11-15', semaine: '2026-11-15', modele: 'Opus 5.5', cout: 2 }),
+      detail({ jour: '2026-11-16', semaine: '2026-11-15', modele: 'Haiku 5.5', cout: 4 }),
+    ]),
+    jours: ok([{ jour: '2026-11-15', manque: '' }, { jour: '2026-11-16', manque: 'effacés' }]),
+    semaines: ok([{ debut: '2026-11-08', manque: '' }, { debut: '2026-11-15', manque: 'effacés' }]),
+    mois: ok([{ mois: '2026-11', manque: '' }]),
+  };
+  const lire = (grain, champs) => calculerTendances(creerCtx(brutes, champs), grain).colonnes
+    .map(c => [c.cle, c.total, c.manque]);
+  assert.deepEqual(lire('jours'), [['2026-11-15', 3, ''], ['2026-11-16', 4, 'effacés']]);
+  assert.deepEqual(lire('semaines'), [['2026-11-08', 1, ''], ['2026-11-15', 6, 'effacés']]);
+  assert.deepEqual(lire('mois'), [['2026-11', 7, '']]);
+  assert.deepEqual(lire('semaines', { modele: 'Haiku 5.5' }), [['2026-11-08', 0, ''], ['2026-11-15', 4, 'effacés']]);
+});
+
+test('semaine en cours (#97) : heure du cycle pour le forfait, dimanche pour une semaine du calendrier', t => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-11-15T20:00:00Z') });
+  const ctx = heure => ({
+    source: 'claude', jourParis: d => d.toISOString().slice(0, 10),
+    resetDu: jour => new Date(`${jour}T${heure}:00Z`),
+  });
+  const lire = c => ['2026-11-08', '2026-11-15'].map(cle => estEnCours(cle, 'semaines', c));
+  assert.deepEqual(lire(ctx('10:00')), [false, true]);
+  assert.deepEqual(lire(ctx('22:00')), [true, true]);
+  const calendrier = { ...ctx('10:00'), source: 'antigravity' };
+  assert.deepEqual(['2026-11-02', '2026-11-09'].map(c => estEnCours(c, 'semaines', calendrier)), [false, true]);
+  assert.deepEqual(['2026-10', '2026-11'].map(c => estEnCours(c, 'mois', calendrier)), [false, true]);
+});
+
+test('semaine de forfait : plafond mesuré, repris d\'une semaine passée, atteint, coupée ; usage hors PC', () => {
+  const ligne = champs => ({
+    semaine: '2026-11-15', etat: 'projete', forfait: 'Max 5x', consomme: 50, consommeSortie: 1000, plafond: 200,
+    sortie: 4000, horsEstime: null, promo: null, indicatifA: null, coupeeDepuis: null, ...champs,
+  });
+  const lire = (lignes, champs) => calculerForfait(creerCtx({ plafondsHebdo: ok(lignes) }, champs));
+  const mesuree = lire([ligne({ semaine: '2026-11-08', consomme: 80 }), ligne({ horsEstime: 20 })]);
+  assert.deepEqual([mesuree.part, mesuree.horsPC, mesuree.avant, mesuree.reference], [0.25, 0.2, 80, null]);
+  assert.equal(lire([ligne({})], { unite: 'jetons' }).conso, 1000);
+
+  const sans = { plafond: null, sortie: null };
+  const reprise = lire([ligne({ semaine: '2026-11-08' }), ligne(sans)]);
+  assert.deepEqual([reprise.plafond, reprise.reference, reprise.part], [200, '2026-11-08', 0.25]);
+  // Autre forfait, ou plafond passé déjà dépassé : pas d'estimation
+  assert.equal(lire([ligne({ semaine: '2026-11-08', forfait: 'Pro' }), ligne(sans)]).plafond, null);
+  assert.equal(lire([ligne({ semaine: '2026-11-08' }), ligne({ ...sans, consomme: 210 })]).part, null);
+  // Crédits supérieurs au consommé et aucune semaine mesurée : pas d'estimation non plus
+  assert.equal(lire([ligne({ ...sans, consomme: 0, coutCredits: 1 })]).plafond, null);
+
+  assert.equal(lire([ligne({ etat: 'atteint' })]).atteint, true);
+  const coupee = lire([ligne({ coupeeDepuis: '2026-11-17T12:00', horsEstime: 20 })]);
+  assert.deepEqual([coupee.coupee, coupee.plafond, coupee.part, coupee.horsPC], [true, null, null, 0]);
+  assert.equal(calculerForfait(creerCtx({})), null);
+});

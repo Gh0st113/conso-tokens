@@ -3,7 +3,7 @@ import { libelles } from './libelles.js';
 import { tr, jourSemaine, multiAnnees } from './dico.js';
 import { semainesDansPeriode, momentsDansPeriode } from './donnees.js';
 import {
-  couleurSerie, domaineYNuage, estSilence, forfaitLigne, grouperNuageParJour, horsPC,
+  domaineYNuage, estSilence, forfaitLigne, grouperNuageParJour, horsPC,
   nombreOuNul, suitesEtPontsPlafond,
 } from './graphiques-calcul.js';
 import { creerDefilement, creerInfobulle, etendueUtc, largeurGraphe, stylerAxe } from './graphiques-socle.js';
@@ -363,7 +363,7 @@ function dessinerNuageUtc(el, ctx, {
       .attr('class', 'cc-moustache-tige')
       .attr('x1', m => x(m.t)).attr('x2', m => x(m.t))
       .attr('y1', m => y(m.max)).attr('y2', m => y(m.min))
-      .attr('stroke', couleurSerie(0))
+      .attr('stroke', 'var(--cc-serie-0)')
       .attr('stroke-width', 1.75)
       .attr('stroke-opacity', 0.55)
       .attr('stroke-linecap', 'round');
@@ -372,7 +372,7 @@ function dessinerNuageUtc(el, ctx, {
         .attr('class', `cc-moustache-${cleBorne}`)
         .attr('x1', m => x(m.t) - 3).attr('x2', m => x(m.t) + 3)
         .attr('y1', m => y(m[cleBorne])).attr('y2', m => y(m[cleBorne]))
-        .attr('stroke', couleurSerie(0))
+        .attr('stroke', 'var(--cc-serie-0)')
         .attr('stroke-width', 1.25)
         .attr('stroke-opacity', 0.55);
     }
@@ -380,7 +380,7 @@ function dessinerNuageUtc(el, ctx, {
       .attr('class', 'cc-moustache-med')
       .attr('x1', m => x(m.t) - 5).attr('x2', m => x(m.t) + 5)
       .attr('y1', m => y(m.mediane)).attr('y2', m => y(m.mediane))
-      .attr('stroke', couleurSerie(0))
+      .attr('stroke', 'var(--cc-serie-0)')
       .attr('stroke-width', 2.4)
       .attr('stroke-linecap', 'round');
   }
@@ -392,7 +392,7 @@ function dessinerNuageUtc(el, ctx, {
       .attr('r', rayonCreux)
       .attr('fill', 'var(--color-panel)')
       .attr('fill-opacity', r => (estPointille(r) ? null : 0.7))
-      .attr('stroke', r => (estPointille(r) ? 'var(--color-fg-muted)' : couleurSerie(0)))
+      .attr('stroke', r => (estPointille(r) ? 'var(--color-fg-muted)' : 'var(--cc-serie-0)'))
       .attr('stroke-opacity', r => (estPointille(r) ? null : 0.65))
       .attr('stroke-width', r => (estPointille(r) ? 1.75 : 1.6))
       .attr('stroke-dasharray', r => (estPointille(r) ? '2.5 2' : null));
@@ -404,7 +404,7 @@ function dessinerNuageUtc(el, ctx, {
       .attr('cx', r => x(r.t))
       .attr('cy', r => y(r.plafond))
       .attr('r', rayonPlein)
-      .attr('fill', couleurSerie(0))
+      .attr('fill', 'var(--cc-serie-0)')
       .attr('stroke', 'var(--color-panel)')
       .attr('stroke-width', 1.5);
   }
