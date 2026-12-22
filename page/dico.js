@@ -195,6 +195,7 @@ export const DICO = {
     fr: 'Réponses à compteur manquant, coût sous-estimé', en: 'Replies with a missing counter, cost underestimated',
   },
   'ag.q.sansDossier': { fr: 'Sessions sans dossier connu', en: 'Sessions without a known folder' },
+  'ag.q.absents': { fr: 'Écriture du cache, réflexion', en: 'Cache write, reasoning' },
   'csv.fichier.plafond': { fr: 'conso-tokens-plafond.csv', en: 'conso-tokens-weekly-cap.csv' },
   'csv.fichier.fable': { fr: 'conso-tokens-plafond-fable.csv', en: 'conso-tokens-fable-cap.csv' },
   'csv.fichier.sessions': { fr: 'conso-tokens-sessions.csv', en: 'conso-tokens-sessions.csv' },

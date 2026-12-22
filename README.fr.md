@@ -171,17 +171,19 @@ avertissement le dit. Tout cela est conservé dès maintenant, même si Antigrav
 
 Ces réponses sont chiffrées aux tarifs publics de l'API (un équivalent, pas une facture) dans `donnees-antigravity.json`
 et dans six tables à part de `export/` : `jours_antigravity`, `projets_antigravity`, `modeles_antigravity`,
-`heures_antigravity` (par heure de la journée, pas encore affichée sur le tableau de bord), `sessions_antigravity` et
+`heures_antigravity` (par heure de la journée), `sessions_antigravity` et
 `compactages_antigravity`. Elles ne sont jamais ajoutées aux chiffres de Claude Code, qui ne changent pas. Dans ces
 tables, `null` veut dire « non fourni » ou « inconnu », pas 0. Éteindre la clé les retire à l'`update` suivant ;
 l'archive reste.
 
-Sur le tableau de bord, un sélecteur **Claude | Antigravity** apparaît alors dans la barre latérale (Claude d'abord ; le
-choix est mémorisé). Période, langue, thème, dollars / jetons, **Masquer dossiers**, filtres des sessions et export CSV
-fonctionnent dans les deux vues. La vue Antigravity cache ce qui relève du forfait Claude (remise à zéro, plafonds hebdo,
-5 h et Fable, semaines de forfait, taille du contexte, reconstructions du cache) ; elle ne montre pas encore les quotas
-d'Antigravity. Une ligne sous les chiffres clés dit quelle part du coût est à un prix supposé, et combien de réponses
-n'ont pas de tarif ou ont un compteur manquant.
+Sur le tableau de bord, un sélecteur **Claude Code | Antigravity** apparaît alors dans la barre latérale (Claude Code
+d'abord ; le choix est mémorisé). Période, langue, thème, dollars / jetons, **Masquer dossiers**, filtres des sessions et
+export CSV fonctionnent dans les deux vues. La vue Antigravity a ses propres blocs : chiffres clés, une carte par modèle,
+jours, heures (une colonne par semaine au-delà de 120 jours), types de jetons, dossiers, sessions et qualité des données.
+Cliquer sur un modèle ne garde que lui partout, sauf dans les dossiers, dont la table ne connaît pas le modèle. Le détail
+montré au survol est aussi dans les fichiers CSV. « Qualité des données » dit quelle part du coût est à un prix supposé,
+combien de réponses n'ont pas de tarif ou ont un compteur manquant, et ce qu'Antigravity ne fournit pas. Ses quotas ne
+sont pas encore affichés.
 
 Ce que ces coûts ne disent pas :
 

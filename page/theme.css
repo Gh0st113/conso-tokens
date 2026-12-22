@@ -188,6 +188,7 @@ html, body {
   --cc-ag-f3: #3b8d65;
   --cc-ag-f4: #91412b;
   --cc-ag-neutre: #8b8478;
+  --cc-ag-c: var(--cc-ag-neutre); /* couleur du modèle, remplacée sur chaque case */
   --cc-ag-vide: #f4f1ea;
 }
 
@@ -305,7 +306,7 @@ html, body {
 }
 
 .cc-sources { order: 1; padding: 3px; gap: 3px; border-radius: 8px; }
-.cc-sources button { flex: 1; min-height: 32px; border-radius: 6px; font-weight: 500; }
+.cc-sources button { flex: 1; min-height: 32px; border-radius: 6px; font-weight: 500; white-space: nowrap; }
 .cc-sources button + button { border-left: 0; }
 .cc-sources button[aria-pressed="true"] { font-weight: 600; }
 
@@ -1142,6 +1143,7 @@ rect.cc-barre-active { stroke: var(--color-fg); stroke-width: 1.5; }
   line-height: 1.35;
 }
 .cc-ag-part b { display: block; color: var(--color-fg); font-size: 1rem; font-weight: 600; }
+.cc-ag-part .cc-pastille { display: block; width: fit-content; margin: 3px 0 0 auto; }
 .cc-ag-valeur { display: grid; }
 .cc-ag-valeur .cc-ag-chiffre { font-size: 1.45rem; line-height: 1.2; }
 .cc-ag-nom { font-size: 0.875rem; font-weight: 600; line-height: 1.3; }

@@ -1013,7 +1013,8 @@ test('fuseau dynamique (#98) : dateHeureParis paramétré et 5 repères data-fus
   assert.match(dateHeureParis(instant, 'fr', true, 'America/New_York'), /2025/);
   assert.match(dateHeureParis(instant, 'en', true, 'America/New_York'), /Dec 31, 2025/);
 
-  // 5 repères, dont un dans la vue Antigravity : <span data-fuseau>Europe/Paris</span>, aucune mention statique résiduelle de Paris
+  // Un repère est dans la vue Antigravity
+  // 5 repères <span data-fuseau>Europe/Paris</span>, aucune mention statique résiduelle de Paris
   const reperes = [...html.matchAll(/<span\s+data-fuseau>Europe\/Paris<\/span>/g)];
   assert.equal(reperes.length, 5);
   assert.doesNotMatch(html, /heure de Paris|Paris time|Paris calendar|Paris daylight/);

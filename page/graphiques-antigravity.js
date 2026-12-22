@@ -110,20 +110,23 @@ function carteModele(m, ctx) {
   bouton.setAttribute('aria-pressed', String(choisi === m.modele));
   bouton.style.setProperty('--cc-ag-c', elementModele(m.modele).couleur);
   bouton.addEventListener('click', () => ctx.choisirModele?.(m.modele));
-  const nom = noeud('span', 'cc-ag-nom', ctx.nomModele(m.modele));
-  if (m.sansTarif) nom.append(pastille([tr('modele.sansTarif'), true]));
-  else if (m.suppose) nom.append(pastille([tr('prix.suppose'), false]));
-  const autre = ctx.enJetons() ? [tr('tip.cout'), cout(m.cout, ctx)] : [tr('tip.jetons'), jetons(m.jetons, ctx)];
+  const part = noeud(
+    'span', 'cc-ag-part', noeud('b', '', siConnu(m.part, ctx.pctFin, '—')),
+    ctx.enJetons() ? tr('ag.desJetons') : tr('ag.duCout'),
+  );
+  // À côté de la case et non sous le nom : les cartes voisines gardent leurs lignes alignées
+  if (m.sansTarif) part.append(pastille([tr('modele.sansTarif'), true]));
+  else if (m.suppose) part.append(pastille([tr('prix.suppose'), false]));
+  const autre = ctx.enJetons()
+    ? [tr('tip.cout'), cout(m.cout, ctx)] : [tr('tip.jetons'), jetons(m.jetons, ctx)];
   const faits = [
     [tr('tip.reponses'), ctx.int(m.appels)], autre, [tr('ag.sortie'), jetons(m.sortie, ctx)],
     [tr('ag.parReponseCourt'), siConnu(m.parReponse, ctx.usdMillieme, tr('valeur.inconnue'))],
   ];
   bouton.append(
-    noeud('span', 'cc-ag-tete', caseElement(m.modele, 'cc-ag-case'), noeud(
-      'span', 'cc-ag-part', noeud('b', '', siConnu(m.part, ctx.pctFin, '—')),
-      ctx.enJetons() ? tr('ag.desJetons') : tr('ag.duCout'),
-    )),
-    noeud('span', 'cc-ag-valeur', nom, noeud('span', 'cc-ag-chiffre', valeur(m.valeur, ctx))),
+    noeud('span', 'cc-ag-tete', caseElement(m.modele, 'cc-ag-case'), part),
+    noeud('span', 'cc-ag-valeur', noeud('span', 'cc-ag-nom', ctx.nomModele(m.modele)),
+      noeud('span', 'cc-ag-chiffre', valeur(m.valeur, ctx))),
     dessinerEtincelle(m.etincelle),
     // Un bouton n'accepte que du texte : des spans, et non une liste de définitions
     noeud('span', 'cc-ag-faits', ...faits.map(([titre, v]) => noeud(
@@ -433,6 +436,12 @@ function dessinerSessions(corps, ctx) {
   }));
 }
 
+// Antigravity ne fournit aujourd'hui ni l'un ni l'autre : une seule ligne, tant que c'est le cas
+function faitsAbsents(ecriture, reflexion, ctx) {
+  if (ecriture === null && reflexion === null) return [[tr('ag.q.absents'), tr('valeur.nonFournie')]];
+  return [[tr('ag.genre.ecriture'), jetons(ecriture, ctx)], [tr('ag.genre.reflexion'), jetons(reflexion, ctx)]];
+}
+
 function dessinerQualite(el, ctx) {
   const q = calculerQualite(ctx), p = phrases(ctx);
   const nombre = v => siConnu(v, ctx.int, '—');
@@ -445,8 +454,7 @@ function dessinerQualite(el, ctx) {
     [tr('ag.q.sansTarif') + noms(q.modelesSansTarif), nombre(q.sansTarif), q.sansTarif > 0],
     [tr('ag.q.incomplets'), nombre(q.incomplets), q.incomplets > 0],
     [tr('ag.q.sansDossier'), nombre(q.sansDossier)],
-    [tr('ag.genre.ecriture'), jetons(types.ecritureCache ?? null, ctx)],
-    [tr('ag.genre.reflexion'), jetons(types.reflexion ?? null, ctx)],
+    ...faitsAbsents(types.ecritureCache ?? null, types.reflexion ?? null, ctx),
   ];
   el.replaceChildren(...faits.map(([titre, v, alerte]) => noeud(
     'div', alerte ? 'cc-ag-alerte' : '', noeud('dt', '', titre), noeud('dd', '', v),

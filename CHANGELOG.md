@@ -8,14 +8,19 @@ All notable changes to `conso-tokens` are listed here. The format follows
 
 ### Added
 
-- Dashboard: with `antigravity` on, a **Claude | Antigravity** selector shows an Antigravity view: key figures, cost or
-  tokens per day, token types, folders, models, sessions with their subagents, and compactions counted apart. The two
-  sources are never added up, and the Claude view does not change. A missing counter reads "not provided" and an unknown
-  cost "unknown", never 0; assumed prices, replies without a price and incomplete replies are pointed out (#130).
+- Dashboard: with `antigravity` on, a **Claude Code | Antigravity** selector shows an Antigravity view with its own look:
+  key figures, one card per model with a periodic-table symbol, stacked days, a heat map of the hours, token types,
+  folders, sessions with their subagents, and data quality. Clicking a model filters the page; days, hours and sessions
+  export to CSV. The two sources are never added up. A missing counter reads "not provided" and an unknown cost
+  "unknown", never 0; assumed prices, replies without a price and incomplete replies are pointed out (#130).
 - `heures_antigravity` table: Antigravity replies, tokens and cost per day, hour of the day and model, for the whole
-  archived history. Not shown on the dashboard yet. After upgrading, run `update` (or `aggregate`) before `export` (#130).
+  archived history. After upgrading, run `update` (or `aggregate`) before `export` (#130).
 - Demo (`serve --demo` and `demo/generer-demo.mjs`): simulated Antigravity conversations, and a config that turns the
   source on, both inside the demo folder (#130).
+
+### Changed
+
+- The dashboard title is now `conso-tokens` in both views; the rest of the Claude Code view is unchanged (#130).
 
 ## [0.8.0] - 2026-12-22
 

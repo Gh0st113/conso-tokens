@@ -168,15 +168,17 @@ Antigravity deletes a transcript later.
 
 These answers are priced at public API rates (an equivalent, not a bill) in `donnees-antigravity.json` and in six tables
 of their own in `export/`: `jours_antigravity`, `projets_antigravity`, `modeles_antigravity`, `heures_antigravity` (per
-hour of the day, not shown on the dashboard yet), `sessions_antigravity` and `compactages_antigravity`. They are never
+hour of the day), `sessions_antigravity` and `compactages_antigravity`. They are never
 added to Claude Code's figures, which do not change. In these tables, `null` means "not provided" or "unknown", not 0.
 Turning the key off removes them at the next `update`; the archive stays.
 
-On the dashboard, a **Claude | Antigravity** selector then appears in the sidebar (Claude first; the choice is
+On the dashboard, a **Claude Code | Antigravity** selector then appears in the sidebar (Claude Code first; the choice is
 remembered). Period, language, theme, dollars / tokens, **Hide folders**, session filters and the CSV export work in both
-views. The Antigravity view hides what belongs to the Claude plan (reset, weekly, 5-hour and Fable caps, plan weeks,
-context size, cache rebuilds); it does not show Antigravity's quotas yet. A line under the key figures says how much of
-the cost is at an assumed price, and how many replies have no price or a missing counter.
+views. The Antigravity view has its own blocks: key figures, one card per model, days, hours (one column per week beyond
+120 days), token types, folders, sessions and data quality. Clicking a model keeps only that one everywhere except in the
+folders, whose table does not know the model. The details shown on hover are also in the CSV files. "Data quality" says
+how much of the cost is at an assumed price, how many replies have no price or a missing counter, and what Antigravity
+does not provide. Antigravity's quotas are not shown yet.
 
 What these costs cannot tell:
 

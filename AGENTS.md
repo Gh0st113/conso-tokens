@@ -114,8 +114,8 @@ names); fix it when you touch it, in a change of its own if it is more than form
 - `libelles.test.mjs` (root) imports `page/libelles.js` and `page/dico.js` directly as ES modules: each code must give
   the exact sentence expected, each state of `ETATS_HEBDO` must have one, and every language in `LANGUES` must cover
   every phrase, `DICO` entry and fixed HTML text.
-- `antigravity-page.test.mjs` (root) covers the Antigravity view: source choice, `null` against 0, rounding, wording in
-  both languages, anonymous mode, CSV, and a Claude view that is the same with the source on or off.
+- `antigravity-page.test.mjs` (root) covers the Antigravity view: source choice, `null` against 0, period, model filter,
+  hour slots, symbols and colours, rounding, wording in both languages, anonymous mode, CSV, and a Claude view that is the same with the source on or off.
 - `semaine`, `reglages` and `maj-tarifs` tests are pure. `maj-tarifs.test.mjs` breaks a saved copy of the Pricing page
   (`tests-pricing-20261113.md`) in one way per test.
 - `lib/controles.test.mjs` runs on **your real exported data** (`<data>/donnees.json` + `export/`) and breaks one thing
@@ -132,8 +132,9 @@ names); fix it when you touch it, in a change of its own if it is more than form
 - Gemini price: edit `GEMINI` and `SOURCE_GEMINI` (date of the page) in `lib/tarifs-antigravity.mjs` by hand, never
   `tarifs.json`, which `maj-tarifs.mjs` rewrites. A price that is not on Google's page gets `suppose: true`.
 - Antigravity tables: a missing counter or an unknown cost is `null`, never 0; test it before adding (`null + 5` is 5).
-- Page element for one source only: `data-pour="claude"` or `data-pour="antigravity"` in `page/index.html`; a chart
-  drawn in both views goes in `DESSINS_COMMUNS` (`page/app.js`). The two sources are never added up.
+- Page element for one source only: `data-pour="claude"` or `data-pour="antigravity"` in `page/index.html`. Each
+  view has its own blocks and drawings (`DESSINS` in `page/app.js`, `DESSINS_ANTIGRAVITY`): never share one, so that a
+  change to one view cannot alter the other. The two sources are never added up.
 - New or renamed table: update `lib/tables.mjs`, the page, `lib/controles.mjs` if it is checked, and the table
   count/list in **both** `README.md` and `README.fr.md`. The two READMEs are kept in sync.
 - New weekly state or field: `lib/hebdo.mjs`, `ETATS_HEBDO` in `lib/controles.mjs`, `ETATS` and its sentence in each
