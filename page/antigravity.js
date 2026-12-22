@@ -85,20 +85,23 @@ export function nomModele(slug) {
     .join(' ');
 }
 
-// Case du tableau périodique d'une famille de modèles : [marque, mot du nom, symbole, couleur]. Les cinq teintes
-// (--cc-ag-f0 à f4 de theme.css) ont été vérifiées pour les daltoniens : au-delà, gris neutre plutôt qu'une sixième.
+// Case du tableau périodique d'une famille de modèles : [mots du nom, symbole, couleur]. Les six teintes (--cc-ag-f0 à
+// f5 de theme.css) sont vérifiées pour les daltoniens (couleurs.test.mjs) : au-delà, gris neutre, pas une septième.
+// Une variante se place après sa famille, car le dernier élément qui convient l'emporte.
 const ELEMENTS = [
-  ['gemini', 'carbon', 'C', 'f0'], ['gemini', 'helium', 'He', 'f1'], ['gemini', 'hydrogen', 'H', 'f2'],
-  ['gemini', 'neon', 'Ne', 'f3'], ['claude', 'opus', 'Op', 'f4'],
-  ['claude', 'sonnet', 'So', 'neutre'], ['claude', 'haiku', 'Ha', 'neutre'], ['claude', 'fable', 'Fa', 'neutre'],
+  [['gemini', 'carbon'], 'C', 'f0'], [['gemini', 'helium'], 'He', 'f1'], [['gemini', 'hydrogen'], 'H', 'f2'],
+  [['gemini', 'hydrogen', 'tiered'], 'Ht', 'f3'], [['gemini', 'neon'], 'Ne', 'f4'], [['claude', 'opus'], 'Op', 'f5'],
+  [['claude', 'sonnet'], 'So', 'neutre'], [['claude', 'haiku'], 'Ha', 'neutre'], [['claude', 'fable'], 'Fa', 'neutre'],
 ];
 
 // Symbole, couleur et rang d'un modèle, tirés de son nom et jamais de son coût : la couleur ne change pas avec la
 // période.
 export function elementModele(slug) {
   const mots = String(slug ?? '').split('-');
-  const rang = ELEMENTS.findIndex(([marque, mot]) => mots[0] === marque && mots.includes(mot));
-  if (rang >= 0) return { symbole: ELEMENTS[rang][2], couleur: `var(--cc-ag-${ELEMENTS[rang][3]})`, rang };
+  const rang = ELEMENTS.findLastIndex(([[marque, ...suite]]) => (
+    mots[0] === marque && suite.every(mot => mots.includes(mot))
+  ));
+  if (rang >= 0) return { symbole: ELEMENTS[rang][1], couleur: `var(--cc-ag-${ELEMENTS[rang][2]})`, rang };
   const lettres = slug === MODELE_INCONNU ? '' : nomModele(slug).replace(/[^\p{L}]/gu, '').slice(0, 2);
   const symbole = lettres ? lettres[0].toUpperCase() + lettres.slice(1).toLowerCase() : MODELE_INCONNU;
   return { symbole, couleur: 'var(--cc-ag-neutre)', rang: ELEMENTS.length };

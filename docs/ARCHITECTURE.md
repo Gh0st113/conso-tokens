@@ -155,7 +155,7 @@ read and write files, and print. Everything else is in `lib/`; only `config`, `t
     0.8.0 tables are in `_tables.json`, else Claude; without `heures_antigravity`, only the hours card says so);
     `vueAntigravity` prepares the tables of the view (a `null` model becomes `MODELE_INCONNU`, so it can be filtered);
     `nomModele` makes a readable name from any slug; `elementModele` gives the symbol and colour of a model from its
-    name, never from its rank: five hues checked for colour blindness (`--cc-ag-f0` to `f4`), then a neutral grey.
+    name, never from its rank: six hues checked for colour blindness (`--cc-ag-f0` to `f5`), then a neutral grey.
     `etat.brutes` keeps every table and `etat.tables` only those of the source shown (`installerTables` in `app.js`),
     so nothing can add the two up.
   - `antigravity-calcul.js`: pure computations of that view and its three CSV files. The period is clipped to the data;

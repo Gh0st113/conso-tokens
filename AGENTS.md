@@ -116,6 +116,8 @@ names); fix it when you touch it, in a change of its own if it is more than form
   every phrase, `DICO` entry and fixed HTML text.
 - `antigravity-page.test.mjs` (root) covers the Antigravity view: source choice, `null` against 0, period, model filter,
   hour slots, symbols and colours, rounding, wording in both languages, anonymous mode, CSV, and a Claude view that is the same with the source on or off.
+- `couleurs.test.mjs` (root) reads `page/theme.css` and computes the contrast of the accent and warning texts, and the
+  distance between the model colours of the Antigravity view, also as seen with three kinds of colour blindness.
 - `semaine`, `reglages` and `maj-tarifs` tests are pure. `maj-tarifs.test.mjs` breaks a saved copy of the Pricing page
   (`tests-pricing-20261113.md`) in one way per test.
 - `lib/controles.test.mjs` runs on **your real exported data** (`<data>/donnees.json` + `export/`) and breaks one thing
