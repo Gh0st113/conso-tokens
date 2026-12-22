@@ -27,6 +27,13 @@ export const tablesClaude = brutes => Object.fromEntries(
   Object.entries(brutes ?? {}).filter(([nom]) => !nom.endsWith(SUFFIXE)),
 );
 
+// Vrai si la source qui sera affichée a au moins une table lisible, sans compter celles de l'autre
+export function sourceLisible(voulue, brutes) {
+  const estAntigravity = sourceAffichable(voulue, brutes) === 'antigravity';
+  return Object.entries(brutes ?? {})
+    .some(([nom, table]) => nom.endsWith(SUFFIXE) === estAntigravity && table?.status === 'ok');
+}
+
 // Un jour sans réponse n'a pas de ligne dans l'export : sans lui, l'axe des jours rapprocherait deux dates éloignées
 function completerJours(lignes) {
   const parJour = new Map(lignes.filter(r => jourIsoValide(r?.jour)).map(r => [r.jour, r]));
@@ -110,7 +117,8 @@ export function calculerSyntheseAntigravity(lireTable, periode, dernierJour) {
   const gemini = modeles.filter(r => String(r.modele ?? '').startsWith('gemini'));
   const part = champ => {
     const total = sommer(modeles, champ);
-    return total ? (sommer(gemini, champ) ?? 0) / total : null;
+    const deGemini = sommer(gemini, champ); // 0 sans modèle Gemini, null si leur valeur est inconnue
+    return total && deGemini !== null ? deGemini / total : null;
   };
   const nomsDe = champ => [...new Set(modeles.filter(r => r[champ] > 0).map(r => r.modele))];
   const compactages = lignes('compactages');
@@ -167,7 +175,10 @@ export const DESSINS_ANTIGRAVITY = {
     const s = synthese(ctx);
     el.textContent = s.compactagesDisponibles ? ctx.int(s.compactages) : '—';
   },
-  jetonsCompactages: (el, ctx) => { el.textContent = texteJetons(synthese(ctx).jetonsCompactages, ctx); },
+  jetonsCompactages: (el, ctx) => {
+    const s = synthese(ctx);
+    el.textContent = s.compactagesDisponibles ? texteJetons(s.jetonsCompactages, ctx) : '—';
+  },
   reservesCout: (el, ctx) => {
     const reserves = reservesCout(synthese(ctx), ctx);
     el.hidden = !reserves.length;

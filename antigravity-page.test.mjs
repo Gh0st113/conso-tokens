@@ -11,7 +11,7 @@ import {
 } from './page/antigravity.js';
 import { cellulesSession, construireCsvSessions, filtrerSessions, seriesCouleurs } from './page/graphiques-calcul.js';
 import { dessinerBarresHorizontales } from './page/graphiques-socle.js';
-import { etat, ctx, chargerDonnees, choisirSource } from './page/app.js';
+import { etat, ctx, chargerDonnees, choisirSource, dessinerUn } from './page/app.js';
 
 const ok = data => ({ status: 'ok', data });
 // Ligne d'une table « …_antigravity » : écriture du cache et réflexion jamais fournies, comme dans les vrais exports
@@ -194,6 +194,41 @@ test('null contre 0 : cellules des sessions, coûts arrondis et pastilles', asyn
     assert.deepEqual(a.slice(3), ['Gemini 4 Carbon', '1', 'non fourni', 'non fourni', ctx.usd(0.12), '100']);
     assert.deepEqual(b.slice(4), ['3', '—', '90', 'inconnu', 'non fourni']);
     assert.equal(c[1], '(sans dossier)');
+  });
+});
+
+test('null contre 0 : part de Gemini inconnue, et compactages illisibles, jamais affichés 0', async () => {
+  const modele = champs => ligne({ jour: '2026-12-10', ...champs });
+  const partGemini = (...lignes) => {
+    const vue = vueAntigravity({ ...lesDeux(), modeles_antigravity: ok(lignes) });
+    return calculerSyntheseAntigravity(nom => vue[nom], 'tout', '2026-12-13').partGeminiCout;
+  };
+  assert.equal(partGemini(modele({ modele: 'claude-opus-5-5' }), modele({ modele: 'gemini-9', cout: null })), null);
+  assert.equal(partGemini(modele({ modele: 'claude-opus-5-5' })), 0);
+
+  const brutes = { ...lesDeux(), compactages_antigravity: { status: 'error', data: [] } };
+  await avecPage(brutes, ANTIGRAVITY, () => {
+    const el = { textContent: '' };
+    globalThis.document.querySelectorAll = sel => (sel === '[data-draw="jetonsCompactages"]' ? [el] : []);
+    dessinerUn('jetonsCompactages');
+    assert.equal(el.textContent, '—');
+  });
+});
+
+test('actualisation ratée d\'une source : ses données restent, même si l\'autre source est lisible', async () => {
+  const enErreur = tables => Object.fromEntries(
+    Object.keys(tables).map(nom => [nom, { status: 'error', data: [] }]),
+  );
+  const actualiser = brutes => chargerDonnees({ rechargement: true, chargerLotFn: async () => brutes });
+  await avecPage(lesDeux(), {}, async () => {
+    const avant = etat.tables;
+    await assert.rejects(actualiser({ ...enErreur(claude()), ...antigravity() }));
+    assert.equal(etat.tables, avant);
+  });
+  await avecPage(lesDeux(), ANTIGRAVITY, async () => {
+    const avant = etat.tables;
+    await assert.rejects(actualiser({ ...claude(), ...enErreur(antigravity()) }));
+    assert.equal(etat.tables, avant);
   });
 });
 

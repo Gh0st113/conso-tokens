@@ -11,7 +11,7 @@ import { etat, ctx, formateurCache, ecrireStockage, lireStockage } from './conte
 import { marquerAbsence } from './graphiques-socle.js';
 import { monterCarteMaj } from './maj.js';
 import {
-  DESSINS_ANTIGRAVITY, antigravityPresente, sourceAffichable, tablesClaude, vueAntigravity,
+  DESSINS_ANTIGRAVITY, antigravityPresente, sourceAffichable, sourceLisible, tablesClaude, vueAntigravity,
 } from './antigravity.js';
 import {
   dessinerLegendeSemaines,
@@ -680,7 +680,7 @@ async function chargerDonnees({ rechargement = false, chargerLotFn = chargerLot 
   try {
     const brutes = await chargerLotFn();
     if (monSeq !== seqChargement) return;
-    if (rechargement && !Object.values(brutes ?? {}).some(t => t?.status === 'ok')) {
+    if (rechargement && !sourceLisible(etat.sourceVoulue, brutes)) {
       throw new Error(tr('etat.erreur'));
     }
     etat.brutes = brutes ?? {};
