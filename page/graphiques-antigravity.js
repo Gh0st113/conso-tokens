@@ -63,7 +63,7 @@ function dessinerChiffresCles(el, ctx) {
   const p = phrases(ctx), enJetons = ctx.enJetons();
   const millieme = v => siConnu(v, ctx.usdMillieme, tr('valeur.inconnue'));
   const parMillion = p.parMillion(siConnu(s.parMillion, ctx.usd, tr('valeur.inconnue')));
-  const partiel = !enJetons && s.partiel ? tr('ag.partiel') : '';
+  const partiel = s.partiel ? tr('ag.partiel') : '';
   let sousCoutReponse = tr('ag.sansSession');
   if (s.modele) sousCoutReponse = p.tousModeles(millieme(s.parReponseTous));
   else if (s.sessionsLues && s.sessions) sousCoutReponse = p.parSession(cout(s.parSession, ctx));
@@ -76,7 +76,7 @@ function dessinerChiffresCles(el, ctx) {
     // Avec un modèle choisi, ses autres sessions (où il n'est pas le principal) ne sont pas comptées : le titre le dit
     [s.modele ? tr('ag.sessionsPrincipal') : tr('ag.sessions'), s.sessionsLues ? ctx.int(s.sessions) : '—',
       s.sessionsLues ? sousSessions : ''],
-    enJetons ? [tr('ag.equivalent'), cout(s.cout, ctx), parMillion]
+    enJetons ? [tr('ag.equivalent'), cout(s.cout, ctx), parMillion + partiel]
       : [tr('tip.jetons'), jetons(s.jetons, ctx), parMillion],
     [tr('ag.parReponse'), millieme(s.parReponse), sousCoutReponse],
     [tr('ag.relu'), siConnu(s.partRelue, ctx.pctFin, tr('valeur.nonFournie')), tr('ag.relu.sous')],
@@ -408,6 +408,10 @@ function ligneSession(r, ctx, coutMax) {
 function dessinerSessions(corps, ctx) {
   const res = lireSessions(ctx);
   corps.replaceChildren();
+  const cadre = corps.closest('[data-ag-bulle]');
+  const infobulle = cadre ? creerInfobulle(cadre, ctx) : null;
+  // Avant tout retour : la ligne survolée vient de disparaître sans prévenir
+  infobulle?.hide();
   synchroniserBoutonCsv('agSessions', Boolean(res?.totalFiltre));
   if (!res) return;
   synchroniserOutilsSessions(res, ctx.filtreSessions, ctx, ctx.nomDossier, ctx.nomModele);
@@ -418,9 +422,6 @@ function dessinerSessions(corps, ctx) {
     return;
   }
   const coutMax = Math.max(...res.affichees.map(r => r.cout ?? 0)) || 1;
-  const cadre = corps.closest('[data-ag-bulle]');
-  const infobulle = cadre ? creerInfobulle(cadre, ctx) : null;
-  infobulle?.hide();
   corps.append(...res.affichees.map(r => {
     const ligne = ligneSession(r, ctx, coutMax);
     ligne.dataset.key = r.session;

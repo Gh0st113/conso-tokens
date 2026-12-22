@@ -20,7 +20,12 @@ All notable changes to `conso-tokens` are listed here. The format follows
 
 ### Changed
 
-- The dashboard title is now `conso-tokens` in both views; the rest of the Claude Code view is unchanged (#130).
+- The dashboard title is now `conso-tokens` in both views; the rest of the Claude Code view is unchanged, except for the
+  search fix below (#130).
+
+### Fixed
+
+- **Hide folders** now clears the text typed in the session search, which could be a real folder name (#130).
 
 ## [0.8.0] - 2026-12-22
 

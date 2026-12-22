@@ -485,6 +485,8 @@ function basculerAnonyme() {
   etat.anonyme = !etat.anonyme;
   ecrireStockage('cc-anonyme', etat.anonyme ? '1' : '0');
   synchroniserBoutonAnonyme();
+  // Le texte tapé peut être un vrai nom de dossier : il resterait lisible dans le champ de recherche
+  if (etat.anonyme) etat.filtreSessions = { ...etat.filtreSessions, texte: '' };
   if (etat.charge) dessinerListe(['chProjets', 'tabSessions', 'agDossiers', 'agSessions']);
 }
 

@@ -16,7 +16,8 @@ import {
   lireSessions, mentionsSession,
 } from './page/antigravity-calcul.js';
 import { filtrerSessions } from './page/graphiques-calcul.js';
-import { etat, ctx, aErreurLot, chargerDonnees, choisirSource } from './page/app.js';
+import { DESSINS_ANTIGRAVITY } from './page/graphiques-antigravity.js';
+import { etat, ctx, aErreurLot, basculerAnonyme, chargerDonnees, choisirSource } from './page/app.js';
 
 const ok = data => ({ status: 'ok', data });
 // Ligne d'une table « …_antigravity » : écriture du cache et réflexion jamais fournies, comme dans les vrais exports
@@ -111,6 +112,17 @@ async function avecPage(brutes, champs, fn) {
 const ANTIGRAVITY = { sourceVoulue: 'antigravity' };
 const avecVue = (fn, { brutes = lesDeux(), ...champs } = {}) => avecPage(brutes, { ...ANTIGRAVITY, ...champs }, fn);
 const filtrer = modele => { etat.filtreSessions = { texte: '', projet: '', modele }; };
+// Faux élément : seulement ce que les dessins testés ici appellent
+function fauxElement() {
+  const el = {
+    enfants: [], hidden: false, dataset: {}, style: { setProperty() {} }, classList: { remove() {} },
+    append(...ajouts) { el.enfants.push(...ajouts); },
+    replaceChildren(...nouveaux) { el.enfants = nouveaux; },
+    setAttribute() {},
+  };
+  return el;
+}
+const texteDe = el => (typeof el === 'string' ? el : el.enfants.map(texteDe).join(' '));
 const proche = (lu, attendu) => assert.ok(Math.abs(lu - attendu) < 1e-9, `${lu} au lieu de ${attendu}`);
 
 test('source : Claude par défaut, Antigravity seulement si ses cinq tables sont là', () => {
@@ -438,6 +450,55 @@ test('mode anonyme : dossiers Antigravity masqués, même numéro qu\'en vue Cla
     assert.equal(ctx.resoudreDossier(ctx.cleDossier('anti-secret')), 'anti-secret');
     assert.doesNotMatch(construireCsvSessionsAntigravity(ctx).contenu, /anti-secret|commun/);
   });
+});
+
+test('mode anonyme : le texte de recherche est effacé, les autres filtres restent', async () => {
+  for (const sourceVoulue of ['claude', 'antigravity']) {
+    await avecPage(lesDeux(), { sourceVoulue }, () => {
+      etat.filtreSessions = { texte: 'anti-secret', projet: 'commun', modele: 'gemini-4-carbon' };
+      basculerAnonyme();
+      assert.deepEqual(etat.filtreSessions, { texte: '', projet: 'commun', modele: 'gemini-4-carbon' });
+      // Au retour, rien n'est à cacher
+      etat.filtreSessions.texte = 'carbon';
+      basculerAnonyme();
+      assert.equal(etat.filtreSessions.texte, 'carbon');
+    });
+  }
+});
+
+test('chiffres clés : « total partiel » suit l\'équivalent API, en dollars comme en jetons', async () => {
+  for (const unite of ['usd', 'jetons']) {
+    await avecVue(() => {
+      globalThis.document.createElement = fauxElement;
+      const lire = () => {
+        const el = fauxElement();
+        DESSINS_ANTIGRAVITY.agCles(el, ctx);
+        return el.enfants.map(texteDe);
+      };
+      const partiels = lire().filter(bloc => bloc.includes('total partiel'));
+      assert.equal(partiels.length, 1, unite);
+      assert.match(partiels[0], /^ ?Équivalent API/);
+      filtrer('claude-opus-5-5');
+      assert.ok(!lire().some(bloc => bloc.includes('partiel')), unite);
+    }, { unite });
+  }
+});
+
+test('sessions : infobulle cachée quand le tableau se vide sous la souris', async () => {
+  const vider = {
+    'aucun résultat': () => { etat.filtreSessions = { texte: 'introuvable', projet: '', modele: '' }; },
+    'table illisible': () => { etat.tables = { ...etat.tables, sessions: { status: 'error', data: [] } }; },
+  };
+  for (const [cas, appliquer] of Object.entries(vider)) {
+    await avecVue(() => {
+      globalThis.document.createElement = fauxElement;
+      const bulle = { hidden: false }, corps = fauxElement();
+      corps.closest = () => ({ querySelector: () => bulle });
+      appliquer();
+      DESSINS_ANTIGRAVITY.agSessions(corps, ctx);
+      assert.equal(bulle.hidden, true, cas);
+    });
+  }
 });
 
 test('CSV : fichiers à part, null en toutes lettres, détail des jetons, réserves dans la colonne Tarif', async () => {
