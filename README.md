@@ -5,7 +5,7 @@
 A **100 % local, offline** dashboard for your Claude Code usage: API-equivalent cost by plan week, calendar month, day,
 folder, model and session, cache rebuilds, context size, and an estimate of your **weekly plan cap** in dollars.
 
-It reads only token counters and timestamps from `~/.claude/projects` (and, on Windows, local Cowork history if present; optionally Antigravity transcripts, off by default), **never your conversation content** (except `<synthetic>` limit banners to date hit limits). Zero npm dependencies, no cloud account, bilingual **EN / FR** UI with **dark and light** themes.
+It reads only token counters and timestamps from `~/.claude/projects` (and, on Windows, local Cowork history if present; optionally Antigravity transcripts and conversation folders, off by default), **never your conversation content** (except `<synthetic>` limit banners to date hit limits). Zero npm dependencies, no cloud account, bilingual **EN / FR** UI with **dark and light** themes.
 
 ![conso-tokens dashboard in dark mode: sidebar, overview tiles and weekly cap](docs/apercu-cockpit-en.png)
 
@@ -151,14 +151,17 @@ Copy `config.exemple.json` to `config.local.json` (in `~/.conso-tokens/` for the
 | `cache` | Cache rebuild rules for `main` and `subagents`: `{ "main": { "ttl": "auto", "minWrite": 20000 }, "subagents": { "ttl": "auto", "minWrite": 10000 } }` (`ttl`: `auto`, `5m` or `1h`) |
 | `contextGoal` | Target max share of calls > 150k: `{ "maxShare": 0.4 }` (default `0.5`, between `0.01` and `1`) |
 | `updateTimeoutSeconds` | Max duration per step (`aggregate`, then `export`) for the Refresh button (`POST /api/update`): integer `5`–`3600` s (default `120`; overridden by `--update-timeout`) |
-| `antigravity` | Google Antigravity as a second source: `{ "enabled": true }` (default: off, `~/.gemini` is not opened). For now its token counters are only archived, see below |
+| `antigravity` | Google Antigravity as a second source: `{ "enabled": true }` (default: off, `~/.gemini` is not opened). For now its token counters, folders and sub-agents are only archived, see below |
 
 Use either the English key **or** its legacy French alias, never both.
 
 **Antigravity (`antigravity`)**: when enabled, `update` also reads the token counters, model and time of each answer in
 the local Antigravity transcripts (`~/.gemini`, never written to), **never the conversation content**, and keeps them in
-`archive-antigravity.json`, apart from Claude Code's. They are saved from now on, even if Antigravity deletes a
-transcript later, but the dashboard does not show them yet and no Claude Code figure changes.
+`archive-antigravity.json`, apart from Claude Code's. The folder and parent of each conversation (sub-agents) come from
+Antigravity's own database, of which only the conversation id, parent and folder columns are read, never the titles or
+previews. This needs Node.js 22.15 or later; otherwise, or if the database cannot be read, the folders come from the
+index kept by the sonar plugin and from previous runs, and a warning says so. All this is saved from now on, even if
+Antigravity deletes a transcript later, but the dashboard does not show them yet and no Claude Code figure changes.
 
 **Folder names**: Claude Desktop scratch folders (`…-Claude-…-scratch-workspaces-…` under `AppData`,
 `Application Support` or `.config` / `.local/share`, and `…-Temp-claude-…-scratchpad`) are grouped under

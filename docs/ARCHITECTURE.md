@@ -73,8 +73,19 @@ read and write files, and print. Everything else is in `lib/`; only `config`, `t
   a usable number or time, count as unreadable. Key: `<conversation>:<step_index>:<created_at>`, because Antigravity
   sometimes reuses a step number for another answer. Same number and second with different counters: only the largest
   output is kept, marked `ambigue` and reported on every run. `archive-antigravity.json` holds `reponses`,
-  `compactages` and its own `fichiers` index; only the conversation id is stored, folder and parent conversation are not
-  known yet (#130).
+  `compactages`, `conversations` (next item) and its own `fichiers` index; an answer only stores its conversation id.
+- `sources/antigravity-dossiers.mjs` finds the folders and the parent of each Antigravity conversation.
+  `actualiserConversations(conversations, home)` completes the archive table `conversations` (`{ <id>: { dossiers:
+  [path…], parent: id | null } }`, absent from older archives) from, in order, the `conversation_summaries.db` of each
+  app (desktop first), `~/.gemini/sonar/sessions-index.jsonl`, and what the table already holds: a known folder or
+  parent is replaced, never erased. SQL reads three columns, never titles or previews, and the database is never copied.
+  It is opened so that no file next to it is created or changed: `-wal` and `-shm` both present → read-only with
+  `readonly_shm=1` (a plain read-only connection still writes to `-shm`); neither → `immutable=1`; only one → not
+  opened. Without `node:sqlite`, or with an unreadable database, a warning and the fallbacks. `rattacher(answers,
+  conversations, nomProjet)` (pure) returns copies with `session` (top conversation), `sousAgent`, `agent`, `cleProjet`
+  (same form as Claude Code's folder keys, so naming rules are shared) and `projet`. It runs on every pass and is never
+  archived: a folder may arrive after a transcript that will not be read again. Several folders: the first one counts.
+  No folder: `SANS_DOSSIER`, never `null`, which means Cowork in `agregats.mjs`.
 - `fichiers.mjs`: shared atomic writes (`ecrireAtomique`, unique temp file + `renameSync`) and exclusive data-directory
   locking (`acquerirVerrou` / `avecVerrou`, `wx` lock file with PID + timestamp and stale-lock recovery).
 - `agregats.mjs` is pure: answers, limits and readings → the fields of `donnees.json` (`agreger`). It works on copies,

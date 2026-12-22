@@ -47,8 +47,9 @@ Simulated data, isolated from your real logs and `config.local.json`: `demo/gene
    use `tarifs.json` (built-in `INTEGRES` / `PALIERS_INTEGRES` are only a fallback). Options and file names are checked
    before anything is written. An unreadable archive stops the run: it must never be overwritten with less; it is
    written to a temp file and then renamed. With `"antigravity": { "enabled": true }` (off by default), it also stores
-   the counters of the Antigravity transcripts (`~/.gemini`, never written to) in `archive-antigravity.json`: a separate
-   archive, never mixed with Claude Code's answers, not used by `donnees.json` or the tables yet (#130).
+   the counters of the Antigravity transcripts (`~/.gemini`, never written to), and the folders and parent of each
+   conversation, in `archive-antigravity.json`: a separate archive, never mixed with Claude Code's answers, not used by
+   `donnees.json` or the tables yet (#130).
 2. **`exporter.mjs`** turns `donnees.json` into the dashboard tables (what it computes: `docs/ARCHITECTURE.md`).
    Tables hold **codes and numbers, never sentences** (e.g. `etat: 'projete'`, `type: 'cacheRead'`). It uses one
    `maintenant` for the whole run. At the end it prints
@@ -71,8 +72,9 @@ package breaks. Per-module detail (exports, rules, page files): `docs/ARCHITECTU
   days always Europe/Paris). Use `temps.mjs` for durations and Paris dates, never `864e5` or a new date formatter.
 - `sources/` has one module per AI tool, the only code that opens and understands that tool's logs, so the "never
   conversation content" rule lives there (`claude-code.mjs`: `lireJournaux`; `antigravity.mjs`, off unless the
-  `antigravity` config key enables it). `sources/parcours.mjs` holds what they share and knows no log format.
-  `lecture.mjs` (one archive per tool, `%` readings) re-exports their functions.
+  `antigravity` config key enables it; `antigravity-dossiers.mjs`: its folders and sub-agents, three columns of its
+  database, never the titles). `sources/parcours.mjs` holds what they share and knows no log format. `lecture.mjs` (one
+  archive per tool, `%` readings) re-exports their functions.
 - `agregats`, `hebdo`, `tables` and `controles` are pure (`controles`: no disk access, `maintenant` passed in; two
   levels, `anomalie` = certain bug, `aVerifier` = implausible but possibly true).
 - `serveur.mjs`: strict `Host` / `Origin` / `Content-Type` checks, explicit static asset whitelist (never serves

@@ -18,6 +18,7 @@ import { chargerTarifs } from './lib/tarifs.mjs';
 import {
   racinesCowork, lister, lireArchive, ecrireArchive, lireJournaux, choisirFichierReleves, lireRelevesManuels,
   relevesDeLAppli, lireSonar, parcourir, antigravity, lireArchiveAntigravity, ecrireArchiveAntigravity,
+  actualiserConversations, rattacher, SANS_DOSSIER,
 } from './lib/lecture.mjs';
 import { agreger } from './lib/agregats.mjs';
 import { avecVerrou, ecrireAtomique } from './lib/fichiers.mjs';
@@ -101,14 +102,28 @@ function verifierDossiersLogs(dossiersLogs, racine, nomOption) {
 
 const CHAMPS_ATTENDUS = ['modele', 'entree', 'lectureCache', 'sortie'];
 
+// Rattachement des réponses d'Antigravity : des nombres seulement, jamais un nom de dossier
+function afficherDossiers(reponses, basesLues) {
+  const sansDossier = reponses.filter(r => r.cleProjet === SANS_DOSSIER).length;
+  const dossiers = new Set(reponses.filter(r => r.cleProjet !== SANS_DOSSIER).map(r => r.projet));
+  const sousAgents = new Set(reponses.filter(r => r.sousAgent).map(r => r.agent));
+  console.log(`Antigravity : ${dossiers.size} dossiers, ${sousAgents.size} sous-agents, `
+    + `${sansDossier} réponses sans dossier`);
+  if (!basesLues) {
+    console.log('ATTENTION : Antigravity : aucune base des conversations lue, dossiers pris dans l’index de sonar et '
+      + 'les passages précédents');
+  }
+}
+
 // Lit les transcripts d'Antigravity, met à jour son archive et affiche son bilan
-async function archiverAntigravity(archive, fichierArchive, complet) {
+async function archiverAntigravity(archive, fichierArchive, { complet, nomProjet }) {
   const dejaArchivees = archive.reponses.size;
   const fichiers = antigravity.lister(homedir());
   const { illisibles, fichiersEnEchec, modifiee, fichiersRelus } = await parcourir(
     fichiers, archive.fichiers, entree => antigravity.lireFichier(entree, archive), { complet },
   );
-  const archiveEcrite = archive.nouvelle || modifiee || complet;
+  const { modifiee: conversationsModifiees, bases } = await actualiserConversations(archive.conversations, homedir());
+  const archiveEcrite = archive.nouvelle || modifiee || conversationsModifiees || complet;
   if (archiveEcrite) ecrireArchiveAntigravity(fichierArchive, archive);
 
   const reponses = [...archive.reponses.values()];
@@ -121,6 +136,7 @@ async function archiverAntigravity(archive, fichierArchive, complet) {
   console.log(`Antigravity : ${reponses.length} réponses, dont ${reponses.length - dejaArchivees} nouvelles, et `
     + `${archive.compactages.size} compactages comptés à part, ${fichiersRelus}/${fichiers.length} transcripts lus `
     + `(${illisibles} lignes illisibles${detailEchecs}) ${detailArchive}`);
+  if (reponses.length) afficherDossiers(rattacher(reponses, archive.conversations, nomProjet), bases);
   if (reponses.length && absents.length) {
     console.log(`Antigravity : compteurs non fournis par ses transcripts : ${absents.join(', ')}`);
   }
@@ -238,7 +254,11 @@ async function main(argv) {
         console.log(`ATTENTION : modèle(s) sans tarif, comptés à 0 $ : ${sansTarif.join(', ')} `
           + '→ relancer node maj-tarifs.mjs, sinon les ajouter à INTEGRES (lib/tarifs.mjs)');
       }
-      if (archiveAntigravity) await archiverAntigravity(archiveAntigravity, fichierArchiveAntigravity, opts.complet);
+      if (archiveAntigravity) {
+        await archiverAntigravity(
+          archiveAntigravity, fichierArchiveAntigravity, { complet: opts.complet, nomProjet },
+        );
+      }
     });
   } catch (e) {
     if (e?.code === 'EVERROU') {
