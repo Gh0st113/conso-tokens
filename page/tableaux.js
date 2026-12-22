@@ -18,7 +18,7 @@ function remplirLigne(ligne, cellules) {
   }
 }
 
-function synchroniserBoutonCsv(cible, actif) {
+export function synchroniserBoutonCsv(cible, actif) {
   const doc = globalThis.document;
   if (!doc?.querySelectorAll) return;
   for (const btn of doc.querySelectorAll(`[data-csv="${cible}"]`)) {
@@ -92,7 +92,8 @@ function remplirSelectFiltre(sel, libelleTous, valeurs, valeurCourante, {
   else delete sel.dataset.actif;
 }
 
-function synchroniserOutilsSessions(res, filtre, ctx, nomDossier) {
+// nomModele : la vue Antigravity (#130) affiche un nom lisible, la valeur du filtre reste le code du modèle
+export function synchroniserOutilsSessions(res, filtre, ctx, nomDossier, nomModele = m => m) {
   const doc = globalThis.document;
   if (!doc?.querySelectorAll) return;
   const cleDossier = d => (ctx.cleDossier ? ctx.cleDossier(d) : String(d ?? ''));
@@ -103,7 +104,9 @@ function synchroniserOutilsSessions(res, filtre, ctx, nomDossier) {
     });
   }
   for (const sel of doc.querySelectorAll('[data-sessions-modele]')) {
-    remplirSelectFiltre(sel, tr('sessions.modele.tous'), res.modeles, filtre.modele);
+    remplirSelectFiltre(sel, tr('sessions.modele.tous'), res.modeles, filtre.modele, {
+      formater: nomModele,
+    });
   }
   for (const input of doc.querySelectorAll('[data-sessions-recherche]')) {
     if (input.value !== filtre.texte) input.value = filtre.texte;

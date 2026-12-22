@@ -62,6 +62,31 @@ export const PHRASES = {
     date: iso => `${iso.slice(8, 10)}/${iso.slice(5, 7)} ${iso.slice(11, 16)}`,
     cinqAtteint: 'atteint',
     cinqProjete: pct => `projeté (${pct} %)`,
+    // Vue Antigravity (#130). resume : morceaux [texte, en gras] ; moment : 0 = nuit, 6 h chacun ; pluriels sur n
+    antigravity: {
+      resume: ({ debut, fin, unJour, n, total, avant, modele }) => [
+        ...(modele ? [[modele, true], [unJour ? ', le ' : ', du ']] : [[unJour ? 'Le ' : 'Du ']]),
+        [debut, true], ...(unJour ? [] : [[' au '], [fin, true]]), [' : '], [total, true],
+        ...(avant === null ? [['.']] : [
+          [', contre '], [avant, true], [unJour ? ' la veille.' : ` les ${n} jours d'avant.`],
+        ]),
+      ],
+      parMillion: montant => `${montant} par million`,
+      parSession: montant => `${montant} par session`,
+      tousModeles: montant => `tous modèles : ${montant}`,
+      sousAgents: (n, texte) => (n ? `${texte} avec sous-agents` : 'aucune avec sous-agents'),
+      joursActifs: (n, texte, total) => `${texte} jour${n > 1 ? 's' : ''} actif${n > 1 ? 's' : ''} sur ${total}`,
+      heures: (debut, fin) => `${debut} h à ${fin} h`,
+      jourMoyen: jour => `Un ${jour} moyen`,
+      tranches: (enJetons, fuseau) => (
+        `${enJetons ? 'Jetons' : 'Coût'} des réponses par tranche de deux heures (fuseau ${fuseau}).`
+      ),
+      charge: (moment, part) => {
+        const nom = ['la nuit', 'le matin', 'l\'après-midi', 'le soir'][moment];
+        return `Moment le plus chargé : ${nom}, ${part} de la période.`;
+      },
+      jetonsCompactages: texte => ` (${texte} jetons)`,
+    },
   },
   en: {
     types: {
@@ -120,6 +145,30 @@ export const PHRASES = {
     date: iso => `${iso.slice(5, 7)}/${iso.slice(8, 10)} ${iso.slice(11, 16)}`,
     cinqAtteint: 'reached',
     cinqProjete: pct => `projected (${pct} %)`,
+    antigravity: {
+      resume: ({ debut, fin, unJour, n, total, avant, modele }) => [
+        ...(modele ? [[modele, true], [unJour ? ', on ' : ', from ']] : [[unJour ? 'On ' : 'From ']]),
+        [debut, true], ...(unJour ? [] : [[' to '], [fin, true]]), [': '], [total, true],
+        ...(avant === null ? [['.']] : [
+          [', against '], [avant, true], [unJour ? ' the day before.' : ` over the previous ${n} days.`],
+        ]),
+      ],
+      parMillion: montant => `${montant} per million`,
+      parSession: montant => `${montant} per session`,
+      tousModeles: montant => `all models: ${montant}`,
+      sousAgents: (n, texte) => (n ? `${texte} with subagents` : 'none with subagents'),
+      joursActifs: (n, texte, total) => `${texte} active day${n > 1 ? 's' : ''} out of ${total}`,
+      heures: (debut, fin) => `${debut}:00–${fin}:00`,
+      jourMoyen: jour => `Average ${jour}`,
+      tranches: (enJetons, fuseau) => (
+        `${enJetons ? 'Tokens' : 'Cost'} of the replies in two-hour slots (time zone ${fuseau}).`
+      ),
+      charge: (moment, part) => {
+        const nom = ['night', 'morning', 'afternoon', 'evening'][moment];
+        return `Busiest time: ${nom}, ${part} of the period.`;
+      },
+      jetonsCompactages: texte => ` (${texte} tokens)`,
+    },
   },
 };
 

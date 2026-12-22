@@ -74,6 +74,9 @@ node cli.mjs serve
   charts, filters, sessions and exports for anonymized screenshots), offline **⬇ CSV** export protected against formula
   injection (weekly cap, Fable cap, all filtered sessions), and automatic consistency checks after every export
   (`CHECKS: OK`).
+- **Google Antigravity (optional)**: with the `antigravity` key on, a **Claude | Antigravity** selector shows its own
+  view: cost or tokens per day, token types, folders, models, sessions with their subagents, and compactions counted
+  apart. The two sources are never added together.
 
 > **Quota `%` readings**: with the companion mod [**sonar**](https://github.com/Gh0st113/sonar) (`~/.claude/sonar/quota-log.jsonl`), weekly cap estimation is automatic and accurate. Without sonar, the dashboard uses limit events from Claude Code logs (plus optional manual entries in `readings.json`).
 
@@ -83,7 +86,7 @@ node cli.mjs serve
 
 | Command | Purpose |
 |---|---|
-| `conso-tokens update` | Aggregates logs then exports the 17 tables (22 with `antigravity` on) + `_tables.json` and consistency checks (`--full` to re-read all logs) |
+| `conso-tokens update` | Aggregates logs then exports the 17 tables (23 with `antigravity` on) + `_tables.json` and consistency checks (`--full` to re-read all logs) |
 | `conso-tokens serve` | Starts the local server on `127.0.0.1:8421` (`--port <n>`, `--no-open`, `--update-timeout <seconds>`, `--demo`) |
 | `conso-tokens aggregate` | Reads logs → `donnees.json` (`--logs <dir>`, `--output <file>`, `--quota-log <file>`, `--full`) |
 | `conso-tokens export` | Generates `export/*.json` from `donnees.json` + checks |
@@ -151,7 +154,7 @@ Copy `config.exemple.json` to `config.local.json` (in `~/.conso-tokens/` for the
 | `cache` | Cache rebuild rules for `main` and `subagents`: `{ "main": { "ttl": "auto", "minWrite": 20000 }, "subagents": { "ttl": "auto", "minWrite": 10000 } }` (`ttl`: `auto`, `5m` or `1h`) |
 | `contextGoal` | Target max share of calls > 150k: `{ "maxShare": 0.4 }` (default `0.5`, between `0.01` and `1`) |
 | `updateTimeoutSeconds` | Max duration per step (`aggregate`, then `export`) for the Refresh button (`POST /api/update`): integer `5`–`3600` s (default `120`; overridden by `--update-timeout`) |
-| `antigravity` | Google Antigravity as a second source: `{ "enabled": true }` (default: off, `~/.gemini` is not opened). Priced and exported to tables of its own, not shown on the dashboard yet, see below |
+| `antigravity` | Google Antigravity as a second source: `{ "enabled": true }` (default: off, `~/.gemini` is not opened). Priced, exported to tables of its own and shown in a separate view of the dashboard, see below |
 
 Use either the English key **or** its legacy French alias, never both.
 
@@ -163,11 +166,21 @@ previews. This needs Node.js 22.15 or later; otherwise, or if the database canno
 previous runs and from the index kept by the sonar plugin, and a warning says so. All this is saved from now on, even if
 Antigravity deletes a transcript later.
 
-These answers are priced at public API rates (an equivalent, not a bill) in `donnees-antigravity.json` and in five
-tables of their own in `export/`: `jours_antigravity`, `projets_antigravity`, `modeles_antigravity`,
-`sessions_antigravity` and `compactages_antigravity`. They are never added to Claude Code's figures, which do not
-change, and the dashboard does not show them yet. In these tables, `null` means "not provided" or "unknown", not 0.
-Turning the key off removes them at the next `update`; the archive stays. What these costs cannot tell:
+These answers are priced at public API rates (an equivalent, not a bill) in `donnees-antigravity.json` and in six tables
+of their own in `export/`: `jours_antigravity`, `projets_antigravity`, `modeles_antigravity`, `heures_antigravity` (per
+hour of the day), `sessions_antigravity` and `compactages_antigravity`. They are never
+added to Claude Code's figures, which do not change. In these tables, `null` means "not provided" or "unknown", not 0.
+Turning the key off removes them at the next `update`; the archive stays.
+
+On the dashboard, a **Claude Code | Antigravity** selector then appears in the sidebar (Claude Code first; the choice is
+remembered). Period, language, theme, dollars / tokens, **Hide folders**, session filters and the CSV export work in both
+views. The Antigravity view has its own blocks: key figures, one card per model, days, hours (one column per week beyond
+120 days), token types, folders, sessions and data quality. Clicking a model keeps only that one everywhere except in the
+folders, whose table does not know the model. The details shown on hover are also in the CSV files. "Data quality" says
+how much of the cost is at an assumed price, how many replies have no price or a missing counter, and what Antigravity
+does not provide. Antigravity's quotas are not shown yet.
+
+What these costs cannot tell:
 
 - **Thinking tokens**: Google bills them as output, but nothing proves that the `output_tokens` of the transcripts
   include them. If they do not, the cost is underestimated.
@@ -256,15 +269,15 @@ this key, every Fable answer counts, as on Max. After changing it, run `conso-to
 <details>
 <summary><strong>Try with simulated data</strong> (manual generation & inspection)</summary>
 
-`serve --demo` (above, or `node cli.mjs serve --demo` in a clone) generates 8 fixed-seed weeks with a simulated sonar log (~$180 weekly cap), keeps the **Refresh** button functional, and cleans up on exit.
+`serve --demo` (above, or `node cli.mjs serve --demo` in a clone) generates 8 fixed-seed weeks with a simulated sonar log (~$180 weekly cap) and simulated Antigravity conversations, keeps the **Refresh** button functional, and cleans up on exit.
 
-To generate and inspect the simulated files manually in a folder of your choice, run `demo/generer-demo.mjs` directly via `CONSO_TOKENS_DIR`:
+To generate and inspect the simulated files manually in a folder of your choice, run `demo/generer-demo.mjs` directly via `CONSO_TOKENS_DIR`. Pointed at the `.conso-tokens` folder of the demo, it also uses the demo's config, which turns `antigravity` on:
 
 ```powershell
 # PowerShell
 node demo/generer-demo.mjs ../demo-home
-$env:CONSO_TOKENS_DIR = Join-Path (Resolve-Path ..) demo-data
 $env:USERPROFILE = (Resolve-Path ../demo-home)
+$env:CONSO_TOKENS_DIR = Join-Path $env:USERPROFILE .conso-tokens
 node cli.mjs update
 node cli.mjs serve
 ```
@@ -272,8 +285,8 @@ node cli.mjs serve
 ```bash
 # macOS / Linux
 node demo/generer-demo.mjs ../demo-home
-CONSO_TOKENS_DIR="$(pwd)/../demo-data" HOME="$(pwd)/../demo-home" node cli.mjs update
-CONSO_TOKENS_DIR="$(pwd)/../demo-data" HOME="$(pwd)/../demo-home" node cli.mjs serve
+CONSO_TOKENS_DIR="$(pwd)/../demo-home/.conso-tokens" HOME="$(pwd)/../demo-home" node cli.mjs update
+CONSO_TOKENS_DIR="$(pwd)/../demo-home/.conso-tokens" HOME="$(pwd)/../demo-home" node cli.mjs serve
 ```
 
 </details>

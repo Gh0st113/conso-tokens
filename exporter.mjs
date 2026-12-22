@@ -68,8 +68,13 @@ function lireAntigravity(dossier, { active }, fuseau) {
   if (!active) return null;
   const fichier = join(dossier, 'donnees-antigravity.json');
   const lu = existsSync(fichier) ? JSON.parse(readFileSync(fichier, 'utf8')) : null;
-  if (lu && fuseauIncompatible(lu, fuseau) === null) return lu;
-  const defaut = lu ? 'agrégé avec un autre fuseau horaire' : 'absent';
+  let defaut = 'absent';
+  if (lu) {
+    // heures : absent des fichiers de la 0.8.0
+    if (!lu.heures) defaut = 'agrégé par une version précédente';
+    else if (fuseauIncompatible(lu, fuseau) !== null) defaut = 'agrégé avec un autre fuseau horaire';
+    else return lu;
+  }
   console.error(`ERREUR : donnees-antigravity.json ${defaut} alors que la source Antigravity est allumée : `
     + 'relancer conso-tokens aggregate ou conso-tokens update');
   process.exit(1);

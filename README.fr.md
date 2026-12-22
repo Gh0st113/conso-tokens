@@ -76,6 +76,9 @@ node cli.mjs serve
   `Dossier 2`… partout dans les graphes, filtres, sessions et exports pour des captures anonymisées), export **⬇ CSV**
   hors ligne protégé contre l'injection de formules (plafond hebdo, plafond Fable, toutes les sessions filtrées), et
   contrôles de cohérence automatiques après chaque export (`CONTRÔLES : OK`).
+- **Google Antigravity (en option)** : avec la clé `antigravity` allumée, un sélecteur **Claude | Antigravity** montre sa
+  propre vue : coût ou jetons par jour, types de jetons, dossiers, modèles, sessions avec leurs sous-agents, et
+  compactages comptés à part. Les deux sources ne sont jamais additionnées.
 
 > **Relevés de `%` de quota** : avec le projet compagnon [**sonar**](https://github.com/Gh0st113/sonar) (`~/.claude/sonar/quota-log.jsonl`), l'estimation du plafond hebdo est automatique et précise. Sans sonar, le tableau exploite les événements de limite des journaux Claude Code (plus d'éventuels relevés saisis dans `readings.json`).
 
@@ -85,7 +88,7 @@ node cli.mjs serve
 
 | Commande | Rôle |
 |---|---|
-| `conso-tokens update` | Agrège les journaux puis exporte les 17 tables (22 avec `antigravity` allumée) + `_tables.json` et `CONTRÔLES` (`--full` pour tout relire) |
+| `conso-tokens update` | Agrège les journaux puis exporte les 17 tables (23 avec `antigravity` allumée) + `_tables.json` et `CONTRÔLES` (`--full` pour tout relire) |
 | `conso-tokens serve` | Lance le serveur local sur `127.0.0.1:8421` (`--port <n>`, `--no-open`, `--update-timeout <secondes>`, `--demo`) |
 | `conso-tokens aggregate` | Lit les journaux → `donnees.json` (`--logs <dir>`, `--output <file>`, `--quota-log <file>`, `--full`) |
 | `conso-tokens export` | Génère `export/*.json` depuis `donnees.json` + contrôles |
@@ -154,7 +157,7 @@ Copiez `config.exemple.json` en `config.local.json` (dans `~/.conso-tokens/` pou
 | `cache` | Reconstructions du cache pour `main` et `subagents` : `{ "main": { "ttl": "auto", "minWrite": 20000 }, "subagents": { "ttl": "auto", "minWrite": 10000 } }` (`ttl` : `auto`, `5m` ou `1h`) |
 | `contextGoal` | Objectif max d'appels > 150k : `{ "maxShare": 0.4 }` (défaut `0.5`, entre `0.01` et `1`) |
 | `updateTimeoutSeconds` | Délai maximal par étape (`aggregate`, puis `export`) du bouton Actualiser (`POST /api/update`) : entier `5`–`3600` s (défaut `120` ; surchargé par `--update-timeout`) |
-| `antigravity` | Google Antigravity comme seconde source : `{ "enabled": true }` (défaut : éteinte, `~/.gemini` n'est pas ouvert). Chiffré et exporté dans des tables à part, pas encore affichées par le tableau de bord, voir plus bas |
+| `antigravity` | Google Antigravity comme seconde source : `{ "enabled": true }` (défaut : éteinte, `~/.gemini` n'est pas ouvert). Chiffré, exporté dans des tables à part et affiché dans une vue séparée du tableau de bord, voir plus bas |
 
 Chaque clé s'écrit en anglais **ou** sous son ancien nom français, pas les deux.
 
@@ -167,10 +170,22 @@ peut pas être lue, les dossiers viennent des passages précédents et de l'inde
 avertissement le dit. Tout cela est conservé dès maintenant, même si Antigravity supprime un transcript plus tard.
 
 Ces réponses sont chiffrées aux tarifs publics de l'API (un équivalent, pas une facture) dans `donnees-antigravity.json`
-et dans cinq tables à part de `export/` : `jours_antigravity`, `projets_antigravity`, `modeles_antigravity`,
-`sessions_antigravity` et `compactages_antigravity`. Elles ne sont jamais ajoutées aux chiffres de Claude Code, qui ne
-changent pas, et le tableau de bord ne les montre pas encore. Dans ces tables, `null` veut dire « non fourni » ou
-« inconnu », pas 0. Éteindre la clé les retire à l'`update` suivant ; l'archive reste. Ce que ces coûts ne disent pas :
+et dans six tables à part de `export/` : `jours_antigravity`, `projets_antigravity`, `modeles_antigravity`,
+`heures_antigravity` (par heure de la journée), `sessions_antigravity` et
+`compactages_antigravity`. Elles ne sont jamais ajoutées aux chiffres de Claude Code, qui ne changent pas. Dans ces
+tables, `null` veut dire « non fourni » ou « inconnu », pas 0. Éteindre la clé les retire à l'`update` suivant ;
+l'archive reste.
+
+Sur le tableau de bord, un sélecteur **Claude Code | Antigravity** apparaît alors dans la barre latérale (Claude Code
+d'abord ; le choix est mémorisé). Période, langue, thème, dollars / jetons, **Masquer dossiers**, filtres des sessions et
+export CSV fonctionnent dans les deux vues. La vue Antigravity a ses propres blocs : chiffres clés, une carte par modèle,
+jours, heures (une colonne par semaine au-delà de 120 jours), types de jetons, dossiers, sessions et qualité des données.
+Cliquer sur un modèle ne garde que lui partout, sauf dans les dossiers, dont la table ne connaît pas le modèle. Le détail
+montré au survol est aussi dans les fichiers CSV. « Qualité des données » dit quelle part du coût est à un prix supposé,
+combien de réponses n'ont pas de tarif ou ont un compteur manquant, et ce qu'Antigravity ne fournit pas. Ses quotas ne
+sont pas encore affichés.
+
+Ce que ces coûts ne disent pas :
 
 - **Jetons de réflexion** : Google les facture dans la sortie, mais rien ne prouve que les `output_tokens` des
   transcripts les contiennent. Sinon, le coût est sous-estimé.
@@ -263,15 +278,15 @@ clé, toute réponse Fable compte, comme en Max. Après l'avoir modifiée, lance
 <details>
 <summary><strong>Essayer avec des données simulées</strong> (génération et inspection manuelles)</summary>
 
-`serve --demo` (ci-dessus, ou `node cli.mjs serve --demo` dans un clone) génère 8 semaines fictives à graine fixe avec un journal sonar simulé (~180 $ de plafond), garde le bouton **Actualiser** fonctionnel et supprime le dossier temporaire à l'arrêt.
+`serve --demo` (ci-dessus, ou `node cli.mjs serve --demo` dans un clone) génère 8 semaines fictives à graine fixe avec un journal sonar simulé (~180 $ de plafond) et des conversations Antigravity simulées, garde le bouton **Actualiser** fonctionnel et supprime le dossier temporaire à l'arrêt.
 
-Pour générer et inspecter les fichiers simulés manuellement dans un dossier de votre choix, lancez `demo/generer-demo.mjs` directement via `CONSO_TOKENS_DIR` :
+Pour générer et inspecter les fichiers simulés manuellement dans un dossier de votre choix, lancez `demo/generer-demo.mjs` directement via `CONSO_TOKENS_DIR`. Pointé sur le dossier `.conso-tokens` de la démo, il prend aussi la config de la démo, qui allume `antigravity` :
 
 ```powershell
 # PowerShell
 node demo/generer-demo.mjs ../demo-home
-$env:CONSO_TOKENS_DIR = Join-Path (Resolve-Path ..) demo-data
 $env:USERPROFILE = (Resolve-Path ../demo-home)
+$env:CONSO_TOKENS_DIR = Join-Path $env:USERPROFILE .conso-tokens
 node cli.mjs update
 node cli.mjs serve
 ```
@@ -279,8 +294,8 @@ node cli.mjs serve
 ```bash
 # macOS / Linux
 node demo/generer-demo.mjs ../demo-home
-CONSO_TOKENS_DIR="$(pwd)/../demo-data" HOME="$(pwd)/../demo-home" node cli.mjs update
-CONSO_TOKENS_DIR="$(pwd)/../demo-data" HOME="$(pwd)/../demo-home" node cli.mjs serve
+CONSO_TOKENS_DIR="$(pwd)/../demo-home/.conso-tokens" HOME="$(pwd)/../demo-home" node cli.mjs update
+CONSO_TOKENS_DIR="$(pwd)/../demo-home/.conso-tokens" HOME="$(pwd)/../demo-home" node cli.mjs serve
 ```
 
 </details>

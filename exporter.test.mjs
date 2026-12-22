@@ -154,7 +154,7 @@ test('exporter.mjs (#98) : refuse si timeZone a changé depuis agreger.mjs, réu
   }
 });
 
-test('exporter.mjs (#130) : Antigravity allumé → refuse un résultat absent ou d’un autre fuseau', () => {
+test('exporter.mjs (#130) : Antigravity allumé → refuse un résultat absent, d’un autre fuseau ou de la 0.8.0', () => {
   const base = mkdtempSync(join(tmpdir(), 'conso-exp-antigravity-'));
   try {
     const maison = join(base, 'home'), donnees = join(base, 'data');
@@ -180,6 +180,11 @@ test('exporter.mjs (#130) : Antigravity allumé → refuse un résultat absent o
     assert.match(lancer(EXPORTER, 0), /CONTRÔLES : \d+ anomalie.*somme appels de « jours_antigravity »/s);
     writeFileSync(fichier, JSON.stringify({ ...lu, timeZone: 'Asia/Tokyo' }));
     assert.match(lancer(EXPORTER, 1), /donnees-antigravity\.json agrégé avec un autre fuseau/);
+    // Mise à jour depuis la 0.8.0, qui n'avait pas les heures
+    const { heures, ...ancien } = lu;
+    assert.deepEqual(heures, []);
+    writeFileSync(fichier, JSON.stringify(ancien));
+    assert.match(lancer(EXPORTER, 1), /agrégé par une version précédente.*conso-tokens update/);
   } finally {
     rmSync(base, { recursive: true, force: true });
   }

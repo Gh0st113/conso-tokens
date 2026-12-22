@@ -25,6 +25,9 @@ export const couleurSerie = i => `var(--cc-serie-${i % NB_SERIES})`;
 // Garde null tel quel : Number(null) vaudrait 0 et dessinerait un plafond à zéro.
 export const nombreOuNul = v => (v == null ? null : Number(v));
 
+// Somme où null veut dire « inconnu » : elle le reste tant qu'aucune valeur n'est connue, au lieu de devenir un faux 0
+export const ajouterConnu = (somme, valeur) => (valeur == null ? somme : (somme ?? 0) + Number(valeur));
+
 export const estSilence = r => r.silence === true || r.silence === 'true';
 
 export const estSansTarif = r => r?.sansTarif === true || r?.sansTarif === 'true';
@@ -381,6 +384,9 @@ export function construireAnonymatDossiers(tables) {
   return rangs;
 }
 
+// partSousAgents et totalJetons : colonnes propres à la vue Antigravity (#130)
+const CHAMPS_NOMBRES = ['appels', 'sousAgents', 'ctxMax', 'cout', 'jetons', 'partSousAgents', 'totalJetons'];
+
 // Filtre par période puis texte/dossier/modèle AVANT la coupe aux 30 sessions les plus coûteuses,
 // puis applique le tri courant (sur `correspondantes` au complet pour le CSV, et sur le top 30 pour le tableau).
 export function filtrerSessions(lignes, {
@@ -391,6 +397,7 @@ export function filtrerSessions(lignes, {
   champCout = 'cout',
   locale = LANGUES[libelles.langue]?.locale,
   nomDossier = x => String(x ?? ''),
+  nomModele = x => String(x ?? ''),
 } = {}) {
   const dansLaPeriode = dansPeriode(lignes, periode, 'jourFin', dernierJour);
   const texte = String(filtre?.texte ?? '').trim().toLowerCase();
@@ -408,15 +415,15 @@ export function filtrerSessions(lignes, {
   if (projet) ensembleProjets.add(projet);
   if (modele) ensembleModeles.add(modele);
   const comparerProjet = (a, b) => nomDossier(a).localeCompare(nomDossier(b), locale, { numeric: true });
-  const comparerTexte = (a, b) => a.localeCompare(b, locale);
+  const comparerModele = (a, b) => nomModele(a).localeCompare(nomModele(b), locale);
   const projets = [...ensembleProjets].sort(comparerProjet);
-  const modeles = [...ensembleModeles].sort(comparerTexte);
+  const modeles = [...ensembleModeles].sort(comparerModele);
 
   const correspondantes = dansLaPeriode.filter(r => {
     if (projet && String(r.projet ?? '') !== projet) return false;
     if (modele && String(r.modele ?? '') !== modele) return false;
     if (texte) {
-      const champs = [r.session, nomDossier(r.projet), r.modele, r.debut];
+      const champs = [r.session, nomDossier(r.projet), nomModele(r.modele), r.debut];
       if (!champs.some(v => String(v ?? '').toLowerCase().includes(texte))) return false;
     }
     return true;
@@ -429,7 +436,7 @@ export function filtrerSessions(lignes, {
   const champBrut = tri?.champ ?? 'cout';
   const sens = tri?.sens ?? -1;
   const champ = champBrut === 'cout' ? champCout : champBrut;
-  const estNombre = ['appels', 'sousAgents', 'ctxMax', 'cout', 'jetons'].includes(champ);
+  const estNombre = CHAMPS_NOMBRES.includes(champ);
   const comparer = (a, b) => {
     if (estNombre) return Number(a[champ] ?? 0) - Number(b[champ] ?? 0);
     if (champ === 'projet') {

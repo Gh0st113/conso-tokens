@@ -2,13 +2,14 @@
 // Fabrique un faux dossier personnel : <dossier>/.claude/projects/<dossier de travail>/<session>.jsonl (format Claude Code)
 // et <dossier>/.claude/sonar/quota-log.jsonl (format sonar). Tirage à graine fixe : même résultat à chaque lancement
 // (sauf les dates, calées sur les 8 dernières semaines).
+// Ajoute de faux transcripts Antigravity (<dossier>/.gemini) et <dossier>/.conso-tokens/config.local.json, qui allume
+// cette source. Rien n'est écrit hors de <dossier>.
 //
-// Usage, dans une COPIE du dépôt sans config.local.json (sinon les résultats iraient dans votre dossier de données) :
-//   node demo/generer-demo.mjs ../demo-home
-//   PowerShell : $env:USERPROFILE = (Resolve-Path ../demo-home); node agreger.mjs; node exporter.mjs
-//   macOS / Linux : HOME=../demo-home node agreger.mjs && HOME=../demo-home node exporter.mjs
+// Usage : voir « Try with simulated data » dans README.md (CONSO_TOKENS_DIR = <dossier>/.conso-tokens garde aussi les
+// résultats dans <dossier>).
 import { mkdirSync, writeFileSync, existsSync, readdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { ecrireDemoAntigravity } from './demo-antigravity.mjs';
 
 const dest = resolve(process.argv[2] ?? 'demo-home');
 if (existsSync(dest) && readdirSync(dest).length) throw new Error(`${dest} n'est pas vide : choisir un dossier neuf`);
@@ -96,4 +97,8 @@ for (const [chemin, lignes] of Object.entries(journaux)) {
 }
 mkdirSync(join(dest, '.claude', 'sonar'), { recursive: true });
 writeFileSync(join(dest, '.claude', 'sonar', 'quota-log.jsonl'), sonar.map(r => JSON.stringify(r)).join('\n') + '\n');
+const conversations = await ecrireDemoAntigravity(dest, { debut, maintenant });
+mkdirSync(join(dest, '.conso-tokens'));
+writeFileSync(join(dest, '.conso-tokens', 'config.local.json'), '{ "antigravity": { "enabled": true } }\n');
+console.log(`${conversations} conversations Antigravity simulées`);
 console.log(`${Object.keys(journaux).length} sessions simulées, ${sonar.length} relevés sonar -> ${dest}`);

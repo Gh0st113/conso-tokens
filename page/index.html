@@ -14,9 +14,14 @@
     <aside class="cc-sidebar">
       <div class="cc-sidebar-entete">
         <div class="cc-brand">
-          <h1 id="titre"><span lang="fr">Conso Claude Code</span><span lang="en">Claude Code usage</span></h1>
+          <h1 id="titre">conso-tokens</h1>
           <span class="cc-badge"><span lang="fr">100 % local</span><span lang="en">100 % local</span></span>
         </div>
+        <span class="cc-seg cc-sources" role="group" data-sources data-t-aria="source.aria"
+          aria-label="Source des données" hidden><button type="button" data-source="claude"
+          aria-pressed="true"><span lang="fr">Claude Code</span><span lang="en">Claude Code</span></button><button
+          type="button" data-source="antigravity"
+          aria-pressed="false"><span lang="fr">Antigravity</span><span lang="en">Antigravity</span></button></span>
         <div class="cc-prefs">
           <span class="cc-seg" id="langues" role="group" data-t-aria="langue.aria"
             aria-label="Langue d'affichage"></span>
@@ -31,16 +36,28 @@
       </div>
 
       <nav class="cc-nav" data-t-aria="nav.aria" aria-label="Sections du tableau de bord">
-        <a href="#synthese"><span lang="fr">Synthèse</span><span lang="en">Overview</span></a>
-        <a href="#plafond"><span lang="fr">Plafond hebdo</span><span lang="en">Weekly cap</span></a>
-        <a href="#semaines"><span lang="fr">Tendances</span><span lang="en">Trends</span></a>
-        <a href="#repartition"><span lang="fr">Répartition</span><span lang="en">Breakdown</span></a>
-        <a href="#sessions"><span lang="fr">Sessions</span><span lang="en">Sessions</span></a>
-        <a href="#methode"><span lang="fr">Méthode</span><span lang="en">Method</span></a>
+        <a href="#synthese" data-pour="claude"><span lang="fr">Synthèse</span><span lang="en">Overview</span></a>
+        <a href="#plafond" data-pour="claude"><span lang="fr">Plafond hebdo</span><span lang="en">Weekly cap</span></a>
+        <a href="#semaines" data-pour="claude"><span lang="fr">Tendances</span><span lang="en">Trends</span></a>
+        <a href="#repartition" data-pour="claude"><span lang="fr">Répartition</span><span lang="en">Breakdown</span></a>
+        <a href="#sessions" data-pour="claude"><span lang="fr">Sessions</span><span lang="en">Sessions</span></a>
+        <a href="#methode" data-pour="claude"><span lang="fr">Méthode</span><span lang="en">Method</span></a>
+        <a href="#ag-synthese"
+          data-pour="antigravity"><span lang="fr">Synthèse</span><span lang="en">Overview</span></a>
+        <a href="#ag-modeles" data-pour="antigravity"><span lang="fr">Modèles</span><span lang="en">Models</span></a>
+        <a href="#ag-jours" data-pour="antigravity"><span lang="fr">Tendances</span><span lang="en">Trends</span></a>
+        <a href="#ag-heures" data-pour="antigravity"><span lang="fr">Heures</span><span lang="en">Hours</span></a>
+        <a href="#ag-repartition"
+          data-pour="antigravity"><span lang="fr">Répartition</span><span lang="en">Breakdown</span></a>
+        <a href="#ag-sessions"
+          data-pour="antigravity"><span lang="fr">Sessions</span><span lang="en">Sessions</span></a>
+        <a href="#ag-qualite" data-pour="antigravity"><span lang="fr">Qualité des données</span><span lang="en">Data
+          quality</span></a>
       </nav>
 
       <div class="cc-sidebar-pied">
-        <section class="cc-reset" id="reset" data-t-aria="reset.aria" aria-label="Remise à zéro du forfait">
+        <section class="cc-reset" id="reset" data-pour="claude" data-t-aria="reset.aria" aria-label="Remise à zéro du
+          forfait">
           <p class="cc-reset-titre"><span><span lang="fr">Remise à zéro · </span><span lang="en">Weekly reset ·
             </span></span><span data-draw="cycleJour">—</span><span><span lang="fr"> à </span><span lang="en"> at
             </span></span><span data-draw="heureReset">—</span></p>
@@ -95,7 +112,8 @@
     <div class="cc-main">
       <header class="cc-topbar">
         <div class="cc-topbar-resume">
-          <p class="cc-lead"><span><span lang="fr">Semaine en cours (depuis le </span><span lang="en">Current week
+          <p class="cc-lead" data-pour="claude"><span><span lang="fr">Semaine en cours (depuis le
+            </span><span lang="en">Current week
             (since </span></span><b data-draw="semDebut">—</b>, <span
             data-draw="heureReset">—</span><span><span lang="fr">) : </span><span lang="en">): </span></span><b
             data-draw="semCout">—</b> <span><span class="cc-usd" lang="fr">en équivalent
@@ -103,7 +121,9 @@
             API-equivalent</span><span class="cc-jet" lang="en">tokens</span></span><span><span lang="fr">, contre
             </span><span lang="en">, against </span></span><b data-draw="semPrec">—</b><span><span lang="fr"> la semaine
             précédente.</span><span lang="en"> the previous week.</span></span></p>
-          <p class="cc-jet cc-muted"><span lang="fr">Jetons = entrée + écriture et lecture du cache + sortie ; la
+          <p class="cc-lead" data-pour="antigravity" data-draw="agResume">—</p>
+          <p class="cc-jet cc-muted" data-pour="claude"><span lang="fr">Jetons = entrée + écriture et lecture du cache
+            + sortie ; la
             relecture du cache en fait plus de 90 %, la courbe suit donc surtout la longueur des sessions. Les
             plafonds passent en jetons de sortie ; les pentes restent en dollars.</span><span lang="en">Tokens = input +
             cache write and read + output; cache reads make up over 90 %, so the curve mostly follows session length.
@@ -159,7 +179,7 @@
             data-reessayer><span lang="fr">Réessayer</span><span lang="en">Retry</span></button>
         </div>
 
-        <section class="cc-tiles" id="synthese" data-t-aria="tiles.aria" aria-label="Chiffres clés">
+        <section class="cc-tiles" id="synthese" data-pour="claude" data-t-aria="tiles.aria" aria-label="Chiffres clés">
           <div class="cc-tile">
             <span class="cc-muted"><span><span class="cc-usd" lang="fr">Équivalent
               API</span><span class="cc-jet" lang="fr">Jetons
@@ -222,7 +242,7 @@
           </div>
         </section>
 
-        <section class="cc-card cc-vedette" id="plafond">
+        <section class="cc-card cc-vedette" id="plafond" data-pour="claude">
           <div class="cc-titre">
             <h2><span lang="fr">Plafond hebdo, semaine par semaine</span><span lang="en">Weekly cap, week by
               week</span></h2>
@@ -305,7 +325,7 @@
           </div>
         </section>
 
-        <div class="cc-grid">
+        <div class="cc-grid" data-pour="claude">
           <section class="cc-card" id="pentes">
             <div class="cc-titre">
               <h2><span lang="fr">Le plafond hebdo baisse-t-il ?</span><span lang="en">Is the weekly cap going
@@ -371,7 +391,7 @@
           </section>
         </div>
 
-        <section class="cc-card" id="plafondFable" hidden>
+        <section class="cc-card" id="plafondFable" hidden data-pour="claude">
           <div class="cc-titre">
             <h2><span lang="fr">Plafond hebdo Fable</span><span lang="en">Fable weekly cap</span></h2>
             <button type="button" class="cc-btn cc-csv-btn" data-csv="plafondFable" data-t-aria="csv.fable.aria"
@@ -411,7 +431,7 @@
           </div>
         </section>
 
-        <section class="cc-card" id="semaines">
+        <section class="cc-card" id="semaines" data-pour="claude">
           <div class="cc-titre">
             <h2>
               <span data-grain-texte="semaines"><span class="cc-usd" lang="fr">Coût par semaine de
@@ -450,7 +470,7 @@
           <div class="cc-chart dash-skeleton" data-draw="chSemaines"></div>
         </section>
 
-        <section class="cc-card" id="jours">
+        <section class="cc-card" id="jours" data-pour="claude">
           <div class="cc-titre">
             <h2><span class="cc-usd" lang="fr">Coût par jour</span><span class="cc-jet" lang="fr">Jetons par
               jour</span><span class="cc-usd" lang="en">Cost per day</span><span class="cc-jet" lang="en">Tokens per
@@ -474,7 +494,7 @@
           <div class="cc-chart dash-skeleton" data-draw="chJours"></div>
         </section>
 
-        <section class="cc-section" id="repartition">
+        <section class="cc-section" id="repartition" data-pour="claude">
           <div class="cc-section-head">
             <h2><span lang="fr">Répartition détaillée</span><span lang="en">Detailed breakdown</span></h2>
           </div>
@@ -617,7 +637,7 @@
           </div>
         </section>
 
-        <section class="cc-card" id="sessions">
+        <section class="cc-card" id="sessions" data-pour="claude">
           <div class="cc-titre">
             <h2><span lang="fr">Les 30 sessions les plus coûteuses</span><span lang="en">The 30 costliest
               sessions</span></h2>
@@ -685,7 +705,7 @@
           </div>
         </section>
 
-        <section class="cc-card" id="methode">
+        <section class="cc-card" id="methode" data-pour="claude">
           <h2><span lang="fr">Comment ces chiffres sont faits</span><span lang="en">How these figures are
             made</span></h2>
           <ul class="cc-muted">
@@ -732,6 +752,177 @@
               </span></span><code>export/</code><span><span lang="fr"> (100 % local, hors ligne).</span><span lang="en">
               (100 % local, offline).</span></span></li>
           </ul>
+        </section>
+        <section class="cc-ag-cles dash-skeleton" id="ag-synthese" data-pour="antigravity" data-draw="agCles"
+          data-t-aria="tiles.aria" aria-label="Chiffres clés"></section>
+
+        <section class="cc-card" id="ag-modeles" data-pour="antigravity">
+          <div class="cc-titre">
+            <h2><span lang="fr">Par modèle</span><span lang="en">By model</span></h2>
+            <button type="button" class="cc-btn" data-ag-tout data-draw="agTout"
+              hidden><span lang="fr">Tout réafficher</span><span lang="en">Show everything</span></button>
+          </div>
+          <p class="cc-muted"><span lang="fr">Cliquez sur un modèle pour ne garder que lui dans les chiffres clés, les
+            jours, les heures, les jetons et les sessions ; un second clic le
+            libère.</span><span lang="en">Click a model to keep only that one in the key figures, the days, the hours,
+            the tokens and the sessions; a second click releases it.</span></p>
+          <div class="cc-ag-elements dash-skeleton" data-draw="agModeles"></div>
+        </section>
+
+        <section class="cc-card" id="ag-jours" data-pour="antigravity">
+          <div class="cc-titre">
+            <h2><span class="cc-usd" lang="fr">Coût par jour</span><span class="cc-jet" lang="fr">Jetons par
+              jour</span><span class="cc-usd" lang="en">Cost per day</span><span class="cc-jet" lang="en">Tokens per
+              day</span></h2>
+            <button type="button" class="cc-btn cc-csv-btn" data-csv="agJours"
+              data-t-aria="csv.agJours.aria" aria-label="Exporter les réponses par jour et par modèle en CSV"
+              disabled><span lang="fr">⬇ CSV</span><span lang="en">⬇ CSV</span></button>
+          </div>
+          <div class="cc-legend" data-draw="agLegende"></div>
+          <div class="cc-chart dash-skeleton" data-draw="agJours" role="img" data-t-aria="ag.jours.aria"
+            aria-label="Barres empilées par jour et par modèle ; mêmes chiffres dans le CSV"></div>
+        </section>
+
+        <section class="cc-card" id="ag-heures" data-pour="antigravity">
+          <div class="cc-titre">
+            <div class="cc-ag-titre-rappel"><h2><span lang="fr">À quelles heures</span><span lang="en">At what
+              hours</span></h2><span class="cc-ag-rappel" data-draw="agRappel" hidden></span></div>
+            <button type="button" class="cc-btn cc-csv-btn" data-csv="agHeures"
+              data-t-aria="csv.agHeures.aria" aria-label="Exporter les réponses par heure et par modèle en CSV"
+              disabled><span lang="fr">⬇ CSV</span><span lang="en">⬇ CSV</span></button>
+          </div>
+          <p class="cc-muted" data-draw="agResumeHeures"></p>
+          <div class="cc-ag-chaud">
+            <div>
+              <h3 data-draw="agGrainHeures"></h3>
+              <div class="cc-chart cc-ag-carte dash-skeleton" data-draw="agHeures" role="img"
+                data-t-aria="ag.heures.aria"
+                aria-label="Carte de chaleur par date et par tranche de deux heures ; mêmes chiffres dans le CSV"></div>
+            </div>
+            <div>
+              <h3><span lang="fr">Moyenne par jour de semaine</span><span lang="en">Average per day of the
+                week</span></h3>
+              <div class="cc-chart cc-ag-carte dash-skeleton" data-draw="agSemaine" role="img"
+                data-t-aria="ag.semaine.aria"
+                aria-label="Carte de chaleur par jour de semaine, en moyenne"></div>
+            </div>
+          </div>
+          <p class="cc-ag-echelle"><span lang="fr">peu</span><span lang="en">little</span><i
+            aria-hidden="true"></i><span lang="fr">beaucoup</span><span lang="en">a lot</span></p>
+        </section>
+
+        <div class="cc-ag-deux" id="ag-repartition" data-pour="antigravity">
+          <section class="cc-card">
+            <div class="cc-ag-titre-rappel"><h2><span lang="fr">Où partent les jetons</span><span lang="en">Where the
+              tokens go</span></h2><span class="cc-ag-rappel" data-draw="agRappel" hidden></span></div>
+            <p class="cc-muted"><span lang="fr">Le contexte relu domine en volume, mais il coûte dix à vingt fois moins
+              cher que l'entrée neuve.</span><span lang="en">Context read back dominates in volume, but costs ten to
+              twenty times less than fresh input.</span></p>
+            <div class="cc-ag-zone dash-skeleton" data-draw="agTypes"></div>
+          </section>
+          <section class="cc-card">
+            <h2><span lang="fr">Par dossier de travail</span><span lang="en">By work folder</span></h2>
+            <p class="cc-muted"><span lang="fr">Toujours tous modèles et sous-agents compris. Cliquez sur un dossier
+              pour filtrer les sessions.</span><span lang="en">Always all models and subagents included. Click a folder
+              to filter the sessions.</span></p>
+            <div class="cc-ag-dossiers dash-skeleton" data-draw="agDossiers"></div>
+          </section>
+        </div>
+
+        <section class="cc-card" id="ag-sessions" data-pour="antigravity" data-ag-bulle>
+          <div class="cc-titre">
+            <h2><span lang="fr">Les 30 sessions les plus coûteuses</span><span lang="en">The 30 costliest
+              sessions</span></h2>
+            <button type="button" class="cc-btn cc-csv-btn" data-csv="agSessions"
+              data-t-aria="csv.sessions.aria" aria-label="Exporter les sessions en CSV"
+              disabled><span lang="fr">⬇ CSV</span><span lang="en">⬇ CSV</span></button>
+          </div>
+          <p class="cc-muted"><span><span lang="fr">Conversations actives dans la période, sous-agents compris, avec
+            leur
+            modèle principal et l'heure de début (fuseau </span><span lang="en">Conversations active in the period,
+            subagents included, with their main model and start time (time zone </span></span><span
+            data-fuseau>Europe/Paris</span><span><span lang="fr">). « Sous-agents » : leur part des jetons. Cliquez sur
+            un titre de colonne pour trier ; le détail des jetons est dans le CSV.</span><span lang="en">). "Subagents":
+            their share of the tokens. Click a column title to sort; the token detail is in the CSV.</span></span></p>
+          <div class="cc-sessions-outils">
+            <input type="search" class="cc-input cc-sessions-recherche" data-sessions-recherche
+              data-t-aria="sessions.recherche.aria" aria-label="Rechercher une session">
+            <select class="cc-select" data-sessions-projet data-t-aria="sessions.projet.aria"
+              aria-label="Filtrer par dossier"></select>
+            <select class="cc-select" data-sessions-modele data-t-aria="sessions.modele.aria"
+              aria-label="Filtrer par modèle"></select>
+            <span class="cc-muted cc-sessions-compte" data-sessions-compte></span>
+            <button type="button" class="cc-btn cc-sessions-reset" data-sessions-reset
+              hidden><span lang="fr">Effacer</span><span lang="en">Clear</span></button>
+          </div>
+          <div class="cc-table-box cc-ag-table">
+            <table>
+              <thead><tr>
+                <th data-field="debut" data-tri="desc" tabindex="0" aria-sort="none"
+                  class="cc-ag-session"><span lang="fr">Session</span><span lang="en">Session</span></th>
+                <th data-field="appels" data-tri="desc" tabindex="0" aria-sort="none"
+                  class="cc-num cc-ag-large"><span lang="fr">Réponses</span><span lang="en">Replies</span></th>
+                <th data-field="ctxMax" data-tri="desc" tabindex="0" aria-sort="none"
+                  class="cc-num cc-ag-large"><span lang="fr">Contexte max</span><span lang="en">Max context</span></th>
+                <th data-field="partSousAgents" data-tri="desc" tabindex="0" aria-sort="none"
+                  class="cc-num cc-ag-large"><span lang="fr">Sous-agents</span><span lang="en">Subagents</span></th>
+                <th data-field="totalJetons" data-tri="desc" tabindex="0" aria-sort="none"
+                  class="cc-num cc-ag-large"><span lang="fr">Jetons</span><span lang="en">Tokens</span></th>
+                <th data-field="cout" data-tri="desc" tabindex="0" aria-sort="descending"
+                  class="cc-num"><span lang="fr">Coût</span><span lang="en">Cost</span></th>
+              </tr></thead>
+              <tbody data-draw="agSessions"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="cc-card" id="ag-qualite" data-pour="antigravity">
+          <h2><span lang="fr">Qualité des données</span><span lang="en">Data quality</span></h2>
+          <p class="cc-muted"><span lang="fr">Ce qui est compté à part, supposé ou absent des transcripts d'Antigravity,
+            tous modèles compris.</span><span lang="en">What is counted apart, assumed or missing from Antigravity's
+            transcripts, all models included.</span></p>
+          <dl class="cc-ag-faits-qualite" data-draw="agQualite"></dl>
+          <details class="cc-aide">
+            <summary><span lang="fr">Comment ces chiffres sont faits</span><span lang="en">How these figures are
+              made</span></summary>
+            <div class="cc-aide-corps">
+          <ul class="cc-muted">
+            <li><span lang="fr">Source : les transcripts de Google Antigravity sur ce PC (appli de bureau, IDE et CLI
+              agy, sous ~/.gemini, où rien n'est jamais écrit). Seuls le modèle, l'heure et les compteurs de jetons sont
+              lus, jamais le contenu des échanges ; le dossier et la conversation d'origine d'un sous-agent viennent de
+              la base d'Antigravity.</span><span lang="en">Source: the Google Antigravity transcripts on this PC
+              (desktop app, IDE and agy CLI, under ~/.gemini, never written to). Only the model, the time and the token
+              counters are read, never the content of the exchanges; the folder and the parent conversation of a
+              subagent come from Antigravity's database.</span></li>
+            <li><span lang="fr">Chiffres à part : forfaits et semaines diffèrent de ceux de Claude Code, donc aucun
+              total commun. Les quotas d'Antigravity ne sont pas encore affichés.</span><span lang="en">Separate
+              figures: plans and weeks differ from Claude Code's, so there is no common total. Antigravity's quotas are
+              not shown yet.</span></li>
+            <li><span lang="fr">« Équivalent API » : tarifs publics par million de jetons, ceux de Google pour Gemini et
+              ceux d'Anthropic pour Claude. Ce n'est pas une facture : l'abonnement ne se paie pas ainsi. Un prix absent
+              de la page de Google est repris d'un modèle voisin et signalé « prix supposé
+              ».</span><span lang="en">"API-equivalent": public prices per million tokens, Google's for Gemini and
+              Anthropic's for Claude. It is not a bill: the subscription is not paid this way. A price missing from
+              Google's page is taken from a similar model and marked "assumed price".</span></li>
+            <li><span lang="fr">Coût sans doute un peu bas : l'écriture du cache n'est pas dans les transcripts, et rien
+              ne prouve que les jetons de sortie contiennent la réflexion, que Google
+              facture.</span><span lang="en">Cost probably a little low: cache writes are not in the transcripts, and
+              nothing proves that the output tokens include the reasoning, which Google bills.</span></li>
+            <li><span lang="fr">« Non fourni » ou « inconnu » ne veut jamais dire zéro : le compteur manque, ou le
+              modèle n'a pas de tarif connu. Ses jetons restent comptés.</span><span lang="en">"Not provided" or
+              "unknown" never means zero: the counter is missing, or the model has no known price. Its tokens are still
+              counted.</span></li>
+            <li><span lang="fr">Compactages (résumé d'une conversation trop longue) : comptés à part. Leur modèle n'est
+              pas écrit, donc aucun prix sûr, et leurs jetons n'entrent dans aucun
+              total.</span><span lang="en">Compactions (summary of a conversation that got too long): counted apart.
+              Their model is not written, so no safe price, and their tokens are in no total.</span></li>
+            <li><span lang="fr">Une session est une conversation et ses sous-agents. Une archive locale garde chaque
+              réponse déjà comptée, même si Antigravity supprime le transcript.</span><span lang="en">A session is a
+              conversation and its subagents. A local archive keeps each reply already counted, even if Antigravity
+              deletes the transcript.</span></li>
+          </ul>
+            </div>
+          </details>
         </section>
       </main>
     </div>
