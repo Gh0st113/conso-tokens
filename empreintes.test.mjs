@@ -88,6 +88,7 @@ const ATTENDUES_REGLEES = {
 // Tables d'Antigravity faites des faux transcripts de la démo, source allumée : à côté des autres, qui ne changent pas
 const ATTENDUES_ANTIGRAVITY = {
   'compactages_antigravity.json': 'fc69d94dbbd321a8',
+  'heures_antigravity.json': '81d2dba8e1889565',
   'jours_antigravity.json': 'b65732e7aa838aa4',
   'modeles_antigravity.json': '32b603bba9957a4e',
   'projets_antigravity.json': '94f2a13148eaefc7',
@@ -182,7 +183,7 @@ function verifierAntigravityAPart({ maison, base, agregerEtExporter }, avant, co
   assert.match(avecAntigravity.sortie, /Antigravity : 121\.00 \$/);
   const estAjoute = nom => nom.includes('_antigravity');
   const ajoutes = Object.keys(avecAntigravity.fichiers).filter(estAjoute);
-  assert.deepEqual(ajoutes, ['compactages', 'jours', 'modeles', 'projets', 'sessions']
+  assert.deepEqual(ajoutes, ['compactages', 'heures', 'jours', 'modeles', 'projets', 'sessions']
     .map(nom => `${nom}_antigravity.json`));
   const manifeste = JSON.parse(avecAntigravity.fichiers['_tables.json']);
   assert.deepEqual(manifeste.filter(estAjoute).map(n => `${n}.json`), ajoutes);

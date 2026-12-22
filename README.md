@@ -86,7 +86,7 @@ node cli.mjs serve
 
 | Command | Purpose |
 |---|---|
-| `conso-tokens update` | Aggregates logs then exports the 17 tables (22 with `antigravity` on) + `_tables.json` and consistency checks (`--full` to re-read all logs) |
+| `conso-tokens update` | Aggregates logs then exports the 17 tables (23 with `antigravity` on) + `_tables.json` and consistency checks (`--full` to re-read all logs) |
 | `conso-tokens serve` | Starts the local server on `127.0.0.1:8421` (`--port <n>`, `--no-open`, `--update-timeout <seconds>`, `--demo`) |
 | `conso-tokens aggregate` | Reads logs → `donnees.json` (`--logs <dir>`, `--output <file>`, `--quota-log <file>`, `--full`) |
 | `conso-tokens export` | Generates `export/*.json` from `donnees.json` + checks |
@@ -166,11 +166,11 @@ previews. This needs Node.js 22.15 or later; otherwise, or if the database canno
 previous runs and from the index kept by the sonar plugin, and a warning says so. All this is saved from now on, even if
 Antigravity deletes a transcript later.
 
-These answers are priced at public API rates (an equivalent, not a bill) in `donnees-antigravity.json` and in five
-tables of their own in `export/`: `jours_antigravity`, `projets_antigravity`, `modeles_antigravity`,
-`sessions_antigravity` and `compactages_antigravity`. They are never added to Claude Code's figures, which do not
-change. In these tables, `null` means "not provided" or "unknown", not 0. Turning the key off removes them at the next
-`update`; the archive stays.
+These answers are priced at public API rates (an equivalent, not a bill) in `donnees-antigravity.json` and in six tables
+of their own in `export/`: `jours_antigravity`, `projets_antigravity`, `modeles_antigravity`, `heures_antigravity` (per
+hour of the day, not shown on the dashboard yet), `sessions_antigravity` and `compactages_antigravity`. They are never
+added to Claude Code's figures, which do not change. In these tables, `null` means "not provided" or "unknown", not 0.
+Turning the key off removes them at the next `update`; the archive stays.
 
 On the dashboard, a **Claude | Antigravity** selector then appears in the sidebar (Claude first; the choice is
 remembered). Period, language, theme, dollars / tokens, **Hide folders**, session filters and the CSV export work in both

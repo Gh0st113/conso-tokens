@@ -17,7 +17,7 @@ Node.js 22+, plain ES modules (`.mjs`), no dependency, no build or lint step. `p
 
 ```
 node agreger.mjs                 # logs → <data>/donnees.json (+ archive-appels.json; Antigravity: + 2 files)
-node exporter.mjs                # donnees.json → <data>/export/*.json (17 tables, or 22), CONTRÔLES, DÉPÔT
+node exporter.mjs                # donnees.json → <data>/export/*.json (17 tables, or 23), CONTRÔLES, DÉPÔT
 node servir.mjs [--port <n>] [--no-open]   # offline server on 127.0.0.1: page, export/, POST /api/update
 node --test                      # all tests (lib/**/*.test.mjs and the root ones)
 node --test lib/semaine.test.mjs # one file
