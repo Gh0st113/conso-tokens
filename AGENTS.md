@@ -16,8 +16,8 @@ Node.js 22+, plain ES modules (`.mjs`), no dependency, no build or lint step. `p
 `aggregate`, `export`, `prices`, `serve`, `page`, `help`).
 
 ```
-node agreger.mjs                 # logs → <data>/donnees.json (+ archive-appels.json)
-node exporter.mjs                # donnees.json → <data>/export/*.json (17 tables + _tables.json), CONTRÔLES, DÉPÔT
+node agreger.mjs                 # logs → <data>/donnees.json (+ archive-appels.json; Antigravity: + 2 files)
+node exporter.mjs                # donnees.json → <data>/export/*.json (17 tables, or 22), CONTRÔLES, DÉPÔT
 node servir.mjs [--port <n>] [--no-open]   # offline server on 127.0.0.1: page, export/, POST /api/update
 node --test                      # all tests (lib/**/*.test.mjs and the root ones)
 node --test lib/semaine.test.mjs # one file
@@ -48,13 +48,13 @@ Simulated data, isolated from your real logs and `config.local.json`: `demo/gene
    before anything is written. An unreadable archive stops the run: it must never be overwritten with less; it is
    written to a temp file and then renamed. With `"antigravity": { "enabled": true }` (off by default), it also stores
    the counters of the Antigravity transcripts (`~/.gemini`, never written to), and the folders and parent of each
-   conversation, in `archive-antigravity.json`: a separate archive, never mixed with Claude Code's answers, not used by
-   `donnees.json` or the tables yet (#130).
-2. **`exporter.mjs`** turns `donnees.json` into the dashboard tables (what it computes: `docs/ARCHITECTURE.md`).
-   Tables hold **codes and numbers, never sentences** (e.g. `etat: 'projete'`, `type: 'cacheRead'`). It uses one
-   `maintenant` for the whole run. At the end it prints
-   `rapport(controler(...))` (`CONTRÔLES : OK` or a list) and, in a clone, a `DÉPÔT` line if the git working tree
-   changed (no such line: nothing changed): a data update must not change anything in the repo.
+   conversation, in `archive-antigravity.json`, then prices them in `donnees-antigravity.json`: never mixed with Claude
+   Code's answers, never used by `donnees.json` or the 17 tables (#130).
+2. **`exporter.mjs`** turns `donnees.json` into the dashboard tables (what it computes: `docs/ARCHITECTURE.md`). Tables
+   hold **codes and numbers, never sentences** (e.g. `etat: 'projete'`, `type: 'cacheRead'`). It uses one `maintenant`
+   for the whole run. With Antigravity on, it adds the `…_antigravity` tables; off, it deletes leftover ones. At the end
+   it prints `rapport(controler(...))` (`CONTRÔLES : OK` or a list) and, in a clone, a `DÉPÔT` line if the git working
+   tree changed (no such line: nothing changed): a data update must not change anything in the repo.
 3. **`page/`** is a standalone, bilingual (FR / EN), 100 % offline ES-module dashboard served by `conso-tokens serve`
    (`lib/serveur.mjs`, `127.0.0.1` only) with a strict CSP: **no inline `<script>` or `<style>`** in `page/index.html`.
    The server injects `<meta name="conso-local-api" content="1">` so the Refresh button exists only on the local server.
@@ -75,8 +75,9 @@ package breaks. Per-module detail (exports, rules, page files): `docs/ARCHITECTU
   `antigravity` config key enables it; `antigravity-dossiers.mjs`: its folders and sub-agents, three columns of its
   database, never the titles). `sources/parcours.mjs` holds what they share and knows no log format. `lecture.mjs` (one
   archive per tool, `%` readings) re-exports their functions.
-- `agregats`, `hebdo`, `tables` and `controles` are pure (`controles`: no disk access, `maintenant` passed in; two
-  levels, `anomalie` = certain bug, `aVerifier` = implausible but possibly true).
+- `agregats`, `agregats-antigravity`, `tarifs-antigravity`, `hebdo`, `tables` and `controles` are pure (`controles`: no
+  disk access, `maintenant` passed in; two levels, `anomalie` = certain bug, `aVerifier` = implausible but possibly
+  true).
 - `serveur.mjs`: strict `Host` / `Origin` / `Content-Type` checks, explicit static asset whitelist (never serves
   `page/package.json` or `page/vendor/d3.LICENSE`).
 
@@ -105,7 +106,8 @@ names); fix it when you touch it, in a change of its own if it is more than form
   ceilings (`PLAFONDS`) that may only go down; lower a ceiling when you shorten lines.
 - `empreintes.test.mjs` (root) aggregates and exports the demo under a frozen clock and compares the fingerprint of
   every file with the recorded one: another AI source must not change the Claude Code exports by a byte. After an
-  intended change of the tables, check that only the expected files differ, then record the new fingerprints.
+  intended change of the tables, check that only the expected files differ, then record the new fingerprints. A second
+  scenario (invented plans, promotion, resets, Fable readings) fills the tables the demo leaves empty.
 - `agregats`, `hebdo` and `tables` tests are pure: small hand-written answers or readings, with expected values worked
   out by hand (e.g. 50,000 Opus 5.5 output tokens = $1). Add a case there when you change a rule.
 - `libelles.test.mjs` (root) imports `page/libelles.js` and `page/dico.js` directly as ES modules: each code must give
@@ -124,6 +126,9 @@ names); fix it when you touch it, in a change of its own if it is more than form
 - New model or price: run `node maj-tarifs.mjs`. To give the model its own chart series, add it to `GROUPES` in
   `lib/tables.mjs`; unknown models already get an automatic series key that the page displays. Fable and Mythos stay
   out of `GROUPES` on purpose: one series per version.
+- Gemini price: edit `GEMINI` and `SOURCE_GEMINI` (date of the page) in `lib/tarifs-antigravity.mjs` by hand, never
+  `tarifs.json`, which `maj-tarifs.mjs` rewrites. A price that is not on Google's page gets `suppose: true`.
+- Antigravity tables: a missing counter or an unknown cost is `null`, never 0; test it before adding (`null + 5` is 5).
 - New or renamed table: update `lib/tables.mjs`, the page, `lib/controles.mjs` if it is checked, and the table
   count/list in **both** `README.md` and `README.fr.md`. The two READMEs are kept in sync.
 - New weekly state or field: `lib/hebdo.mjs`, `ETATS_HEBDO` in `lib/controles.mjs`, `ETATS` and its sentence in each
