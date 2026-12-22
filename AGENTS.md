@@ -135,7 +135,7 @@ names); fix it when you touch it, in a change of its own if it is more than form
   `tarifs.json`, which `maj-tarifs.mjs` rewrites. A price that is not on Google's page gets `suppose: true`.
 - Antigravity tables: a missing counter or an unknown cost is `null`, never 0; test it before adding (`null + 5` is 5).
 - Page element for one source only: `data-pour="claude"` or `data-pour="antigravity"` in `page/index.html`. Each
-  view has its own blocks and drawings (`DESSINS` in `page/app.js`, `DESSINS_ANTIGRAVITY`): never share one, so that a
+  view has its own blocks and drawings (`DESSINS` in `page/app.js`, `DESSINS_VUE`): never share one, so that a
   change to one view cannot alter the other. The two sources are never added up.
 - New or renamed table: update `lib/tables.mjs`, the page, `lib/controles.mjs` if it is checked, and the table
   count/list in **both** `README.md` and `README.fr.md`. The two READMEs are kept in sync.

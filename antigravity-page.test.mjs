@@ -14,9 +14,9 @@ import {
   calculerChiffresCles, calculerDossiers, calculerHeures, calculerJours, calculerModeles, calculerQualite,
   calculerResume, calculerTypes, construireCsvHeures, construireCsvJours, construireCsvSessionsAntigravity, etendue,
   lireSessions, mentionsSession,
-} from './page/antigravity-calcul.js';
+} from './page/vue-calcul.js';
 import { filtrerSessions } from './page/graphiques-calcul.js';
-import { DESSINS_ANTIGRAVITY } from './page/graphiques-antigravity.js';
+import { DESSINS_VUE } from './page/graphiques-vue.js';
 import {
   etat, ctx, aErreurLot, basculerAnonyme, chargerDonnees, choisirSource, choisirUnite,
 } from './page/app.js';
@@ -419,7 +419,7 @@ test('modèles : symbole et couleur tirés du nom, jamais du rang ; gris au-del�
   };
   for (const [slug, [symbole, teinte]] of Object.entries(attendus)) {
     const element = elementModele(slug);
-    assert.deepEqual([element.symbole, element.couleur], [symbole, `var(--cc-ag-${teinte})`], slug);
+    assert.deepEqual([element.symbole, element.couleur], [symbole, `var(--cc-vue-${teinte})`], slug);
   }
   const ordre = [
     'gemini-9-carbon', 'gemini-10-carbon', 'gemini-4-hydrogen', 'gemini-4-hydrogen-tiered', 'claude-opus-5-5',
@@ -444,7 +444,7 @@ test('libellés : « sans dossier » et phrase de la période, dans les deux lan
   };
   for (const [langue, [dossier, complete, courte]] of Object.entries(attendus)) {
     await avecVue(() => assert.equal(ctx.nomDossier(SANS_DOSSIER), dossier), { langue });
-    const { resume } = libelles.PHRASES[langue].antigravity;
+    const { resume } = libelles.PHRASES[langue].vue;
     const phrase = c => resume({ ...champs, ...c }).map(([texte]) => texte).join('');
     assert.equal(phrase({}), complete);
     assert.equal(phrase({ unJour: true, avant: null, modele: 'M' }), courte);
@@ -485,7 +485,7 @@ test('chiffres clés : « total partiel » suit l\'équivalent API, en dollars c
       globalThis.document.createElement = fauxElement;
       const lire = () => {
         const el = fauxElement();
-        DESSINS_ANTIGRAVITY.agCles(el, ctx);
+        DESSINS_VUE.vueCles(el, ctx);
         return el.enfants.map(texteDe);
       };
       const partiels = lire().filter(bloc => bloc.includes('total partiel'));
@@ -508,7 +508,7 @@ test('sessions : infobulle cachée quand le tableau se vide sous la souris', asy
       const bulle = { hidden: false }, corps = fauxElement();
       corps.closest = () => ({ querySelector: () => bulle });
       appliquer();
-      DESSINS_ANTIGRAVITY.agSessions(corps, ctx);
+      DESSINS_VUE.vueSessions(corps, ctx);
       assert.equal(bulle.hidden, true, cas);
     });
   }
@@ -563,9 +563,9 @@ test('sessions : tri, jauge et colonne suivent le bouton dollars / jetons, sauf 
     const jauges = () => {
       const corps = fauxElement();
       corps.closest = () => null;
-      DESSINS_ANTIGRAVITY.agSessions(corps, ctx);
+      DESSINS_VUE.vueSessions(corps, ctx);
       return corps.enfants[0].enfants.flatMap((td, i) => (
-        td.enfants.some(e => e.className === 'cc-ag-jauge') ? [i] : []
+        td.enfants.some(e => e.className === 'cc-vue-jauge') ? [i] : []
       ));
     };
     assert.deepEqual([ordre(), jauges()], [['chere', 'longue'], [5]]);
@@ -597,7 +597,7 @@ test('modèles : réserve sur le prix près de la part en dollars, sur la ligne 
       await avecVue(() => {
         globalThis.document.createElement = fauxElement;
         const el = Object.assign(fauxElement(), { contains: () => false });
-        DESSINS_ANTIGRAVITY.agModeles(el, ctx);
+        DESSINS_VUE.vueModeles(el, ctx);
         const [tete, , , faits] = el.enfants[0].enfants;
         assert.deepEqual([tete, faits].map(x => texteDe(x).includes('prix supposé')), attendu, unite);
       }, { unite });
@@ -612,7 +612,7 @@ test('chiffres clés : rien à mesurer donne « — » ; un total inconnu n\'est
     etat.periode = periode;
     globalThis.document.createElement = fauxElement;
     const el = fauxElement();
-    DESSINS_ANTIGRAVITY.agCles(el, ctx);
+    DESSINS_VUE.vueCles(el, ctx);
     return el.enfants.map(texteDe).join(' | ');
   };
   await avecVue(() => {
@@ -698,10 +698,10 @@ test('page : chaque bloc et chaque lien à une seule vue ; titre commun ; teinte
   assert.doesNotMatch(html, /<a href="#[\w-]+">/);
   // Un emplacement appartient à un seul des deux jeux de dessins
   const noms = [...contenu.matchAll(/data-draw="(\w+)"[^>]*/g)].map(m => m[1]);
-  assert.ok(noms.includes('agHeures') && noms.includes('chJours'));
+  assert.ok(noms.includes('vueHeures') && noms.includes('chJours'));
   const css = readFileSync(new URL('./page/theme.css', import.meta.url), 'utf8');
   assert.match(css, /\.cc:not\(\.cc-source-antigravity\) \[data-pour="antigravity"\],\s*\.cc\.cc-source-antigravity/);
-  for (const m of css.matchAll(/--cc-ag-f0:/g)) {
+  for (const m of css.matchAll(/--cc-vue-f0:/g)) {
     assert.match(css.slice(css.lastIndexOf('}', m.index), m.index), /\.cc\.cc-source-antigravity \{/);
   }
 });

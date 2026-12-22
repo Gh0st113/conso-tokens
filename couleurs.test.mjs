@@ -20,7 +20,7 @@ const VUES = {
   clair: { ...CLAIR, ...variables('\n.cc.cc-source-antigravity') },
   sombre: { ...SOMBRE, ...variables(':root[data-theme="dark"] .cc.cc-source-antigravity') },
 };
-const TEINTES = ['f0', 'f1', 'f2', 'f3', 'f4', 'f5'].map(f => `--cc-ag-${f}`);
+const TEINTES = ['f0', 'f1', 'f2', 'f3', 'f4', 'f5'].map(f => `--cc-vue-${f}`);
 
 const composantes = hexa => [1, 3, 5].map(i => parseInt(hexa.slice(i, i + 2), 16) / 255);
 const versLineaire = c => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
@@ -85,7 +85,7 @@ test('vue Antigravity : modèles distincts deux à deux et du gris neutre, aussi
     for (const vision of Object.keys(VISIONS)) {
       // Le gris réunit les modèles sans teinte : seuil plus bas, leur symbole et leur nom les séparent aussi
       const [entreModeles, avecGris] = vision === 'normale' ? [15, 10] : [8, 6];
-      const gris = oklab(v['--cc-ag-neutre'], vision);
+      const gris = oklab(v['--cc-vue-neutre'], vision);
       const points = TEINTES.map(t => oklab(v[t], vision));
       points.forEach((a, i) => {
         const ici = `${theme}, vision ${vision}, ${TEINTES[i]}`;

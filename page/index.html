@@ -121,7 +121,7 @@
             API-equivalent</span><span class="cc-jet" lang="en">tokens</span></span><span><span lang="fr">, contre
             </span><span lang="en">, against </span></span><b data-draw="semPrec">—</b><span><span lang="fr"> la semaine
             précédente.</span><span lang="en"> the previous week.</span></span></p>
-          <p class="cc-lead" data-pour="antigravity" data-draw="agResume">—</p>
+          <p class="cc-lead" data-pour="antigravity" data-draw="vueResume">—</p>
           <p class="cc-jet cc-muted" data-pour="claude"><span lang="fr">Jetons = entrée + écriture et lecture du cache
             + sortie ; la
             relecture du cache en fait plus de 90 %, la courbe suit donc surtout la longueur des sessions. Les
@@ -754,20 +754,20 @@
               (100 % local, offline).</span></span></li>
           </ul>
         </section>
-        <section class="cc-ag-cles dash-skeleton" id="ag-synthese" data-pour="antigravity" data-draw="agCles"
+        <section class="cc-vue-cles dash-skeleton" id="ag-synthese" data-pour="antigravity" data-draw="vueCles"
           data-t-aria="tiles.aria" aria-label="Chiffres clés"></section>
 
         <section class="cc-card" id="ag-modeles" data-pour="antigravity">
           <div class="cc-titre">
             <h2><span lang="fr">Par modèle</span><span lang="en">By model</span></h2>
-            <button type="button" class="cc-btn" data-ag-tout data-draw="agTout"
+            <button type="button" class="cc-btn" data-vue-tout data-draw="vueTout"
               hidden><span lang="fr">Tout réafficher</span><span lang="en">Show everything</span></button>
           </div>
           <p class="cc-muted"><span lang="fr">Cliquez sur un modèle pour ne garder que lui dans les chiffres clés, les
             jours, les heures, les jetons et les sessions ; un second clic le
             libère.</span><span lang="en">Click a model to keep only that one in the key figures, the days, the hours,
             the tokens and the sessions; a second click releases it.</span></p>
-          <div class="cc-ag-elements dash-skeleton" data-draw="agModeles"></div>
+          <div class="cc-vue-elements dash-skeleton" data-draw="vueModeles"></div>
         </section>
 
         <section class="cc-card" id="ag-jours" data-pour="antigravity">
@@ -775,51 +775,51 @@
             <h2><span class="cc-usd" lang="fr">Coût par jour</span><span class="cc-jet" lang="fr">Jetons par
               jour</span><span class="cc-usd" lang="en">Cost per day</span><span class="cc-jet" lang="en">Tokens per
               day</span></h2>
-            <button type="button" class="cc-btn cc-csv-btn" data-csv="agJours"
-              data-t-aria="csv.agJours.aria" aria-label="Exporter les réponses par jour et par modèle en CSV"
+            <button type="button" class="cc-btn cc-csv-btn" data-csv="vueJours"
+              data-t-aria="csv.vueJours.aria" aria-label="Exporter les réponses par jour et par modèle en CSV"
               disabled><span lang="fr">⬇ CSV</span><span lang="en">⬇ CSV</span></button>
           </div>
-          <div class="cc-legend" data-draw="agLegende"></div>
-          <div class="cc-chart dash-skeleton" data-draw="agJours" role="img" data-t-aria="ag.jours.aria"
+          <div class="cc-legend" data-draw="vueLegende"></div>
+          <div class="cc-chart dash-skeleton" data-draw="vueJours" role="img" data-t-aria="vue.jours.aria"
             aria-label="Barres empilées par jour et par modèle ; mêmes chiffres dans le CSV"></div>
         </section>
 
         <section class="cc-card" id="ag-heures" data-pour="antigravity">
           <div class="cc-titre">
-            <div class="cc-ag-titre-rappel"><h2><span lang="fr">À quelles heures</span><span lang="en">At what
-              hours</span></h2><span class="cc-ag-rappel" data-draw="agRappel" hidden></span></div>
-            <button type="button" class="cc-btn cc-csv-btn" data-csv="agHeures"
-              data-t-aria="csv.agHeures.aria" aria-label="Exporter les réponses par heure et par modèle en CSV"
+            <div class="cc-vue-titre-rappel"><h2><span lang="fr">À quelles heures</span><span lang="en">At what
+              hours</span></h2><span class="cc-vue-rappel" data-draw="vueRappel" hidden></span></div>
+            <button type="button" class="cc-btn cc-csv-btn" data-csv="vueHeures"
+              data-t-aria="csv.vueHeures.aria" aria-label="Exporter les réponses par heure et par modèle en CSV"
               disabled><span lang="fr">⬇ CSV</span><span lang="en">⬇ CSV</span></button>
           </div>
-          <p class="cc-muted" data-draw="agResumeHeures"></p>
-          <div class="cc-ag-chaud">
+          <p class="cc-muted" data-draw="vueResumeHeures"></p>
+          <div class="cc-vue-chaud">
             <div>
-              <h3 data-draw="agGrainHeures"></h3>
-              <div class="cc-chart cc-ag-carte dash-skeleton" data-draw="agHeures" role="img"
-                data-t-aria="ag.heures.aria"
+              <h3 data-draw="vueGrainHeures"></h3>
+              <div class="cc-chart cc-vue-carte dash-skeleton" data-draw="vueHeures" role="img"
+                data-t-aria="vue.heures.aria"
                 aria-label="Carte de chaleur par date et par tranche de deux heures ; mêmes chiffres dans le CSV"></div>
             </div>
             <div>
               <h3><span lang="fr">Moyenne par jour de semaine</span><span lang="en">Average per day of the
                 week</span></h3>
-              <div class="cc-chart cc-ag-carte dash-skeleton" data-draw="agSemaine" role="img"
-                data-t-aria="ag.semaine.aria"
+              <div class="cc-chart cc-vue-carte dash-skeleton" data-draw="vueSemaine" role="img"
+                data-t-aria="vue.semaine.aria"
                 aria-label="Carte de chaleur par jour de semaine, en moyenne"></div>
             </div>
           </div>
-          <p class="cc-ag-echelle"><span lang="fr">peu</span><span lang="en">little</span><i
+          <p class="cc-vue-echelle"><span lang="fr">peu</span><span lang="en">little</span><i
             aria-hidden="true"></i><span lang="fr">beaucoup</span><span lang="en">a lot</span></p>
         </section>
 
-        <div class="cc-ag-deux" id="ag-repartition" data-pour="antigravity">
+        <div class="cc-vue-deux" id="ag-repartition" data-pour="antigravity">
           <section class="cc-card">
-            <div class="cc-ag-titre-rappel"><h2><span lang="fr">Où partent les jetons</span><span lang="en">Where the
-              tokens go</span></h2><span class="cc-ag-rappel" data-draw="agRappel" hidden></span></div>
+            <div class="cc-vue-titre-rappel"><h2><span lang="fr">Où partent les jetons</span><span lang="en">Where the
+              tokens go</span></h2><span class="cc-vue-rappel" data-draw="vueRappel" hidden></span></div>
             <p class="cc-muted"><span lang="fr">Le contexte relu domine en volume, mais il coûte dix à vingt fois moins
               cher que l'entrée neuve.</span><span lang="en">Context read back dominates in volume, but costs ten to
               twenty times less than fresh input.</span></p>
-            <div class="cc-ag-zone dash-skeleton" data-draw="agTypes"></div>
+            <div class="cc-vue-zone dash-skeleton" data-draw="vueTypes"></div>
           </section>
           <section class="cc-card">
             <h2><span lang="fr">Par dossier de travail</span><span lang="en">By work folder</span></h2>
@@ -830,15 +830,15 @@
               used</span></span><span lang="fr">, toujours tous modèles et sous-agents compris. Cliquez sur un dossier
               pour filtrer les sessions.</span><span lang="en">, always all models and subagents included. Click a
               folder to filter the sessions.</span></p>
-            <div class="cc-ag-dossiers dash-skeleton" data-draw="agDossiers"></div>
+            <div class="cc-vue-dossiers dash-skeleton" data-draw="vueDossiers"></div>
           </section>
         </div>
 
-        <section class="cc-card" id="ag-sessions" data-pour="antigravity" data-ag-bulle>
+        <section class="cc-card" id="ag-sessions" data-pour="antigravity" data-vue-bulle>
           <div class="cc-titre">
             <h2><span lang="fr">Les 30 sessions les plus coûteuses</span><span lang="en">The 30 costliest
               sessions</span></h2>
-            <button type="button" class="cc-btn cc-csv-btn" data-csv="agSessions"
+            <button type="button" class="cc-btn cc-csv-btn" data-csv="vueSessions"
               data-t-aria="csv.sessions.aria" aria-label="Exporter les sessions en CSV"
               disabled><span lang="fr">⬇ CSV</span><span lang="en">⬇ CSV</span></button>
           </div>
@@ -863,23 +863,23 @@
             <button type="button" class="cc-btn cc-sessions-reset" data-sessions-reset
               hidden><span lang="fr">Effacer</span><span lang="en">Clear</span></button>
           </div>
-          <div class="cc-table-box cc-ag-table">
+          <div class="cc-table-box cc-vue-table">
             <table>
               <thead><tr>
                 <th data-field="debut" data-tri="desc" tabindex="0" aria-sort="none"
-                  class="cc-ag-session"><span lang="fr">Session</span><span lang="en">Session</span></th>
+                  class="cc-vue-session"><span lang="fr">Session</span><span lang="en">Session</span></th>
                 <th data-field="appels" data-tri="desc" tabindex="0" aria-sort="none"
-                  class="cc-num cc-ag-large"><span lang="fr">Réponses</span><span lang="en">Replies</span></th>
+                  class="cc-num cc-vue-large"><span lang="fr">Réponses</span><span lang="en">Replies</span></th>
                 <th data-field="ctxMax" data-tri="desc" tabindex="0" aria-sort="none"
-                  class="cc-num cc-ag-large"><span lang="fr">Contexte max</span><span lang="en">Max context</span></th>
+                  class="cc-num cc-vue-large"><span lang="fr">Contexte max</span><span lang="en">Max context</span></th>
                 <th data-field="partSousAgents" data-tri="desc" tabindex="0" aria-sort="none"
-                  class="cc-num cc-ag-large"><span lang="fr">Sous-agents</span><span lang="en">Subagents</span></th>
+                  class="cc-num cc-vue-large"><span lang="fr">Sous-agents</span><span lang="en">Subagents</span></th>
                 <th data-field="totalJetons" data-tri="desc" tabindex="0" aria-sort="none"
-                  class="cc-num cc-ag-jetons"><span lang="fr">Jetons</span><span lang="en">Tokens</span></th>
+                  class="cc-num cc-vue-jetons"><span lang="fr">Jetons</span><span lang="en">Tokens</span></th>
                 <th data-field="cout" data-tri="desc" tabindex="0" aria-sort="descending"
-                  class="cc-num cc-ag-cout"><span lang="fr">Coût</span><span lang="en">Cost</span></th>
+                  class="cc-num cc-vue-cout"><span lang="fr">Coût</span><span lang="en">Cost</span></th>
               </tr></thead>
-              <tbody data-draw="agSessions"></tbody>
+              <tbody data-draw="vueSessions"></tbody>
             </table>
           </div>
         </section>
@@ -889,7 +889,7 @@
           <p class="cc-muted"><span lang="fr">Ce qui est compté à part, supposé ou absent des transcripts d'Antigravity,
             tous modèles compris.</span><span lang="en">What is counted apart, assumed or missing from Antigravity's
             transcripts, all models included.</span></p>
-          <dl class="cc-ag-faits-qualite" data-draw="agQualite"></dl>
+          <dl class="cc-vue-faits-qualite" data-draw="vueQualite"></dl>
           <details class="cc-aide">
             <summary><span lang="fr">Comment ces chiffres sont faits</span><span lang="en">How these figures are
               made</span></summary>

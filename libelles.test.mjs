@@ -39,7 +39,7 @@ const html = lirePage('index.html');
 const css = lirePage('theme.css');
 const FICHIERS_JS = [
   'theme-init.js', 'dico.js', 'libelles.js', 'donnees.js', 'contexte.js', 'maj.js', 'antigravity.js',
-  'antigravity-calcul.js', 'graphiques-antigravity.js',
+  'vue-calcul.js', 'graphiques-vue.js',
   'graphiques-calcul.js', 'graphiques-socle.js', 'graphiques-plafonds.js',
   'graphiques-tendances.js', 'graphiques-repartition.js', 'tableaux.js',
   'graphiques.js', 'app.js',

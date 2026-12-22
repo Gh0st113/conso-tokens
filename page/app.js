@@ -15,8 +15,8 @@ import {
 } from './antigravity.js';
 import {
   construireCsvHeures, construireCsvJours, construireCsvSessionsAntigravity,
-} from './antigravity-calcul.js';
-import { DESSINS_ANTIGRAVITY } from './graphiques-antigravity.js';
+} from './vue-calcul.js';
+import { DESSINS_VUE } from './graphiques-vue.js';
 import {
   dessinerLegendeSemaines,
   dessinerSemaines,
@@ -121,9 +121,9 @@ const DESSINS = {
 
 // Chaque source a ses propres emplacements et ses propres dessins (#130) : changer la vue Antigravity ne peut pas
 // toucher celle de Claude. Un emplacement de l'autre vue, caché, n'est pas dessiné.
-const NOMS_ANTIGRAVITY = Object.keys(DESSINS_ANTIGRAVITY);
-const TOUS_DESSINS = [...Object.keys(DESSINS), ...NOMS_ANTIGRAVITY];
-const choisirDessin = nom => (etat.source === 'antigravity' ? DESSINS_ANTIGRAVITY : DESSINS)[nom];
+const NOMS_VUE = Object.keys(DESSINS_VUE);
+const TOUS_DESSINS = [...Object.keys(DESSINS), ...NOMS_VUE];
+const choisirDessin = nom => (etat.source === 'antigravity' ? DESSINS_VUE : DESSINS)[nom];
 
 const DESSINS_PERIODE = [
   'tCout', 'tAppels', 'tOpus', 'tGros',
@@ -131,13 +131,13 @@ const DESSINS_PERIODE = [
   'legSemaines', 'chSemaines', 'chJours',
   'chTypes', 'chProjets', 'chModeles', 'chContexte',
   'ctxPart', 'ctxObj', 'chReconstr', 'recPart', 'tabSessions',
-  ...NOMS_ANTIGRAVITY,
+  ...NOMS_VUE,
 ];
 
 const DESSINS_GRAPHIQUES = [
   'chSemaines', 'chJours', 'chContexte', 'chProjets',
   'chModeles', 'chReconstr', 'chPlafond', 'chPlafondFable', 'chPentes', 'chPlafond5h',
-  'agJours', 'agHeures', 'agSemaine',
+  'vueJours', 'vueHeures', 'vueSemaine',
 ];
 
 const TABLES_DESSINS = {
@@ -152,13 +152,13 @@ const TABLES_DESSINS = {
   chPlafondFable: () => 'plafondsFable',
   chPentes: () => 'pentes',
   chPlafond5h: () => 'plafonds5h',
-  agCles: () => 'modeles',
-  agModeles: () => 'modeles',
-  agJours: () => 'modeles',
-  agHeures: () => 'heures',
-  agSemaine: () => 'heures',
-  agTypes: () => 'modeles',
-  agDossiers: () => 'projets',
+  vueCles: () => 'modeles',
+  vueModeles: () => 'modeles',
+  vueJours: () => 'modeles',
+  vueHeures: () => 'heures',
+  vueSemaine: () => 'heures',
+  vueTypes: () => 'modeles',
+  vueDossiers: () => 'projets',
 };
 
 // Une table absente (404 en hébergement statique) ou un dessin en erreur laisse un graphique vide : on y écrit
@@ -495,7 +495,7 @@ function basculerAnonyme() {
   synchroniserBoutonAnonyme();
   // Le texte tapé peut être un vrai nom de dossier : il resterait lisible dans le champ de recherche
   if (etat.anonyme) etat.filtreSessions = { ...etat.filtreSessions, texte: '' };
-  if (etat.charge) dessinerListe(['chProjets', 'tabSessions', 'agDossiers', 'agSessions']);
+  if (etat.charge) dessinerListe(['chProjets', 'tabSessions', 'vueDossiers', 'vueSessions']);
 }
 
 // Export CSV 100 % hors ligne avec BOM UTF-8 (lecture directe sous Excel Windows).
@@ -519,9 +519,9 @@ const CONSTRUCTEURS_CSV = {
   plafond: construireCsvPlafond,
   plafondFable: construireCsvPlafondFable,
   sessions: construireCsvSessions,
-  agJours: construireCsvJours,
-  agHeures: construireCsvHeures,
-  agSessions: construireCsvSessionsAntigravity,
+  vueJours: construireCsvJours,
+  vueHeures: construireCsvHeures,
+  vueSessions: construireCsvSessionsAntigravity,
 };
 
 function exporterCsv(cible) {
@@ -544,7 +544,7 @@ function trierSessions(th) {
     etat.tri = { champ, sens: th.dataset.tri === 'asc' ? 1 : -1 };
   }
   synchroniserTri();
-  if (etat.charge) dessinerListe(['tabSessions', 'agSessions']);
+  if (etat.charge) dessinerListe(['tabSessions', 'vueSessions']);
 }
 
 function synchroniserTri() {
@@ -562,7 +562,7 @@ function majFiltreSessions(modif) {
   if (!etat.charge) return;
   // Vue Antigravity : le modèle choisi filtre presque toute la page, le dossier et la recherche les seules sessions
   const toute = etat.source === 'antigravity' && Object.hasOwn(modif, 'modele');
-  dessinerListe(toute ? NOMS_ANTIGRAVITY : ['chProjets', 'tabSessions', 'agTout', 'agDossiers', 'agSessions']);
+  dessinerListe(toute ? NOMS_VUE : ['chProjets', 'tabSessions', 'vueTout', 'vueDossiers', 'vueSessions']);
 }
 
 function reinitialiserFiltreSessions() {
@@ -948,11 +948,11 @@ function demarrer() {
   document.querySelectorAll('[data-csv]').forEach(b => {
     b.addEventListener('click', () => exporterCsv(b.dataset.csv));
   });
-  document.querySelectorAll('[data-ag-tout]').forEach(b => {
+  document.querySelectorAll('[data-vue-tout]').forEach(b => {
     b.addEventListener('click', () => {
       majFiltreSessions({ projet: '', modele: '' });
       // Le bouton vient de se cacher : le focus passe à la première case, sinon il repartirait du haut de la page
-      document.querySelector('[data-draw="agModeles"] button')?.focus({ preventScroll: true });
+      document.querySelector('[data-draw="vueModeles"] button')?.focus({ preventScroll: true });
     });
   });
   document.querySelectorAll('[data-reessayer]').forEach(b => {

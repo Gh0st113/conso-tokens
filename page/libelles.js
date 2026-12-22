@@ -63,7 +63,7 @@ export const PHRASES = {
     cinqAtteint: 'atteint',
     cinqProjete: pct => `projeté (${pct} %)`,
     // Vue Antigravity (#130). resume : morceaux [texte, en gras] ; moment : 0 = nuit, 6 h chacun ; pluriels sur n
-    antigravity: {
+    vue: {
       resume: ({ debut, fin, unJour, n, total, avant, modele }) => [
         ...(modele ? [[modele, true], [unJour ? ', le ' : ', du ']] : [[unJour ? 'Le ' : 'Du ']]),
         [debut, true], ...(unJour ? [] : [[' au '], [fin, true]]), [' : '], [total, true],
@@ -145,7 +145,7 @@ export const PHRASES = {
     date: iso => `${iso.slice(5, 7)}/${iso.slice(8, 10)} ${iso.slice(11, 16)}`,
     cinqAtteint: 'reached',
     cinqProjete: pct => `projected (${pct} %)`,
-    antigravity: {
+    vue: {
       resume: ({ debut, fin, unJour, n, total, avant, modele }) => [
         ...(modele ? [[modele, true], [unJour ? ', on ' : ', from ']] : [[unJour ? 'On ' : 'From ']]),
         [debut, true], ...(unJour ? [] : [[' to '], [fin, true]]), [': '], [total, true],

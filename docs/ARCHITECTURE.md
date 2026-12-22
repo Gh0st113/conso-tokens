@@ -11,8 +11,8 @@ reset segments, plan-change weeks.
 ## Pipeline: the dashboard page
 
 **`page/`** is a standalone static HTML5 dashboard (`page/index.html`, `theme.css`, `theme-init.js`, `dico.js`,
-   `libelles.js`, `donnees.js`, `contexte.js`, `antigravity.js`, `antigravity-calcul.js`,
-   `graphiques-antigravity.js`, `maj.js`, `graphiques.js`, `graphiques-calcul.js`,
+   `libelles.js`, `donnees.js`, `contexte.js`, `antigravity.js`, `vue-calcul.js`,
+   `graphiques-vue.js`, `maj.js`, `graphiques.js`, `graphiques-calcul.js`,
    `graphiques-socle.js`, `graphiques-plafonds.js`, `graphiques-tendances.js`, `graphiques-repartition.js`,
    `tableaux.js`, `app.js`,
    `vendor/d3.v7.min.js`, plus `page/package.json` with `{"type":"module"}` so Node tests can import its ES modules
@@ -158,14 +158,14 @@ read and write files, and print. Everything else is in `lib/`; only `config`, `t
     0.8.0 tables are in `_tables.json`, else Claude; without `heures_antigravity`, only the hours card says so);
     `vueAntigravity` prepares the tables of the view (a `null` model becomes `MODELE_INCONNU`, so it can be filtered);
     `nomModele` makes a readable name from any slug; `elementModele` gives the symbol and colour of a model from its
-    name, never from its rank: six hues checked for colour blindness (`--cc-ag-f0` to `f5`), then a neutral grey.
+    name, never from its rank: six hues checked for colour blindness (`--cc-vue-f0` to `f5`), then a neutral grey.
     `etat.brutes` keeps every table and `etat.tables` only those of the source shown (`installerTables` in `app.js`),
     so nothing can add the two up.
-  - `antigravity-calcul.js`: pure computations of that view and its three CSV files. The period is clipped to the data;
+  - `vue-calcul.js`: pure computations of that view and its three CSV files. The period is clipped to the data;
     averages follow the dollars / tokens unit, and cost averages leave out replies without a known price; the model filter (`filtreSessions.modele`, also the one of the
     sessions table) applies everywhere except folders and data quality. A sum goes through `ajouterConnu`, never
     `Number()`, so `null` stays unknown.
-  - `graphiques-antigravity.js`: its drawings (`DESSINS_ANTIGRAVITY`, names starting with `ag`), on top of
+  - `graphiques-vue.js`: its drawings (`DESSINS_VUE`, names starting with `ag`), on top of
     `graphiques-socle.js`. In `index.html`, `data-pour="claude"` or `data-pour="antigravity"` limits an element to one
     view (hidden by `theme.css`, from the `cc-source-antigravity` class of `.cc`, which also carries the blue accent).
     What a tooltip shows is also in a CSV file. In anonymous mode, a folder used in both tools keeps its Claude number.

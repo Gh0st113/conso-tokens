@@ -85,7 +85,7 @@ export function nomModele(slug) {
     .join(' ');
 }
 
-// Case du tableau périodique d'une famille de modèles : [mots du nom, symbole, couleur]. Les six teintes (--cc-ag-f0 à
+// Case du tableau périodique d'une famille de modèles : [mots du nom, symbole, couleur]. Les six teintes (--cc-vue-f0 à
 // f5 de theme.css) sont vérifiées pour les daltoniens (couleurs.test.mjs) : au-delà, gris neutre, pas une septième.
 // Une variante se place après sa famille, car le dernier élément qui convient l'emporte.
 const ELEMENTS = [
@@ -101,10 +101,10 @@ export function elementModele(slug) {
   const rang = ELEMENTS.findLastIndex(([[marque, ...suite]]) => (
     mots[0] === marque && suite.every(mot => mots.includes(mot))
   ));
-  if (rang >= 0) return { symbole: ELEMENTS[rang][1], couleur: `var(--cc-ag-${ELEMENTS[rang][2]})`, rang };
+  if (rang >= 0) return { symbole: ELEMENTS[rang][1], couleur: `var(--cc-vue-${ELEMENTS[rang][2]})`, rang };
   const lettres = slug === MODELE_INCONNU ? '' : nomModele(slug).replace(/[^\p{L}]/gu, '').slice(0, 2);
   const symbole = lettres ? lettres[0].toUpperCase() + lettres.slice(1).toLowerCase() : MODELE_INCONNU;
-  return { symbole, couleur: 'var(--cc-ag-neutre)', rang: ELEMENTS.length };
+  return { symbole, couleur: 'var(--cc-vue-neutre)', rang: ELEMENTS.length };
 }
 
 export const comparerModeles = (a, b) => (

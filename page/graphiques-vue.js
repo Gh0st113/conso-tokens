@@ -1,5 +1,5 @@
 // Dessins de la vue Antigravity (#130) : chiffres clés, cases des modèles, barres par jour, cartes des heures, types de
-// jetons, dossiers, sessions et qualité des données. Les calculs sont dans antigravity-calcul.js.
+// jetons, dossiers, sessions et qualité des données. Les calculs sont dans vue-calcul.js.
 import { libelles } from './libelles.js';
 import { LANGUES, tr, multiAnnees } from './dico.js';
 import { creerDefilement, creerInfobulle, largeurGraphe, stylerAxe } from './graphiques-socle.js';
@@ -8,7 +8,7 @@ import { elementModele } from './antigravity.js';
 import {
   HEURES_PAR_TRANCHE, calculerChiffresCles, calculerDossiers, calculerHeures, calculerJours, calculerModeles,
   calculerQualite, calculerResume, calculerTypes, dateSession, lireSessions, mentionsSession, modeleFiltre,
-} from './antigravity-calcul.js';
+} from './vue-calcul.js';
 
 const siConnu = (v, formater, repli) => (v === null ? repli : formater(v));
 const cout = (v, ctx) => siConnu(v, ctx.usd, tr('valeur.inconnue'));
@@ -19,7 +19,7 @@ const ligneAutre = (v, ctx) => (ctx.enJetons()
   ? [null, tr('tip.cout'), cout(v, ctx)] : [null, tr('tip.jetons'), jetons(v, ctx)]);
 // Au millième de dollar : une réponse coûte souvent moins d'un centime
 const moyenne = (v, ctx) => (ctx.enJetons() ? jetons(v, ctx) : siConnu(v, ctx.usdMillieme, tr('valeur.inconnue')));
-const phrases = ctx => libelles.PHRASES[ctx.langue].antigravity;
+const phrases = ctx => libelles.PHRASES[ctx.langue].vue;
 
 function noeud(balise, classe = '', ...enfants) {
   const el = document.createElement(balise);
@@ -32,7 +32,7 @@ function noeud(balise, classe = '', ...enfants) {
 function caseElement(modele, classe) {
   const { symbole, couleur } = elementModele(modele);
   const el = noeud('span', classe, symbole);
-  el.style.setProperty('--cc-ag-c', couleur);
+  el.style.setProperty('--cc-vue-c', couleur);
   el.setAttribute('aria-hidden', 'true');
   return el;
 }
@@ -68,31 +68,31 @@ function dessinerChiffresCles(el, ctx) {
   const p = phrases(ctx), enJetons = ctx.enJetons();
   // Sans valeur, pas de phrase : « inconnu par million » ou « total partiel » d'un total inconnu ne diraient rien
   const parMillion = s.parMillion === null ? '' : p.parMillion(ctx.usd(s.parMillion));
-  const partiel = s.partiel && s.cout !== null ? tr('ag.partiel') : '';
-  let sousReponse = s.parReponse === null ? '' : tr('ag.sansSession');
+  const partiel = s.partiel && s.cout !== null ? tr('vue.partiel') : '';
+  let sousReponse = s.parReponse === null ? '' : tr('vue.sansSession');
   if (s.modele && s.parReponseTous !== null) sousReponse = p.tousModeles(moyenne(s.parReponseTous, ctx));
   else if (s.appels && s.sessions && s.parSession !== null) sousReponse = p.parSession(valeur(s.parSession, ctx));
   const sousSessions = p.sousAgents(s.sessionsAvecSousAgents, ctx.int(s.sessionsAvecSousAgents));
   const blocs = [
     enJetons
-      ? [tr('ag.jetonsConsommes'), jetons(s.jetons, ctx), tr('ag.jetonsConsommes.sous')]
-      : [tr('ag.equivalent'), cout(s.cout, ctx), tr('ag.equivalent.sous') + partiel],
-    [tr('tip.reponses'), ctx.int(s.appels), s.modele ? ctx.nomModele(s.modele) : tr('ag.sousAgentsCompris')],
+      ? [tr('vue.jetonsConsommes'), jetons(s.jetons, ctx), tr('vue.jetonsConsommes.sous')]
+      : [tr('vue.equivalent'), cout(s.cout, ctx), tr('vue.equivalent.sous') + partiel],
+    [tr('tip.reponses'), ctx.int(s.appels), s.modele ? ctx.nomModele(s.modele) : tr('vue.sousAgentsCompris')],
     // Avec un modèle choisi, ses autres sessions (où il n'est pas le principal) ne sont pas comptées : le titre le dit
-    [s.modele ? tr('ag.sessionsPrincipal') : tr('ag.sessions'), s.sessionsLues ? ctx.int(s.sessions) : '—',
+    [s.modele ? tr('vue.sessionsPrincipal') : tr('vue.sessions'), s.sessionsLues ? ctx.int(s.sessions) : '—',
       s.sessionsLues ? sousSessions : ''],
-    enJetons ? [tr('ag.equivalent'), cout(s.cout, ctx), parMillion + partiel]
+    enJetons ? [tr('vue.equivalent'), cout(s.cout, ctx), parMillion + partiel]
       : [tr('tip.jetons'), jetons(s.jetons, ctx), parMillion],
-    [enJetons ? tr('ag.jetonsParReponse') : tr('ag.parReponse'),
+    [enJetons ? tr('vue.jetonsParReponse') : tr('vue.parReponse'),
       s.appels ? moyenne(s.parReponse, ctx) : '—', sousReponse],
-    [tr('ag.relu'), s.appels ? siConnu(s.partRelue, ctx.pctFin, tr('valeur.nonFournie')) : '—',
-      s.partRelue === null ? '' : tr('ag.relu.sous')],
-    [tr('ag.parJour'), s.joursActifs ? valeur(s.parJourActif, ctx) : '—',
+    [tr('vue.relu'), s.appels ? siConnu(s.partRelue, ctx.pctFin, tr('valeur.nonFournie')) : '—',
+      s.partRelue === null ? '' : tr('vue.relu.sous')],
+    [tr('vue.parJour'), s.joursActifs ? valeur(s.parJourActif, ctx) : '—',
       p.joursActifs(s.joursActifs, ctx.int(s.joursActifs), ctx.int(s.jours))],
   ];
   el.replaceChildren(...blocs.map(([titre, chiffre, sous], i) => noeud(
-    'div', i ? 'cc-ag-cle' : 'cc-ag-cle cc-ag-grand',
-    noeud('span', '', titre), noeud('strong', 'cc-ag-chiffre', chiffre), noeud('span', '', sous),
+    'div', i ? 'cc-vue-cle' : 'cc-vue-cle cc-vue-grand',
+    noeud('span', '', titre), noeud('strong', 'cc-vue-chiffre', chiffre), noeud('span', '', sous),
   )));
 }
 
@@ -105,21 +105,21 @@ function dessinerEtincelle(valeurs) {
   svg.selectAll('rect').data(valeurs).join('rect')
     .attr('x', (v, i) => i * pas + pas * 0.15).attr('width', pas * 0.7)
     .attr('y', v => 33 - v / max * 31).attr('height', v => v / max * 31)
-    .attr('fill', 'var(--cc-ag-c)');
+    .attr('fill', 'var(--cc-vue-c)');
   return svg.node();
 }
 
 function carteModele(m, ctx) {
   const choisi = modeleFiltre(ctx);
-  const bouton = noeud('button', choisi && choisi !== m.modele ? 'cc-ag-element cc-ag-efface' : 'cc-ag-element');
+  const bouton = noeud('button', choisi && choisi !== m.modele ? 'cc-vue-element cc-vue-efface' : 'cc-vue-element');
   bouton.setAttribute('type', 'button');
   bouton.dataset.cle = m.modele;
   bouton.setAttribute('aria-pressed', String(choisi === m.modele));
-  bouton.style.setProperty('--cc-ag-c', elementModele(m.modele).couleur);
+  bouton.style.setProperty('--cc-vue-c', elementModele(m.modele).couleur);
   bouton.addEventListener('click', () => ctx.choisirModele?.(m.modele));
   const part = noeud(
-    'span', 'cc-ag-part', noeud('b', '', siConnu(m.part, ctx.pctFin, '—')),
-    ctx.enJetons() ? tr('ag.desJetons') : tr('ag.duCout'),
+    'span', 'cc-vue-part', noeud('b', '', siConnu(m.part, ctx.pctFin, '—')),
+    ctx.enJetons() ? tr('vue.desJetons') : tr('vue.duCout'),
   );
   // Une réserve sur le prix reste près du coût : sur la part en dollars, ou sur la ligne « Coût » en jetons.
   // Jamais sous le nom : les cartes voisines gardent leurs lignes alignées.
@@ -130,16 +130,16 @@ function carteModele(m, ctx) {
   const autre = ctx.enJetons()
     ? [tr('tip.cout'), cout(m.cout, ctx), reserves] : [tr('tip.jetons'), jetons(m.jetons, ctx)];
   const faits = [
-    [tr('tip.reponses'), ctx.int(m.appels)], autre, [tr('ag.sortie'), jetons(m.sortie, ctx)],
-    [tr('ag.parReponseCourt'), m.appels ? moyenne(m.parReponse, ctx) : '—'],
+    [tr('tip.reponses'), ctx.int(m.appels)], autre, [tr('vue.sortie'), jetons(m.sortie, ctx)],
+    [tr('vue.parReponseCourt'), m.appels ? moyenne(m.parReponse, ctx) : '—'],
   ];
   bouton.append(
-    noeud('span', 'cc-ag-tete', caseElement(m.modele, 'cc-ag-case'), part),
-    noeud('span', 'cc-ag-valeur', noeud('span', 'cc-ag-nom', ctx.nomModele(m.modele)),
-      noeud('span', 'cc-ag-chiffre', valeur(m.valeur, ctx))),
+    noeud('span', 'cc-vue-tete', caseElement(m.modele, 'cc-vue-case'), part),
+    noeud('span', 'cc-vue-valeur', noeud('span', 'cc-vue-nom', ctx.nomModele(m.modele)),
+      noeud('span', 'cc-vue-chiffre', valeur(m.valeur, ctx))),
     dessinerEtincelle(m.etincelle),
     // Un bouton n'accepte que du texte : des spans, et non une liste de définitions
-    noeud('span', 'cc-ag-faits', ...faits.map(([titre, v, mentions = []]) => noeud(
+    noeud('span', 'cc-vue-faits', ...faits.map(([titre, v, mentions = []]) => noeud(
       'span', '', noeud('span', '', `${titre} `, ...mentions), noeud('span', '', v),
     ))),
   );
@@ -159,7 +159,7 @@ function dessinerToutAfficher(el, ctx) {
 function dessinerRappel(el, ctx) {
   const modele = modeleFiltre(ctx);
   el.hidden = !modele;
-  el.replaceChildren(...(modele ? [caseElement(modele, 'cc-ag-puce'), ctx.nomModele(modele)] : []));
+  el.replaceChildren(...(modele ? [caseElement(modele, 'cc-vue-puce'), ctx.nomModele(modele)] : []));
 }
 
 function dessinerLegende(el, ctx) {
@@ -192,7 +192,7 @@ function dessinerJours(el, ctx) {
   el.replaceChildren();
   el.classList.remove('dash-skeleton');
   const { jours } = calculerJours(ctx);
-  synchroniserBoutonCsv('agJours', jours.length > 0);
+  synchroniserBoutonCsv('vueJours', jours.length > 0);
   if (!jours.length) return;
   const multi = multiAnnees(jours.map(j => j.jour));
   // À droite, la moitié de la dernière date, plus longue avec l'année
@@ -222,7 +222,7 @@ function dessinerJours(el, ctx) {
     .attr('d', s => s.trace).attr('fill', s => s.couleur);
   // Valeur inconnue : contour en pointillé au-dessus du connu, pour ne pas passer pour un jour sans réponse
   svg.append('g').selectAll('rect').data(jours.filter(j => j.parts.some(p => p.v === null))).join('rect')
-    .attr('class', 'cc-ag-inconnu').attr('fill', 'none').attr('rx', 2)
+    .attr('class', 'cc-vue-inconnu').attr('fill', 'none').attr('rx', 2)
     .attr('x', j => gauche(j.jour)).attr('width', largeurBarre)
     .attr('y', j => y(j.total ?? 0) - 11).attr('height', 9);
 
@@ -240,7 +240,7 @@ function dessinerJours(el, ctx) {
     .on('pointerleave', () => infobulle.hide());
 }
 
-const nomsMoments = () => [tr('ag.nuit'), tr('ag.matin'), tr('ag.apresMidi'), tr('ag.soir')];
+const nomsMoments = () => [tr('vue.nuit'), tr('vue.matin'), tr('vue.apresMidi'), tr('vue.soir')];
 const nomsJours = () => [
   tr('jour.lundi'), tr('jour.mardi'), tr('jour.mercredi'), tr('jour.jeudi'), tr('jour.vendredi'), tr('jour.samedi'),
   tr('jour.dimanche'),
@@ -258,12 +258,12 @@ function dessinerGrille(el, ctx, { colonnes, avecMoments, parColonne, etiquettes
   const pas = (largeur - marges.l) / colonnes.length, ecart = pas > 14 ? 1.5 : 0.75;
   const defil = creerDefilement(el, largeur, marges, hauteur);
   const svg = d3.select(defil.cadre).append('svg')
-    .attr('width', defil.largeur).attr('viewBox', `0 0 ${largeur} ${hauteur}`).attr('class', 'cc-ag-grille');
+    .attr('width', defil.largeur).attr('viewBox', `0 0 ${largeur} ${hauteur}`).attr('class', 'cc-vue-grille');
   // Premier groupe : gardé à gauche par creerDefilement quand la carte défile
   const axe = svg.append('g');
   if (avecMoments) {
     nomsMoments().forEach((nom, i) => {
-      axe.append('text').attr('class', 'cc-ag-fort').attr('y', hautTranche(i * 3) + 26).text(nom);
+      axe.append('text').attr('class', 'cc-vue-fort').attr('y', hautTranche(i * 3) + 26).text(nom);
       axe.append('text').attr('y', hautTranche(i * 3) + 42).text(phrases(ctx).heures(i * 6, i * 6 + 6));
     });
   }
@@ -272,17 +272,17 @@ function dessinerGrille(el, ctx, { colonnes, avecMoments, parColonne, etiquettes
   const infobulle = creerInfobulle(el, ctx);
   // Racine carrée : sans elle, une seule heure très chargée effacerait toutes les autres. 14 % au moins : visible.
   const teinte = c => (c.v > 0
-    ? `color-mix(in oklab, var(--cc-accent) ${Math.round(14 + 86 * Math.sqrt(c.v / max))}%, var(--cc-ag-vide))`
-    : 'var(--cc-ag-vide)');
+    ? `color-mix(in oklab, var(--cc-accent) ${Math.round(14 + 86 * Math.sqrt(c.v / max))}%, var(--cc-vue-vide))`
+    : 'var(--cc-vue-vide)');
   svg.append('g').selectAll('rect').data(cases).join('rect')
     .attr('x', c => marges.l + c.i * pas + ecart).attr('width', pas - 2 * ecart)
     .attr('y', c => hautTranche(c.rangee) + 1.5).attr('height', CASE_H - 3).attr('rx', Math.min(3, pas / 4))
     // Des réponses, mais un coût inconnu : contour, pour ne pas passer pour une heure calme
-    .classed('cc-ag-inconnu', c => c.v === null)
+    .classed('cc-vue-inconnu', c => c.v === null)
     .style('fill', teinte)
     .on('pointermove', (ev, c) => {
       const debut = c.rangee * HEURES_PAR_TRANCHE;
-      const lignes = [[null, null, c.appels ? valeur(c.v, ctx) : tr('ag.rien')]];
+      const lignes = [[null, null, c.appels ? valeur(c.v, ctx) : tr('vue.rien')]];
       const reponses = decimales ? ctx.dec(+c.appels.toFixed(1)) : ctx.int(c.appels);
       if (c.appels) lignes.push(ligneAutre(c.autre, ctx), [null, tr('tip.reponses'), reponses]);
       infobulle.show(`${c.titre}, ${phrases(ctx).heures(debut, debut + HEURES_PAR_TRANCHE)}`, lignes,
@@ -299,7 +299,7 @@ const preparerZone = el => { el.replaceChildren(); el.classList.remove('dash-ske
 function dessinerHeures(el, ctx) {
   preparerZone(el);
   const h = calculerHeures(ctx);
-  synchroniserBoutonCsv('agHeures', Boolean(h));
+  synchroniserBoutonCsv('vueHeures', Boolean(h));
   if (!h) return;
   const n = h.colonnes.length, multi = multiAnnees(h.colonnes.flatMap(c => [c.debut, c.fin]));
   const titre = c => (h.parSemaine
@@ -332,7 +332,7 @@ function dessinerSemaineType(el, ctx) {
 }
 
 function dessinerResumeHeures(el, ctx) {
-  if (ctx.table('heures').status === 'absente') { el.textContent = tr('ag.heuresAbsentes'); return; }
+  if (ctx.table('heures').status === 'absente') { el.textContent = tr('vue.heuresAbsentes'); return; }
   const h = calculerHeures(ctx);
   const debut = phrases(ctx).tranches(ctx.enJetons(), ctx.fuseau());
   const suite = h?.charge
@@ -341,7 +341,7 @@ function dessinerResumeHeures(el, ctx) {
 }
 
 function dessinerGrainHeures(el, ctx) {
-  el.textContent = calculerHeures(ctx)?.parSemaine ? tr('ag.parSemaine') : tr('ag.jourParJour');
+  el.textContent = calculerHeures(ctx)?.parSemaine ? tr('vue.parSemaine') : tr('vue.jourParJour');
 }
 
 // Du plus foncé au plus clair ; la réflexion, hors total, n'a pas de segment
@@ -350,8 +350,8 @@ const teinteType = code => (
   `color-mix(in oklab, var(--cc-accent) ${OPACITES[code] ?? 0}%, var(--color-panel))`
 );
 const nomType = code => ({
-  lectureCache: tr('ag.genre.relu'), entree: tr('ag.genre.entree'), ecritureCache: tr('ag.genre.ecriture'),
-  sortie: tr('ag.sortie'), reflexion: tr('ag.genre.reflexion'),
+  lectureCache: tr('vue.genre.relu'), entree: tr('vue.genre.entree'), ecritureCache: tr('vue.genre.ecriture'),
+  sortie: tr('vue.sortie'), reflexion: tr('vue.genre.reflexion'),
 }[code]);
 
 function dessinerTypes(el, ctx) {
@@ -364,20 +364,20 @@ function dessinerTypes(el, ctx) {
     segment.style.background = teinteType(t.code);
     return segment;
   });
-  const barre = noeud('div', 'cc-ag-barre', ...segmentsBarre);
+  const barre = noeud('div', 'cc-vue-barre', ...segmentsBarre);
   barre.setAttribute('aria-hidden', 'true'); // mêmes chiffres dans la liste
   const connus = types.filter(t => t.jetons !== null), absents = types.filter(t => t.jetons === null);
   const lignes = [...connus, ...absents].map(t => {
     const puce = noeud('i');
     if (t.jetons === null) {
-      return noeud('div', 'cc-ag-absent', puce, noeud('span', '', nomType(t.code)),
+      return noeud('div', 'cc-vue-absent', puce, noeud('span', '', nomType(t.code)),
         noeud('span', '', tr('valeur.nonFournie')));
     }
     puce.style.background = teinteType(t.code);
     return noeud('div', '', puce, noeud('span', '', nomType(t.code)), noeud('b', '', ctx.compact(t.jetons)),
-      noeud('em', '', t.horsTotal ? tr('ag.horsTotal') : ctx.pctFin(t.part ?? 0)));
+      noeud('em', '', t.horsTotal ? tr('vue.horsTotal') : ctx.pctFin(t.part ?? 0)));
   });
-  el.append(barre, noeud('div', 'cc-ag-types', ...lignes));
+  el.append(barre, noeud('div', 'cc-vue-types', ...lignes));
 }
 
 function dessinerDossiers(el, ctx) {
@@ -387,7 +387,7 @@ function dessinerDossiers(el, ctx) {
   remplirBoutons(el, dossiers.map(d => {
     const barre = noeud('i');
     barre.style.width = `${(d.v ?? 0) / max * 100}%`;
-    const bouton = noeud('button', choisi && choisi !== d.projet ? 'cc-ag-efface' : '',
+    const bouton = noeud('button', choisi && choisi !== d.projet ? 'cc-vue-efface' : '',
       noeud('span', '', ctx.nomDossier(d.projet)), noeud('b', '', valeur(d.v, ctx)), noeud('u', '', barre));
     bouton.setAttribute('type', 'button');
     // Clé opaque en mode anonyme : le vrai nom n'est jamais écrit dans la page
@@ -399,28 +399,28 @@ function dessinerDossiers(el, ctx) {
 }
 
 function texteSousAgents(r, ctx) {
-  if (r.sousAgents === 0) return tr('ag.aucun');
+  if (r.sousAgents === 0) return tr('vue.aucun');
   return siConnu(r.partSousAgents, ctx.pctFin, tr('valeur.nonFournie'));
 }
 
 function ligneSession(r, ctx, max) {
   const titre = noeud('b', '', ctx.nomDossier(r.projet));
-  const qui = noeud('div', 'cc-ag-qui', caseElement(r.modele, 'cc-ag-puce cc-ag-puce-grande'), noeud(
-    'div', '', noeud('span', 'cc-ag-dossier', titre, ...mentionsSession(r).map(pastille)),
+  const qui = noeud('div', 'cc-vue-qui', caseElement(r.modele, 'cc-vue-puce cc-vue-puce-grande'), noeud(
+    'div', '', noeud('span', 'cc-vue-dossier', titre, ...mentionsSession(r).map(pastille)),
     noeud('small', '', `${ctx.nomModele(r.modele)} · ${dateSession(r, ctx)} · ${r.session}`),
   ));
   // La colonne de l'unité affichée est en gras, avec sa jauge ; sur petit écran, elle reste seule (theme.css)
   const mesure = (champ, texte) => {
-    if (champ !== ctx.champ()) return noeud('td', 'cc-num cc-ag-large', texte);
+    if (champ !== ctx.champ()) return noeud('td', 'cc-num cc-vue-large', texte);
     const cellule = noeud('td', 'cc-num', noeud('b', '', texte));
     if (r[champ] !== null) {
       const barre = noeud('i');
       barre.style.width = `${r[champ] / max * 100}%`;
-      cellule.append(noeud('span', 'cc-ag-jauge', barre));
+      cellule.append(noeud('span', 'cc-vue-jauge', barre));
     }
     return cellule;
   };
-  const large = texte => noeud('td', 'cc-num cc-ag-large', texte);
+  const large = texte => noeud('td', 'cc-num cc-vue-large', texte);
   return noeud('tr', '', noeud('td', '', qui), large(ctx.int(r.appels)), large(jetons(r.ctxMax, ctx)),
     large(texteSousAgents(r, ctx)), mesure('jetons', jetons(r.jetons, ctx)), mesure('cout', cout(r.cout, ctx)));
 }
@@ -428,11 +428,11 @@ function ligneSession(r, ctx, max) {
 function dessinerSessions(corps, ctx) {
   const res = lireSessions(ctx);
   corps.replaceChildren();
-  const cadre = corps.closest('[data-ag-bulle]');
+  const cadre = corps.closest('[data-vue-bulle]');
   const infobulle = cadre ? creerInfobulle(cadre, ctx) : null;
   // Avant tout retour : la ligne survolée vient de disparaître sans prévenir
   infobulle?.hide();
-  synchroniserBoutonCsv('agSessions', Boolean(res?.totalFiltre));
+  synchroniserBoutonCsv('vueSessions', Boolean(res?.totalFiltre));
   if (!res) { synchroniserRecherche(ctx.filtreSessions); return; }
   synchroniserOutilsSessions(res, ctx.filtreSessions, ctx, ctx.nomDossier, ctx.nomModele);
   if (!res.affichees.length) {
@@ -448,8 +448,9 @@ function dessinerSessions(corps, ctx) {
     ligne.addEventListener('pointermove', ev => {
       const zone = cadre.getBoundingClientRect();
       infobulle.show(ctx.nomModele(r.modele), [
-        [null, tr('ag.genre.relu'), jetons(r.lectureCache, ctx)], [null, tr('ag.genre.entree'), jetons(r.entree, ctx)],
-        [null, tr('ag.genre.ecriture'), jetons(r.ecritureCache, ctx)], [null, tr('ag.sortie'), jetons(r.sortie, ctx)],
+        [null, tr('vue.genre.relu'), jetons(r.lectureCache, ctx)], [null, tr('vue.genre.entree'), jetons(r.entree, ctx)],
+        [null, tr('vue.genre.ecriture'), jetons(r.ecritureCache, ctx)],
+        [null, tr('vue.sortie'), jetons(r.sortie, ctx)],
       ], ev.clientX - zone.left, ev.clientY - zone.top);
     });
     ligne.addEventListener('pointerleave', () => infobulle.hide());
@@ -459,8 +460,8 @@ function dessinerSessions(corps, ctx) {
 
 // Antigravity ne fournit aujourd'hui ni l'un ni l'autre : une seule ligne, tant que c'est le cas
 function faitsAbsents(ecriture, reflexion, ctx) {
-  if (ecriture === null && reflexion === null) return [[tr('ag.q.absents'), tr('valeur.nonFournie')]];
-  return [[tr('ag.genre.ecriture'), jetons(ecriture, ctx)], [tr('ag.genre.reflexion'), jetons(reflexion, ctx)]];
+  if (ecriture === null && reflexion === null) return [[tr('vue.q.absents'), tr('valeur.nonFournie')]];
+  return [[tr('vue.genre.ecriture'), jetons(ecriture, ctx)], [tr('vue.genre.reflexion'), jetons(reflexion, ctx)]];
 }
 
 function dessinerQualite(el, ctx) {
@@ -470,33 +471,33 @@ function dessinerQualite(el, ctx) {
   const types = Object.fromEntries(calculerTypes(ctx, '').map(t => [t.code, t.jetons]));
   const jetonsCompactages = q.compactages ? p.jetonsCompactages(jetons(q.jetonsCompactages, ctx)) : '';
   const faits = [
-    [tr('ag.q.compactages') + jetonsCompactages, nombre(q.compactages)],
-    [tr('ag.q.suppose') + noms(q.modelesSupposes), siConnu(q.coutSuppose, ctx.usd, '—'), q.coutSuppose > 0],
-    [tr('ag.q.sansTarif') + noms(q.modelesSansTarif), nombre(q.sansTarif), q.sansTarif > 0],
-    [tr('ag.q.incomplets'), nombre(q.incomplets), q.incomplets > 0],
-    [tr('ag.q.sansDossier'), nombre(q.sansDossier)],
+    [tr('vue.q.compactages') + jetonsCompactages, nombre(q.compactages)],
+    [tr('vue.q.suppose') + noms(q.modelesSupposes), siConnu(q.coutSuppose, ctx.usd, '—'), q.coutSuppose > 0],
+    [tr('vue.q.sansTarif') + noms(q.modelesSansTarif), nombre(q.sansTarif), q.sansTarif > 0],
+    [tr('vue.q.incomplets'), nombre(q.incomplets), q.incomplets > 0],
+    [tr('vue.q.sansDossier'), nombre(q.sansDossier)],
     ...faitsAbsents(types.ecritureCache ?? null, types.reflexion ?? null, ctx),
   ];
   el.replaceChildren(...faits.map(([titre, v, alerte]) => noeud(
-    'div', alerte ? 'cc-ag-alerte' : '', noeud('dt', '', titre), noeud('dd', '', v),
+    'div', alerte ? 'cc-vue-alerte' : '', noeud('dt', '', titre), noeud('dd', '', v),
   )));
 }
 
 // Dessins de cette vue, par emplacement (data-draw) ; ceux de la vue Claude sont dans app.js
-export const DESSINS_ANTIGRAVITY = {
-  agResume: dessinerResume,
-  agCles: dessinerChiffresCles,
-  agModeles: dessinerModeles,
-  agTout: dessinerToutAfficher,
-  agRappel: dessinerRappel,
-  agLegende: dessinerLegende,
-  agJours: dessinerJours,
-  agHeures: dessinerHeures,
-  agSemaine: dessinerSemaineType,
-  agResumeHeures: dessinerResumeHeures,
-  agGrainHeures: dessinerGrainHeures,
-  agTypes: dessinerTypes,
-  agDossiers: dessinerDossiers,
-  agSessions: dessinerSessions,
-  agQualite: dessinerQualite,
+export const DESSINS_VUE = {
+  vueResume: dessinerResume,
+  vueCles: dessinerChiffresCles,
+  vueModeles: dessinerModeles,
+  vueTout: dessinerToutAfficher,
+  vueRappel: dessinerRappel,
+  vueLegende: dessinerLegende,
+  vueJours: dessinerJours,
+  vueHeures: dessinerHeures,
+  vueSemaine: dessinerSemaineType,
+  vueResumeHeures: dessinerResumeHeures,
+  vueGrainHeures: dessinerGrainHeures,
+  vueTypes: dessinerTypes,
+  vueDossiers: dessinerDossiers,
+  vueSessions: dessinerSessions,
+  vueQualite: dessinerQualite,
 };
