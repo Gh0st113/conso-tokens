@@ -54,6 +54,37 @@ const ATTENDUES = {
   'types.json': '5af7dc8a46835452',
 };
 
+// Second scénario : ce que la démo laisse vide (forfaits, plafondsFable, promotions, resets). Réglages et relevés
+// inventés, calés sur les dates de la démo figée
+const CONFIG_REGLEE = {
+  plans: { '2026-11-08': 'Pro', '2026-12-06': 'Max 5x' },
+  promotions: [
+    { start: '2026-12-15T00:00Z', end: '2026-12-17T00:00Z', multiplier: 2, fable: false, note: 'promotion inventee' },
+  ],
+  resets: [
+    { when: '2026-12-09T12:00Z', type: 'weekly', note: 'hebdo inventé' },
+    { when: '2026-12-16T12:00Z', type: 'fable', note: 'Fable inventé' },
+  ],
+};
+const releveFable = (ts, fable, fableReset) => ({ ts, fable, fableReset });
+const RELEVES_FABLE = [
+  releveFable('2026-12-10T20:00:00Z', 30, '2026-12-13T10:00:00Z'),
+  releveFable('2026-12-12T20:00:00Z', 60, '2026-12-13T10:00:00Z'),
+  releveFable('2026-12-16T10:00:00Z', 40, '2026-12-20T10:00:00Z'),
+  releveFable('2026-12-19T20:00:00Z', 25, '2026-12-20T10:00:00Z'),
+];
+// Seuls ces fichiers changent avec les réglages : les tables de consommation doivent rester celles d'au-dessus
+const ATTENDUES_REGLEES = {
+  ...ATTENDUES,
+  'donnees.json': '1d364d5c53325c8c',
+  'forfaits.json': 'b570f5c8a3a351d2',
+  'pentes.json': 'b7dc655b9b7d75d8',
+  'plafondsFable.json': '27c074da7f41390e',
+  'plafondsHebdo.json': '3a40f7f7e6903c6e',
+  'promotions.json': '8ffa99bf3d0a4891',
+  'resets.json': 'c8ea92e7f7887473',
+};
+
 const script = nom => fileURLToPath(new URL(nom, import.meta.url));
 const empreinte = contenu => createHash('sha256').update(contenu).digest('hex').slice(0, 16);
 
@@ -89,7 +120,8 @@ const relevesAutreSource = journal => journal.trimEnd().split('\n').map((ligne, 
   });
 });
 
-test('exports identiques octet par octet, avec ou sans autre source (relevés sonar, Antigravity)', () => {
+// Démo dans un dossier temporaire ; agregerEtExporter(...options) rend la sortie d'agreger.mjs et les fichiers écrits
+function avecDemo(fn) {
   const racine = mkdtempSync(join(tmpdir(), 'conso-empreintes-'));
   try {
     const maison = join(racine, 'maison'), base = join(racine, 'base');
@@ -97,12 +129,21 @@ test('exports identiques octet par octet, avec ou sans autre source (relevés so
     lancer('./demo/generer-demo.mjs', [maison], env);
     mkdirSync(base);
     writeFileSync(join(base, 'tarifs.json'), JSON.stringify(TARIFS));
-    const agregerEtExporter = (...options) => {
-      const sortie = lancer('./agreger.mjs', options, env);
-      assert.match(lancer('./exporter.mjs', [], env), /CONTRÔLES : OK/);
-      return { sortie, fichiers: lireSorties(join(base, 'data')) };
-    };
+    fn({
+      maison, base,
+      agregerEtExporter: (...options) => {
+        const sortie = lancer('./agreger.mjs', options, env);
+        assert.match(lancer('./exporter.mjs', [], env), /CONTRÔLES : OK/);
+        return { sortie, fichiers: lireSorties(join(base, 'data')) };
+      },
+    });
+  } finally {
+    rmSync(racine, { recursive: true, force: true });
+  }
+}
 
+test('exports identiques octet par octet, avec ou sans autre source (relevés sonar, Antigravity)', () => {
+  avecDemo(({ maison, base, agregerEtExporter }) => {
     const seul = agregerEtExporter();
     assert.deepEqual(empreintes(seul.fichiers), ATTENDUES);
     assert.doesNotMatch(seul.sortie, /autre source/);
@@ -141,7 +182,18 @@ test('exports identiques octet par octet, avec ou sans autre source (relevés so
       assert.ok(avecAntigravity.fichiers[nom] === contenu, `${nom} a changé avec la source Antigravity`);
     }
     assert.ok(readFileSync(archive, 'utf8') === archiveAvant, 'archive-appels.json a changé avec Antigravity');
-  } finally {
-    rmSync(racine, { recursive: true, force: true });
-  }
+  });
+});
+
+test('exports identiques avec forfaits, promotions, resets et relevés Fable, tables vides dans la démo', () => {
+  avecDemo(({ base, agregerEtExporter }) => {
+    writeFileSync(join(base, 'config.local.json'), JSON.stringify(CONFIG_REGLEE));
+    mkdirSync(join(base, 'data'));
+    writeFileSync(join(base, 'data', 'readings.json'), JSON.stringify(RELEVES_FABLE));
+    const { fichiers } = agregerEtExporter();
+    for (const nom of ['forfaits', 'plafondsFable', 'promotions', 'resets']) {
+      assert.notEqual(fichiers[`${nom}.json`], '[]', `${nom} vide : son empreinte ne protège rien`);
+    }
+    assert.deepEqual(empreintes(fichiers), ATTENDUES_REGLEES);
+  });
 });
