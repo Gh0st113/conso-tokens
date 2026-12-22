@@ -12,6 +12,8 @@ All notable changes to `conso-tokens` are listed here. The format follows
   sessions table (default sort, gauge, and the column kept on small screens). The table still lists the 30 costliest
   sessions, and says so. In tokens, "assumed price" and "no price" sit next to the cost they are about (#130).
 - Tooltips of days, weeks, months and hours show both units, the selected one first (#130).
+- Antigravity view: new model colours, further apart for colour-blind readers. Gemini Hydrogen Tiered has its own colour
+  and symbol, `Ht`, instead of sharing those of Hydrogen (#130).
 - The headers of the cap tables say that "Used" is in dollars. In French, the first of a month reads "1er" (#130).
 
 ### Fixed
@@ -25,6 +27,8 @@ All notable changes to `conso-tokens` are listed here. The format follows
   when the data covers two years; cost axes below one dollar use the same number of decimals; the session search
   matches the date shown on screen; on a phone, a long history no longer makes the hours card wider than the page
   (#130).
+- Light theme: the active menu entry, active buttons, links and warning labels are darker, so that their text reaches a
+  contrast of 4.5 (it was as low as 3.2). The chart series keep their colours (#130).
 - **Hide folders** also clears the session search when the sessions table cannot be read (#130).
 
 ## [0.9.0] - 2026-12-22

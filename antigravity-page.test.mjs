@@ -408,11 +408,12 @@ test('libellés : noms de modèles lisibles, repli pour un nom d\'une autre form
   assert.equal(nomModele(null), 'modèle inconnu');
 });
 
-test('modèles : symbole et couleur tirés du nom, jamais du rang ; gris au-delà des cinq teintes', () => {
+test('modèles : symbole et couleur tirés du nom, jamais du rang ; gris au-delà des six teintes', () => {
   assert.equal(MODELE_INCONNU, '?');
   const attendus = {
-    'gemini-4-carbon': ['C', 'f0'], 'gemini-helium': ['He', 'f1'], 'gemini-4-hydrogen-tiered': ['H', 'f2'],
-    'gemini-4-neon': ['Ne', 'f3'], 'claude-opus-5-5': ['Op', 'f4'], 'claude-sonnet-4-6': ['So', 'neutre'],
+    'gemini-4-carbon': ['C', 'f0'], 'gemini-helium': ['He', 'f1'], 'gemini-4-hydrogen': ['H', 'f2'],
+    'gemini-4-hydrogen-tiered': ['Ht', 'f3'], 'gemini-4-hydrogen-lite': ['H', 'f2'], 'gemini-4-neon': ['Ne', 'f4'],
+    'claude-opus-5-5': ['Op', 'f5'], 'claude-sonnet-4-6': ['So', 'neutre'],
     'claude-haiku-4-5': ['Ha', 'neutre'], 'claude-fable-5': ['Fa', 'neutre'], 'gpt-oss-120b': ['Gp', 'neutre'],
     MODEL_PLACEHOLDER_M8: ['Mo', 'neutre'], '?': ['?', 'neutre'], 42: ['?', 'neutre'],
   };
@@ -420,8 +421,10 @@ test('modèles : symbole et couleur tirés du nom, jamais du rang ; gris au-del�
     const element = elementModele(slug);
     assert.deepEqual([element.symbole, element.couleur], [symbole, `var(--cc-ag-${teinte})`], slug);
   }
-  assert.deepEqual(['claude-opus-5-5', 'gemini-10-carbon', 'gemini-9-carbon'].sort(comparerModeles),
-    ['gemini-9-carbon', 'gemini-10-carbon', 'claude-opus-5-5']);
+  const ordre = [
+    'gemini-9-carbon', 'gemini-10-carbon', 'gemini-4-hydrogen', 'gemini-4-hydrogen-tiered', 'claude-opus-5-5',
+  ];
+  assert.deepEqual([...ordre].reverse().sort(comparerModeles), ordre);
 });
 
 test('modèle non fourni : affiché « modèle inconnu », et filtrable comme les autres', async () => {

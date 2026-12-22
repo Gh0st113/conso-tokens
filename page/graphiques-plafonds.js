@@ -10,7 +10,7 @@ import { creerDefilement, creerInfobulle, etendueUtc, largeurGraphe, stylerAxe }
 
 function couleurFondPointPlafond(r) {
   if (r.changement) return libelles.atteint(r) ? 'var(--color-fg-muted)' : 'var(--color-panel)';
-  return libelles.atteint(r) ? 'var(--cc-accent)' : 'var(--color-panel)';
+  return libelles.atteint(r) ? 'var(--cc-serie-0)' : 'var(--color-panel)';
 }
 
 // Légende « promotion déclarée » de la carte : visible seulement si une promotion y est dessinée
@@ -86,7 +86,7 @@ function dessinerGraphePlafond(el, ctx, { rows, hauteur, nbTicksY, avecForfaits,
     .attr('y', r => y(r.consomme))
     .attr('height', r => Math.max(0, y(0) - y(r.consomme)))
     .attr('rx', 3)
-    .attr('fill', 'var(--cc-accent)')
+    .attr('fill', 'var(--cc-serie-0)')
     .attr('fill-opacity', 0.38);
 
   if (avecForfaits) {
@@ -102,7 +102,7 @@ function dessinerGraphePlafond(el, ctx, { rows, hauteur, nbTicksY, avecForfaits,
   const tracerSuite = points => {
     svg.append('path').datum(points)
       .attr('fill', 'none')
-      .attr('stroke', 'var(--cc-accent)')
+      .attr('stroke', 'var(--cc-serie-0)')
       .attr('stroke-width', 2)
       .attr('stroke-linejoin', 'round')
       .attr('stroke-linecap', 'round')
@@ -123,9 +123,9 @@ function dessinerGraphePlafond(el, ctx, { rows, hauteur, nbTicksY, avecForfaits,
     tracerSuite(pointsPlafond);
   }
 
-  const fondPoint = r => (libelles.atteint(r) ? 'var(--cc-accent)' : 'var(--color-panel)');
+  const fondPoint = r => (libelles.atteint(r) ? 'var(--cc-serie-0)' : 'var(--color-panel)');
   const rayonPoint = r => (r.changement ? 6 : 5);
-  const contourPoint = r => (r.changement ? 'var(--color-fg-muted)' : 'var(--cc-accent)');
+  const contourPoint = r => (r.changement ? 'var(--color-fg-muted)' : 'var(--cc-serie-0)');
   const couleurTexte = r => (r.changement ? 'var(--color-fg-muted)' : 'var(--color-fg)');
 
   svg.append('g').selectAll('circle').data(pointsPlafond).join('circle')
@@ -133,7 +133,7 @@ function dessinerGraphePlafond(el, ctx, { rows, hauteur, nbTicksY, avecForfaits,
     .attr('cy', r => y(r.plafond))
     .attr('r', avecForfaits ? rayonPoint : 5)
     .attr('fill', avecForfaits ? couleurFondPointPlafond : fondPoint)
-    .attr('stroke', avecForfaits ? contourPoint : 'var(--cc-accent)')
+    .attr('stroke', avecForfaits ? contourPoint : 'var(--cc-serie-0)')
     .attr('stroke-width', 2)
     .attr('stroke-dasharray', r => (r.changement || libelles.promoMixte(r) ? '5 3' : null));
 

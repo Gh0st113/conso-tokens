@@ -190,10 +190,10 @@ const RESET_HEBDO = {
   legende: 'cc-reset-precis', couleur: 'var(--color-fg)', pointille: null, libelle: () => tr('reset.decl'),
 };
 const RESET_FABLE = {
-  legende: 'cc-reset-fable', couleur: 'var(--cc-accent)', pointille: '6 3', libelle: () => tr('reset.fable.decl'),
+  legende: 'cc-reset-fable', couleur: 'var(--cc-serie-0)', pointille: '6 3', libelle: () => tr('reset.fable.decl'),
 };
 const RESET_COMPLET = {
-  legende: 'cc-reset-complet', couleur: 'var(--cc-accent)', pointille: null, libelle: () => tr('reset.complet.decl'),
+  legende: 'cc-reset-complet', couleur: 'var(--cc-serie-0)', pointille: null, libelle: () => tr('reset.complet.decl'),
 };
 const STYLES_RESET = [RESET_HEBDO, RESET_FABLE, RESET_COMPLET];
 function styleReset(r) {
