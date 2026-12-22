@@ -155,6 +155,9 @@ export const ctx = {
     return m ? (nomsParRang.get(Number(m[1])) ?? '') : '';
   },
   nomModele: modele => (estAntigravity() ? nomModele(modele) : String(modele ?? '')),
+  choisirModele: null,
+  premierJour: () => etat.premierJour,
+  annees: () => etat.annees,
   dernierJour: () => etat.dernierJour,
   table(nom) {
     if (Object.hasOwn(etat.tables, nom)) return etat.tables[nom];
@@ -183,6 +186,21 @@ export const ctx = {
     style: 'percent',
     maximumFractionDigits: 0,
   })).format(v),
+  // Vue Antigravity : une part de 0,4 % ou un coût de 0,074 $ par réponse disparaîtraient à l'arrondi
+  pctFin: v => formateurCache(`pct1:${etat.langue}:${v < 0.0995}`, () => new Intl.NumberFormat(ctx.locale(), {
+    style: 'percent',
+    maximumFractionDigits: v < 0.0995 ? 1 : 0,
+  })).format(v),
+  usdMillieme(v) {
+    const format = formateurCache(`usd3:${etat.langue}`, () => new Intl.NumberFormat(ctx.locale(), {
+      style: 'currency',
+      currency: 'USD',
+      currencyDisplay: 'narrowSymbol',
+      minimumFractionDigits: 3,
+      maximumFractionDigits: 3,
+    }));
+    return v > 0 && v < 0.0005 ? `< ${format.format(0.001)}` : format.format(v);
+  },
   fmt: v => (etat.unite === 'jetons' ? ctx.compact(v) : ctx.usd(v)),
   jourCourt: (s, avecAnnee = false) => jourCourt(s, etat.langue, avecAnnee),
   jourLong: (s, avecAnnee = false) => jourLong(s, etat.langue, avecAnnee),
@@ -243,8 +261,6 @@ export const ctx = {
   // Le reset est défini en UTC mais les jours sont ceux de Paris : tard le soir UTC, il tombe le lendemain à
   // Paris. D’où l’essai de la date UTC de la veille ; le lendemain est aussi essayé, par symétrie.
   resetsDuJourParis(jour) {
-    // Le cycle est celui du forfait Claude : il ne dit rien d'Antigravity
-    if (estAntigravity()) return [];
     const cycle = ctx.cycle();
     const resets = [];
     for (const k of [-1, 0, 1]) {

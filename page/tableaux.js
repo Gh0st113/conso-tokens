@@ -3,8 +3,8 @@ import { libelles } from './libelles.js';
 import { tr } from './dico.js';
 import { semainesDansPeriode } from './donnees.js';
 import {
-  MAX_DOSSIER_SESSION, cellulesSession, filtrerSessions,
-  formaterCompteSessions, horsPC, mentionsTarif, modelesSansTarif, seriesCouleurs,
+  MAX_DOSSIER_SESSION, cellulesSession, estSansTarif, filtrerSessions,
+  formaterCompteSessions, horsPC, modelesSansTarif, seriesSemaines,
 } from './graphiques-calcul.js';
 
 export { MAX_DOSSIER_SESSION };
@@ -18,7 +18,7 @@ function remplirLigne(ligne, cellules) {
   }
 }
 
-function synchroniserBoutonCsv(cible, actif) {
+export function synchroniserBoutonCsv(cible, actif) {
   const doc = globalThis.document;
   if (!doc?.querySelectorAll) return;
   for (const btn of doc.querySelectorAll(`[data-csv="${cible}"]`)) {
@@ -92,7 +92,8 @@ function remplirSelectFiltre(sel, libelleTous, valeurs, valeurCourante, {
   else delete sel.dataset.actif;
 }
 
-function synchroniserOutilsSessions(res, filtre, ctx, { nomDossier, nomModele }) {
+// nomModele : la vue Antigravity (#130) affiche un nom lisible, la valeur du filtre reste le code du modèle
+export function synchroniserOutilsSessions(res, filtre, ctx, nomDossier, nomModele = m => m) {
   const doc = globalThis.document;
   if (!doc?.querySelectorAll) return;
   const cleDossier = d => (ctx.cleDossier ? ctx.cleDossier(d) : String(d ?? ''));
@@ -120,16 +121,6 @@ function synchroniserOutilsSessions(res, filtre, ctx, { nomDossier, nomModele })
   synchroniserBoutonCsv('sessions', res.totalFiltre > 0);
 }
 
-// `etroit` : pastilles répétées sous l’identifiant quand la colonne Modèle est masquée.
-function ajouterPastilles(td, mentions, etroit = false) {
-  for (const [texte, grave] of mentions) {
-    const pastille = document.createElement('span');
-    pastille.className = `cc-pastille ${grave ? 'cc-ko' : 'cc-info'} cc-sans-tarif${etroit ? ' cc-only-narrow' : ''}`;
-    pastille.textContent = texte;
-    td.append(pastille);
-  }
-}
-
 // Les filtres s’appliquent avant la coupe aux 30 plus coûteuses ; le tri demandé réordonne ces <= 30 lignes.
 export function dessinerTableSessions(corpsTableau, ctx) {
   const tableSessions = ctx.table('sessions');
@@ -138,10 +129,10 @@ export function dessinerTableSessions(corpsTableau, ctx) {
     synchroniserBoutonCsv('sessions', false);
     return;
   }
-  const series = seriesCouleurs(ctx);
+  const tableSemaines = ctx.table('semaines');
+  const series = tableSemaines.status === 'ok' ? seriesSemaines(tableSemaines.data, ctx.enJetons()) : [];
   const sansTarifSet = modelesSansTarif(ctx);
   const nomDossier = d => (ctx.nomDossier ? ctx.nomDossier(d) : String(d ?? ''));
-  const nomModele = m => (ctx.nomModele ? ctx.nomModele(m) : String(m ?? ''));
   const filtre = {
     texte: String(ctx.filtreSessions?.texte ?? ''),
     projet: String(ctx.filtreSessions?.projet ?? ''),
@@ -155,9 +146,8 @@ export function dessinerTableSessions(corpsTableau, ctx) {
     champCout: ctx.champ(),
     locale: ctx.locale(),
     nomDossier,
-    nomModele,
   });
-  synchroniserOutilsSessions(res, filtre, ctx, { nomDossier, nomModele });
+  synchroniserOutilsSessions(res, filtre, ctx, nomDossier);
 
   if (res.filtreActif && !res.affichees.length && tableSessions.data.length) {
     const ligne = document.createElement('tr');
@@ -173,7 +163,7 @@ export function dessinerTableSessions(corpsTableau, ctx) {
   for (const r of res.affichees) {
     const ligne = document.createElement('tr');
     ligne.dataset.key = r.session;
-    const mentions = mentionsTarif(r, sansTarifSet);
+    const nonTarife = estSansTarif(r) || sansTarifSet.has(r.modele);
     const cellules = cellulesSession(r, ctx, series);
     cellules.forEach(([val, cls, puceCouleur, titre], indice) => {
       const td = document.createElement('td');
@@ -185,10 +175,18 @@ export function dessinerTableSessions(corpsTableau, ctx) {
         puce.style.background = puceCouleur;
         puce.setAttribute('aria-hidden', 'true');
         td.append(puce, document.createTextNode(val));
-        ajouterPastilles(td, mentions);
-      } else if (indice === 0 && mentions.length) {
+        if (nonTarife) {
+          const pastille = document.createElement('span');
+          pastille.className = 'cc-pastille cc-ko cc-sans-tarif';
+          pastille.textContent = tr('modele.sansTarif');
+          td.append(pastille);
+        }
+      } else if (indice === 0 && nonTarife) {
         td.append(document.createTextNode(val));
-        ajouterPastilles(td, mentions, true);
+        const pastille = document.createElement('span');
+        pastille.className = 'cc-pastille cc-ko cc-sans-tarif cc-only-narrow';
+        pastille.textContent = tr('modele.sansTarif');
+        td.append(pastille);
       } else {
         td.textContent = val;
       }

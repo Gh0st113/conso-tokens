@@ -3,13 +3,13 @@ import { libelles } from './libelles.js';
 import { LANGUES, tr } from './dico.js';
 import { dansPeriode } from './donnees.js';
 import {
-  ajouterConnu, calculerSommeReconstructions, couleurModele, couleurSerie, estSansTarif,
-  libelleFois, modelesSansTarif, nombreOuNul, seriesCouleurs, texteJetons, texteValeur,
+  calculerSommeReconstructions, couleurModele, couleurSerie, estSansTarif,
+  libelleFois, modelesSansTarif, seriesSemaines,
 } from './graphiques-calcul.js';
 import { dessinerBarresHorizontales } from './graphiques-socle.js';
 
 const trierParUnite = (rows, champ) => rows
-  .map(r => ({ ...r, v: nombreOuNul(r[champ]) }))
+  .map(r => ({ ...r, v: Number(r[champ]) }))
   .sort((a, b) => b.v - a.v);
 
 // Part du volume et part du coût côte à côte : un type de jeton peut peser lourd dans l’un et peu dans l’autre
@@ -24,16 +24,13 @@ export function dessinerTypes(el, ctx) {
   const somme = new Map();
   for (const r of dansPeriode(tableTypes.data, ctx.periode, 'jour', ctx.dernierJour())) {
     const code = libelles.codeType(r.type);
-    const cumul = somme.get(code) ?? { code, jetons: null, cout: null };
-    cumul.jetons = ajouterConnu(cumul.jetons, r.jetons);
-    cumul.cout = ajouterConnu(cumul.cout, r.cout);
+    const cumul = somme.get(code) ?? { code, jetons: 0, cout: 0 };
+    cumul.jetons += Number(r.jetons);
+    cumul.cout += Number(r.cout);
     somme.set(code, cumul);
   }
   const rows = [...somme.values()];
-  const horsTotal = r => libelles.HORS_TOTAL.includes(r.code);
-  const totalJetons = d3.sum(rows, r => (horsTotal(r) ? 0 : r.jetons)) || 1;
-  // Antigravity (#130) ne détaille pas le coût par type : la part du coût n'est alors pas dessinée
-  const avecCout = rows.some(r => r.cout !== null);
+  const totalJetons = d3.sum(rows, r => r.jetons) || 1;
   const totalCout = d3.sum(rows, r => r.cout) || 1;
   const sep = LANGUES[ctx.langue].sep;
 
@@ -41,19 +38,15 @@ export function dessinerTypes(el, ctx) {
     const bloc = document.createElement('div');
     bloc.className = 'cc-split-row';
     const titre = document.createElement('div');
-    const jetons = r.jetons === null ? texteJetons(null, ctx) : `${ctx.compact(r.jetons)} ${tr('mot.jetons')}`;
-    titre.textContent = `${libelles.type(r.code)}${sep}${jetons}${avecCout ? `, ${ctx.usd(r.cout)}` : ''}`;
+    titre.textContent = `${libelles.type(r.code)}${sep}${ctx.compact(r.jetons)} `
+      + `${tr('mot.jetons')}, ${ctx.usd(r.cout)}`;
     bloc.append(titre);
-    if (r.jetons === null || horsTotal(r)) {
-      el.append(bloc);
-      continue;
-    }
     const bars = document.createElement('div');
     bars.className = 'cc-split-bars';
     const paires = [
       [tr('mot.jetons'), r.jetons / totalJetons, couleurSerie(4)],
+      [tr('mot.cout'), r.cout / totalCout, couleurSerie(0)],
     ];
-    if (avecCout) paires.push([tr('mot.cout'), r.cout / totalCout, couleurSerie(0)]);
     for (const [nom, part, couleur] of paires) {
       const etiquette = document.createElement('span');
       etiquette.textContent = nom;
@@ -100,9 +93,9 @@ export function dessinerProjets(el, ctx) {
   if (tableProjets.status !== 'ok') { el.replaceChildren(); return; }
   const somme = new Map();
   for (const r of dansPeriode(tableProjets.data, ctx.periode, 'jour', ctx.dernierJour())) {
-    const cumul = somme.get(r.projet) ?? { projet: r.projet, cout: null, jetons: null };
-    cumul.cout = ajouterConnu(cumul.cout, r.cout);
-    cumul.jetons = ajouterConnu(cumul.jetons, r.jetons);
+    const cumul = somme.get(r.projet) ?? { projet: r.projet, cout: 0, jetons: 0 };
+    cumul.cout += Number(r.cout);
+    cumul.jetons += Number(r.jetons);
     somme.set(r.projet, cumul);
   }
   const nomDossier = d => (ctx.nomDossier ? ctx.nomDossier(d) : String(d ?? ''));
@@ -111,7 +104,7 @@ export function dessinerProjets(el, ctx) {
     libelle: nomDossier(r.projet),
   }));
   const estActif = d => Boolean(ctx.filtreSessions?.projet) && ctx.filtreSessions.projet === d.projet;
-  dessinerBarresHorizontales(el, rows, 'libelle', 'v', v => texteValeur(v, ctx), couleurSerie(0), {
+  dessinerBarresHorizontales(el, rows, 'libelle', 'v', ctx.fmt, couleurSerie(0), {
     tronquerLibelle: true,
     estActif,
     surClic: d => ctx.choisirProjetSessions?.(d.projet),
@@ -122,24 +115,23 @@ export function dessinerProjets(el, ctx) {
 export function dessinerModeles(el, ctx) {
   const tableModeles = ctx.table('modeles');
   if (tableModeles.status !== 'ok') { el.replaceChildren(); return; }
-  const series = seriesCouleurs(ctx);
+  const tableSemaines = ctx.table('semaines');
+  const series = tableSemaines.status === 'ok' ? seriesSemaines(tableSemaines.data, ctx.enJetons()) : [];
   const sansTarif = modelesSansTarif(ctx);
   const somme = new Map();
   for (const r of dansPeriode(tableModeles.data, ctx.periode, 'jour', ctx.dernierJour())) {
-    const cumul = somme.get(r.modele) ?? { modele: r.modele, cout: null, jetons: null, mention: '' };
-    cumul.cout = ajouterConnu(cumul.cout, r.cout);
-    cumul.jetons = ajouterConnu(cumul.jetons, r.jetons);
-    if (r.coutSuppose > 0) cumul.mention = ` · ${tr('prix.suppose')}`;
-    if (estSansTarif(r) || sansTarif.has(r.modele)) cumul.mention = ` · ${tr('modele.sansTarif')}`;
+    const cumul = somme.get(r.modele) ?? { modele: r.modele, cout: 0, jetons: 0, sansTarif: false };
+    cumul.cout += Number(r.cout);
+    cumul.jetons += Number(r.jetons);
+    if (estSansTarif(r) || sansTarif.has(r.modele)) cumul.sansTarif = true;
     somme.set(r.modele, cumul);
   }
-  const nomModele = m => (ctx.nomModele ? ctx.nomModele(m) : m);
+  const mention = tr('modele.sansTarif');
   const rows = trierParUnite([...somme.values()], ctx.champ()).map(r => ({
     ...r,
-    libelle: `${nomModele(r.modele)}${r.mention}`,
+    libelle: r.sansTarif ? `${r.modele} · ${mention}` : r.modele,
   }));
-  const couleur = d => couleurModele(d.modele, series);
-  dessinerBarresHorizontales(el, rows, 'libelle', 'v', v => texteValeur(v, ctx), couleur);
+  dessinerBarresHorizontales(el, rows, 'libelle', 'v', ctx.fmt, d => couleurModele(d.modele, series));
 }
 
 export function dessinerReconstructions(el, ctx) {

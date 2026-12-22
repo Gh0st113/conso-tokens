@@ -49,6 +49,8 @@
     "page/contexte.js",
     "page/maj.js",
     "page/antigravity.js",
+    "page/antigravity-calcul.js",
+    "page/graphiques-antigravity.js",
     "page/graphiques.js",
     "page/graphiques-calcul.js",
     "page/graphiques-socle.js",

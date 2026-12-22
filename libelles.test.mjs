@@ -39,6 +39,7 @@ const html = lirePage('index.html');
 const css = lirePage('theme.css');
 const FICHIERS_JS = [
   'theme-init.js', 'dico.js', 'libelles.js', 'donnees.js', 'contexte.js', 'maj.js', 'antigravity.js',
+  'antigravity-calcul.js', 'graphiques-antigravity.js',
   'graphiques-calcul.js', 'graphiques-socle.js', 'graphiques-plafonds.js',
   'graphiques-tendances.js', 'graphiques-repartition.js', 'tableaux.js',
   'graphiques.js', 'app.js',
@@ -324,7 +325,7 @@ test('complétude : une fausse langue xx (copie, jamais dans la page) est signal
   const sansXx = textesManquants('xx');
   assert.equal(sansXx.length, variantes);
   const attendus = [
-    'xx : texte fixe « Conso Claude Code »',
+    'xx : texte fixe « Plafond hebdo »',
     'xx : texte fixe « Coût par jour » (usd)',
     'xx : texte fixe « Jetons par jour » (jet)',
   ];
@@ -1006,15 +1007,15 @@ test('dessinerSemaines (#97) : semaine en cours calculée avec ctx.resetDu et no
   }
 });
 
-test('fuseau dynamique (#98) : dateHeureParis paramétré et 4 repères data-fuseau dans index.html', () => {
+test('fuseau dynamique (#98) : dateHeureParis paramétré et 5 repères data-fuseau dans index.html', () => {
   const instant = new Date('2026-01-01T03:30:00Z');
   assert.match(dateHeureParis(instant, 'fr', true, 'Europe/Paris'), /2026/);
   assert.match(dateHeureParis(instant, 'fr', true, 'America/New_York'), /2025/);
   assert.match(dateHeureParis(instant, 'en', true, 'America/New_York'), /Dec 31, 2025/);
 
-  // 4 repères <span data-fuseau>Europe/Paris</span>, aucune mention statique résiduelle de Paris
+  // 5 repères, dont un dans la vue Antigravity : <span data-fuseau>Europe/Paris</span>, aucune mention statique résiduelle de Paris
   const reperes = [...html.matchAll(/<span\s+data-fuseau>Europe\/Paris<\/span>/g)];
-  assert.equal(reperes.length, 4);
+  assert.equal(reperes.length, 5);
   assert.doesNotMatch(html, /heure de Paris|Paris time|Paris calendar|Paris daylight/);
   assert.equal(DICO.paris, undefined);
   assert.equal(DICO['prochain.heure'], undefined);
@@ -1943,7 +1944,7 @@ test('#104 : plage personnalisée Dates…, panneau repliable, 9 repères perso,
 
 test('#103 : filtrerSessions, colonne Sous-agents, outils #sessions, clic #projets et pastille sans tarif', () => {
   // 1) Structure HTML et CSS : colonne sousAgents, barre d'outils sans placeholder figé, classes narrow et barres
-  const zoneSessions = corps.slice(corps.indexOf('<section class="cc-card" id="sessions">'));
+  const zoneSessions = corps.slice(corps.indexOf('<section class="cc-card" id="sessions"'));
   assert.match(zoneSessions, /data-field="appels"[\s\S]*data-field="sousAgents"[^>]*class="cc-num cc-hide-narrow"/);
   assert.match(zoneSessions, /class="cc-sessions-outils"/);
   assert.match(zoneSessions, /data-sessions-recherche[^>]*data-t-aria="sessions\.recherche\.aria"/);

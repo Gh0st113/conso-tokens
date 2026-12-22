@@ -4,7 +4,7 @@ import { LANGUES, tr, multiAnnees } from './dico.js';
 import { dansPeriode, semainesDansPeriode, moisDansPeriode } from './donnees.js';
 import {
   JOUR_MS, couleurModele, couleurSerie, estSansTarif, filtrerSeriesActives,
-  modelesSansTarif, nombreOuNul, serieEstSansTarif, seriesSemaines, texteCout, texteJetons,
+  modelesSansTarif, serieEstSansTarif, seriesSemaines,
 } from './graphiques-calcul.js';
 import { creerDefilement, creerInfobulle, largeurGraphe, stylerAxe } from './graphiques-socle.js';
 
@@ -216,13 +216,12 @@ export function dessinerJours(el, ctx) {
     return;
   }
 
-  const rows = brutes.map(r => ({ ...r, cout: nombreOuNul(r.cout), v: nombreOuNul(r[ctx.champ()]) }));
+  const rows = brutes.map(r => ({ ...r, cout: Number(r.cout), v: Number(r[ctx.champ()]) }));
   const marges = { t: 12, r: 8, b: 26, l: 50 };
   const largeur = largeurGraphe(el, rows.length, 7, marges);
   const hauteur = 240;
   const x = d3.scaleBand(rows.map(r => r.jour), [marges.l, largeur - marges.r]).padding(0.2);
   const y = d3.scaleLinear([0, d3.max(rows, r => r.v) * 1.05 || 1], [hauteur - marges.b, marges.t]).nice();
-  const haut = r => y(r.v ?? 0); // valeur inconnue : pas de barre, sinon l'échelle rend NaN
   const defil = creerDefilement(el, largeur, marges, hauteur);
   const svg = d3.select(defil.cadre).append('svg')
     .attr('width', defil.largeur)
@@ -302,8 +301,8 @@ export function dessinerJours(el, ctx) {
   svg.append('g').selectAll('rect').data(rows).join('rect')
     .attr('x', r => x(r.jour))
     .attr('width', x.bandwidth())
-    .attr('y', haut)
-    .attr('height', r => Math.max(0, y(0) - haut(r)))
+    .attr('y', r => y(r.v))
+    .attr('height', r => Math.max(0, y(0) - y(r.v)))
     .attr('rx', 2)
     .attr('fill', couleurSerie(0));
 
@@ -324,16 +323,16 @@ export function dessinerJours(el, ctx) {
         return ` ; ${lib} ${tr('mot.a')} ${ctx.heureTexte(p.t)}${paren}`;
       }).join('');
       const lignes = [
-        [null, tr('tip.cout'), texteCout(r.cout, ctx)],
+        [null, tr('tip.cout'), ctx.usd(r.cout)],
         [null, tr('tip.reponses'), ctx.int(r.appels)],
-        [null, tr('tip.jetons'), texteJetons(r.jetons, ctx)],
+        [null, tr('tip.jetons'), ctx.compact(r.jetons)],
       ];
       if (r.manque) lignes.push([null, null, `${tr('tip.incomplet')}${sep}${r.manque}`]);
       infobulle.show(
         ctx.jourLong(r.jour, multi) + noteRem + notesPrecis,
         lignes,
         defil.x(x(r.jour) + x.bandwidth() / 2),
-        defil.y(haut(r)),
+        defil.y(y(r.v)),
       );
     })
     .on('pointerleave', () => infobulle.hide());

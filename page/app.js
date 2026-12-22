@@ -11,8 +11,12 @@ import { etat, ctx, formateurCache, ecrireStockage, lireStockage } from './conte
 import { marquerAbsence } from './graphiques-socle.js';
 import { monterCarteMaj } from './maj.js';
 import {
-  DESSINS_ANTIGRAVITY, antigravityPresente, sourceAffichable, sourceLisible, tablesClaude, vueAntigravity,
+  antigravityPresente, sourceAffichable, sourceLisible, tablesClaude, vueAntigravity,
 } from './antigravity.js';
+import {
+  construireCsvHeures, construireCsvJours, construireCsvSessionsAntigravity,
+} from './antigravity-calcul.js';
+import { DESSINS_ANTIGRAVITY } from './graphiques-antigravity.js';
 import {
   dessinerLegendeSemaines,
   dessinerSemaines,
@@ -115,27 +119,25 @@ const DESSINS = {
   tabSessions: tb => dessinerTableSessions(tb, ctx),
 };
 
-// Dessins faits pour les deux sources (#130) : les autres parlent du forfait Claude ou de données propres à lui
-const DESSINS_COMMUNS = new Set(['chJours', 'chTypes', 'chProjets', 'chModeles', 'tabSessions']);
-const TOUS_DESSINS = [...new Set([...Object.keys(DESSINS), ...Object.keys(DESSINS_ANTIGRAVITY)])];
-
-// Dessin d'un emplacement pour la source affichée, ou undefined s'il est caché dans cette vue
-function choisirDessin(nom) {
-  if (etat.source !== 'antigravity') return DESSINS[nom];
-  return DESSINS_ANTIGRAVITY[nom] ?? (DESSINS_COMMUNS.has(nom) ? DESSINS[nom] : undefined);
-}
+// Chaque source a ses propres emplacements et ses propres dessins (#130) : changer la vue Antigravity ne peut pas
+// toucher celle de Claude. Un emplacement de l'autre vue, caché, n'est pas dessiné.
+const NOMS_ANTIGRAVITY = Object.keys(DESSINS_ANTIGRAVITY);
+const TOUS_DESSINS = [...Object.keys(DESSINS), ...NOMS_ANTIGRAVITY];
+const choisirDessin = nom => (etat.source === 'antigravity' ? DESSINS_ANTIGRAVITY : DESSINS)[nom];
 
 const DESSINS_PERIODE = [
-  'tCout', 'tAppels', 'tOpus', 'tGros', 'tGemini', 'tCompactages', 'jetonsCompactages', 'reservesCout',
+  'tCout', 'tAppels', 'tOpus', 'tGros',
   'chPlafond', 'tabPlafond', 'chPlafondFable', 'tabPlafondFable', 'chPentes', 'chPlafond5h',
   'legSemaines', 'chSemaines', 'chJours',
   'chTypes', 'chProjets', 'chModeles', 'chContexte',
   'ctxPart', 'ctxObj', 'chReconstr', 'recPart', 'tabSessions',
+  ...NOMS_ANTIGRAVITY,
 ];
 
 const DESSINS_GRAPHIQUES = [
   'chSemaines', 'chJours', 'chContexte', 'chProjets',
   'chModeles', 'chReconstr', 'chPlafond', 'chPlafondFable', 'chPentes', 'chPlafond5h',
+  'agJours', 'agHeures', 'agSemaine',
 ];
 
 const TABLES_DESSINS = {
@@ -150,6 +152,13 @@ const TABLES_DESSINS = {
   chPlafondFable: () => 'plafondsFable',
   chPentes: () => 'pentes',
   chPlafond5h: () => 'plafonds5h',
+  agCles: () => 'modeles',
+  agModeles: () => 'modeles',
+  agJours: () => 'modeles',
+  agHeures: () => 'heures',
+  agSemaine: () => 'heures',
+  agTypes: () => 'modeles',
+  agDossiers: () => 'projets',
 };
 
 // Une table absente (404 en hébergement statique) ou un dessin en erreur laisse un graphique vide : on y écrit
@@ -476,7 +485,7 @@ function basculerAnonyme() {
   etat.anonyme = !etat.anonyme;
   ecrireStockage('cc-anonyme', etat.anonyme ? '1' : '0');
   synchroniserBoutonAnonyme();
-  if (etat.charge) dessinerListe(['chProjets', 'tabSessions']);
+  if (etat.charge) dessinerListe(['chProjets', 'tabSessions', 'agDossiers', 'agSessions']);
 }
 
 // Export CSV 100 % hors ligne avec BOM UTF-8 (lecture directe sous Excel Windows).
@@ -500,6 +509,9 @@ const CONSTRUCTEURS_CSV = {
   plafond: construireCsvPlafond,
   plafondFable: construireCsvPlafondFable,
   sessions: construireCsvSessions,
+  agJours: construireCsvJours,
+  agHeures: construireCsvHeures,
+  agSessions: construireCsvSessionsAntigravity,
 };
 
 function exporterCsv(cible) {
@@ -521,6 +533,11 @@ function trierSessions(th) {
   } else {
     etat.tri = { champ, sens: th.dataset.tri === 'asc' ? 1 : -1 };
   }
+  synchroniserTri();
+  if (etat.charge) dessinerListe(['tabSessions', 'agSessions']);
+}
+
+function synchroniserTri() {
   document.querySelectorAll('th[data-tri]').forEach(t => {
     let ordre = 'none';
     if (cleTri(t.dataset.field) === etat.tri.champ) {
@@ -528,12 +545,14 @@ function trierSessions(th) {
     }
     t.setAttribute('aria-sort', ordre);
   });
-  if (etat.charge) dessinerUn('tabSessions');
 }
 
 function majFiltreSessions(modif) {
   etat.filtreSessions = { ...etat.filtreSessions, ...modif };
-  if (etat.charge) dessinerListe(['chProjets', 'tabSessions']);
+  if (!etat.charge) return;
+  // Vue Antigravity : le modèle choisi filtre presque toute la page, le dossier et la recherche les seules sessions
+  const toute = etat.source === 'antigravity' && Object.hasOwn(modif, 'modele');
+  dessinerListe(toute ? NOMS_ANTIGRAVITY : ['chProjets', 'tabSessions', 'agTout', 'agDossiers', 'agSessions']);
 }
 
 function reinitialiserFiltreSessions() {
@@ -545,7 +564,7 @@ function choisirProjetSessions(projet) {
   const suivant = etat.filtreSessions.projet === cible ? '' : cible;
   majFiltreSessions({ projet: suivant });
   if (suivant) {
-    const section = document.getElementById?.('sessions');
+    const section = document.getElementById?.(etat.source === 'antigravity' ? 'ag-sessions' : 'sessions');
     if (section?.scrollIntoView) {
       const reduit = globalThis.window?.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
       section.scrollIntoView({ behavior: reduit ? 'auto' : 'smooth', block: 'start' });
@@ -554,6 +573,8 @@ function choisirProjetSessions(projet) {
 }
 
 ctx.choisirProjetSessions = choisirProjetSessions;
+// Un second clic sur le même modèle le désélectionne
+ctx.choisirModele = modele => majFiltreSessions({ modele: etat.filtreSessions.modele === modele ? '' : modele });
 
 function brancherFiltresSessions() {
   document.querySelectorAll('[data-sessions-recherche]').forEach(input => {
@@ -637,8 +658,12 @@ function installerTables() {
   etat.dernierJour = dernierJourDonnees(lues);
   etat.annees = anneesDonnees(lues);
   etat.tables = antigravity ? lues : { ...lues, ...calculerDerives(lues) };
-  // Un dossier ou un modèle de l'autre source viderait le tableau des sessions sans raison visible
-  if (etat.source !== precedente) etat.filtreSessions = { texte: '', projet: '', modele: '' };
+  // Un dossier, un modèle ou un tri de l'autre source fausserait le tableau des sessions sans raison visible
+  if (etat.source !== precedente) {
+    etat.filtreSessions = { texte: '', projet: '', modele: '' };
+    etat.tri = { champ: 'cout', sens: -1 };
+    synchroniserTri();
+  }
   // Une année mémorisée qui n'existe plus (ou un jeu sur une seule année où le sélecteur est masqué) revient à 90 j.
   if (MOTIF_ANNEE.test(etat.periode) && (etat.annees.length < 2 || !etat.annees.includes(etat.periode))) {
     etat.periode = PERIODE_DEFAUT;
@@ -911,6 +936,9 @@ function demarrer() {
   });
   document.querySelectorAll('[data-csv]').forEach(b => {
     b.addEventListener('click', () => exporterCsv(b.dataset.csv));
+  });
+  document.querySelectorAll('[data-ag-tout]').forEach(b => {
+    b.addEventListener('click', () => majFiltreSessions({ projet: '', modele: '' }));
   });
   document.querySelectorAll('[data-reessayer]').forEach(b => {
     b.addEventListener('click', () => {

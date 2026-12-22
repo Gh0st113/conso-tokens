@@ -11,8 +11,6 @@ export const PHRASES = {
       cacheWrite: 'Écriture en cache',
       output: 'Sortie (réponses + réflexion)',
       input: 'Entrée neuve',
-      outputOnly: 'Sortie',
-      reasoning: 'Réflexion (hors total)',
     },
     tranches: {
       '0-50k': 'moins de 50k',
@@ -64,14 +62,31 @@ export const PHRASES = {
     date: iso => `${iso.slice(8, 10)}/${iso.slice(5, 7)} ${iso.slice(11, 16)}`,
     cinqAtteint: 'atteint',
     cinqProjete: pct => `projeté (${pct} %)`,
-    // Réserves sur le coût d'Antigravity (#130) : nombre pour l'accord, puis sa forme affichée
-    prixSuppose: (montant, modeles) => `Dont ${montant} à un prix supposé (${modeles} : absent de la page de Google).`,
-    sansTarif: (n, texte, modeles) => (
-      `${texte} réponse${n > 1 ? 's' : ''} sans tarif (${modeles}) : jetons comptés, coût inconnu et hors du total.`
-    ),
-    incompletes: (n, texte) => (
-      `${texte} réponse${n > 1 ? 's' : ''} à compteur manquant : total un peu sous-estimé.`
-    ),
+    // Vue Antigravity (#130). resume : morceaux [texte, en gras] ; moment : 0 = nuit, 6 h chacun ; pluriels sur n
+    antigravity: {
+      resume: ({ debut, fin, unJour, n, total, avant, modele }) => [
+        ...(modele ? [[modele, true], [unJour ? ', le ' : ', du ']] : [[unJour ? 'Le ' : 'Du ']]),
+        [debut, true], ...(unJour ? [] : [[' au '], [fin, true]]), [' : '], [total, true],
+        ...(avant === null ? [['.']] : [
+          [', contre '], [avant, true], [unJour ? ' la veille.' : ` les ${n} jours d'avant.`],
+        ]),
+      ],
+      parMillion: montant => `${montant} par million`,
+      parSession: montant => `${montant} par session`,
+      tousModeles: montant => `tous modèles : ${montant}`,
+      sousAgents: (n, texte) => (n ? `${texte} avec sous-agents` : 'aucune avec sous-agents'),
+      joursActifs: (n, texte, total) => `${texte} jour${n > 1 ? 's' : ''} actif${n > 1 ? 's' : ''} sur ${total}`,
+      heures: (debut, fin) => `${debut} h à ${fin} h`,
+      jourMoyen: jour => `Un ${jour} moyen`,
+      tranches: (enJetons, fuseau) => (
+        `${enJetons ? 'Jetons' : 'Coût'} des réponses par tranche de deux heures (fuseau ${fuseau}).`
+      ),
+      charge: (moment, part) => {
+        const nom = ['la nuit', 'le matin', 'l\'après-midi', 'le soir'][moment];
+        return `Moment le plus chargé : ${nom}, ${part} de la période.`;
+      },
+      jetonsCompactages: texte => ` (${texte} jetons)`,
+    },
   },
   en: {
     types: {
@@ -79,8 +94,6 @@ export const PHRASES = {
       cacheWrite: 'Cache write',
       output: 'Output (replies + reasoning)',
       input: 'Fresh input',
-      outputOnly: 'Output',
-      reasoning: 'Reasoning (not in the total)',
     },
     tranches: {
       '0-50k': 'under 50k',
@@ -132,21 +145,35 @@ export const PHRASES = {
     date: iso => `${iso.slice(5, 7)}/${iso.slice(8, 10)} ${iso.slice(11, 16)}`,
     cinqAtteint: 'reached',
     cinqProjete: pct => `projected (${pct} %)`,
-    prixSuppose: (montant, modeles) => `Of which ${montant} at an assumed price (${modeles}: not on Google's page).`,
-    sansTarif: (n, texte, modeles) => (
-      `${texte} ${n > 1 ? 'replies' : 'reply'} without a price (${modeles}): tokens counted, cost unknown and not in `
-        + 'the total.'
-    ),
-    incompletes: (n, texte) => (
-      `${texte} ${n > 1 ? 'replies' : 'reply'} with a missing counter: total slightly underestimated.`
-    ),
+    antigravity: {
+      resume: ({ debut, fin, unJour, n, total, avant, modele }) => [
+        ...(modele ? [[modele, true], [unJour ? ', on ' : ', from ']] : [[unJour ? 'On ' : 'From ']]),
+        [debut, true], ...(unJour ? [] : [[' to '], [fin, true]]), [': '], [total, true],
+        ...(avant === null ? [['.']] : [
+          [', against '], [avant, true], [unJour ? ' the day before.' : ` over the previous ${n} days.`],
+        ]),
+      ],
+      parMillion: montant => `${montant} per million`,
+      parSession: montant => `${montant} per session`,
+      tousModeles: montant => `all models: ${montant}`,
+      sousAgents: (n, texte) => (n ? `${texte} with subagents` : 'none with subagents'),
+      joursActifs: (n, texte, total) => `${texte} active day${n > 1 ? 's' : ''} out of ${total}`,
+      heures: (debut, fin) => `${debut}:00–${fin}:00`,
+      jourMoyen: jour => `Average ${jour}`,
+      tranches: (enJetons, fuseau) => (
+        `${enJetons ? 'Tokens' : 'Cost'} of the replies in two-hour slots (time zone ${fuseau}).`
+      ),
+      charge: (moment, part) => {
+        const nom = ['night', 'morning', 'afternoon', 'evening'][moment];
+        return `Busiest time: ${nom}, ${part} of the period.`;
+      },
+      jetonsCompactages: texte => ` (${texte} tokens)`,
+    },
   },
 };
 
 export const TRANCHES = Object.keys(PHRASES.fr.tranches);
 export const GROS = ['150-250k', '250k+'];
-// Types affichés sans entrer dans le total des jetons
-export const HORS_TOTAL = ['reasoning'];
 export const CAUSES = Object.keys(PHRASES.fr.causes);
 export const FILS = Object.keys(PHRASES.fr.fils);
 export const ETATS = ['atteint', 'plein', 'depasse', 'projete', 'enCours', 'pasAtteint', 'reset'];
@@ -212,7 +239,6 @@ export const libelles = {
   GROS, // au-delà de 150k de contexte
   type: v => libDe('types', v),
   codeType: v => codeDe('types', v),
-  HORS_TOTAL,
   tranche: v => libDe('tranches', v),
   codeTranche: v => codeDe('tranches', v),
   CAUSES, // même liste que CAUSES de lib/agregats.mjs (vérifié par un test)

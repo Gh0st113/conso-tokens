@@ -1,19 +1,18 @@
-// Vue Antigravity (#130) : choix de la source, présentation de ses tables aux dessins communs et tuiles propres.
+// Source Antigravity (#130) : choix de la source affichée, tables de sa vue, noms et symboles de ses modèles.
 // Ses chiffres ne sont jamais additionnés avec ceux de Claude Code : une seule source est dans `etat.tables` à la fois.
 // Module sans DOM à l'import, testable directement sous Node.
-import { libelles } from './libelles.js';
 import { tr } from './dico.js';
-import { dansPeriode, jourIsoValide } from './donnees.js';
-import { ajouterConnu, texteCout, texteJetons } from './graphiques-calcul.js';
 
 export const SOURCES = Object.freeze(['claude', 'antigravity']);
 export const SOURCE_DEFAUT = 'claude';
 const SUFFIXE = '_antigravity';
+// Sans « heures », ajoutée après la 0.8.0 : un export plus ancien garde sa vue
 const TABLES = ['jours', 'projets', 'modeles', 'sessions', 'compactages'];
-const JOUR_MS = 86_400_000;
 
 // Même texte que SANS_DOSSIER de lib/sources/antigravity-dossiers.mjs (vérifié par un test)
 export const SANS_DOSSIER = 'Antigravity (sans dossier)';
+// Code d'un modèle non fourni (null dans l'export) : un filtre vide veut dire « tous les modèles »
+export const MODELE_INCONNU = '?';
 
 export const antigravityPresente = brutes => TABLES.every(nom => Object.hasOwn(brutes ?? {}, nom + SUFFIXE));
 
@@ -34,40 +33,23 @@ export function sourceLisible(voulue, brutes) {
     .some(([nom, table]) => nom.endsWith(SUFFIXE) === estAntigravity && table?.status === 'ok');
 }
 
-// Un jour sans réponse n'a pas de ligne dans l'export : sans lui, l'axe des jours rapprocherait deux dates éloignées
-function completerJours(lignes) {
-  const parJour = new Map(lignes.filter(r => jourIsoValide(r?.jour)).map(r => [r.jour, r]));
-  const jours = [...parJour.keys()].sort();
-  if (!jours.length) return [];
-  const midi = jour => Date.parse(jour + 'T12:00:00Z');
-  const completes = [];
-  for (let t = midi(jours[0]); t <= midi(jours.at(-1)); t += JOUR_MS) {
-    const jour = new Date(t).toISOString().slice(0, 10);
-    completes.push(parJour.get(jour) ?? { jour, cout: 0, appels: 0, jetons: 0 });
-  }
-  return completes;
+const avecModele = lignes => lignes.map(r => ({ ...r, modele: r.modele ?? MODELE_INCONNU }));
+
+// Part des sous-agents dans les jetons de la session : 0 sans sous-agent, null si l'un des deux compteurs manque
+function partSousAgents({ sousAgents, jetons }) {
+  if (sousAgents === 0) return 0;
+  return sousAgents == null || !jetons ? null : sousAgents / jetons;
 }
 
-// Compteur → code de type. La réflexion reste à part : rien ne dit si la sortie la contient déjà
-const TYPES = [
-  ['lectureCache', 'cacheRead'], ['ecritureCache', 'cacheWrite'], ['sortie', 'outputOnly'], ['entree', 'input'],
-  ['reflexion', 'reasoning'],
-];
-// Coût null : l'export ne détaille pas le coût par type
-const detaillerTypes = lignes => lignes.flatMap(r => TYPES.map(([champ, code]) => (
-  { jour: r.jour, type: code, jetons: r[champ] ?? null, cout: null }
-)));
+// totalJetons : l'en-tête « Jetons » de la vue Claude partage sa clé de tri avec « Coût », pas celui de cette vue
+const preparerSessions = lignes => avecModele(lignes).map(r => ({
+  ...r,
+  partiel: r.cout != null && (r.appelsSansTarif > 0 || r.appelsIncomplets > 0),
+  partSousAgents: partSousAgents(r),
+  totalJetons: r.jetons,
+}));
 
-// Une ligne par modèle, du plus cher au moins cher sur tout l'historique : l'ordre donne la couleur
-function ordonnerModeles(lignes) {
-  const couts = new Map();
-  for (const r of lignes) couts.set(r.modele, (couts.get(r.modele) ?? 0) + (Number(r.cout) || 0));
-  return [...couts].sort((a, b) => b[1] - a[1]).map(([modele]) => ({ modele }));
-}
-
-const estPartiel = r => r.cout != null && (r.appelsSansTarif > 0 || r.appelsIncomplets > 0);
-
-// Tables de l'export → tables aux noms et colonnes que lisent les dessins communs. Une table en erreur le reste.
+// Tables de l'export → tables de la vue, sous leur nom sans suffixe. Une table en erreur le reste.
 export function vueAntigravity(brutes) {
   const deriver = (nom, fn = lignes => lignes) => {
     const table = brutes?.[nom + SUFFIXE];
@@ -76,12 +58,13 @@ export function vueAntigravity(brutes) {
   return {
     // Fuseau calendaire, commun aux deux sources
     ...(brutes?.reglages ? { reglages: brutes.reglages } : {}),
-    jours: deriver('jours', completerJours),
-    types: deriver('jours', detaillerTypes),
+    jours: deriver('jours'),
     projets: deriver('projets'),
-    modeles: deriver('modeles', lignes => lignes.map(r => ({ ...r, sansTarif: r.appelsSansTarif > 0 }))),
-    ordreModeles: deriver('modeles', ordonnerModeles),
-    sessions: deriver('sessions', lignes => lignes.map(r => ({ ...r, partiel: estPartiel(r) }))),
+    modeles: deriver('modeles', avecModele),
+    // Absente d'un export de la 0.8.0 : la carte le dit, sans bannière d'erreur
+    heures: Object.hasOwn(brutes ?? {}, `heures${SUFFIXE}`)
+      ? deriver('heures', avecModele) : { status: 'absente', data: [] },
+    sessions: deriver('sessions', preparerSessions),
     compactages: deriver('compactages'),
   };
 }
@@ -92,7 +75,7 @@ const SIGLES = new Set(['gpt', 'oss', 'glm']);
 // « gemini-4-carbon » → « Gemini 4 Carbon », « claude-opus-5-5 » → « Claude Opus 5.5 ». Aucune liste de modèles : un
 // nouveau s'affiche bien sans mise à jour, et un nom d'une autre forme reste tel quel.
 export function nomModele(slug) {
-  if (slug == null || slug === '') return tr('modele.inconnu');
+  if (slug == null || slug === '' || slug === MODELE_INCONNU) return tr('modele.inconnu');
   const brut = String(slug);
   if (!MOTIF_SLUG.test(brut)) return brut;
   // Deux petits nombres à la suite sont une version ; une date (8 chiffres) reste à part
@@ -102,90 +85,26 @@ export function nomModele(slug) {
     .join(' ');
 }
 
-// Chiffres clés de la période. Un total null veut dire « inconnu » : aucune réponse de la période ne le fournit.
-// Sans réponse du tout, le total est un vrai 0.
-export function calculerSyntheseAntigravity(lireTable, periode, dernierJour) {
-  const lignes = nom => {
-    const table = lireTable(nom);
-    return table.status === 'ok' ? dansPeriode(table.data, periode, 'jour', dernierJour) : [];
-  };
-  const sommer = (rows, champ) => (
-    rows.reduce((somme, r) => ajouterConnu(somme, r[champ]), rows.length ? null : 0)
-  );
-  const jours = lignes('jours').filter(r => r.appels > 0);
-  const modeles = lignes('modeles');
-  const gemini = modeles.filter(r => String(r.modele ?? '').startsWith('gemini'));
-  const part = champ => {
-    const total = sommer(modeles, champ);
-    const deGemini = sommer(gemini, champ); // 0 sans modèle Gemini, null si leur valeur est inconnue
-    return total && deGemini !== null ? deGemini / total : null;
-  };
-  const nomsDe = champ => [...new Set(modeles.filter(r => r[champ] > 0).map(r => r.modele))];
-  const compactages = lignes('compactages');
-  return {
-    disponible: lireTable('jours').status === 'ok',
-    cout: sommer(jours, 'cout'),
-    jetons: sommer(jours, 'jetons'),
-    appels: sommer(jours, 'appels'),
-    partGeminiCout: part('cout'),
-    partGeminiJetons: part('jetons'),
-    coutSuppose: sommer(jours, 'coutSuppose') ?? 0,
-    modelesSupposes: nomsDe('coutSuppose'),
-    appelsSansTarif: sommer(jours, 'appelsSansTarif') ?? 0,
-    modelesSansTarif: nomsDe('appelsSansTarif'),
-    appelsIncomplets: sommer(jours, 'appelsIncomplets') ?? 0,
-    compactagesDisponibles: lireTable('compactages').status === 'ok',
-    compactages: sommer(compactages, 'appels'),
-    jetonsCompactages: sommer(compactages, 'jetons'),
-  };
+// Case du tableau périodique d'une famille de modèles : [marque, mot du nom, symbole, couleur]. Les cinq teintes
+// (--cc-ag-f0 à f4 de theme.css) ont été vérifiées pour les daltoniens : au-delà, gris neutre plutôt qu'une sixième.
+const ELEMENTS = [
+  ['gemini', 'carbon', 'C', 'f0'], ['gemini', 'helium', 'He', 'f1'], ['gemini', 'hydrogen', 'H', 'f2'],
+  ['gemini', 'neon', 'Ne', 'f3'], ['claude', 'opus', 'Op', 'f4'],
+  ['claude', 'sonnet', 'So', 'neutre'], ['claude', 'haiku', 'Ha', 'neutre'], ['claude', 'fable', 'Fa', 'neutre'],
+];
+
+// Symbole, couleur et rang d'un modèle, tirés de son nom et jamais de son coût : la couleur ne change pas avec la
+// période.
+export function elementModele(slug) {
+  const mots = String(slug ?? '').split('-');
+  const rang = ELEMENTS.findIndex(([marque, mot]) => mots[0] === marque && mots.includes(mot));
+  if (rang >= 0) return { symbole: ELEMENTS[rang][2], couleur: `var(--cc-ag-${ELEMENTS[rang][3]})`, rang };
+  const lettres = slug === MODELE_INCONNU ? '' : nomModele(slug).replace(/[^\p{L}]/gu, '').slice(0, 2);
+  const symbole = lettres ? lettres[0].toUpperCase() + lettres.slice(1).toLowerCase() : MODELE_INCONNU;
+  return { symbole, couleur: 'var(--cc-ag-neutre)', rang: ELEMENTS.length };
 }
 
-const synthese = ctx => calculerSyntheseAntigravity(ctx.table, ctx.periode, ctx.dernierJour());
-
-// Ce qui rend le coût de la période incertain, en phrases courtes ; rien à dire : liste vide
-export function reservesCout(s, ctx) {
-  const phrases = libelles.PHRASES[ctx.langue];
-  const noms = modeles => modeles.map(nomModele).join(', ');
-  const reserves = [];
-  if (s.coutSuppose > 0) reserves.push(phrases.prixSuppose(ctx.usd(s.coutSuppose), noms(s.modelesSupposes)));
-  if (s.appelsSansTarif > 0) {
-    reserves.push(phrases.sansTarif(s.appelsSansTarif, ctx.int(s.appelsSansTarif), noms(s.modelesSansTarif)));
-  }
-  if (s.appelsIncomplets > 0) reserves.push(phrases.incompletes(s.appelsIncomplets, ctx.int(s.appelsIncomplets)));
-  return reserves;
-}
-
-// Dessins de cette vue seule ; app.js y ajoute les dessins communs aux deux sources
-export const DESSINS_ANTIGRAVITY = {
-  tCout: (el, ctx) => {
-    const s = synthese(ctx);
-    const valeur = ctx.enJetons() ? texteJetons(s.jetons, ctx) : texteCout(s.cout, ctx);
-    el.textContent = s.disponible ? valeur : '—';
-  },
-  tAppels: (el, ctx) => {
-    const s = synthese(ctx);
-    el.textContent = s.disponible ? ctx.int(s.appels) : '—';
-  },
-  tGemini: (el, ctx) => {
-    const s = synthese(ctx);
-    const part = ctx.enJetons() ? s.partGeminiJetons : s.partGeminiCout;
-    el.textContent = part === null ? '—' : ctx.pct(part);
-  },
-  tCompactages: (el, ctx) => {
-    const s = synthese(ctx);
-    el.textContent = s.compactagesDisponibles ? ctx.int(s.compactages) : '—';
-  },
-  jetonsCompactages: (el, ctx) => {
-    const s = synthese(ctx);
-    el.textContent = s.compactagesDisponibles ? texteJetons(s.jetonsCompactages, ctx) : '—';
-  },
-  reservesCout: (el, ctx) => {
-    const reserves = reservesCout(synthese(ctx), ctx);
-    el.hidden = !reserves.length;
-    el.replaceChildren(...reserves.map(phrase => {
-      const ligne = document.createElement('span');
-      ligne.textContent = phrase;
-      return ligne;
-    }));
-  },
-};
+export const comparerModeles = (a, b) => (
+  elementModele(a).rang - elementModele(b).rang
+  || nomModele(a).localeCompare(nomModele(b), undefined, { numeric: true })
+);
