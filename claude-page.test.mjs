@@ -160,7 +160,9 @@ test('semaine de forfait : plafond mesuré, repris d\'une semaine passée, attei
   assert.equal(lire([ligne({ ...sans, consomme: 0, coutCredits: 1 })]).plafond, null);
 
   assert.equal(lire([ligne({ etat: 'atteint' })]).atteint, true);
-  const coupee = lire([ligne({ coupeeDepuis: '2026-11-17T12:00', horsEstime: 20 })]);
-  assert.deepEqual([coupee.coupee, coupee.plafond, coupee.part, coupee.horsPC], [true, null, null, 0]);
+  const coupee = lire([ligne({ etat: 'atteint', coupeeDepuis: '2026-11-17T12:00', horsEstime: 20 })]);
+  assert.deepEqual(
+    [coupee.coupee, coupee.atteint, coupee.plafond, coupee.part, coupee.horsPC], [true, false, null, null, 0],
+  );
   assert.equal(calculerForfait(creerCtx({})), null);
 });

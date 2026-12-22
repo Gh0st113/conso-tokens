@@ -75,8 +75,8 @@ node cli.mjs serve
   compaction, pause > TTL, instructions/tools changed, model change).
 - **Privacy-ready sharing, CSV & self-checks**: **Hide folders** toggle in the sidebar (`Folder 1`, `Folder 2`… across
   charts, filters, sessions and exports for anonymized screenshots), offline **⬇ CSV** export protected against formula
-  injection (weekly cap, Fable cap, all filtered sessions), and automatic consistency checks after every export
-  (`CHECKS: OK`).
+  injection (weekly cap, Fable cap, days, hours, all filtered sessions), and automatic consistency checks after every
+  export (`CHECKS: OK`).
 - **Google Antigravity (optional)**: with the `antigravity` key on, a **Claude Code | Antigravity** selector shows its
   usage in the same page layout, with its own data: sessions with their subagents, and compactions counted apart. The two
   sources are never added together.
