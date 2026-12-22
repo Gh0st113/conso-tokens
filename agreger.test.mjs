@@ -397,6 +397,29 @@ test('agreger.mjs (#130) : source Antigravity éteinte → ~/.gemini pas ouvert,
   });
 });
 
+test('agreger.mjs (#130) : aucun journal Claude Code → Antigravity suffit s’il est allumé, sinon refus', () => {
+  avecAntigravity(({ maison, donnees, configurer, lancer }) => {
+    rmSync(join(maison, '.claude'), { recursive: true });
+    configurer({});
+    const refus = lancer();
+    assert.equal(refus.status, 1);
+    assert.match(refus.stderr, /Aucun journal Claude Code/);
+    configurer({ antigravity: { enabled: true } });
+    const r = lancer();
+    assert.equal(r.status, 0, r.stderr);
+    // 3 réponses Neon : 0,0003 + 0,0003 + 0,00075 ; 0,0006 sans sortie ; 0,0003 + 0,0003 + 0,0009 → 0,00345 $
+    const { total, sansTarif } = JSON.parse(readFileSync(join(donnees, 'donnees-antigravity.json'), 'utf8'));
+    assert.equal(total.cout.toFixed(8), '0.00345000');
+    assert.deepEqual([total.appels, total.appelsSansTarif, sansTarif], [4, 1, ['modele-jamais-vu']]);
+    assert.match(r.stdout, /ATTENTION : Antigravity : modèle\(s\) sans tarif.*modele-jamais-vu/);
+    // Sans ~/.gemini, le refus vient avant toute création de dossier
+    rmSync(join(maison, '.gemini'), { recursive: true });
+    rmSync(donnees, { recursive: true });
+    assert.equal(lancer().status, 1);
+    assert.ok(!existsSync(donnees));
+  });
+});
+
 test('agreger.mjs (#130) : archive Antigravity, second passage, suppression ; aucun texte, ~/.gemini intact', () => {
   avecAntigravity(({ maison, donnees, f1, archive, configurer, lancer }) => {
     configurer({ antigravity: { enabled: true } });

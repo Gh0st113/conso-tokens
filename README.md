@@ -83,7 +83,7 @@ node cli.mjs serve
 
 | Command | Purpose |
 |---|---|
-| `conso-tokens update` | Aggregates logs then exports the 17 tables + `_tables.json` and consistency checks (`--full` to re-read all logs) |
+| `conso-tokens update` | Aggregates logs then exports the 17 tables (22 with `antigravity` on) + `_tables.json` and consistency checks (`--full` to re-read all logs) |
 | `conso-tokens serve` | Starts the local server on `127.0.0.1:8421` (`--port <n>`, `--no-open`, `--update-timeout <seconds>`, `--demo`) |
 | `conso-tokens aggregate` | Reads logs → `donnees.json` (`--logs <dir>`, `--output <file>`, `--quota-log <file>`, `--full`) |
 | `conso-tokens export` | Generates `export/*.json` from `donnees.json` + checks |
@@ -151,7 +151,7 @@ Copy `config.exemple.json` to `config.local.json` (in `~/.conso-tokens/` for the
 | `cache` | Cache rebuild rules for `main` and `subagents`: `{ "main": { "ttl": "auto", "minWrite": 20000 }, "subagents": { "ttl": "auto", "minWrite": 10000 } }` (`ttl`: `auto`, `5m` or `1h`) |
 | `contextGoal` | Target max share of calls > 150k: `{ "maxShare": 0.4 }` (default `0.5`, between `0.01` and `1`) |
 | `updateTimeoutSeconds` | Max duration per step (`aggregate`, then `export`) for the Refresh button (`POST /api/update`): integer `5`–`3600` s (default `120`; overridden by `--update-timeout`) |
-| `antigravity` | Google Antigravity as a second source: `{ "enabled": true }` (default: off, `~/.gemini` is not opened). For now its token counters, folders and sub-agents are only archived, see below |
+| `antigravity` | Google Antigravity as a second source: `{ "enabled": true }` (default: off, `~/.gemini` is not opened). Priced and exported to tables of its own, not shown on the dashboard yet, see below |
 
 Use either the English key **or** its legacy French alias, never both.
 
@@ -160,8 +160,26 @@ the local Antigravity transcripts (`~/.gemini`, never written to), **never the c
 `archive-antigravity.json`, apart from Claude Code's. The folder and parent of each conversation (sub-agents) come from
 Antigravity's own database, of which only the conversation id, parent and folder columns are read, never the titles or
 previews. This needs Node.js 22.15 or later; otherwise, or if the database cannot be read, the folders come from the
-index kept by the sonar plugin and from previous runs, and a warning says so. All this is saved from now on, even if
-Antigravity deletes a transcript later, but the dashboard does not show them yet and no Claude Code figure changes.
+previous runs and from the index kept by the sonar plugin, and a warning says so. All this is saved from now on, even if
+Antigravity deletes a transcript later.
+
+These answers are priced at public API rates (an equivalent, not a bill) in `donnees-antigravity.json` and in five
+tables of their own in `export/`: `jours_antigravity`, `projets_antigravity`, `modeles_antigravity`,
+`sessions_antigravity` and `compactages_antigravity`. They are never added to Claude Code's figures, which do not
+change, and the dashboard does not show them yet. In these tables, `null` means "not provided" or "unknown", not 0.
+Turning the key off removes them at the next `update`; the archive stays. What these costs cannot tell:
+
+- **Thinking tokens**: Google bills them as output, but nothing proves that the `output_tokens` of the transcripts
+  include them. If they do not, the cost is underestimated.
+- **Cache writes** are not in the transcripts, so the cost is probably a little low for Claude models, and also for
+  Gemini 4 models from January 12, 2027, when Google starts billing them.
+- **Assumed price**: `gemini-4-hydrogen-tiered` is not on Google's
+  [pricing page](https://aistudio.google.com/docs/pricing); it takes the price of Hydrogen. `aggregate` says so, and the
+  `coutSuppose` column holds that part of the cost.
+- **Gemini prices** are entered by hand (page read on December 22, 2026): `conso-tokens prices` does not update them.
+  A model without a known price keeps its tokens, has no cost, and is reported.
+- **Compactions** carry tokens but no model, so no price: they are kept apart, outside every total.
+- **A quota shared between several people**: use by the others at the same time cannot be seen here.
 
 **Folder names**: Claude Desktop scratch folders (`…-Claude-…-scratch-workspaces-…` under `AppData`,
 `Application Support` or `.config` / `.local/share`, and `…-Temp-claude-…-scratchpad`) are grouped under
@@ -227,7 +245,7 @@ this key, every Fable answer counts, as on Max. After changing it, run `conso-to
 
 - Opening `page/index.html` directly over `file://` does not work (browsers block `fetch` on local files): use an HTTP server (`conso-tokens serve`, nginx, Caddy, TrueNAS…).
 - **Sub-path** (e.g. `/conso/`): redirect `/conso` → `/conso/` (trailing slash required so `./export/_tables.json` resolves inside the sub-path).
-- **Minimal exposure**: expose **only** `export/`, **never** the parent folder (`data/` or `~/.conso-tokens/`) containing `donnees.json`, `archive-appels.json`, `archive-antigravity.json`, `readings.json` and `config.local.json`.
+- **Minimal exposure**: expose **only** `export/`, **never** the parent folder (`data/` or `~/.conso-tokens/`) containing `donnees.json`, `archive-appels.json`, `donnees-antigravity.json`, `archive-antigravity.json`, `readings.json` and `config.local.json`.
 - **Recommended hardening**: disable directory listing (`autoindex off` in nginx, no `browse` in Caddy), keep access private (LAN or authentication), and send:
   - `Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; style-src-attr 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`
   - `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, `Cross-Origin-Opener-Policy: same-origin`, `Cross-Origin-Resource-Policy: same-origin`

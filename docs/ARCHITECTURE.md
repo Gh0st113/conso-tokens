@@ -44,6 +44,13 @@ read and write files, and print. Everything else is in `lib/`; only `config`, `t
 - `temps.mjs`: durations (`JOUR_MS`, `SEMAINE_MS`…), `jourParis`, `parisVersUtc`, `dateHeureParisVersUtc`
   (parameterized by `fuseau = 'Europe/Paris'`). Use it instead of writing `864e5` or a new date formatter.
 - `tarifs.mjs`: built-in prices, `chargerTarifs` (reads `tarifs.json`), `couts(appel)`.
+- `tarifs-antigravity.mjs` is pure: the Gemini prices (`GEMINI`, entered by hand with their source and date in
+  `SOURCE_GEMINI`; `suppose: true` marks a price that is not on Google's page) and `chiffrer(answer, { tarifs, paliers
+  })`, which returns a copy with the model without its effort suffix (`sansEffort`), its costs, `sansTarif` and
+  `suppose`. Claude models use the Anthropic prices, long-context tier included. Unknown model: cost `null`. Missing
+  counter: that part is `null` and the total counts the rest. Cache writes are not provided today; if they are one day,
+  Claude and (from 2027-01-12) Gemini 4 pay 1.25 × input; Helium, which the page does not name, gets an unknown price
+  from that date.
 - `lecture.mjs`: archive (`lireArchive` / `ecrireArchive`), the readings file (`choisirFichierReleves`,
   `lireRelevesManuels`), the Antigravity archive (`lireArchiveAntigravity` / `ecrireArchiveAntigravity`, same
   guarantees) and the sonar log (`lireSonar` keeps the lines without `source` or with
@@ -77,15 +84,15 @@ read and write files, and print. Everything else is in `lib/`; only `config`, `t
 - `sources/antigravity-dossiers.mjs` finds the folders and the parent of each Antigravity conversation.
   `actualiserConversations(conversations, home)` completes the archive table `conversations` (`{ <id>: { dossiers:
   [path…], parent: id | null } }`, absent from older archives) from, in order, the `conversation_summaries.db` of each
-  app (desktop first), `~/.gemini/sonar/sessions-index.jsonl`, and what the table already holds: a known folder or
-  parent is replaced, never erased. SQL reads three columns, never titles or previews, and the database is never copied.
-  It is opened so that no file next to it is created or changed: `-wal` and `-shm` both present → read-only with
-  `readonly_shm=1` (a plain read-only connection still writes to `-shm`); neither → `immutable=1`; only one → not
-  opened. Without `node:sqlite`, or with an unreadable database, a warning and the fallbacks. `rattacher(answers,
-  conversations, nomProjet)` (pure) returns copies with `session` (top conversation), `sousAgent`, `agent`, `cleProjet`
-  (same form as Claude Code's folder keys, so naming rules are shared) and `projet`. It runs on every pass and is never
-  archived: a folder may arrive after a transcript that will not be read again. Several folders: the first one counts.
-  No folder: `SANS_DOSSIER`, never `null`, which means Cowork in `agregats.mjs`.
+  app (desktop first), what the table already holds, and `~/.gemini/sonar/sessions-index.jsonl`: a known folder or
+  parent is only replaced by the database's, never erased. SQL reads three columns, never titles or previews, and the
+  database is never copied. It is opened so that no file next to it is created or changed: `-wal` and `-shm` both
+  present → read-only with `readonly_shm=1` (a plain read-only connection still writes to `-shm`); neither →
+  `immutable=1`; only one → not opened. Without `node:sqlite`, or with an unreadable database, a warning and the
+  fallbacks. `rattacher(answers, conversations, nomProjet)` (pure) returns copies with `session` (top conversation),
+  `sousAgent`, `agent`, `cleProjet` (same form as Claude Code's folder keys, so naming rules are shared) and `projet`.
+  It runs on every pass and is never archived: a folder may arrive after a transcript that will not be read again.
+  Several folders: the first one counts. No folder: `SANS_DOSSIER`, never `null`, which means Cowork in `agregats.mjs`.
 - `fichiers.mjs`: shared atomic writes (`ecrireAtomique`, unique temp file + `renameSync`) and exclusive data-directory
   locking (`acquerirVerrou` / `avecVerrou`, `wx` lock file with PID + timestamp and stale-lock recovery).
 - `agregats.mjs` is pure: answers, limits and readings → the fields of `donnees.json` (`agreger`). It works on copies,
@@ -95,6 +102,16 @@ read and write files, and print. Everything else is in `lib/`; only `config`, `t
   out of these indexes, so out of every cap, but stay in all cost totals; `parSemaine` keeps their share
   (`coutCredits`, `sortieCredits`), which `hebdo.mjs` subtracts from the week and copies to `plafondsHebdo`. These
   fields exist only with the key set, and `exporter.mjs` refuses to run if the periods differ from the config.
+- `agregats-antigravity.mjs` is pure: attached answers (`rattacher`) → `donnees-antigravity.json` (`agregerAntigravity`:
+  unrounded sums per day, folder, model and session, `total`, `compactages` apart) → the `…_antigravity` tables
+  (`construireTablesAntigravity`). Nothing in common with `donnees.json`: no plan week, no cap. A sum stays `null` while
+  no answer provides the counter. The four tables share the columns `cout`, `appels`, `jetons`, `entree`,
+  `ecritureCache`, `lectureCache`, `sortie`, `reflexion`, `coutSuppose` (part of `cout` at an assumed price),
+  `appelsSansTarif` and `appelsIncomplets` (answers with a missing counter); `compactages_antigravity` has only the
+  counters. Costs are rounded to a millionth of a dollar, not a cent; days without any answer have no row. A session is
+  a top conversation with its sub-agents. `agreger.mjs` writes the file in the data folder (whatever `--output` says)
+  and deletes it when the source is off; `exporter.mjs` refuses to run if the source is on and the file is missing or
+  uses another time zone.
 - `hebdo.mjs` is pure: off-PC detection, slopes, the weekly-cap row of each week (`analyserHebdo`) and optional Fable
   weekly-cap rows (`analyserFable`): an `etat` code plus fields (`pct`, `forfait`, `fourchette…`, `coupee…`,
   `indicatif…`, `resetNote`), the same columns in every row (`forfait` carries the active plan for each week, or `null`
@@ -112,8 +129,9 @@ read and write files, and print. Everything else is in `lib/`; only `config`, `t
 - `tables.mjs` is pure: `donnees.json` → the 17 tables (`construireTables`), with `GROUPES` and `formatAncien`.
 - `controles.mjs` is pure (no disk access, `maintenant` passed in). There are two levels: `anomalie` (a certain bug in
   agreger/exporter) and `aVerifier` (implausible but possibly true). It owns `ETATS_HEBDO` (the list of weekly states,
-  same list as `ETATS` in the page) and `forfaitDe` (used by `hebdo.mjs` to populate `plafondsHebdo.forfait` and by
-  `controles.mjs`).
+  same list as `ETATS` in the page), `controlerAntigravity` (each Antigravity table against its own total, no session
+  counted in both tools; an unpriced model is `aVerifier`) and `forfaitDe` (used by `hebdo.mjs` to populate
+  `plafondsHebdo.forfait` and by `controles.mjs`).
 - `depot.mjs`: the `DÉPÔT` lines (`etatDepot`, runs `git status`).
 - `serveur.mjs`: local `node:http` server (`creerServeur`, `127.0.0.1` only), strict `Host`/`Origin`/`Content-Type`
   checks, `POST /api/update` RW lock + `X-Conso-Gen` generation header, strict CSP (`script-src 'self'`), explicit

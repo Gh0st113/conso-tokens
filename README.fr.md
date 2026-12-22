@@ -85,7 +85,7 @@ node cli.mjs serve
 
 | Commande | Rôle |
 |---|---|
-| `conso-tokens update` | Agrège les journaux puis exporte les 17 tables + `_tables.json` et `CONTRÔLES` (`--full` pour tout relire) |
+| `conso-tokens update` | Agrège les journaux puis exporte les 17 tables (22 avec `antigravity` allumée) + `_tables.json` et `CONTRÔLES` (`--full` pour tout relire) |
 | `conso-tokens serve` | Lance le serveur local sur `127.0.0.1:8421` (`--port <n>`, `--no-open`, `--update-timeout <secondes>`, `--demo`) |
 | `conso-tokens aggregate` | Lit les journaux → `donnees.json` (`--logs <dir>`, `--output <file>`, `--quota-log <file>`, `--full`) |
 | `conso-tokens export` | Génère `export/*.json` depuis `donnees.json` + contrôles |
@@ -154,7 +154,7 @@ Copiez `config.exemple.json` en `config.local.json` (dans `~/.conso-tokens/` pou
 | `cache` | Reconstructions du cache pour `main` et `subagents` : `{ "main": { "ttl": "auto", "minWrite": 20000 }, "subagents": { "ttl": "auto", "minWrite": 10000 } }` (`ttl` : `auto`, `5m` ou `1h`) |
 | `contextGoal` | Objectif max d'appels > 150k : `{ "maxShare": 0.4 }` (défaut `0.5`, entre `0.01` et `1`) |
 | `updateTimeoutSeconds` | Délai maximal par étape (`aggregate`, puis `export`) du bouton Actualiser (`POST /api/update`) : entier `5`–`3600` s (défaut `120` ; surchargé par `--update-timeout`) |
-| `antigravity` | Google Antigravity comme seconde source : `{ "enabled": true }` (défaut : éteinte, `~/.gemini` n'est pas ouvert). Pour l'instant, ses compteurs de jetons, dossiers et sous-agents sont seulement archivés, voir plus bas |
+| `antigravity` | Google Antigravity comme seconde source : `{ "enabled": true }` (défaut : éteinte, `~/.gemini` n'est pas ouvert). Chiffré et exporté dans des tables à part, pas encore affichées par le tableau de bord, voir plus bas |
 
 Chaque clé s'écrit en anglais **ou** sous son ancien nom français, pas les deux.
 
@@ -163,9 +163,27 @@ chaque réponse dans les transcripts locaux d'Antigravity (`~/.gemini`, où rien
 des conversations**, et les garde dans `archive-antigravity.json`, à part de ceux de Claude Code. Le dossier et le
 parent de chaque conversation (sous-agents) viennent de la base d'Antigravity, dont seules les colonnes identifiant,
 parent et dossier sont lues, jamais les titres ni les aperçus. Il faut Node.js 22.15 ou plus ; sinon, ou si la base ne
-peut pas être lue, les dossiers viennent de l'index tenu par le plugin sonar et des passages précédents, et un
-avertissement le dit. Tout cela est conservé dès maintenant, même si Antigravity supprime un transcript plus tard, mais
-le tableau de bord ne les montre pas encore et aucun chiffre de Claude Code ne change.
+peut pas être lue, les dossiers viennent des passages précédents et de l'index tenu par le plugin sonar, et un
+avertissement le dit. Tout cela est conservé dès maintenant, même si Antigravity supprime un transcript plus tard.
+
+Ces réponses sont chiffrées aux tarifs publics de l'API (un équivalent, pas une facture) dans `donnees-antigravity.json`
+et dans cinq tables à part de `export/` : `jours_antigravity`, `projets_antigravity`, `modeles_antigravity`,
+`sessions_antigravity` et `compactages_antigravity`. Elles ne sont jamais ajoutées aux chiffres de Claude Code, qui ne
+changent pas, et le tableau de bord ne les montre pas encore. Dans ces tables, `null` veut dire « non fourni » ou
+« inconnu », pas 0. Éteindre la clé les retire à l'`update` suivant ; l'archive reste. Ce que ces coûts ne disent pas :
+
+- **Jetons de réflexion** : Google les facture dans la sortie, mais rien ne prouve que les `output_tokens` des
+  transcripts les contiennent. Sinon, le coût est sous-estimé.
+- **Écriture du cache** : absente des transcripts, donc coût sans doute un peu bas pour les modèles Claude, et aussi
+  pour les modèles Gemini 4 à partir du 12 janvier 2027, quand Google commencera à la facturer.
+- **Prix supposé** : `gemini-4-hydrogen-tiered` n'est pas sur la
+  [page de prix](https://aistudio.google.com/docs/pricing) de Google ; il prend le prix de Hydrogen. `aggregate` le
+  signale, et la colonne `coutSuppose` donne cette part du coût.
+- **Prix Gemini** : saisis à la main (page lue le 22 décembre 2026), `conso-tokens prices` ne les met pas à jour. Un
+  modèle sans prix connu garde ses jetons, n'a pas de coût et est signalé.
+- **Compactages** : ils ont des jetons mais pas de modèle, donc pas de prix ; ils sont gardés à part, hors de tout
+  total.
+- **Quota partagé entre plusieurs personnes** : l'usage simultané des autres ne se voit pas ici.
 
 **Noms de dossiers** : les dossiers temporaires de Claude Desktop (`…-Claude-…-scratch-workspaces-…` sous `AppData`,
 `Application Support` ou `.config` / `.local/share`, et `…-Temp-claude-…-scratchpad`) sont regroupés par défaut sous
@@ -234,7 +252,7 @@ clé, toute réponse Fable compte, comme en Max. Après l'avoir modifiée, lance
 
 - Ouvrir `page/index.html` directement en `file://` ne fonctionne pas (les navigateurs bloquent `fetch` sur fichiers locaux) : passez par un serveur HTTP (`conso-tokens serve`, nginx, Caddy, TrueNAS…).
 - **Sous-chemin** (ex. `/conso/`) : redirigez `/conso` → `/conso/` (barre oblique finale obligatoire pour `./export/_tables.json`).
-- **Exposition minimale** : exposez **uniquement** `export/`, **jamais** le dossier parent (`data/` ou `~/.conso-tokens/`) qui contient `donnees.json`, `archive-appels.json`, `archive-antigravity.json`, `readings.json` et `config.local.json`.
+- **Exposition minimale** : exposez **uniquement** `export/`, **jamais** le dossier parent (`data/` ou `~/.conso-tokens/`) qui contient `donnees.json`, `archive-appels.json`, `donnees-antigravity.json`, `archive-antigravity.json`, `readings.json` et `config.local.json`.
 - **Durcissement recommandé** : désactivez le listing (`autoindex off` sous nginx, sans `browse` sous Caddy), gardez l'accès privé (LAN ou authentification), et envoyez :
   - `Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; style-src-attr 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`
   - `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, `Cross-Origin-Opener-Policy: same-origin`, `Cross-Origin-Resource-Policy: same-origin`

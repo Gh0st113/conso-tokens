@@ -154,6 +154,37 @@ test('exporter.mjs (#98) : refuse si timeZone a changé depuis agreger.mjs, réu
   }
 });
 
+test('exporter.mjs (#130) : Antigravity allumé → refuse un résultat absent ou d’un autre fuseau', () => {
+  const base = mkdtempSync(join(tmpdir(), 'conso-exp-antigravity-'));
+  try {
+    const maison = join(base, 'home'), donnees = join(base, 'data');
+    mkdirSync(join(maison, '.claude', 'projects'), { recursive: true });
+    const env = { ...process.env, HOME: maison, USERPROFILE: maison, CONSO_TOKENS_DIR: base };
+    const lancer = (script, statut) => {
+      const r = spawnSync(process.execPath, [script], { env, encoding: 'utf8' });
+      assert.equal(r.status, statut, r.stderr);
+      return r.stdout + r.stderr;
+    };
+    lancer(AGREGER, 0);
+    // Source allumée depuis l'agrégation : ses tables manqueraient sans rien dire
+    writeFileSync(join(base, 'config.local.json'), JSON.stringify({ antigravity: { enabled: true } }));
+    assert.match(lancer(EXPORTER, 1), /donnees-antigravity\.json absent.*conso-tokens update/);
+    assert.equal(existsSync(join(donnees, 'export')), false);
+
+    lancer(AGREGER, 0);
+    assert.match(lancer(EXPORTER, 0), /jours_antigravity: 0.*CONTRÔLES : OK/s);
+    const fichier = join(donnees, 'donnees-antigravity.json');
+    const lu = JSON.parse(readFileSync(fichier, 'utf8'));
+    // Ses contrôles rejoignent ceux de Claude Code sur la même ligne
+    writeFileSync(fichier, JSON.stringify({ ...lu, total: { ...lu.total, appels: 1 } }));
+    assert.match(lancer(EXPORTER, 0), /CONTRÔLES : \d+ anomalie.*somme appels de « jours_antigravity »/s);
+    writeFileSync(fichier, JSON.stringify({ ...lu, timeZone: 'Asia/Tokyo' }));
+    assert.match(lancer(EXPORTER, 1), /donnees-antigravity\.json agrégé avec un autre fuseau/);
+  } finally {
+    rmSync(base, { recursive: true, force: true });
+  }
+});
+
 test('creditsFableIncompatibles (#135) : champ absent = aucune période ; période ouverte relue du JSON', () => {
   const ouverte = { debut: 1, fin: null };
   assert.equal(creditsFableIncompatibles({}, []), false);

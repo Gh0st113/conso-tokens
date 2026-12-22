@@ -11,11 +11,17 @@ All notable changes to `conso-tokens` are listed here. The format follows
 - `antigravity` config key (`{ "enabled": true }`, off by default): `aggregate` also reads the token counters of the local
   Google Antigravity transcripts (desktop app, IDE and `agy` CLI) and keeps them in `archive-antigravity.json`, apart from
   the Claude Code archive. Never any conversation content, nothing is written under `~/.gemini`. The dashboard does not
-  show them yet; without the key, and for every Claude Code figure, results are unchanged (#130).
+  show them yet; without the key, and for every Claude Code figure, results are unchanged. With the key on, `aggregate`
+  no longer needs Claude Code logs (#130).
 - Antigravity folders and sub-agents: the archive also keeps the folders and the parent of each conversation, read from
   Antigravity's `conversation_summaries.db` (three columns, never titles or previews; no file created or changed next to
-  it), with the sonar plugin's `sessions-index.jsonl` and the folders already known as fallbacks. `renameProjects` and
+  it), with the folders already known and the sonar plugin's `sessions-index.jsonl` as fallbacks. `renameProjects` and
   `projectPattern` apply (#130).
+- Antigravity costs at public API prices, in `donnees-antigravity.json` and five separate tables (`jours_antigravity`,
+  `projets_antigravity`, `modeles_antigravity`, `sessions_antigravity`, `compactages_antigravity`), never added to
+  Claude Code's. Gemini prices are entered by hand; the price of `gemini-4-hydrogen-tiered` is assumed and reported, a
+  model without a price keeps its tokens and is reported. The known limits (thinking tokens, cache writes, shared quota)
+  are in the README (#130).
 
 ### Fixed
 

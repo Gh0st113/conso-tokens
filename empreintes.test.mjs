@@ -54,6 +54,37 @@ const ATTENDUES = {
   'types.json': '5af7dc8a46835452',
 };
 
+// Second scénario : ce que la démo laisse vide (forfaits, plafondsFable, promotions, resets). Réglages et relevés
+// inventés, calés sur les dates de la démo figée
+const CONFIG_REGLEE = {
+  plans: { '2026-11-08': 'Pro', '2026-12-06': 'Max 5x' },
+  promotions: [
+    { start: '2026-12-15T00:00Z', end: '2026-12-17T00:00Z', multiplier: 2, fable: false, note: 'promotion inventee' },
+  ],
+  resets: [
+    { when: '2026-12-09T12:00Z', type: 'weekly', note: 'hebdo inventé' },
+    { when: '2026-12-16T12:00Z', type: 'fable', note: 'Fable inventé' },
+  ],
+};
+const releveFable = (ts, fable, fableReset) => ({ ts, fable, fableReset });
+const RELEVES_FABLE = [
+  releveFable('2026-12-10T20:00:00Z', 30, '2026-12-13T10:00:00Z'),
+  releveFable('2026-12-12T20:00:00Z', 60, '2026-12-13T10:00:00Z'),
+  releveFable('2026-12-16T10:00:00Z', 40, '2026-12-20T10:00:00Z'),
+  releveFable('2026-12-19T20:00:00Z', 25, '2026-12-20T10:00:00Z'),
+];
+// Seuls ces fichiers changent avec les réglages : les tables de consommation doivent rester celles d'au-dessus
+const ATTENDUES_REGLEES = {
+  ...ATTENDUES,
+  'donnees.json': '1d364d5c53325c8c',
+  'forfaits.json': 'b570f5c8a3a351d2',
+  'pentes.json': 'b7dc655b9b7d75d8',
+  'plafondsFable.json': '27c074da7f41390e',
+  'plafondsHebdo.json': '3a40f7f7e6903c6e',
+  'promotions.json': '8ffa99bf3d0a4891',
+  'resets.json': 'c8ea92e7f7887473',
+};
+
 const script = nom => fileURLToPath(new URL(nom, import.meta.url));
 const empreinte = contenu => createHash('sha256').update(contenu).digest('hex').slice(0, 16);
 
@@ -89,7 +120,8 @@ const relevesAutreSource = journal => journal.trimEnd().split('\n').map((ligne, 
   });
 });
 
-test('exports identiques octet par octet, avec ou sans autre source (relevés sonar, Antigravity)', () => {
+// Démo dans un dossier temporaire ; agregerEtExporter(...options) rend la sortie d'agreger.mjs et les fichiers écrits
+function avecDemo(fn) {
   const racine = mkdtempSync(join(tmpdir(), 'conso-empreintes-'));
   try {
     const maison = join(racine, 'maison'), base = join(racine, 'base');
@@ -97,12 +129,67 @@ test('exports identiques octet par octet, avec ou sans autre source (relevés so
     lancer('./demo/generer-demo.mjs', [maison], env);
     mkdirSync(base);
     writeFileSync(join(base, 'tarifs.json'), JSON.stringify(TARIFS));
-    const agregerEtExporter = (...options) => {
-      const sortie = lancer('./agreger.mjs', options, env);
-      assert.match(lancer('./exporter.mjs', [], env), /CONTRÔLES : OK/);
-      return { sortie, fichiers: lireSorties(join(base, 'data')) };
-    };
+    fn({
+      maison, base,
+      agregerEtExporter: (...options) => {
+        const sortie = lancer('./agreger.mjs', options, env);
+        assert.match(lancer('./exporter.mjs', [], env), /CONTRÔLES : OK/);
+        return { sortie, fichiers: lireSorties(join(base, 'data')) };
+      },
+    });
+  } finally {
+    rmSync(racine, { recursive: true, force: true });
+  }
+}
 
+function comparerSorties(lues, attendues, quand) {
+  assert.deepEqual(Object.keys(lues), Object.keys(attendues));
+  for (const [nom, contenu] of Object.entries(attendues)) assert.ok(lues[nom] === contenu, `${nom} a changé ${quand}`);
+}
+
+// Source Antigravity allumée (#130) : ses fichiers s'ajoutent, rien d'autre ne change, archive de Claude Code comprise.
+// avant : fichiers écrits sans elle, avec la même config
+function verifierAntigravityAPart({ maison, base, agregerEtExporter }, avant, config = {}) {
+  const archive = join(base, 'data', 'archive-appels.json');
+  const archiveAvant = readFileSync(archive, 'utf8');
+  const logs = join(maison, '.gemini', 'antigravity', 'brain', 'conv', '.system_generated', 'logs');
+  mkdirSync(logs, { recursive: true });
+  writeFileSync(join(logs, 'transcript.jsonl'), JSON.stringify({
+    step_index: 1, type: 'PLANNER_RESPONSE', status: 'DONE', created_at: '2026-12-18T10:00:00Z',
+    model: 'claude-opus-5-5-high', input_tokens: 5e6, cache_read_tokens: 5e6, output_tokens: 5e6,
+  }) + '\n');
+  const sonarAntigravity = join(maison, '.gemini', 'sonar');
+  mkdirSync(sonarAntigravity);
+  writeFileSync(join(sonarAntigravity, 'sessions-index.jsonl'), JSON.stringify({
+    conversationId: 'conv', cwd: join(maison, 'projet'),
+  }) + '\n');
+  writeFileSync(join(base, 'config.local.json'), JSON.stringify({ ...config, antigravity: { enabled: true } }));
+  const avecAntigravity = agregerEtExporter('--full');
+  assert.match(avecAntigravity.sortie, /Antigravity : 1 réponses/);
+  assert.match(avecAntigravity.sortie, /Antigravity : 1 dossiers, 0 sous-agents, 0 réponses sans dossier/);
+  // 5 M de jetons de chaque sorte, Opus 5.5 : 20 + 1 + 100 $
+  assert.match(avecAntigravity.sortie, /Antigravity : 121\.00 \$/);
+  const estAjoute = nom => nom.includes('_antigravity');
+  const ajoutes = Object.keys(avecAntigravity.fichiers).filter(estAjoute);
+  assert.deepEqual(ajoutes, ['compactages', 'jours', 'modeles', 'projets', 'sessions']
+    .map(nom => `${nom}_antigravity.json`));
+  const manifeste = JSON.parse(avecAntigravity.fichiers['_tables.json']);
+  assert.deepEqual(manifeste.filter(estAjoute).map(n => `${n}.json`), ajoutes);
+  comparerSorties({
+    ...Object.fromEntries(Object.entries(avecAntigravity.fichiers).filter(([nom]) => !estAjoute(nom))),
+    '_tables.json': JSON.stringify(manifeste.filter(nom => !estAjoute(nom))),
+  }, avant, 'avec la source Antigravity');
+  assert.ok(readFileSync(archive, 'utf8') === archiveAvant, 'archive-appels.json a changé avec Antigravity');
+
+  // Éteinte de nouveau : ni table ni résultat périmé, mais son archive reste
+  writeFileSync(join(base, 'config.local.json'), JSON.stringify(config));
+  comparerSorties(agregerEtExporter().fichiers, avant, 'une fois la source Antigravity éteinte');
+  assert.ok(!existsSync(join(base, 'data', 'donnees-antigravity.json')));
+  assert.ok(existsSync(join(base, 'data', 'archive-antigravity.json')));
+}
+
+test('exports identiques octet par octet, avec ou sans autre source (relevés sonar, Antigravity)', () => {
+  avecDemo(({ maison, base, agregerEtExporter }) => {
     const seul = agregerEtExporter();
     assert.deepEqual(empreintes(seul.fichiers), ATTENDUES);
     assert.doesNotMatch(seul.sortie, /autre source/);
@@ -112,36 +199,22 @@ test('exports identiques octet par octet, avec ou sans autre source (relevés so
     appendFileSync(journal, autres.join('\n') + '\n');
     const melange = agregerEtExporter();
     assert.ok(melange.sortie.includes(`${autres.length} relevé(s) d'une autre source`));
-    for (const [nom, contenu] of Object.entries(seul.fichiers)) {
-      assert.ok(melange.fichiers[nom] === contenu, `${nom} a changé avec les relevés d'une autre source`);
-    }
-    assert.deepEqual(Object.keys(melange.fichiers), Object.keys(seul.fichiers));
+    comparerSorties(melange.fichiers, seul.fichiers, "avec les relevés d'une autre source");
 
-    // Source Antigravity allumée (#130) : son archive s'ajoute, rien d'autre ne change, archive de Claude Code comprise
-    const archive = join(base, 'data', 'archive-appels.json');
-    const archiveAvant = readFileSync(archive, 'utf8');
-    const logs = join(maison, '.gemini', 'antigravity', 'brain', 'conv', '.system_generated', 'logs');
-    mkdirSync(logs, { recursive: true });
-    writeFileSync(join(logs, 'transcript.jsonl'), JSON.stringify({
-      step_index: 1, type: 'PLANNER_RESPONSE', status: 'DONE', created_at: '2026-12-18T10:00:00Z',
-      model: 'claude-opus-5-5-high', input_tokens: 5e6, cache_read_tokens: 5e6, output_tokens: 5e6,
-    }) + '\n');
-    const sonarAntigravity = join(maison, '.gemini', 'sonar');
-    mkdirSync(sonarAntigravity);
-    writeFileSync(join(sonarAntigravity, 'sessions-index.jsonl'), JSON.stringify({
-      conversationId: 'conv', cwd: join(maison, 'projet'),
-    }) + '\n');
-    writeFileSync(join(base, 'config.local.json'), JSON.stringify({ antigravity: { enabled: true } }));
-    const avecAntigravity = agregerEtExporter('--full');
-    assert.match(avecAntigravity.sortie, /Antigravity : 1 réponses/);
-    assert.match(avecAntigravity.sortie, /Antigravity : 1 dossiers, 0 sous-agents, 0 réponses sans dossier/);
-    assert.ok(existsSync(join(base, 'data', 'archive-antigravity.json')));
-    assert.deepEqual(empreintes(avecAntigravity.fichiers), ATTENDUES);
-    for (const [nom, contenu] of Object.entries(seul.fichiers)) {
-      assert.ok(avecAntigravity.fichiers[nom] === contenu, `${nom} a changé avec la source Antigravity`);
+    verifierAntigravityAPart({ maison, base, agregerEtExporter }, seul.fichiers);
+  });
+});
+
+test('exports identiques avec forfaits, promotions, resets et relevés Fable, tables vides dans la démo', () => {
+  avecDemo(({ maison, base, agregerEtExporter }) => {
+    writeFileSync(join(base, 'config.local.json'), JSON.stringify(CONFIG_REGLEE));
+    mkdirSync(join(base, 'data'));
+    writeFileSync(join(base, 'data', 'readings.json'), JSON.stringify(RELEVES_FABLE));
+    const { fichiers } = agregerEtExporter();
+    for (const nom of ['forfaits', 'plafondsFable', 'promotions', 'resets']) {
+      assert.notEqual(fichiers[`${nom}.json`], '[]', `${nom} vide : son empreinte ne protège rien`);
     }
-    assert.ok(readFileSync(archive, 'utf8') === archiveAvant, 'archive-appels.json a changé avec Antigravity');
-  } finally {
-    rmSync(racine, { recursive: true, force: true });
-  }
+    assert.deepEqual(empreintes(fichiers), ATTENDUES_REGLEES);
+    verifierAntigravityAPart({ maison, base, agregerEtExporter }, fichiers, CONFIG_REGLEE);
+  });
 });
