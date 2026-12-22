@@ -11,8 +11,9 @@ reset segments, plan-change weeks.
 ## Pipeline: the dashboard page
 
 **`page/`** is a standalone static HTML5 dashboard (`page/index.html`, `theme.css`, `theme-init.js`, `dico.js`,
-   `libelles.js`, `donnees.js`, `contexte.js`, `maj.js`, `graphiques.js`, `graphiques-calcul.js`, `graphiques-socle.js`,
-   `graphiques-plafonds.js`, `graphiques-tendances.js`, `graphiques-repartition.js`, `tableaux.js`, `app.js`,
+   `libelles.js`, `donnees.js`, `contexte.js`, `antigravity.js`, `maj.js`, `graphiques.js`, `graphiques-calcul.js`,
+   `graphiques-socle.js`, `graphiques-plafonds.js`, `graphiques-tendances.js`, `graphiques-repartition.js`,
+   `tableaux.js`, `app.js`,
    `vendor/d3.v7.min.js`, plus `page/package.json` with `{"type":"module"}` so Node tests can import its ES modules
    directly). Served locally and 100 % offline by
    `conso-tokens serve` (`lib/serveur.mjs`) with strict CSP (`script-src 'self'; style-src 'self'; style-src-attr
@@ -147,6 +148,16 @@ read and write files, and print. Everything else is in `lib/`; only `config`, `t
   - `donnees.js`: fetches `./export/*.json` (and triggers `POST /api/update` when `<meta name="conso-local-api"
     content="1">` is present).
   - `contexte.js`: page state, `localStorage` persistence, `Intl` formatter cache and shared `ctx` accessors.
+  - `antigravity.js`: the Antigravity view (#130). `sourceAffichable` picks the source (Antigravity only if its five
+    tables are in `_tables.json`, else Claude); `vueAntigravity` renames its tables to the names the shared chart
+    functions already read (`jours`, `types`, `projets`, `modeles`, `sessions`), adds the days without any answer, and
+    lists the models in colour order (`ordreModeles`); `nomModele` makes a readable name from any slug;
+    `calculerSyntheseAntigravity` and `DESSINS_ANTIGRAVITY` hold its own tiles. `etat.brutes` keeps every table and
+    `etat.tables` only those of the source shown (`installerTables` in `app.js`), so nothing can add the two up.
+    In `index.html`, `data-pour="claude"` or `data-pour="antigravity"` limits an element to one view (hidden by
+    `theme.css`, from the `cc-source-antigravity` class of `.cc`); `DESSINS_COMMUNS` in `app.js` lists the charts drawn
+    in both. A `null` goes through `texteJetons`, `texteCout` or `ajouterConnu` (`graphiques-calcul.js`), never
+    `Number()`. In anonymous mode, a folder used in both tools keeps its Claude number.
   - `maj.js`: sidebar Refresh card controller (`POST /api/update`, progress bar, status and controls summary).
   - `graphiques-calcul.js`: pure helpers without DOM or D3 (series ordering/colors, text truncation, off-PC formatting,
     cap segments/bridges, reconstruction totals, session table cell builders).

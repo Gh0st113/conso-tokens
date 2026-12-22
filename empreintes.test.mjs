@@ -85,6 +85,15 @@ const ATTENDUES_REGLEES = {
   'resets.json': 'c8ea92e7f7887473',
 };
 
+// Tables d'Antigravity faites des faux transcripts de la démo, source allumée : à côté des autres, qui ne changent pas
+const ATTENDUES_ANTIGRAVITY = {
+  'compactages_antigravity.json': 'fc69d94dbbd321a8',
+  'jours_antigravity.json': 'b65732e7aa838aa4',
+  'modeles_antigravity.json': '32b603bba9957a4e',
+  'projets_antigravity.json': '94f2a13148eaefc7',
+  'sessions_antigravity.json': '2770d65a7f52585f',
+};
+
 const script = nom => fileURLToPath(new URL(nom, import.meta.url));
 const empreinte = contenu => createHash('sha256').update(contenu).digest('hex').slice(0, 16);
 
@@ -204,6 +213,22 @@ test('exports identiques octet par octet, avec ou sans autre source (relevés so
     comparerSorties(melange.fichiers, seul.fichiers, "avec les relevés d'une autre source");
 
     verifierAntigravityAPart({ maison, base, agregerEtExporter }, seul.fichiers);
+  });
+});
+
+// Le parent d'un sous-agent vient d'une base SQLite : sans node:sqlite, la démo n'en a pas et ses sessions diffèrent
+const sansSqlite = await import('node:sqlite').then(() => false, () => 'node:sqlite absent de ce Node.js');
+
+test('démo Antigravity : tables à part, exports de Claude Code inchangés', { skip: sansSqlite }, () => {
+  avecDemo(({ maison, base, agregerEtExporter }) => {
+    // Réglage écrit par la démo : c'est lui qui allume la source avec serve --demo
+    writeFileSync(join(base, 'config.local.json'),
+      readFileSync(join(maison, '.conso-tokens', 'config.local.json'), 'utf8'));
+    const lues = empreintes(agregerEtExporter().fichiers);
+    const estAjoute = ([nom]) => nom.includes('_antigravity');
+    assert.deepEqual(Object.fromEntries(Object.entries(lues).filter(estAjoute)), ATTENDUES_ANTIGRAVITY);
+    const { '_tables.json': _, ...claude } = ATTENDUES;
+    for (const [nom, attendue] of Object.entries(claude)) assert.equal(lues[nom], attendue, nom);
   });
 });
 

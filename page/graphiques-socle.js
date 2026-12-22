@@ -212,14 +212,16 @@ export function dessinerBarresHorizontales(
     [0, d3.max(rows, d => d[val]) || 1],
     [0, Math.max(10, largeur - gauche - droite - 10)],
   );
+  // Valeur inconnue (null) : aucune barre, pas même le trait minimal d'un petit montant ; l'échelle rendrait NaN
+  const longueur = d => x(d[val] ?? 0);
   const barres = svg.append('g').selectAll('rect').data(rows).join('rect')
     .attr('x', gauche)
     .attr('y', (d, i) => yBarre(i))
-    .attr('width', d => Math.max(1, x(d[val])))
+    .attr('width', d => (d[val] === null ? 0 : Math.max(1, longueur(d))))
     .attr('height', 16)
     .attr('rx', 4)
     .attr('fill', typeof couleur === 'function' ? couleur : () => couleur);
-  textesValeurs.attr('x', d => gauche + x(d[val]) + 6).attr('y', (d, i) => yBarre(i) + 12);
+  textesValeurs.attr('x', d => gauche + longueur(d) + 6).attr('y', (d, i) => yBarre(i) + 12);
 
   if (surClic) {
     const actifDe = d => typeof estActif === 'function' && Boolean(estActif(d));

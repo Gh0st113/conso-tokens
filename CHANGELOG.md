@@ -6,6 +6,15 @@ All notable changes to `conso-tokens` are listed here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Dashboard: with `antigravity` on, a **Claude | Antigravity** selector shows an Antigravity view: key figures, cost or
+  tokens per day, token types, folders, models, sessions with their subagents, and compactions counted apart. The two
+  sources are never added up, and the Claude view does not change. A missing counter reads "not provided" and an unknown
+  cost "unknown", never 0; assumed prices, replies without a price and incomplete replies are pointed out (#130).
+- Demo (`serve --demo` and `demo/generer-demo.mjs`): simulated Antigravity conversations, and a config that turns the
+  source on, both inside the demo folder (#130).
+
 ## [0.8.0] - 2026-12-22
 
 ### Added

@@ -222,6 +222,7 @@ export function dessinerJours(el, ctx) {
   const hauteur = 240;
   const x = d3.scaleBand(rows.map(r => r.jour), [marges.l, largeur - marges.r]).padding(0.2);
   const y = d3.scaleLinear([0, d3.max(rows, r => r.v) * 1.05 || 1], [hauteur - marges.b, marges.t]).nice();
+  const haut = r => y(r.v ?? 0); // valeur inconnue : pas de barre, sinon l'échelle rend NaN
   const defil = creerDefilement(el, largeur, marges, hauteur);
   const svg = d3.select(defil.cadre).append('svg')
     .attr('width', defil.largeur)
@@ -301,8 +302,8 @@ export function dessinerJours(el, ctx) {
   svg.append('g').selectAll('rect').data(rows).join('rect')
     .attr('x', r => x(r.jour))
     .attr('width', x.bandwidth())
-    .attr('y', r => y(r.v))
-    .attr('height', r => Math.max(0, y(0) - y(r.v)))
+    .attr('y', haut)
+    .attr('height', r => Math.max(0, y(0) - haut(r)))
     .attr('rx', 2)
     .attr('fill', couleurSerie(0));
 
@@ -332,7 +333,7 @@ export function dessinerJours(el, ctx) {
         ctx.jourLong(r.jour, multi) + noteRem + notesPrecis,
         lignes,
         defil.x(x(r.jour) + x.bandwidth() / 2),
-        defil.y(y(r.v)),
+        defil.y(haut(r)),
       );
     })
     .on('pointerleave', () => infobulle.hide());
