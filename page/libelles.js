@@ -62,7 +62,7 @@ export const PHRASES = {
     date: iso => `${iso.slice(8, 10)}/${iso.slice(5, 7)} ${iso.slice(11, 16)}`,
     cinqAtteint: 'atteint',
     cinqProjete: pct => `projeté (${pct} %)`,
-    // Vue Antigravity (#130). resume : morceaux [texte, en gras] ; moment : 0 = nuit, 6 h chacun ; pluriels sur n
+    // Page commune (#130, #152). resume : morceaux [texte, en gras] ; moment : 0 = nuit, 6 h chacun ; pluriels sur n
     vue: {
       resume: ({ debut, fin, unJour, n, total, avant, modele }) => [
         ...(modele ? [[modele, true], [unJour ? ', le ' : ', du ']] : [[unJour ? 'Le ' : 'Du ']]),
@@ -86,6 +86,36 @@ export const PHRASES = {
         return `Moment le plus chargé : ${nom}, ${part} de la période.`;
       },
       jetonsCompactages: texte => ` (${texte} jetons)`,
+      titreTendances: (grain, enJetons, avecForfait) => {
+        const semaine = avecForfait ? 'semaine de forfait' : 'semaine';
+        return `${enJetons ? 'Jetons' : 'Coût'} par ${{ jours: 'jour', semaines: semaine, mois: 'mois' }[grain]}`;
+      },
+      sousTendances: (grain, avecForfait, fuseau) => ({
+        jours: `Jours du calendrier, fuseau ${fuseau}.`,
+        semaines: `${avecForfait ? 'D\'une remise à zéro à la suivante' : 'Du lundi au dimanche'}. Chaque semaine`
+          + ' est entière, même au bord de la période ; la barre plus claire est la semaine en cours.',
+        mois: `Mois du calendrier, fuseau ${fuseau}, entiers même au bord de la période ; la barre plus claire est`
+          + ' le mois en cours.',
+      }[grain]),
+      partFamille: (famille, part, enJetons) => (
+        `${famille}, toutes versions : ${part} ${enJetons ? 'des jetons' : 'du coût'}`
+      ),
+      titreForfait: (enCours, jour) => (
+        enCours ? `Semaine de forfait en cours, depuis le ${jour}` : `Dernière semaine de forfait connue, du ${jour}`
+      ),
+      forfait: ({ conso, plafond, enJetons, reference, atteint, coupee, horsPC, avant, reset }) => {
+        let texte = conso + (enJetons ? ' jetons de sortie' : '');
+        if (atteint) texte += ', plafond atteint';
+        else if (plafond) texte += ` sur environ ${plafond} projetés`;
+        else if (!coupee) texte += ', plafond pas encore estimé';
+        if (reference) texte += ` (d'après la semaine du ${reference})`;
+        if (coupee) texte += ', semaine coupée par un reset';
+        if (horsPC) texte += `, plus ${horsPC} du forfait pris hors de ce PC`;
+        if (avant) texte += `, contre ${avant} la semaine précédente`;
+        return `${texte}.${reset ? ` Remise à zéro ${reset}.` : ''}`;
+      },
+      auDela150k: ' des réponses au-delà de 150k ',
+      objectif: (atteint, part) => `objectif (moins de ${part}) ${atteint ? 'atteint' : 'pas atteint'}`,
     },
   },
   en: {
@@ -168,6 +198,36 @@ export const PHRASES = {
         return `Busiest time: ${nom}, ${part} of the period.`;
       },
       jetonsCompactages: texte => ` (${texte} tokens)`,
+      titreTendances: (grain, enJetons, avecForfait) => {
+        const par = { jours: 'day', semaines: avecForfait ? 'plan week' : 'week', mois: 'month' }[grain];
+        return `${enJetons ? 'Tokens' : 'Cost'} per ${par}`;
+      },
+      sousTendances: (grain, avecForfait, fuseau) => ({
+        jours: `Calendar days, time zone ${fuseau}.`,
+        semaines: `${avecForfait ? 'From one reset to the next' : 'Monday to Sunday'}. Each week is whole, even`
+          + ' at the edge of the period; the lighter bar is the week in progress.',
+        mois: `Calendar months, time zone ${fuseau}, whole even at the edge of the period; the lighter bar is the month`
+          + ' in progress.',
+      }[grain]),
+      partFamille: (famille, part, enJetons) => (
+        `${famille}, all versions: ${part} ${enJetons ? 'of the tokens' : 'of the cost'}`
+      ),
+      titreForfait: (enCours, jour) => (
+        enCours ? `Current plan week, since ${jour}` : `Last known plan week, from ${jour}`
+      ),
+      forfait: ({ conso, plafond, enJetons, reference, atteint, coupee, horsPC, avant, reset }) => {
+        let texte = conso + (enJetons ? ' output tokens' : '');
+        if (atteint) texte += ', cap reached';
+        else if (plafond) texte += ` of about ${plafond} projected`;
+        else if (!coupee) texte += ', cap not estimated yet';
+        if (reference) texte += ` (from the week of ${reference})`;
+        if (coupee) texte += ', week cut by a reset';
+        if (horsPC) texte += `, plus ${horsPC} of the plan used off this PC`;
+        if (avant) texte += `, against ${avant} the previous week`;
+        return `${texte}.${reset ? ` Reset on ${reset}.` : ''}`;
+      },
+      auDela150k: ' of replies above 150k ',
+      objectif: (atteint, part) => `goal (under ${part}) ${atteint ? 'reached' : 'not reached'}`,
     },
   },
 };

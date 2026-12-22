@@ -1,10 +1,15 @@
-// Calculs de la vue Antigravity (#130) : étendue de la période, chiffres clés, modèles, jours, heures, types de jetons,
-// dossiers et qualité des données, plus ses exports CSV. Purs : ni DOM ni D3.
+// Calculs de la page commune aux deux sources (#152) : étendue de la période, chiffres clés, modèles, tendances,
+// heures, types de jetons, contexte, dossiers, semaine de forfait et qualité des données, plus ses exports CSV. Purs :
+// ni DOM ni D3. Une seule source est lue à la fois (etat.tables) : rien ici ne peut les additionner.
 // Partout, null veut dire « non fourni » (compteur) ou « inconnu » (coût), jamais 0.
 import { tr } from './dico.js';
-import { bornesPeriode, dansPeriode, sessionsDansPeriode } from './donnees.js';
-import { JOUR_MS, ajouterConnu, encoderCsv, filtrerSessions } from './graphiques-calcul.js';
-import { SANS_DOSSIER, comparerModeles } from './antigravity.js';
+import { libelles } from './libelles.js';
+import {
+  bornesPeriode, dansPeriode, moisDansPeriode, semainesDansPeriode, sessionsDansPeriode,
+} from './donnees.js';
+import { JOUR_MS, ajouterConnu, encoderCsv, filtrerSessions, nombreOuNul } from './graphiques-calcul.js';
+import { SANS_DOSSIER } from './antigravity.js';
+import { comparerModeles } from './modeles.js';
 
 const instant = jour => Date.parse(jour + 'T12:00:00Z');
 const jourPlus = (jour, delta) => new Date(instant(jour) + delta * JOUR_MS).toISOString().slice(0, 10);
@@ -133,22 +138,56 @@ export function calculerModeles(ctx) {
   });
 }
 
-// Un jour sans réponse a sa colonne vide : sans elle, l'axe rapprocherait deux dates éloignées
-export function calculerJours(ctx) {
-  const e = etendue(ctx);
-  const lignes = duModele(lignesPeriode(ctx, 'modeles'), modeleFiltre(ctx));
-  if (!e || !lignes.length) return { modeles: [], jours: [] };
-  const parJour = Map.groupBy(lignes, r => r.jour);
-  const jours = Array.from({ length: e.n }, (_, i) => {
-    const jour = jourPlus(e.debut, i);
-    const duJour = (parJour.get(jour) ?? []).toSorted((a, b) => comparerModeles(a.modele, b.modele));
+// Part d'une famille de modèles (« Opus », toutes versions) dans le total affiché ; null si elle n'est pas connue
+export function partFamille(ctx, famille) {
+  const lignes = lignesPeriode(ctx, 'modeles');
+  const siennes = lignes.filter(r => ctx.nomModele(r.modele).split(' ').includes(famille));
+  return siennes.length ? rapport(sommer(siennes, ctx.champ()), sommer(lignes, ctx.champ())) : null;
+}
+
+// Clé de colonne d'une réponse. Semaine de forfait (Claude Code) ou du calendrier (Antigravity) : selon la source.
+const CLES_GRAIN = { jours: r => r.jour, semaines: r => r.semaine, mois: r => r.jour.slice(0, 7) };
+
+// Colonnes de la période, vides comprises : sans elles, l'axe rapprocherait deux dates éloignées. Une semaine ou un
+// mois à cheval sur le bord de la période y est entier, comme son total. manque : raison des journaux absents.
+function colonnesGrain(ctx, grain) {
+  const lire = nom => { const table = ctx.table(nom); return table.status === 'ok' ? table.data : []; };
+  const dernier = ctx.dernierJour();
+  if (grain === 'semaines') {
+    return semainesDansPeriode(lire('semaines'), ctx.periode, 'debut', dernier)
+      .map(r => ({ cle: r.debut, manque: r.manque }));
+  }
+  if (grain === 'mois') {
+    return moisDansPeriode(lire('mois'), ctx.periode, dernier).map(r => ({ cle: r.mois, manque: r.manque }));
+  }
+  const e = etendue(ctx), manques = new Map(lire('jours').map(r => [r.jour, r.manque]));
+  return Array.from({ length: e?.n ?? 0 }, (_, i) => {
+    const cle = jourPlus(e.debut, i);
+    return { cle, manque: manques.get(cle) };
+  });
+}
+
+// Le même modèle peut avoir deux lignes un même jour : celui de la remise à zéro est dans deux semaines
+const partsParModele = (lignes, champ) => [...Map.groupBy(lignes, r => r.modele)]
+  .sort(([a], [b]) => comparerModeles(a, b))
+  .map(([modele, siennes]) => ({ modele, v: sommer(siennes, champ) }));
+
+export function calculerTendances(ctx, grain = ctx.grain) {
+  const table = ctx.table('modeles'), vide = { grain, modeles: [], colonnes: [] };
+  if (table.status !== 'ok') return vide;
+  const cleDe = CLES_GRAIN[grain];
+  const parCle = Map.groupBy(duModele(table.data, modeleFiltre(ctx)), cleDe);
+  const modeles = new Set();
+  const colonnes = colonnesGrain(ctx, grain).map(({ cle, manque }) => {
+    const lignes = parCle.get(cle) ?? [];
+    for (const r of lignes) modeles.add(r.modele);
     return {
-      jour, total: sommer(duJour, ctx.champ()), autre: sommer(duJour, autreChamp(ctx)),
-      appels: sommer(duJour, 'appels'),
-      parts: duJour.map(r => ({ modele: r.modele, v: r[ctx.champ()] })),
+      cle, manque: manque || '', total: sommer(lignes, ctx.champ()), autre: sommer(lignes, autreChamp(ctx)),
+      appels: sommer(lignes, 'appels'), parts: partsParModele(lignes, ctx.champ()),
     };
   });
-  return { modeles: [...new Set(lignes.map(r => r.modele))].sort(comparerModeles), jours };
+  if (!colonnes.some(c => c.appels || c.manque)) return vide;
+  return { grain, modeles: [...modeles].sort(comparerModeles), colonnes };
 }
 
 export const HEURES_PAR_TRANCHE = 2;
@@ -204,16 +243,68 @@ export function calculerHeures(ctx) {
   };
 }
 
-// Réflexion hors du total : rien ne dit si la sortie la contient déjà
-const TYPES = ['lectureCache', 'entree', 'ecritureCache', 'sortie', 'reflexion'];
+// Réflexion hors du total : dans les transcripts d'Antigravity, rien ne dit si la sortie la contient déjà. Dans ceux de
+// Claude Code elle y est comprise, et n'a pas sa colonne.
+const COUT_DU_TYPE = {
+  lectureCache: 'coutLecture', ecritureCache: 'coutEcriture', sortie: 'coutSortie', entree: 'coutEntree',
+};
+const TYPES = [...Object.keys(COUT_DU_TYPE), 'reflexion'];
+const aColonne = (lignes, champ) => lignes.some(r => champ in r);
 export function calculerTypes(ctx, modele = modeleFiltre(ctx)) {
   const lignes = duModele(lignesPeriode(ctx, 'modeles'), modele);
   if (!lignes.length) return [];
-  const total = sommer(lignes, 'jetons');
-  return TYPES.map(code => {
+  const total = sommer(lignes, 'jetons'), totalCout = sommer(lignes, 'cout');
+  return TYPES.filter(code => aColonne(lignes, code)).map(code => {
     const jetons = sommer(lignes, code), horsTotal = code === 'reflexion';
-    return { code, jetons, horsTotal, part: horsTotal ? null : rapport(jetons, total) };
+    const type = { code, jetons, horsTotal, part: horsTotal ? null : rapport(jetons, total) };
+    if (!aColonne(lignes, COUT_DU_TYPE[code])) return type;
+    const cout = sommer(lignes, COUT_DU_TYPE[code]);
+    return { ...type, cout, partCout: rapport(cout, totalCout) };
   });
+}
+
+// Réponses par taille du contexte envoyé, et part de celles au-delà de 150k ; null sans réponse ou sans ces compteurs
+export function calculerContexte(ctx) {
+  const lignes = duModele(lignesPeriode(ctx, 'modeles'), modeleFiltre(ctx));
+  const { TRANCHES, GROS } = libelles;
+  if (!aColonne(lignes, TRANCHES[0])) return null;
+  const tranches = TRANCHES.map(code => ({ code, gros: GROS.includes(code), appels: sommer(lignes, code) }));
+  const total = tranches.reduce((n, t) => n + t.appels, 0);
+  const gros = tranches.reduce((n, t) => n + (t.gros ? t.appels : 0), 0);
+  return total ? { tranches, partGros: gros / total } : null;
+}
+
+// Semaine de forfait la plus récente : consommé, plafond et part prise. En jetons, seule la sortie se compare au
+// plafond.
+export function calculerForfait(ctx) {
+  const table = ctx.table('plafondsHebdo');
+  const ligne = table.status === 'ok' ? table.data.at(-1) : null;
+  if (!ligne) return null;
+  const [champConso, champPlafond, champCredits] = ctx.enJetons()
+    ? ['consommeSortie', 'sortie', 'sortieCredits'] : ['consomme', 'plafond', 'coutCredits'];
+  const absent = libelles.vide, avant = table.data.at(-2);
+  const conso = Number(ligne[champConso]), comptee = conso - Number(ligne[champCredits] ?? 0);
+  // Coupée par un reset : le plafond est celui d'un seul des segments, le consommé celui de toute la semaine
+  const coupee = !absent(ligne.coupeeDepuis) || ligne.etat === 'reset';
+  let plafond = coupee ? null : nombreOuNul(ligne[champPlafond]), reference = null;
+  if (plafond === null && !coupee && absent(ligne.promo) && absent(ligne.indicatifA)) {
+    const forfait = r => String(r.forfait ?? '').toLowerCase();
+    const mesuree = table.data.slice(0, -1).findLast(r => (
+      !absent(r[champPlafond]) && !absent(r.plafond) && absent(r.indicatifA) && forfait(r) === forfait(ligne)
+    ));
+    // Hors promotion : celle d'une semaine passée ne vaut pas pour celle-ci
+    const estime = mesuree
+      ? Number(mesuree[champPlafond]) * Number(mesuree.plafondBase ?? mesuree.plafond) / Number(mesuree.plafond) : 0;
+    // Déjà dépassé : ce n'est plus le plafond de cette semaine
+    if (estime > comptee) { plafond = estime; reference = mesuree.semaine; }
+  }
+  const atteint = libelles.atteint(ligne);
+  const horsPC = absent(ligne.horsEstime) || coupee ? 0 : Number(ligne.horsEstime) / 100;
+  return {
+    semaine: ligne.semaine, conso, plafond, reference, atteint, coupee, horsPC,
+    part: plafond ? Math.min(1, comptee / plafond) : null,
+    avant: avant ? Number(avant[champConso]) : null,
+  };
 }
 
 // Tous modèles confondus : la table des dossiers ne connaît pas le modèle
@@ -223,7 +314,25 @@ export function calculerDossiers(ctx) {
     .sort((a, b) => (b.v ?? -1) - (a.v ?? -1));
 }
 
-// Ce qui est compté à part, supposé ou absent, tous modèles confondus
+// Claude Code : ce que les journaux ou les relevés ne disent pas, tous modèles confondus
+export function calculerQualiteClaude(ctx) {
+  const modeles = lignesPeriode(ctx, 'modeles');
+  const lire = nom => { const table = ctx.table(nom); return table.status === 'ok' ? table.data : null; };
+  const hebdo = lire('plafondsHebdo');
+  const semaines = hebdo && semainesDansPeriode(hebdo, ctx.periode, 'semaine', ctx.dernierJour());
+  return {
+    sansTarif: sommer(modeles, 'appelsSansTarif') ?? 0,
+    modelesSansTarif: [...new Set(modeles.filter(r => r.appelsSansTarif > 0).map(r => r.modele))].sort(comparerModeles),
+    joursSansJournaux: lire('jours') && lignesPeriode(ctx, 'jours').filter(r => r.manque).length,
+    compactages: lire('reconstructions') && lignesPeriode(ctx, 'reconstructions')
+      .reduce((n, r) => n + (r.cause === 'compactage' ? Number(r.nombre) : 0), 0),
+    semaines: semaines && semaines.length,
+    semainesAvecPlafond: semaines && semaines.filter(r => !libelles.vide(r.plafond)).length,
+    pointsHorsPC: semaines && semaines.reduce((n, r) => n + Number(r.horsEstime ?? 0), 0),
+  };
+}
+
+// Antigravity : ce qui est compté à part, supposé ou absent, tous modèles confondus
 export function calculerQualite(ctx) {
   const jours = lignesPeriode(ctx, 'jours'), modeles = lignesPeriode(ctx, 'modeles');
   const compactages = lignesPeriode(ctx, 'compactages');
@@ -271,46 +380,51 @@ export function mentionsSession(r) {
 // Dans un tableur, une case vide se lirait comme un zéro : null est écrit en toutes lettres
 const compteurCsv = v => (v == null ? tr('valeur.nonFournie') : Number(v));
 const coutCsv = v => (v == null ? tr('valeur.inconnue') : Number(v));
-const entetesJetons = () => [
-  tr('csv.col.entree'), tr('csv.col.ecritureCache'), tr('csv.col.lectureCache'), tr('csv.col.sortie'),
-  tr('csv.col.reflexion'),
-];
-const detailJetons = r => (
-  [r.entree, r.ecritureCache, r.lectureCache, r.sortie, r.reflexion].map(compteurCsv)
-);
+// Seulement les compteurs que la source donne à cette table : une colonne toujours vide passerait pour un oubli
+const colonnesJetons = lignes => [
+  [tr('csv.col.entree'), 'entree'], [tr('csv.col.ecritureCache'), 'ecritureCache'],
+  [tr('csv.col.lectureCache'), 'lectureCache'], [tr('csv.col.sortie'), 'sortie'],
+  [tr('csv.col.reflexion'), 'reflexion'],
+].filter(([, champ]) => aColonne(lignes, champ));
+const nomCsv = (ctx, claude, antigravity) => (ctx.source === 'antigravity' ? antigravity : claude);
 
-export function construireCsvSessionsAntigravity(ctx) {
+export function construireCsvSessions(ctx) {
+  const sessions = lireSessions(ctx)?.correspondantes ?? [], detail = colonnesJetons(sessions);
   const entetes = [
     tr('csv.col.session'), tr('dossier.anonyme'), tr('csv.col.debut'), tr('csv.col.modele'), tr('csv.col.tarif'),
     tr('tip.reponses'), tr('csv.col.sousAgents'), tr('csv.col.ctxMax'), tr('csv.col.cout'), tr('tip.jetons'),
-    ...entetesJetons(),
+    ...detail.map(([entete]) => entete),
   ];
-  const lignes = (lireSessions(ctx)?.correspondantes ?? []).map(r => [
+  const lignes = sessions.map(r => [
     r.session, ctx.nomDossier(r.projet), r.debut, ctx.nomModele(r.modele),
     mentionsSession(r).map(([texte]) => texte).join(' ; '),
     compteurCsv(r.appels), compteurCsv(r.sousAgents), compteurCsv(r.ctxMax), coutCsv(r.cout), compteurCsv(r.jetons),
-    ...detailJetons(r),
+    ...detail.map(([, champ]) => compteurCsv(r[champ])),
   ]);
-  return {
-    nomFichier: tr('csv.fichier.sessions.antigravity'), contenu: encoderCsv(entetes, lignes), nbLignes: lignes.length,
-  };
-}
-
-// Détail montré au survol des graphiques des jours et des heures, avec le même filtre de modèle
-function construireCsvDetail(ctx, nomTable, nomFichier, avecHeure) {
-  const entetes = [
-    tr('csv.col.jour'), ...(avecHeure ? [tr('csv.col.heure')] : []), tr('csv.col.modele'), tr('tip.reponses'),
-    tr('csv.col.cout'), tr('tip.jetons'), ...entetesJetons(),
-  ];
-  const lignes = duModele(lignesPeriode(ctx, nomTable), modeleFiltre(ctx)).map(r => [
-    r.jour, ...(avecHeure ? [r.heure] : []), ctx.nomModele(r.modele), compteurCsv(r.appels), coutCsv(r.cout),
-    compteurCsv(r.jetons), ...detailJetons(r),
-  ]);
+  const nomFichier = nomCsv(ctx, tr('csv.fichier.sessions'), tr('csv.fichier.sessions.antigravity'));
   return { nomFichier, contenu: encoderCsv(entetes, lignes), nbLignes: lignes.length };
 }
-export const construireCsvJours = ctx => (
-  construireCsvDetail(ctx, 'modeles', tr('csv.fichier.jours.antigravity'), false)
+
+// Détail montré au survol des graphiques des tendances et des heures, avec le même filtre de modèle
+function construireCsvDetail(ctx, nomTable, nomFichier, avecHeure) {
+  const table = duModele(lignesPeriode(ctx, nomTable), modeleFiltre(ctx)), detail = colonnesJetons(table);
+  const entetes = [
+    tr('csv.col.jour'), ...(avecHeure ? [tr('csv.col.heure')] : []), tr('csv.col.modele'), tr('tip.reponses'),
+    tr('csv.col.cout'), tr('tip.jetons'), ...detail.map(([entete]) => entete),
+  ];
+  const groupes = Map.groupBy(table, r => `${r.jour} ${r.heure} ${r.modele}`);
+  const lignes = [...groupes.values()].map(groupe => {
+    const [r] = groupe, somme = champ => sommer(groupe, champ);
+    return [
+      r.jour, ...(avecHeure ? [r.heure] : []), ctx.nomModele(r.modele), compteurCsv(somme('appels')),
+      coutCsv(somme('cout')), compteurCsv(somme('jetons')), ...detail.map(([, champ]) => compteurCsv(somme(champ))),
+    ];
+  });
+  return { nomFichier, contenu: encoderCsv(entetes, lignes), nbLignes: lignes.length };
+}
+export const construireCsvJours = ctx => construireCsvDetail(
+  ctx, 'modeles', nomCsv(ctx, tr('csv.fichier.jours'), tr('csv.fichier.jours.antigravity')), false,
 );
-export const construireCsvHeures = ctx => (
-  construireCsvDetail(ctx, 'heures', tr('csv.fichier.heures.antigravity'), true)
+export const construireCsvHeures = ctx => construireCsvDetail(
+  ctx, 'heures', nomCsv(ctx, tr('csv.fichier.heures'), tr('csv.fichier.heures.antigravity')), true,
 );

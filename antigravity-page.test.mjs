@@ -6,13 +6,11 @@ import { readFileSync } from 'node:fs';
 import { SANS_DOSSIER as SANS_DOSSIER_EXPORT } from './lib/sources/antigravity-dossiers.mjs';
 import { LANGUES, jourCourt, jourLong } from './page/dico.js';
 import { libelles } from './page/libelles.js';
+import { SANS_DOSSIER, sourceAffichable, tablesClaude, vueAntigravity } from './page/antigravity.js';
+import { MODELE_INCONNU, comparerModeles, elementModele, legendeModeles, nomModele } from './page/modeles.js';
 import {
-  MODELE_INCONNU, SANS_DOSSIER, comparerModeles, elementModele, nomModele, sourceAffichable, tablesClaude,
-  vueAntigravity,
-} from './page/antigravity.js';
-import {
-  calculerChiffresCles, calculerDossiers, calculerHeures, calculerJours, calculerModeles, calculerQualite,
-  calculerResume, calculerTypes, construireCsvHeures, construireCsvJours, construireCsvSessionsAntigravity, etendue,
+  calculerChiffresCles, calculerDossiers, calculerHeures, calculerModeles, calculerQualite, calculerResume,
+  calculerTendances, calculerTypes, construireCsvHeures, construireCsvJours, construireCsvSessions, etendue,
   lireSessions, mentionsSession,
 } from './page/vue-calcul.js';
 import { filtrerSessions } from './page/graphiques-calcul.js';
@@ -234,7 +232,9 @@ test('null contre 0 : un total inconnu le reste, une période sans réponse vaut
     const vide = cles('2026-12-11..2026-12-12');
     assert.deepEqual([vide.cout, vide.appels, vide.jetons, vide.sessions], [0, 0, 0, 0]);
     assert.deepEqual([vide.parReponse, vide.partRelue, vide.parJourActif], [null, null, null]);
-    assert.deepEqual([calculerJours(ctx).jours, calculerTypes(ctx), calculerHeures(ctx)], [[], [], null]);
+    assert.deepEqual(
+      [calculerTendances(ctx, 'jours').colonnes, calculerTypes(ctx), calculerHeures(ctx)], [[], [], null],
+    );
   });
 });
 
@@ -247,7 +247,7 @@ test('modèle choisi : filtre chiffres clés, jours, heures, jetons et sessions,
     // Les sessions ont un modèle principal, ici jamais celui-là ; leur coût moyen ne voudrait rien dire
     assert.deepEqual([s.appels, s.sessions, s.parSession], [1, 0, null]);
     proche(s.parReponseTous, 0.2);
-    assert.deepEqual(calculerJours(ctx).modeles, ['claude-opus-5-5']);
+    assert.deepEqual(calculerTendances(ctx, 'jours').modeles, ['claude-opus-5-5']);
     assert.equal(calculerHeures(ctx), null);
     assert.equal(calculerTypes(ctx).find(x => x.code === 'lectureCache').jetons, 80);
     assert.equal(lireSessions(ctx).totalFiltre, 0);
@@ -280,13 +280,31 @@ test('modèles : parts, prix supposé, coût inconnu ; case gardée pour un mod�
 
 test('jours : une colonne par jour, même sans réponse ; modèles toujours dans le même ordre', async () => {
   await avecVue(() => {
-    const { jours, modeles } = calculerJours(ctx);
-    assert.deepEqual(jours.map(j => [j.jour, j.appels, j.parts.length]),
+    const { colonnes: jours, modeles } = calculerTendances(ctx, 'jours');
+    assert.deepEqual(jours.map(j => [j.cle, j.appels, j.parts.length]),
       [['2026-12-10', 2, 2], ['2026-12-11', 0, 0], ['2026-12-12', 0, 0], ['2026-12-13', 3, 1]]);
     assert.deepEqual([jours[1].total, jours[3].total], [0, null]);
     assert.deepEqual(modeles, ['gemini-4-hydrogen-tiered', 'claude-opus-5-5', 'gemini-9-inconnu']);
     assert.deepEqual(jours[0].parts.map(p => p.modele), modeles.slice(0, 2));
   }, { periode: '2026-12-10..2026-12-13' });
+});
+
+// Forfait et remise à zéro inconnus : semaines du calendrier, du lundi au dimanche
+test('semaines et mois du calendrier : entiers au bord de la période, vides compris', async () => {
+  const brutes = { ...lesDeux(), modeles_antigravity: ok([
+    ligne({ jour: '2026-11-29', modele: 'gemini-helium', cout: 1 }), // dimanche
+    ligne({ jour: '2026-11-30', modele: 'gemini-helium', cout: 2 }), // lundi
+    ligne({ jour: '2026-12-13', modele: 'gemini-4-carbon', cout: 4 }), // dimanche
+    ligne({ jour: '2026-12-13', modele: 'gemini-9-inconnu', ...SANS_PRIX }),
+  ]) };
+  const lire = grain => calculerTendances(ctx, grain).colonnes.map(c => [c.cle, c.total, c.appels]);
+  await avecVue(() => {
+    assert.deepEqual(lire('semaines'), [['2026-11-30', 2, 1], ['2026-12-07', 4, 4]]);
+    assert.deepEqual(lire('mois'), [['2026-12', 4, 4]]);
+    etat.periode = '2026-11-27..2026-11-29';
+    assert.deepEqual(lire('semaines'), [['2026-11-23', 1, 1]]);
+    assert.deepEqual(lire('mois'), [['2026-11', 3, 2]]);
+  }, { brutes, periode: '2026-12-02..2026-12-13' });
 });
 
 test('heures : tranches de 2 h, moyenne divisée par le nombre de ces jours, moment le plus chargé', async () => {
@@ -384,7 +402,7 @@ test('arrondis : au centime sous 10 $, au dollar au-dessus, jamais 0 pour un co�
       [0, 0.000012, 0.123456, 2, 5.438792, 12.7].map(ctx.usd), ['$0', '< $0.01', '$0.12', '$2', '$5.44', '$13'],
     );
   });
-  await avecPage(lesDeux(), { langue: 'en' }, () => assert.equal(ctx.usd(5.438792), '$5'));
+  await avecPage(lesDeux(), { langue: 'en' }, () => assert.equal(ctx.usd(5.438792), '$5.44'));
   assert.deepEqual([0, 0.0001, 0.0738].map(ctx.usdMillieme), ['0,000\u00a0$', '< 0,001\u00a0$', '0,074\u00a0$']);
   assert.deepEqual([0.063, 0.0996, 0.42].map(ctx.pctFin), ['6,3\u00a0%', '10\u00a0%', '42\u00a0%']);
   // Une part connue et non nulle n'est jamais écrite 0 ; un vrai 0 le reste
@@ -421,8 +439,22 @@ test('modèles : symbole et couleur tirés du nom, jamais du rang ; gris au-del�
     const element = elementModele(slug);
     assert.deepEqual([element.symbole, element.couleur], [symbole, `var(--cc-vue-${teinte})`], slug);
   }
+  // Claude Code donne des noms affichés : une teinte par version d'Opus, une par autre famille
+  const deClaude = {
+    'Opus 5.6': ['Op', '5.6', 'f0'], 'Opus 5.5': ['Op', '5.5', 'f1'], 'Opus 4.8': ['Op', '4.8', 'f2'],
+    'Opus 4.6': ['Op', '4.6', 'neutre'], 'Sonnet 5.6': ['So', '5.6', 'f3'], 'Sonnet 4.6': ['So', '4.6', 'f3'],
+    'Haiku 5.5': ['Ha', '5.5', 'f4'], 'Fable 5.2': ['Fa', '5.2', 'f5'], 'Mythos 5': ['My', '5', 'neutre'],
+  };
+  for (const [nom, [symbole, version, teinte]] of Object.entries(deClaude)) {
+    const element = elementModele(nom);
+    assert.deepEqual([element.symbole, element.version, element.couleur],
+      [symbole, version, `var(--cc-vue-${teinte})`], nom);
+  }
+  assert.equal(elementModele('claude-haiku-4-5-20251001').version, '4.5');
+  assert.deepEqual(legendeModeles(['Opus 5.6', 'Sonnet 5.6', 'Sonnet 4.6', 'Opus 4.6', 'Opus 4.5']).map(e => e.nom),
+    ['Opus 5.6', 'Sonnet', 'Opus 4.6', 'Opus 4.5']);
   const ordre = [
-    'gemini-9-carbon', 'gemini-10-carbon', 'gemini-4-hydrogen', 'gemini-4-hydrogen-tiered', 'claude-opus-5-5',
+    'gemini-10-carbon', 'gemini-9-carbon', 'gemini-4-hydrogen', 'gemini-4-hydrogen-tiered', 'claude-opus-5-5',
   ];
   assert.deepEqual([...ordre].reverse().sort(comparerModeles), ordre);
 });
@@ -461,7 +493,7 @@ test('mode anonyme : dossiers Antigravity masqués, même numéro qu\'en vue Cla
     assert.deepEqual(['commun', 'anti-secret', SANS_DOSSIER].map(ctx.nomDossier),
       ['Dossier 2', 'Dossier 3', '(sans dossier)']);
     assert.equal(ctx.resoudreDossier(ctx.cleDossier('anti-secret')), 'anti-secret');
-    assert.doesNotMatch(construireCsvSessionsAntigravity(ctx).contenu, /anti-secret|commun/);
+    assert.doesNotMatch(construireCsvSessions(ctx).contenu, /anti-secret|commun/);
   });
 });
 
@@ -547,7 +579,7 @@ test('jetons : moyennes par réponse et par session dans l\'unité affichée, r�
     assert.deepEqual([s.parReponse, s.parSession], [60, 100]); // 300 jetons, 5 réponses, 3 sessions
     proche(s.parMillion, 2000); // toujours un coût
     assert.equal(calculerModeles(ctx).find(m => m.sansTarif).parReponse, 100 / 3);
-    const { jours } = calculerJours(ctx);
+    const { colonnes: jours } = calculerTendances(ctx, 'jours');
     assert.deepEqual([jours[0].total, jours.at(-1).autre], [200, null]);
   }, { unite: 'jetons', periode: '2026-12-10..2026-12-13' });
 });
@@ -576,12 +608,12 @@ test('sessions : tri, jauge et colonne suivent le bouton dollars / jetons, sauf 
     etat.tri = { champ: 'appels', sens: 1 };
     choisirUnite('jetons');
     assert.deepEqual(etat.tri, { champ: 'appels', sens: 1 });
-    // En arrivant dans la vue déjà en jetons ; la vue Claude garde sa clé commune aux deux colonnes
+    // En changeant de vue déjà en jetons, la liste est triée par jetons
     choisirSource('claude');
-    assert.equal(etat.tri.champ, 'cout');
+    assert.equal(etat.tri.champ, 'totalJetons');
     choisirUnite('usd');
-    choisirUnite('jetons');
     assert.equal(etat.tri.champ, 'cout');
+    choisirUnite('jetons');
     choisirSource('antigravity');
     assert.equal(etat.tri.champ, 'totalJetons');
   }, { brutes });
@@ -649,7 +681,7 @@ test('dates : « 1er » du mois en français seulement, sans toucher aux autres 
 test('CSV : fichiers à part, null en toutes lettres, détail des jetons, réserves dans la colonne Tarif', async () => {
   const JETONS = '10,non fourni,80,10,non fourni';
   await avecVue(() => {
-    const { nomFichier, contenu, nbLignes } = construireCsvSessionsAntigravity(ctx);
+    const { nomFichier, contenu, nbLignes } = construireCsvSessions(ctx);
     assert.equal(nomFichier, 'conso-tokens-sessions-antigravity.csv');
     assert.equal(nbLignes, 3);
     assert.deepEqual(contenu.split('\r\n').slice(1), [
@@ -667,7 +699,7 @@ test('CSV : fichiers à part, null en toutes lettres, détail des jetons, réser
       [`2026-12-10,9,Gemini 4 Carbon,1,0.4,100,${JETONS}`]);
   });
   await avecVue(() => {
-    const { nomFichier, contenu } = construireCsvSessionsAntigravity(ctx);
+    const { nomFichier, contenu } = construireCsvSessions(ctx);
     assert.equal(nomFichier, 'conso-tokens-antigravity-sessions.csv');
     assert.match(contenu, /a1,commun,.*,partial cost,1,not provided,not provided,/);
   }, { langue: 'en' });
@@ -682,26 +714,26 @@ test('filtres : recherche et tri sur le nom affiché du modèle, valeur du filtr
   assert.deepEqual(chercher({ modele: 'gemini-9-inconnu' }), ['b2']);
 });
 
-test('page : chaque bloc et chaque lien à une seule vue ; titre commun ; teintes hors de la vue Claude', () => {
+test('page : blocs communs aux deux sources, « Propre à Claude » en bas ; teintes de chaque source', () => {
   const html = readFileSync(new URL('./page/index.html', import.meta.url), 'utf8');
   assert.match(html, /<h1 id="titre">conso-tokens<\/h1>/);
   const contenu = html.slice(html.indexOf('<main'), html.indexOf('</main>'));
-  // Enfants directs de <main> : 8 espaces. Seule la bannière d'erreur est commune.
-  const blocs = [...contenu.matchAll(/^ {8}<(?:section|div)\b[^>]*>/gm)].map(m => m[0]);
-  assert.equal(blocs.filter(b => !b.includes('data-pour=')).length, 1);
-  assert.match(blocs[0], /data-erreur-lot/);
-  assert.equal(blocs.filter(b => b.includes('data-pour="antigravity"')).length, 7);
-  for (const [, cible, pour] of html.matchAll(/<a href="#([\w-]+)" data-pour="(\w+)"/g)) {
-    assert.equal(cible.startsWith('ag-'), pour === 'antigravity', cible);
-    assert.ok(html.includes(`id="${cible}"`), cible);
+  const communs = ['synthese', 'modeles', 'tendances', 'heures', 'repartition', 'dossiers', 'sessions', 'qualite'];
+  // Enfants directs de <main> : 8 espaces. Une carte de Claude parmi les communes n'est permise qu'en tête (forfait).
+  const blocs = [...contenu.matchAll(/^ {8}<(?:section|div|header)\b[^>]*>/gm)].map(m => m[0]);
+  const deClaude = blocs.map(b => b.includes('data-pour="claude"'));
+  const ids = blocs.map(b => /\bid="([\w-]+)"/.exec(b)?.[1]);
+  assert.deepEqual(ids.filter((id, i) => id && !deClaude[i]), communs);
+  assert.deepEqual(ids.slice(0, 2), [undefined, 'forfait']);
+  const premierPropre = ids.lastIndexOf('qualite') + 1;
+  assert.ok(deClaude[1] && deClaude.slice(premierPropre).every(Boolean));
+  assert.ok(ids.slice(premierPropre).includes('plafond') && ids.slice(premierPropre).includes('reconstructions'));
+  // Chaque lien mène à une carte montrée dans les mêmes vues que lui
+  for (const [, cible, pour] of html.matchAll(/<a href="#([\w-]+)"(?: data-pour="(\w+)")?>/g)) {
+    const bloc = blocs[ids.indexOf(cible)];
+    assert.ok(bloc, cible);
+    if (cible !== 'plafond') assert.equal(bloc.includes('data-pour="claude"'), pour === 'claude', cible);
   }
-  assert.doesNotMatch(html, /<a href="#[\w-]+">/);
-  // Un emplacement appartient à un seul des deux jeux de dessins
-  const noms = [...contenu.matchAll(/data-draw="(\w+)"[^>]*/g)].map(m => m[1]);
-  assert.ok(noms.includes('vueHeures') && noms.includes('chJours'));
   const css = readFileSync(new URL('./page/theme.css', import.meta.url), 'utf8');
   assert.match(css, /\.cc:not\(\.cc-source-antigravity\) \[data-pour="antigravity"\],\s*\.cc\.cc-source-antigravity/);
-  for (const m of css.matchAll(/--cc-vue-f0:/g)) {
-    assert.match(css.slice(css.lastIndexOf('}', m.index), m.index), /\.cc\.cc-source-antigravity \{/);
-  }
 });

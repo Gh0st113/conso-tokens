@@ -1,5 +1,5 @@
 /* Thème local de conso-tokens — cockpit chaleureux (palette Anthropic claire et sombre).
-   100 % hors ligne, zéro police externe, variables de séries --cc-serie-0..7 lues directement par SVG. */
+   100 % hors ligne, zéro police externe. */
 :root {
   color-scheme: light;
   --font-anthropic-sans: system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
@@ -58,15 +58,17 @@
   --cds-chart-reference: #8b8478;
   --cds-chart-status-critical: #c24136;
 
-  /* Séries : terracotta, sarcelle, ambre, azur, corail, émeraude, cuivre, cyan */
+  /* Plafonds et resets */
   --cc-serie-0: #c85a38;
-  --cc-serie-1: #0d9488;
-  --cc-serie-2: #d97706;
-  --cc-serie-3: #2563eb;
-  --cc-serie-4: #d94664;
-  --cc-serie-5: #16a34a;
-  --cc-serie-6: #b45309;
-  --cc-serie-7: #0284c7;
+  /* Modèles de Claude Code : une teinte par version d'Opus, une par autre famille (modeles.js) */
+  --cc-vue-f0: #bc3c20;
+  --cc-vue-f1: #fca48e;
+  --cc-vue-f2: #4d221b;
+  --cc-vue-f3: #a98e00;
+  --cc-vue-f4: #278ba9;
+  --cc-vue-f5: #66438c;
+  --cc-vue-neutre: #8b8478;
+  --cc-vue-vide: #f4f1ea;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -101,13 +103,15 @@
     --cds-chart-status-critical: #f87171;
 
     --cc-serie-0: #e87a58;
-    --cc-serie-1: #2dd4bf;
-    --cc-serie-2: #fbbf24;
-    --cc-serie-3: #38bdf8;
-    --cc-serie-4: #fb7185;
-    --cc-serie-5: #4ade80;
-    --cc-serie-6: #fb923c;
-    --cc-serie-7: #60a5fa;
+    /* Modèles de Claude Code : une teinte par version d'Opus, une par autre famille (modeles.js) */
+    --cc-vue-f0: #dc735b;
+    --cc-vue-f1: #fed3c8;
+    --cc-vue-f2: #904f32;
+    --cc-vue-f3: #cfb73d;
+    --cc-vue-f4: #3d98b0;
+    --cc-vue-f5: #7754a4;
+    --cc-vue-neutre: #aaa49a;
+    --cc-vue-vide: #201f1c;
   }
 }
 
@@ -142,13 +146,15 @@
   --cds-chart-status-critical: #f87171;
 
   --cc-serie-0: #e87a58;
-  --cc-serie-1: #2dd4bf;
-  --cc-serie-2: #fbbf24;
-  --cc-serie-3: #38bdf8;
-  --cc-serie-4: #fb7185;
-  --cc-serie-5: #4ade80;
-  --cc-serie-6: #fb923c;
-  --cc-serie-7: #60a5fa;
+  /* Modèles de Claude Code : une teinte par version d'Opus, une par autre famille (modeles.js) */
+  --cc-vue-f0: #dc735b;
+  --cc-vue-f1: #fed3c8;
+  --cc-vue-f2: #904f32;
+  --cc-vue-f3: #cfb73d;
+  --cc-vue-f4: #3d98b0;
+  --cc-vue-f5: #7754a4;
+  --cc-vue-neutre: #aaa49a;
+  --cc-vue-vide: #201f1c;
 }
 
 *, *::before, *::after { box-sizing: border-box; }
@@ -709,7 +715,7 @@ html, body {
 /* Contenu principal */
 .cc-contenu {
   width: 100%;
-  max-width: 1180px;
+  max-width: 1360px;
   margin: 0 auto;
   padding: 22px 28px 56px;
   display: grid;
@@ -717,13 +723,7 @@ html, body {
   grid-template-columns: minmax(0, 1fr);
 }
 
-.cc-source-antigravity .cc-contenu { max-width: 1320px; gap: 20px; }
-
-.cc-contenu > *, .cc-card > *, .cc-grid > *, .cc-section > * { min-width: 0; }
-
-#synthese, #plafond, #plafondFable, #semaines, #jours, #repartition, #sessions, #methode {
-  scroll-margin-top: calc(var(--sticky-h) + 12px);
-}
+.cc-contenu > *, .cc-card > *, .cc-grid > * { min-width: 0; }
 
 /* Bannière d'erreur de chargement des données exportées */
 .cc-erreur-lot {
@@ -745,32 +745,6 @@ html, body {
   font-weight: 500;
 }
 
-/* Tuiles KPI */
-.cc-tiles {
-  display: grid;
-  gap: var(--cds-gap-md);
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-}
-
-.cc-tile {
-  display: grid;
-  gap: 6px;
-  align-content: start;
-  padding: 16px 18px;
-  background: var(--color-panel);
-  border: 1px solid var(--color-border-line);
-  border-radius: var(--cds-radius);
-  box-shadow: var(--cc-shadow-card);
-}
-
-.cc-tile .cc-big {
-  font-family: var(--font-anthropic-serif);
-  font-weight: 400;
-  font-size: var(--cds-font-size-title);
-  line-height: 1.15;
-  color: var(--color-fg);
-}
-
 /* Cartes et grilles */
 .cc-card {
   display: grid;
@@ -784,36 +758,11 @@ html, body {
   box-shadow: var(--cc-shadow-card);
 }
 
-.cc-vedette {
-  border-top: 3px solid var(--cc-accent);
-}
-
-.cc-section {
-  display: grid;
-  gap: var(--cds-gap-md);
-}
-
-.cc-section-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-}
-
-.cc-section-head h2 {
-  font-family: var(--font-anthropic-serif);
-  font-weight: 400;
-  font-size: 1.35rem;
-}
-
 .cc-grid {
   display: grid;
   gap: var(--cds-gap-md);
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
-
-.cc-span-2 { grid-column: 1 / -1; }
 
 .cc-titre {
   display: flex;
@@ -872,31 +821,10 @@ html, body {
   margin-left: 6px;
   vertical-align: middle;
 }
-.cc .cc-only-narrow { display: none; }
-
-.cc-modele-puce {
-  display: inline-block;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  margin-right: 7px;
-  vertical-align: middle;
-}
-
-.cc-mono { font-family: var(--font-mono); font-size: 0.8em; }
-.cc-dossier { white-space: nowrap; }
-.cc-muted-cell { color: var(--color-fg-muted); }
 
 /* Graphiques, légendes et infobulles */
 .cc-chart { position: relative; min-height: 240px; }
 .cc-chart.cc-short { min-height: 180px; }
-.cc-lib-tronque { cursor: help; }
-.cc-barre-cliquable { cursor: pointer; transition: opacity 140ms ease; }
-.cc-barre-cliquable:hover { opacity: 0.85; }
-rect.cc-barre-cliquable:focus-visible { outline: 2px solid var(--cc-accent); outline-offset: 2px; }
-text.cc-barre-active { font-weight: 600; fill: var(--cc-accent); }
-rect.cc-barre-active { stroke: var(--color-fg); stroke-width: 1.5; }
-.cc-barre-attenuee { opacity: 0.35; }
 /* data-absent (traduit par app.js) plutôt qu'un nœud texte : le prochain dessin repart d'un élément vide */
 [data-absent] { display: flex; align-items: center; justify-content: center; }
 [data-absent]::before { content: attr(data-absent); color: var(--color-fg-muted); font-size: 0.9em; }
@@ -910,18 +838,11 @@ rect.cc-barre-active { stroke: var(--color-fg); stroke-width: 1.5; }
   color: var(--color-fg-muted);
 }
 
-.cc-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.cc-legend > span { display: inline-flex; align-items: center; gap: 6px; }
 .cc-legend .cc-pastille.cc-sans-tarif { margin-left: 0; }
 .cc-legend i { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
 
 .cc-sw[data-i="0"] { background: var(--cc-serie-0); }
-.cc-sw[data-i="1"] { background: var(--cc-serie-1); }
-.cc-sw[data-i="2"] { background: var(--cc-serie-2); }
-.cc-sw[data-i="3"] { background: var(--cc-serie-3); }
-.cc-sw[data-i="4"] { background: var(--cc-serie-4); }
-.cc-sw[data-i="5"] { background: var(--cc-serie-5); }
-.cc-sw[data-i="6"] { background: var(--cc-serie-6); }
-.cc-sw[data-i="7"] { background: var(--cc-serie-7); }
 .cc-sw-doux { background: var(--cc-serie-0); opacity: 0.38; }
 
 .cc-legend .cc-hollow {
@@ -994,22 +915,6 @@ rect.cc-barre-active { stroke: var(--color-fg); stroke-width: 1.5; }
   margin-right: 6px;
 }
 
-.cc-split { display: grid; gap: 12px; }
-.cc-split-row { display: grid; gap: 5px; font-size: var(--cds-font-size-caption); }
-.cc-split-bars {
-  display: grid;
-  grid-template-columns: 4.75rem 1fr 3.25rem;
-  gap: 5px var(--cds-gap-sm);
-  align-items: center;
-  color: var(--color-fg-muted);
-}
-.cc-bar-track {
-  background: var(--cc-surface-subtle);
-  border-radius: 4px;
-  overflow: hidden;
-}
-.cc-bar { height: 10px; border-radius: 4px; }
-
 .cc-defil { overflow-x: auto; overflow-y: hidden; }
 .cc-defil svg { display: block; }
 .cc-axe-fixe {
@@ -1071,18 +976,28 @@ rect.cc-barre-active { stroke: var(--color-fg); stroke-width: 1.5; }
 .cc tbody tr:hover { background: var(--cc-surface-subtle); }
 .cc .cc-num { text-align: right; }
 
-.cc th[data-tri] { cursor: pointer; user-select: none; }
-.cc th[data-tri]:hover, .cc th[data-tri]:focus-visible {
+.cc th[data-tri], .cc th button { cursor: pointer; user-select: none; }
+.cc th[data-tri]:hover, .cc th[data-tri]:focus-visible,
+.cc th button:hover, .cc th button:focus-visible {
   color: var(--color-fg);
   text-decoration: underline;
 }
-.cc th[aria-sort="ascending"]::after { content: " ▲"; font-size: 0.75em; }
-.cc th[aria-sort="descending"]::after { content: " ▼"; font-size: 0.75em; }
+/* Dossier, modèle et début se partagent une colonne : la flèche est sur leur bouton, pas sur l'en-tête */
+.cc th button { padding: 0; border: 0; background: none; color: inherit; font: inherit; }
+.cc th button + button { margin-left: 14px; }
+.cc th[data-tri][aria-sort="ascending"]::after, .cc th [data-ordre="ascending"]::after {
+  content: " ▲";
+  font-size: 0.75em;
+}
+.cc th[data-tri][aria-sort="descending"]::after, .cc th [data-ordre="descending"]::after {
+  content: " ▼";
+  font-size: 0.75em;
+}
 
 .cc ul { margin: 0; padding-left: 1.25em; display: grid; gap: 6px; max-width: 78ch; }
 
-/* Vue Antigravity (#130) */
-.cc-contenu > [id^="ag-"] { scroll-margin-top: calc(var(--sticky-h) + 12px); }
+/* Page commune aux deux sources (#130, #152) */
+.cc-contenu [id] { scroll-margin-top: calc(var(--sticky-h) + 12px); }
 .cc h3 { margin: 0; font-size: var(--cds-font-size-caption); font-weight: 500; color: var(--color-fg-muted); }
 .cc-vue-chiffre { font-family: var(--font-anthropic-serif); font-weight: 400; letter-spacing: -0.01em; }
 
@@ -1103,8 +1018,11 @@ rect.cc-barre-active { stroke: var(--color-fg); stroke-width: 1.5; }
 .cc-vue-grand .cc-vue-chiffre { font-size: clamp(2.8rem, 5vw, 3.9rem); line-height: 1; }
 
 /* Modèles en cases de tableau périodique ; --cc-vue-c : couleur du modèle, posée par graphiques-vue.js */
-.cc-vue-elements { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; }
+.cc-vue-elements { display: grid; grid-template-columns: repeat(auto-fill, minmax(165px, 1fr)); gap: 12px; }
+/* subgrid : un nom sur deux lignes ne décale pas les lignes des cartes voisines */
 .cc-vue-element {
+  grid-row: span 4;
+  grid-template-rows: subgrid;
   font: inherit;
   color: inherit;
   text-align: left;
@@ -1137,7 +1055,14 @@ rect.cc-barre-active { stroke: var(--color-fg); stroke-width: 1.5; }
   color: var(--color-fg);
   font-weight: 600;
 }
-.cc-vue-case { width: 58px; height: 64px; border-radius: 4px; font-size: 1.65rem; letter-spacing: -0.03em; }
+.cc-vue-case {
+  position: relative;
+  width: 58px;
+  height: 64px;
+  border-radius: 4px;
+  font-size: 1.65rem;
+  letter-spacing: -0.03em;
+}
 .cc-vue-puce { width: 24px; height: 24px; border-radius: 3px; font-size: 0.72rem; }
 .cc-vue-puce-grande { width: 34px; height: 36px; font-size: 0.95rem; }
 .cc-vue-part {
@@ -1165,6 +1090,54 @@ rect.cc-barre-active { stroke: var(--color-fg); stroke-width: 1.5; }
 .cc-vue-faits .cc-pastille { margin: 0; padding-block: 0; line-height: 1.2; }
 .cc-vue-titre-rappel { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; }
 .cc-vue-rappel { display: inline-flex; align-items: center; gap: 8px; font-size: var(--cds-font-size-caption); }
+
+.cc-vue-case sup { position: absolute; top: 4px; left: 5px; font-size: 0.68rem; line-height: 1; letter-spacing: 0; }
+.cc-vue-puce sup { display: none; }
+.cc-vue-legende { margin: 0 8px 0 auto; }
+
+/* Semaine de forfait : ce PC, puis ce qui a été pris ailleurs */
+.cc-forfait-corps, .cc-forfait-tete { display: grid; gap: 8px; }
+.cc-forfait-tete { grid-template-columns: auto minmax(0, 1fr); align-items: baseline; gap: 4px 20px; }
+.cc .cc-forfait-tete p { max-width: none; text-align: right; }
+.cc-forfait-ligne { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 16px; }
+.cc-forfait-ligne strong { font-size: 1.6rem; line-height: 1; }
+.cc-forfait-barre {
+  display: flex;
+  height: 12px;
+  border-radius: 6px;
+  overflow: hidden;
+  background: var(--cc-surface-subtle);
+}
+.cc-forfait-barre i { background: var(--cc-accent); }
+.cc-forfait-barre .cc-forfait-ailleurs { opacity: 0.45; }
+.cc-forfait > a { width: fit-content; color: var(--cc-accent); font-size: var(--cds-font-size-caption); }
+
+.cc-partie { display: grid; gap: 4px; margin-top: 14px; }
+.cc-partie h2 { font: 400 1.35rem/1.2 var(--font-anthropic-serif); }
+.cc-nav-partie { padding: 12px 10px 2px; font-size: 0.75rem; font-weight: 600; color: var(--color-fg-muted); }
+
+/* Piste d'une proportion : types de jetons, contexte, dossiers */
+.cc-vue-piste { display: block; height: 8px; border-radius: 4px; background: var(--cc-surface-subtle); }
+.cc-vue-piste i { display: block; height: 8px; border-radius: 4px; background: var(--cc-accent); }
+.cc-vue-piste .cc-vue-clair { background: color-mix(in oklab, var(--cc-accent) 50%, var(--color-panel)); }
+.cc-vue-type { display: grid; gap: 5px; font-size: 0.875rem; }
+.cc-vue-type-titre { display: flex; justify-content: space-between; gap: 12px; }
+.cc-vue-type-part {
+  display: grid;
+  grid-template-columns: 3.5rem minmax(0, 1fr) 3.5rem;
+  gap: 10px;
+  align-items: center;
+  color: var(--color-fg-muted);
+  font-size: var(--cds-font-size-caption);
+}
+.cc-vue-type.cc-vue-absent { color: var(--color-fg-muted); }
+.cc-vue-tranche {
+  display: grid;
+  grid-template-columns: 7rem minmax(0, 1fr) minmax(3.5rem, auto);
+  gap: 10px;
+  align-items: center;
+  font-size: 0.875rem;
+}
 
 /* Cartes des heures */
 .cc-vue-chaud { display: grid; grid-template-columns: minmax(0, 2.4fr) minmax(0, 1fr); gap: 28px; }
@@ -1198,32 +1171,9 @@ rect.cc-barre-active { stroke: var(--color-fg); stroke-width: 1.5; }
 
 /* Jetons et dossiers */
 .cc-vue-deux { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
+/* Sans la carte du contexte, propre à Claude, celle des types prend toute la largeur */
+.cc-source-antigravity .cc-vue-deux { grid-template-columns: minmax(0, 1fr); }
 .cc-vue-zone { display: grid; gap: 14px; min-height: 60px; }
-.cc-vue-barre { display: flex; gap: 2px; height: 28px; }
-.cc-vue-barre i {
-  flex: 0 1 0;
-  min-width: 3px;
-  overflow: hidden;
-  padding-left: 0;
-  border-radius: 4px;
-  color: var(--cc-accent-fg);
-  font: 600 13px/28px var(--font-anthropic-sans);
-  white-space: nowrap;
-}
-.cc-vue-barre i:first-child { padding-left: 9px; }
-.cc-vue-types { display: grid; gap: 9px; font-size: 0.875rem; }
-.cc-vue-types div {
-  display: grid;
-  grid-template-columns: 12px minmax(0, 1fr) auto minmax(52px, auto);
-  gap: 10px;
-  align-items: center;
-}
-.cc-vue-types i { width: 11px; height: 11px; border-radius: 3px; }
-.cc-vue-types b, .cc-vue-types em { text-align: right; font-style: normal; }
-.cc-vue-types b { font-weight: 600; }
-.cc-vue-types em, .cc-vue-types .cc-vue-absent { color: var(--color-fg-muted); }
-.cc-vue-types .cc-vue-absent { grid-template-columns: 12px minmax(0, 1fr) auto; }
-.cc-vue-types .cc-vue-absent i { border: 1.5px dashed var(--color-fg-muted); }
 /* Marge négative : le contour du bouton au clavier n'est pas coupé par le défilement */
 .cc-vue-dossiers {
   display: grid;
@@ -1250,15 +1200,16 @@ rect.cc-barre-active { stroke: var(--color-fg); stroke-width: 1.5; }
 }
 .cc-vue-dossiers button > span { overflow-wrap: anywhere; }
 .cc-vue-dossiers b { font-weight: 600; }
-.cc-vue-dossiers u { grid-column: 1 / -1; height: 8px; border-radius: 4px; background: var(--cc-surface-subtle); }
-.cc-vue-dossiers i { display: block; height: 8px; border-radius: 4px; background: var(--cc-accent); }
+.cc-vue-dossiers .cc-vue-piste { grid-column: 1 / -1; }
 
 /* Sessions */
 [data-vue-bulle] { position: relative; }
 .cc-table-box.cc-vue-table { max-height: 42rem; }
 .cc .cc-vue-table table { font-size: 0.85rem; }
 .cc .cc-vue-table th { font-weight: 500; }
-.cc .cc-vue-table th[aria-sort="ascending"], .cc .cc-vue-table th[aria-sort="descending"] { color: var(--color-fg); }
+.cc .cc-vue-table th[data-tri]:not([aria-sort="none"]), .cc .cc-vue-table th button:not([data-ordre="none"]) {
+  color: var(--color-fg);
+}
 .cc .cc-vue-table td { padding: 11px 10px; }
 .cc-vue-qui { display: flex; align-items: center; gap: 12px; }
 .cc-vue-qui > div { min-width: 0; }
@@ -1297,7 +1248,7 @@ rect.cc-barre-active { stroke: var(--color-fg); stroke-width: 1.5; }
 
 @media (max-width: 620px) {
   .cc-vue-elements, .cc-vue-faits-qualite { grid-template-columns: minmax(0, 1fr); }
-  .cc-vue-element { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .cc-vue-element { grid-row: auto; grid-template: auto / repeat(2, minmax(0, 1fr)); }
   .cc-vue-element svg { height: 44px; align-self: end; }
   /* Session et total de l'unité affichée, seuls */
   .cc .cc-vue-large, .cc.cc-jetons .cc-vue-cout, .cc:not(.cc-jetons) .cc-vue-jetons { display: none; }
@@ -1406,6 +1357,7 @@ rect.cc-barre-active { stroke: var(--color-fg); stroke-width: 1.5; }
   }
 
   .cc-nav::-webkit-scrollbar { display: none; }
+  .cc-nav-partie { flex: none; align-self: center; padding: 0 4px 0 14px; white-space: nowrap; }
 
   .cc-nav a {
     white-space: nowrap;
@@ -1417,10 +1369,11 @@ rect.cc-barre-active { stroke: var(--color-fg); stroke-width: 1.5; }
   .cc-nav a.cc-nav-actif { border-left-color: transparent; border-bottom-color: var(--cc-accent); }
 
   .cc-contenu { order: 6; padding: 16px 16px 44px; }
-  .cc-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .cc-grid, .cc-vue-deux { grid-template-columns: minmax(0, 1fr); }
   .cc-vue-cles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .cc-vue-cle.cc-vue-grand { grid-column: 1 / -1; grid-row: auto; }
+  .cc-forfait-tete { grid-template-columns: minmax(0, 1fr); }
+  .cc .cc-forfait-tete p { text-align: left; }
 }
 
 @media (max-width: 520px) {
@@ -1432,8 +1385,6 @@ rect.cc-barre-active { stroke: var(--color-fg); stroke-width: 1.5; }
   .cc-topbar-ctrl .cc-seg button[data-unite] { padding: 4px 10px; }
   .cc-dates-panneau { gap: 6px; padding: 6px 12px; }
   .cc-date-input { padding: 3px 6px; font-size: 0.78rem; }
-  .cc-tiles { grid-template-columns: minmax(0, 1fr); }
   .cc .cc-hide-narrow { display: none; }
-  .cc .cc-only-narrow { display: inline-block; }
   .cc-sessions-compte { margin-left: 0; }
 }

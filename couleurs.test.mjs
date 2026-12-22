@@ -1,5 +1,5 @@
-// Couleurs de page/theme.css : lisibilité des textes en thème clair, et teintes de la vue Antigravity assez éloignées
-// pour un daltonien. Calculé, parce que l'œil de l'auteur ne peut pas le voir.
+// Couleurs de page/theme.css : lisibilité des textes en thème clair, et teintes des modèles, dans chaque vue, assez
+// éloignées pour un daltonien. Calculé, parce que l'œil de l'auteur ne peut pas le voir.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -16,6 +16,7 @@ function variables(selecteur, depuis = 0) {
 
 const CLAIR = variables(':root');
 const SOMBRE = variables(':root[data-theme="dark"]');
+const CLAUDE = { clair: CLAIR, sombre: SOMBRE };
 const VUES = {
   clair: { ...CLAIR, ...variables('\n.cc.cc-source-antigravity') },
   sombre: { ...SOMBRE, ...variables(':root[data-theme="dark"] .cc.cc-source-antigravity') },
@@ -80,8 +81,8 @@ test('thème clair : textes d\'accent et d\'alerte à 4,5 de contraste, sur leur
 
 const distance = (a, b) => Math.hypot(...a.map((c, i) => c - b[i]));
 
-test('vue Antigravity : modèles distincts deux à deux et du gris neutre, aussi pour un daltonien', () => {
-  for (const [theme, v] of Object.entries(VUES)) {
+function verifierTeintes(vue) {
+  for (const [theme, v] of Object.entries(vue)) {
     for (const vision of Object.keys(VISIONS)) {
       // Le gris réunit les modèles sans teinte : seuil plus bas, leur symbole et leur nom les séparent aussi
       const [entreModeles, avecGris] = vision === 'normale' ? [15, 10] : [8, 6];
@@ -98,9 +99,16 @@ test('vue Antigravity : modèles distincts deux à deux et du gris neutre, aussi
       });
     }
   }
+}
+test('vue Claude : modèles distincts deux à deux et du gris neutre, aussi pour un daltonien', () => {
+  verifierTeintes(CLAUDE);
+});
+test('vue Antigravity : modèles distincts deux à deux et du gris neutre, aussi pour un daltonien', () => {
+  verifierTeintes(VUES);
 });
 
-test('vue Antigravity : mêmes couleurs en sombre choisi et en sombre du système', () => {
+test('chaque vue : mêmes couleurs en sombre choisi et en sombre du système', () => {
   const duSysteme = variables(':root:not([data-theme="light"]) .cc.cc-source-antigravity');
   assert.deepEqual(duSysteme, variables(':root[data-theme="dark"] .cc.cc-source-antigravity'));
+  assert.deepEqual(variables(':root:not([data-theme="light"])'), SOMBRE);
 });

@@ -1,41 +1,27 @@
-// Dessins de la vue Antigravity (#130) : chiffres clés, cases des modèles, barres par jour, cartes des heures, types de
-// jetons, dossiers, sessions et qualité des données. Les calculs sont dans vue-calcul.js.
+// Dessins de la page commune aux deux sources (#152) : semaine de forfait, chiffres clés, cases des modèles, cartes des
+// heures, types de jetons, contexte, dossiers, sessions et qualité des données. Les calculs sont dans vue-calcul.js,
+// les tendances dans graphiques-tendances.js.
 import { libelles } from './libelles.js';
 import { LANGUES, tr, multiAnnees } from './dico.js';
-import { creerDefilement, creerInfobulle, largeurGraphe, stylerAxe } from './graphiques-socle.js';
-import { synchroniserBoutonCsv, synchroniserOutilsSessions, synchroniserRecherche } from './tableaux.js';
-import { elementModele } from './antigravity.js';
+import { SEMAINE_MS } from './graphiques-calcul.js';
+import { creerDefilement, creerInfobulle, largeurGraphe } from './graphiques-socle.js';
 import {
-  HEURES_PAR_TRANCHE, calculerChiffresCles, calculerDossiers, calculerHeures, calculerJours, calculerModeles,
-  calculerQualite, calculerResume, calculerTypes, dateSession, lireSessions, mentionsSession, modeleFiltre,
+  dessinerLegendeTendances, dessinerSousTitreTendances, dessinerTendances, dessinerTitreTendances,
+} from './graphiques-tendances.js';
+import { synchroniserBoutonCsv, synchroniserOutilsSessions, synchroniserRecherche } from './tableaux.js';
+import { elementModele } from './modeles.js';
+import {
+  HEURES_PAR_TRANCHE, calculerChiffresCles, calculerContexte, calculerDossiers, calculerForfait, calculerHeures,
+  calculerModeles, calculerQualite, calculerQualiteClaude, calculerResume, calculerTypes, dateSession, lireSessions,
+  mentionsSession, modeleFiltre, partFamille,
 } from './vue-calcul.js';
+import {
+  barreProportion, caseElement, cout, jetons, ligneAutre, noeud, phrases, preparerZone, siConnu, valeur,
+} from './vue-outils.js';
 
-const siConnu = (v, formater, repli) => (v === null ? repli : formater(v));
-const cout = (v, ctx) => siConnu(v, ctx.usd, tr('valeur.inconnue'));
-const jetons = (v, ctx) => siConnu(v, ctx.compact, tr('valeur.nonFournie'));
-const valeur = (v, ctx) => (ctx.enJetons() ? jetons(v, ctx) : cout(v, ctx));
-// Seconde unité des infobulles, sous celle du bouton dollars / jetons
-const ligneAutre = (v, ctx) => (ctx.enJetons()
-  ? [null, tr('tip.cout'), cout(v, ctx)] : [null, tr('tip.jetons'), jetons(v, ctx)]);
 // Au millième de dollar : une réponse coûte souvent moins d'un centime
 const moyenne = (v, ctx) => (ctx.enJetons() ? jetons(v, ctx) : siConnu(v, ctx.usdMillieme, tr('valeur.inconnue')));
-const phrases = ctx => libelles.PHRASES[ctx.langue].vue;
-
-function noeud(balise, classe = '', ...enfants) {
-  const el = document.createElement(balise);
-  if (classe) el.className = classe;
-  el.append(...enfants);
-  return el;
-}
-
-// Case d'élément : décorative, le nom du modèle est toujours écrit à côté
-function caseElement(modele, classe) {
-  const { symbole, couleur } = elementModele(modele);
-  const el = noeud('span', classe, symbole);
-  el.style.setProperty('--cc-vue-c', couleur);
-  el.setAttribute('aria-hidden', 'true');
-  return el;
-}
+const estAntigravity = ctx => ctx.source === 'antigravity';
 
 function pastille([texte, grave]) {
   return noeud('span', `cc-pastille ${grave ? 'cc-ko' : 'cc-info'} cc-sans-tarif`, texte);
@@ -162,82 +148,38 @@ function dessinerRappel(el, ctx) {
   el.replaceChildren(...(modele ? [caseElement(modele, 'cc-vue-puce'), ctx.nomModele(modele)] : []));
 }
 
-function dessinerLegende(el, ctx) {
-  el.replaceChildren(...calculerJours(ctx).modeles.map(modele => {
-    const puce = noeud('i');
-    puce.style.background = elementModele(modele).couleur;
-    return noeud('span', '', puce, ctx.nomModele(modele));
-  }));
+// Toutes versions réunies : les cases les séparent
+function dessinerPartOpus(el, ctx) {
+  const part = partFamille(ctx, 'Opus');
+  el.textContent = part === null ? '' : phrases(ctx).partFamille('Opus', ctx.pctFin(part), ctx.enJetons());
 }
 
-// Segments d'une barre empilée, de bas en haut : 2 px entre deux modèles, coins arrondis au sommet seulement
-function segments(jour, y, x, largeur) {
-  let cumul = 0;
-  const visibles = jour.parts.filter(p => p.v > 0);
-  return visibles.map(({ modele, v }, i) => {
-    const bas = y(cumul), hautPlein = y(cumul += v), dernier = i === visibles.length - 1;
-    const haut = hautPlein + (dernier ? 0 : Math.min(2, (bas - hautPlein) / 2));
-    const r = dernier ? Math.min(3, bas - haut, largeur / 2) : 0;
-    const droite = x + largeur;
-    return {
-      couleur: elementModele(modele).couleur,
-      trace: `M${x} ${bas}V${haut + r}Q${x} ${haut} ${x + r} ${haut}H${droite - r}`
-        + `Q${droite} ${haut} ${droite} ${haut + r}V${bas}Z`,
-    };
-  });
-}
-
-function dessinerJours(el, ctx) {
-  const d3 = globalThis.d3;
-  el.replaceChildren();
+// Semaine de forfait en cours. Deux tons : ce PC, puis ce que les relevés ont repéré ailleurs. Leur somme est
+// comparable au pourcentage de /usage ; ce PC seul paraîtrait en dessous.
+function dessinerForfait(el, ctx) {
+  const f = calculerForfait(ctx), p = phrases(ctx);
   el.classList.remove('dash-skeleton');
-  const { jours } = calculerJours(ctx);
-  synchroniserBoutonCsv('vueJours', jours.length > 0);
-  if (!jours.length) return;
-  const multi = multiAnnees(jours.map(j => j.jour));
-  // À droite, la moitié de la dernière date, plus longue avec l'année
-  const marges = { t: 12, r: multi ? 42 : 22, b: 26, l: 54 }, hauteur = 250;
-  const largeur = largeurGraphe(el, jours.length, 7, marges);
-  const x = d3.scaleBand(jours.map(j => j.jour), [marges.l, largeur - marges.r]);
-  const y = d3.scaleLinear([0, d3.max(jours, j => j.total) || 1], [hauteur - marges.b, marges.t]).nice(4);
-  const largeurBarre = Math.min(24, x.step() * 0.66);
-  const gauche = jour => x(jour) + (x.step() - largeurBarre) / 2;
-  const defil = creerDefilement(el, largeur, marges, hauteur);
-  const svg = d3.select(defil.cadre).append('svg')
-    .attr('width', defil.largeur).attr('viewBox', `0 0 ${largeur} ${hauteur}`);
-  stylerAxe(
-    svg.append('g').attr('transform', `translate(${marges.l},0)`),
-    d3.axisLeft(y).ticks(4).tickSize(-(largeur - marges.l - marges.r)).tickFormat(ctx.formatAxe(y.ticks(4))),
-  );
-  svg.select('.domain').remove();
-  const pas = Math.ceil(jours.length / Math.max(1, Math.floor((largeur - marges.l) / (multi ? 110 : 90))));
-  stylerAxe(
-    svg.append('g').attr('transform', `translate(0,${hauteur - marges.b})`),
-    // Compté depuis la fin : le dernier jour a toujours sa date
-    d3.axisBottom(x).tickSize(0).tickPadding(8)
-      .tickFormat((jour, i) => ((jours.length - 1 - i) % pas ? '' : ctx.jourCourt(jour, multi))),
-  );
-  svg.append('g').selectAll('path')
-    .data(jours.flatMap(j => segments(j, y, gauche(j.jour), largeurBarre))).join('path')
-    .attr('d', s => s.trace).attr('fill', s => s.couleur);
-  // Valeur inconnue : contour en pointillé au-dessus du connu, pour ne pas passer pour un jour sans réponse
-  svg.append('g').selectAll('rect').data(jours.filter(j => j.parts.some(p => p.v === null))).join('rect')
-    .attr('class', 'cc-vue-inconnu').attr('fill', 'none').attr('rx', 2)
-    .attr('x', j => gauche(j.jour)).attr('width', largeurBarre)
-    .attr('y', j => y(j.total ?? 0) - 11).attr('height', 9);
-
-  const infobulle = creerInfobulle(el, ctx);
-  svg.append('g').selectAll('rect').data(jours).join('rect')
-    .attr('x', j => x(j.jour)).attr('width', x.step())
-    .attr('y', marges.t).attr('height', hauteur - marges.t - marges.b)
-    .attr('fill', 'transparent')
-    .on('pointermove', (ev, j) => infobulle.show(ctx.jourLong(j.jour, multi), [
-      [null, tr('tip.total'), valeur(j.total, ctx)],
-      ...j.parts.map(p => [elementModele(p.modele).couleur, ctx.nomModele(p.modele), valeur(p.v, ctx)]),
-      ligneAutre(j.autre, ctx),
-      [null, tr('tip.reponses'), ctx.int(j.appels)],
-    ], defil.x(x(j.jour) + x.step() / 2), defil.y(y(j.total ?? 0))))
-    .on('pointerleave', () => infobulle.hide());
+  if (!f) { el.replaceChildren(); return; }
+  const enCours = ctx.resetDu(f.semaine).getTime() + SEMAINE_MS > Date.now(), reset = ctx.prochainReset();
+  const texte = p.forfait({
+    conso: ctx.fmt(f.conso), plafond: f.plafond === null ? null : ctx.fmt(f.plafond), enJetons: ctx.enJetons(),
+    reference: f.reference && ctx.jourCourt(f.reference), atteint: f.atteint, coupee: f.coupee,
+    horsPC: f.horsPC ? ctx.pct(f.horsPC) : null, avant: f.avant === null ? null : ctx.fmt(f.avant),
+    reset: enCours && reset
+      ? `${ctx.jourLong(ctx.jourParis(reset))} ${tr('mot.a')} ${ctx.heureParis(reset)}` : null,
+  });
+  const titre = p.titreForfait(enCours, ctx.jourLong(ctx.jourParis(ctx.resetDu(f.semaine))));
+  const contenu = [noeud('div', 'cc-forfait-tete', noeud('h2', '', titre), noeud('p', 'cc-muted', texte))];
+  if (f.part !== null || f.atteint) {
+    const total = f.atteint ? 1 : Math.min(1, f.part + f.horsPC);
+    const ici = noeud('i'), ailleurs = noeud('i', 'cc-forfait-ailleurs');
+    ici.style.width = `${Math.max(0, total - f.horsPC) * 100}%`;
+    ailleurs.style.width = `${Math.min(total, f.horsPC) * 100}%`;
+    const barre = noeud('div', 'cc-forfait-barre', ici, ailleurs);
+    barre.setAttribute('aria-hidden', 'true'); // même chiffre en toutes lettres à côté
+    contenu.push(noeud('div', 'cc-forfait-ligne', barre, noeud('strong', 'cc-vue-chiffre', ctx.pct(total))));
+  }
+  el.replaceChildren(...contenu);
 }
 
 const nomsMoments = () => [tr('vue.nuit'), tr('vue.matin'), tr('vue.apresMidi'), tr('vue.soir')];
@@ -294,8 +236,6 @@ function dessinerGrille(el, ctx, { colonnes, avecMoments, parColonne, etiquettes
     .attr('text-anchor', e => (e.fin ? 'end' : 'middle')).text(e => e.texte);
 }
 
-const preparerZone = el => { el.replaceChildren(); el.classList.remove('dash-skeleton'); };
-
 function dessinerHeures(el, ctx) {
   preparerZone(el);
   const h = calculerHeures(ctx);
@@ -344,40 +284,54 @@ function dessinerGrainHeures(el, ctx) {
   el.textContent = calculerHeures(ctx)?.parSemaine ? tr('vue.parSemaine') : tr('vue.jourParJour');
 }
 
-// Du plus foncé au plus clair ; la réflexion, hors total, n'a pas de segment
-const OPACITES = { lectureCache: 100, entree: 60, ecritureCache: 45, sortie: 32 };
-const teinteType = code => (
-  `color-mix(in oklab, var(--cc-accent) ${OPACITES[code] ?? 0}%, var(--color-panel))`
-);
-const nomType = code => ({
+// Claude Code compte la réflexion dans la sortie ; Antigravity la donnerait à part
+const nomType = (code, ctx) => ({
   lectureCache: tr('vue.genre.relu'), entree: tr('vue.genre.entree'), ecritureCache: tr('vue.genre.ecriture'),
-  sortie: tr('vue.sortie'), reflexion: tr('vue.genre.reflexion'),
+  sortie: estAntigravity(ctx) ? tr('vue.sortie') : libelles.type('output'), reflexion: tr('vue.genre.reflexion'),
 }[code]);
 
+// Part du volume et part du coût l'une sous l'autre : la lecture du cache pèse lourd dans l'une et peu dans l'autre.
+// Un type que la source ne chiffre pas n'a que sa barre de jetons.
 function dessinerTypes(el, ctx) {
   preparerZone(el);
-  const types = calculerTypes(ctx);
-  if (!types.length) return;
-  const segmentsBarre = types.filter(t => t.part > 0).map((t, i) => {
-    const segment = noeud('i', '', i ? '' : ctx.pctFin(t.part));
-    segment.style.flexGrow = t.part;
-    segment.style.background = teinteType(t.code);
-    return segment;
-  });
-  const barre = noeud('div', 'cc-vue-barre', ...segmentsBarre);
-  barre.setAttribute('aria-hidden', 'true'); // mêmes chiffres dans la liste
-  const connus = types.filter(t => t.jetons !== null), absents = types.filter(t => t.jetons === null);
-  const lignes = [...connus, ...absents].map(t => {
-    const puce = noeud('i');
-    if (t.jetons === null) {
-      return noeud('div', 'cc-vue-absent', puce, noeud('span', '', nomType(t.code)),
-        noeud('span', '', tr('valeur.nonFournie')));
-    }
-    puce.style.background = teinteType(t.code);
-    return noeud('div', '', puce, noeud('span', '', nomType(t.code)), noeud('b', '', ctx.compact(t.jetons)),
-      noeud('em', '', t.horsTotal ? tr('vue.horsTotal') : ctx.pctFin(t.part ?? 0)));
-  });
-  el.append(barre, noeud('div', 'cc-vue-types', ...lignes));
+  el.append(...calculerTypes(ctx).toSorted((a, b) => (a.jetons === null) - (b.jetons === null)).map(t => {
+    const montants = [jetons(t.jetons, ctx)];
+    if (t.jetons !== null && 'cout' in t) montants.push(cout(t.cout, ctx));
+    if (t.jetons !== null && t.horsTotal) montants.push(tr('vue.horsTotal'));
+    const lignes = [];
+    if (t.jetons !== null && t.part !== null) lignes.push([tr('mot.jetons'), t.part, '']);
+    if (t.jetons !== null && t.partCout != null) lignes.push([tr('mot.cout'), t.partCout, 'cc-vue-clair']);
+    return noeud(
+      'div', t.jetons === null ? 'cc-vue-type cc-vue-absent' : 'cc-vue-type',
+      noeud('div', 'cc-vue-type-titre', noeud('span', '', nomType(t.code, ctx)), noeud('b', '', montants.join(', '))),
+      ...lignes.map(([nom, part, classe]) => noeud(
+        'div', 'cc-vue-type-part', noeud('span', '', nom), barreProportion(part, classe),
+        noeud('span', 'cc-num', ctx.pctFin(part)),
+      )),
+    );
+  }));
+}
+
+// Les tranches au-delà de 150k sont foncées : ce sont elles que l'objectif veut limiter
+function dessinerContexte(el, ctx) {
+  preparerZone(el);
+  const c = calculerContexte(ctx);
+  if (!c) return;
+  const max = Math.max(...c.tranches.map(t => t.appels));
+  el.append(...c.tranches.map(t => noeud(
+    'div', 'cc-vue-tranche', noeud('span', '', libelles.tranche(t.code)),
+    barreProportion(t.appels / max, t.gros ? '' : 'cc-vue-clair'), noeud('b', 'cc-num', ctx.int(t.appels)),
+  )));
+}
+
+function dessinerObjectifContexte(el, ctx) {
+  const c = calculerContexte(ctx);
+  if (!c) { el.replaceChildren(); return; }
+  const objectif = ctx.objectifContexte(), atteint = c.partGros < objectif, p = phrases(ctx);
+  el.replaceChildren(
+    noeud('b', '', ctx.pct(c.partGros)), p.auDela150k,
+    noeud('span', `cc-pastille ${atteint ? 'cc-ok' : 'cc-ko'}`, p.objectif(atteint, ctx.pct(objectif))),
+  );
 }
 
 function dessinerDossiers(el, ctx) {
@@ -385,10 +339,8 @@ function dessinerDossiers(el, ctx) {
   const dossiers = calculerDossiers(ctx), max = dossiers[0]?.v || 1;
   const choisi = ctx.filtreSessions.projet;
   remplirBoutons(el, dossiers.map(d => {
-    const barre = noeud('i');
-    barre.style.width = `${(d.v ?? 0) / max * 100}%`;
     const bouton = noeud('button', choisi && choisi !== d.projet ? 'cc-vue-efface' : '',
-      noeud('span', '', ctx.nomDossier(d.projet)), noeud('b', '', valeur(d.v, ctx)), noeud('u', '', barre));
+      noeud('span', '', ctx.nomDossier(d.projet)), noeud('b', '', valeur(d.v, ctx)), barreProportion((d.v ?? 0) / max));
     bouton.setAttribute('type', 'button');
     // Clé opaque en mode anonyme : le vrai nom n'est jamais écrit dans la page
     bouton.dataset.cle = ctx.cleDossier(d.projet);
@@ -400,6 +352,7 @@ function dessinerDossiers(el, ctx) {
 
 function texteSousAgents(r, ctx) {
   if (r.sousAgents === 0) return tr('vue.aucun');
+  if (r.sousAgents === undefined) return '—'; // export d'une ancienne version
   return siConnu(r.partSousAgents, ctx.pctFin, tr('valeur.nonFournie'));
 }
 
@@ -432,7 +385,7 @@ function dessinerSessions(corps, ctx) {
   const infobulle = cadre ? creerInfobulle(cadre, ctx) : null;
   // Avant tout retour : la ligne survolée vient de disparaître sans prévenir
   infobulle?.hide();
-  synchroniserBoutonCsv('vueSessions', Boolean(res?.totalFiltre));
+  synchroniserBoutonCsv('sessions', Boolean(res?.totalFiltre));
   if (!res) { synchroniserRecherche(ctx.filtreSessions); return; }
   synchroniserOutilsSessions(res, ctx.filtreSessions, ctx, ctx.nomDossier, ctx.nomModele);
   if (!res.affichees.length) {
@@ -445,12 +398,16 @@ function dessinerSessions(corps, ctx) {
   corps.append(...res.affichees.map(r => {
     const ligne = ligneSession(r, ctx, max);
     ligne.dataset.key = r.session;
+    // Claude Code ne détaille pas les jetons d'une session : tout le reste est déjà dans la ligne
+    if (r.lectureCache === undefined) return ligne;
     ligne.addEventListener('pointermove', ev => {
       const zone = cadre.getBoundingClientRect();
       infobulle.show(ctx.nomModele(r.modele), [
-        [null, tr('vue.genre.relu'), jetons(r.lectureCache, ctx)], [null, tr('vue.genre.entree'), jetons(r.entree, ctx)],
+        [null, tr('vue.genre.relu'), jetons(r.lectureCache, ctx)],
+        [null, tr('vue.genre.entree'), jetons(r.entree, ctx)],
         [null, tr('vue.genre.ecriture'), jetons(r.ecritureCache, ctx)],
         [null, tr('vue.sortie'), jetons(r.sortie, ctx)],
+        [null, tr('vue.sousAgents'), jetons(r.sousAgents, ctx)],
       ], ev.clientX - zone.left, ev.clientY - zone.top);
     });
     ligne.addEventListener('pointerleave', () => infobulle.hide());
@@ -464,13 +421,13 @@ function faitsAbsents(ecriture, reflexion, ctx) {
   return [[tr('vue.genre.ecriture'), jetons(ecriture, ctx)], [tr('vue.genre.reflexion'), jetons(reflexion, ctx)]];
 }
 
-function dessinerQualite(el, ctx) {
+function faitsAntigravity(ctx) {
   const q = calculerQualite(ctx), p = phrases(ctx);
   const nombre = v => siConnu(v, ctx.int, '—');
   const noms = modeles => (modeles.length ? ` (${modeles.map(ctx.nomModele).join(', ')})` : '');
   const types = Object.fromEntries(calculerTypes(ctx, '').map(t => [t.code, t.jetons]));
   const jetonsCompactages = q.compactages ? p.jetonsCompactages(jetons(q.jetonsCompactages, ctx)) : '';
-  const faits = [
+  return [
     [tr('vue.q.compactages') + jetonsCompactages, nombre(q.compactages)],
     [tr('vue.q.suppose') + noms(q.modelesSupposes), siConnu(q.coutSuppose, ctx.usd, '—'), q.coutSuppose > 0],
     [tr('vue.q.sansTarif') + noms(q.modelesSansTarif), nombre(q.sansTarif), q.sansTarif > 0],
@@ -478,25 +435,52 @@ function dessinerQualite(el, ctx) {
     [tr('vue.q.sansDossier'), nombre(q.sansDossier)],
     ...faitsAbsents(types.ecritureCache ?? null, types.reflexion ?? null, ctx),
   ];
+}
+
+function faitsClaude(ctx) {
+  const q = calculerQualiteClaude(ctx);
+  const nombre = v => siConnu(v, ctx.int, '—');
+  const noms = q.modelesSansTarif.length ? ` (${q.modelesSansTarif.join(', ')})` : '';
+  return [
+    [tr('vue.q.sansTarif') + noms, nombre(q.sansTarif), q.sansTarif > 0],
+    [tr('vue.q.sansJournaux'), nombre(q.joursSansJournaux), q.joursSansJournaux > 0],
+    [tr('vue.q.compactagesCache'), nombre(q.compactages)],
+    [tr('vue.q.semainesPlafond'), siConnu(
+      q.semaines, n => `${ctx.int(q.semainesAvecPlafond)} ${tr('tip.sur')} ${ctx.int(n)}`, '—',
+    )],
+    [tr('vue.q.horsPC'), siConnu(
+      q.pointsHorsPC, n => (n ? `≈ ${ctx.dec(+n.toFixed(1))} ${tr('tip.pts')}` : '0'), '—',
+    )],
+  ];
+}
+
+function dessinerQualite(el, ctx) {
+  const faits = estAntigravity(ctx) ? faitsAntigravity(ctx) : faitsClaude(ctx);
   el.replaceChildren(...faits.map(([titre, v, alerte]) => noeud(
     'div', alerte ? 'cc-vue-alerte' : '', noeud('dt', '', titre), noeud('dd', '', v),
   )));
 }
 
-// Dessins de cette vue, par emplacement (data-draw) ; ceux de la vue Claude sont dans app.js
+// Par emplacement (data-draw). Ceux qui n'existent que pour Claude Code (plafonds, cache, cycle) sont dans app.js.
 export const DESSINS_VUE = {
   vueResume: dessinerResume,
   vueCles: dessinerChiffresCles,
   vueModeles: dessinerModeles,
   vueTout: dessinerToutAfficher,
   vueRappel: dessinerRappel,
-  vueLegende: dessinerLegende,
-  vueJours: dessinerJours,
+  vueForfait: dessinerForfait,
+  vuePartOpus: dessinerPartOpus,
+  vueTitreTendances: dessinerTitreTendances,
+  vueSousTitreTendances: dessinerSousTitreTendances,
+  vueLegende: dessinerLegendeTendances,
+  vueTendances: dessinerTendances,
   vueHeures: dessinerHeures,
   vueSemaine: dessinerSemaineType,
   vueResumeHeures: dessinerResumeHeures,
   vueGrainHeures: dessinerGrainHeures,
   vueTypes: dessinerTypes,
+  vueContexte: dessinerContexte,
+  vueObjectif: dessinerObjectifContexte,
   vueDossiers: dessinerDossiers,
   vueSessions: dessinerSessions,
   vueQualite: dessinerQualite,

@@ -1,6 +1,5 @@
 // Chargement des tables exportées (chemins relatifs, sans cache), calculs dérivés et API locale de mise à jour.
 // Module ESM pur hors fetch (sans DOM ni window), testable directement sous Node.
-import { libelles } from './libelles.js';
 
 const JOUR_MS = 86_400_000;
 const FUSEAU_DEFAUT = 'Europe/Paris';
@@ -172,7 +171,7 @@ function collecterJoursParis(brutes, fuseau = fuseauDonnees(brutes)) {
   return jours;
 }
 
-function ajouterJoursISO(jour, delta) {
+export function ajouterJoursISO(jour, delta) {
   const t = Date.parse(jour + 'T12:00:00Z');
   if (!Number.isFinite(t)) return '';
   return new Date(t + delta * JOUR_MS).toISOString().slice(0, 10);
@@ -363,149 +362,6 @@ export function momentsDansPeriode(rows, periode, champ, dernierJour, fuseau = F
     const j = jourParisMoment(r[champ], fuseau);
     return j >= debut && j <= fin;
   });
-}
-
-function deriver(brutes, nom, fn) {
-  const table = lireTable(brutes, nom);
-  if (!table.ok) return { status: 'error', data: [] };
-  // Une ligne malformée ne doit faire tomber que cette table dérivée, pas tout le chargement de la page
-  try {
-    return { status: 'ok', data: fn(table.data) };
-  } catch (e) {
-    console.error(`table dérivée de « ${nom} »`, e);
-    return { status: 'error', data: [] };
-  }
-}
-
-// Part d'appels > 150k de contexte sur une période donnée (précalculée dans ctxPeriodes ou à la volée sur plage perso).
-export function calculerCtxPeriode(contexteRows, periode, dernierJour) {
-  const lignes = dansPeriode(contexteRows, periode, 'jour', dernierJour);
-  const tot = lignes.reduce((s, r) => s + Number(r.appels), 0);
-  const gros = lignes
-    .filter(r => libelles.GROS.includes(libelles.codeTranche(r.tranche)))
-    .reduce((s, r) => s + Number(r.appels), 0);
-  return { periode, part: tot ? gros / tot : 0, appels: tot };
-}
-
-// Calcule les 5 tables dérivées (totaux, semCourante, partOpus, grosContexte, ctxPeriodes).
-export function calculerDerives(brutes) {
-  const totaux = deriver(brutes, 'semaines', semaines => [{
-    cout: semaines.reduce((s, r) => s + Number(r.cout), 0),
-    jetons: semaines.reduce((s, r) => s + Number(r.jetons), 0),
-    appels: semaines.reduce((s, r) => s + Number(r.appels), 0),
-  }]);
-
-  const semCourante = deriver(brutes, 'semaines', semaines => {
-    const n = semaines.length;
-    if (!n) return [];
-    const derniere = semaines[n - 1];
-    const precedente = n > 1 ? semaines[n - 2] : null;
-    return [{
-      debut: derniere.debut,
-      cout: Number(derniere.cout),
-      prec: precedente ? Number(precedente.cout) : 0,
-      jetons: Number(derniere.jetons),
-      precJetons: precedente ? Number(precedente.jetons) : 0,
-    }];
-  });
-
-  const partOpus = deriver(brutes, 'modeles', modeles => {
-    const estOpus = r => String(r.modele ?? '').startsWith('Opus');
-    const tot = modeles.reduce((s, r) => s + Number(r.cout), 0);
-    const opus = modeles.filter(estOpus).reduce((s, r) => s + Number(r.cout), 0);
-    const totJ = modeles.reduce((s, r) => s + Number(r.jetons), 0);
-    const opusJ = modeles.filter(estOpus).reduce((s, r) => s + Number(r.jetons), 0);
-    return [{ part: tot ? opus / tot : 0, partJetons: totJ ? opusJ / totJ : 0 }];
-  });
-
-  const grosContexte = deriver(brutes, 'contexte', contexte => {
-    const tot = contexte.reduce((s, r) => s + Number(r.appels), 0);
-    const gros = contexte
-      .filter(r => libelles.GROS.includes(libelles.codeTranche(r.tranche)))
-      .reduce((s, r) => s + Number(r.appels), 0);
-    return [{ part: tot ? gros / tot : 0 }];
-  });
-
-  const ctxPeriodes = deriver(brutes, 'contexte', contexte => {
-    const dernier = dernierJourDonnees(brutes);
-    const periodes = [...PERIODES_FIXES, ...anneesDonnees(brutes)];
-    return periodes.map(periode => calculerCtxPeriode(contexte, periode, dernier));
-  });
-
-  return { totaux, semCourante, partOpus, grosContexte, ctxPeriodes };
-}
-
-// Indicateurs de la barre de synthèse (#synthese) filtrés sur la période active.
-// Les ratios (partOpus, partGros) portent un drapeau explicite pour afficher « — » plutôt qu'un faux 0 % sur vide.
-export function calculerSynthesePeriode(tables, periode, dernierJour) {
-  const ancre = dernierJour === undefined ? dernierJourDonnees(tables) : dernierJour;
-
-  const tJours = lireTable(tables, 'jours');
-  const tSemaines = lireTable(tables, 'semaines');
-  let aTotaux = false;
-  let cout = 0;
-  let jetons = 0;
-  let appels = 0;
-  if (tJours.ok) {
-    aTotaux = true;
-    for (const r of dansPeriode(tJours.data, periode, 'jour', ancre)) {
-      cout += Number(r.cout);
-      jetons += Number(r.jetons);
-      appels += Number(r.appels);
-    }
-  } else if (periode === 'tout' && tSemaines.ok) {
-    aTotaux = true;
-    for (const r of tSemaines.data) {
-      cout += Number(r.cout);
-      jetons += Number(r.jetons);
-      appels += Number(r.appels);
-    }
-  }
-
-  const tModeles = lireTable(tables, 'modeles');
-  let totCout = 0;
-  let opusCout = 0;
-  let totJetons = 0;
-  let opusJetons = 0;
-  if (tModeles.ok) {
-    for (const r of dansPeriode(tModeles.data, periode, 'jour', ancre)) {
-      const c = Number(r.cout);
-      const j = Number(r.jetons);
-      totCout += c;
-      totJetons += j;
-      if (String(r.modele ?? '').startsWith('Opus')) {
-        opusCout += c;
-        opusJetons += j;
-      }
-    }
-  }
-  const aOpusCout = tModeles.ok && totCout > 0;
-  const aOpusJetons = tModeles.ok && totJetons > 0;
-
-  const tContexte = lireTable(tables, 'contexte');
-  let totCtx = 0;
-  let grosCtx = 0;
-  if (tContexte.ok) {
-    for (const r of dansPeriode(tContexte.data, periode, 'jour', ancre)) {
-      const n = Number(r.appels);
-      totCtx += n;
-      if (libelles.GROS.includes(libelles.codeTranche(r.tranche))) grosCtx += n;
-    }
-  }
-  const aGros = tContexte.ok && totCtx > 0;
-
-  return {
-    cout,
-    jetons,
-    appels,
-    aTotaux,
-    partOpus: aOpusCout ? opusCout / totCout : 0,
-    partOpusJetons: aOpusJetons ? opusJetons / totJetons : 0,
-    aOpusCout,
-    aOpusJetons,
-    partGros: aGros ? grosCtx / totCtx : 0,
-    aGros,
-  };
 }
 
 export async function lancerMaj(fetchFn = fetch) {

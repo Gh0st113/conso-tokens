@@ -5,22 +5,7 @@ import { LANGUES, tr } from './dico.js';
 import { dansPeriode, semainesDansPeriode, sessionsDansPeriode } from './donnees.js';
 
 export const JOUR_MS = 86_400_000;
-const NB_SERIES = 8;
-
-// Plafond en caractères de la colonne Dossier de #sessions : tient sur une seule ligne sans pousser les chiffres.
-export const MAX_DOSSIER_SESSION = 38;
-
-// Ordre connu des séries (couleurs stables) ; ajouter une nouvelle série dédiée à la fin préserve les couleurs
-// historiques, et les modèles hors de cette liste viennent ensuite par coût décroissant.
-const ORDRE_SERIES = [
-  ['opus55', 'Opus 5.5'],
-  ['opus48', 'Opus 4.8'],
-  ['sonnet', 'Sonnet'],
-  ['haiku', 'Haiku'],
-  ['opus56', 'Opus 5.6'],
-];
-
-export const couleurSerie = i => `var(--cc-serie-${i % NB_SERIES})`;
+export const SEMAINE_MS = 7 * JOUR_MS;
 
 // Garde null tel quel : Number(null) vaudrait 0 et dessinerait un plafond à zéro.
 export const nombreOuNul = v => (v == null ? null : Number(v));
@@ -30,105 +15,15 @@ export const ajouterConnu = (somme, valeur) => (valeur == null ? somme : (somme 
 
 export const estSilence = r => r.silence === true || r.silence === 'true';
 
-export const estSansTarif = r => r?.sansTarif === true || r?.sansTarif === 'true';
-
 export const forfaitLigne = r => (libelles.vide(r?.forfait) ? '' : String(r.forfait));
 
 export const libelleFois = nombre => (nombre === 1 ? tr('rec.fois1') : tr('rec.fois'));
 
 export const causesPertes = (causes = libelles.CAUSES) => causes.filter(c => c !== 'compactage');
 
-export function nomSerie(cle) {
-  const connu = ORDRE_SERIES.find(s => s[0] === cle);
-  if (connu) return connu[1];
-  return cle
-    .replace(/^m_/, '')
-    .replace(/([0-9])-([0-9])/g, '$1.$2')
-    .replace(/_/g, ' ')
-    .replace(/^./, x => x.toUpperCase());
-}
-
-// Rend [clé, nom, indiceCouleur]. La couleur suit le rang dans l’ordre complet (`rowsCouleurs`, séries vides
-// comprises) afin de rester stable quel que soit l’unité, la période ou le découpage Semaines / Mois.
-export function seriesSemaines(rows, enJetons, rowsCouleurs = rows) {
-  const usdOrdre = new Map();
-  const jetOrdre = new Map();
-  for (const r of rowsCouleurs) {
-    for (const k of Object.keys(r)) {
-      if (('j' + k) in r) {
-        usdOrdre.set(k, (usdOrdre.get(k) ?? 0) + (Number(r[k]) || 0));
-        jetOrdre.set(k, (jetOrdre.get(k) ?? 0) + (Number(r['j' + k]) || 0));
-      }
-    }
-  }
-  const vu = new Map();
-  for (const r of rows) {
-    for (const k of Object.keys(r)) {
-      if (('j' + k) in r) {
-        const cleVal = enJetons ? 'j' + k : k;
-        vu.set(k, (vu.get(k) ?? 0) + (Number(r[cleVal]) || 0));
-      }
-    }
-  }
-  const rang = c => {
-    const i = ORDRE_SERIES.findIndex(s => s[0] === c);
-    return i < 0 ? Infinity : i;
-  };
-  const ordre = [...usdOrdre.keys()].sort((a, b) => (
-    rang(a) - rang(b)
-    || usdOrdre.get(b) - usdOrdre.get(a)
-    || jetOrdre.get(b) - jetOrdre.get(a)
-    || (a < b ? -1 : 1)
-  ));
-  return ordre.map((c, i) => [c, nomSerie(c), i]).filter(([c]) => (vu.get(c) ?? 0) > 0);
-}
-
-// Ne garde pour l’infobulle semaine / mois que les séries réellement consommées sur la ligne survolée.
-export function filtrerSeriesActives(series, ligne, cleSerie = c => c) {
-  return series.filter(([c]) => Number(ligne[cleSerie(c)]) > 0);
-}
-
-// Associe un nom de modèle affiché (« Opus 5.5 », « Sonnet 5.5 », « Opus 4.6 ») à sa couleur de série.
-export function couleurModele(nom, series) {
-  const cible = String(nom ?? '').toLowerCase();
-  for (const [, lib, ci] of series) {
-    if (lib.toLowerCase() === cible) return couleurSerie(ci);
-  }
-  for (const [, lib, ci] of series) {
-    if (cible.startsWith(lib.toLowerCase())) return couleurSerie(ci);
-  }
-  const iOrdre = ORDRE_SERIES.findIndex(([, lib]) => cible.startsWith(lib.toLowerCase()));
-  if (iOrdre >= 0) return couleurSerie(iOrdre);
-  return couleurSerie(0);
-}
-
 export function horsPC(r, ctx) {
   if (libelles.vide(r.horsEstime) || libelles.vide(r.pctFin)) return '';
   return `≈ ${ctx.dec(r.horsEstime)} ${tr('tip.pts')} ${tr('tip.sur')} ${r.pctFin} %`;
-}
-
-// Tronque un libellé au milieu (~40 % début + « … » + ~60 % fin) pour que deux chemins longs au même préfixe
-// gardent leur fin distinctive tout en tenant dans `largMax` (en pixels SVG ou en nombre de caractères).
-export function tronquerTexte(texte, largMax, mesurer) {
-  const brut = String(texte ?? '');
-  if (!brut) return { texte: '', tronque: false };
-  if (largMax <= 0) return { texte: '…', tronque: true };
-  if (mesurer(brut) <= largMax) return { texte: brut, tronque: false };
-  const chars = Array.from(brut);
-  const couperMilieu = gardes => {
-    if (gardes <= 0) return '…';
-    const debut = Math.round(gardes * 0.4);
-    const fin = gardes - debut;
-    return `${chars.slice(0, debut).join('')}…${chars.slice(chars.length - fin).join('')}`;
-  };
-  let bas = 0;
-  let haut = Math.max(0, chars.length - 1);
-  while (bas < haut) {
-    const mil = Math.ceil((bas + haut) / 2);
-    if (mesurer(couperMilieu(mil)) <= largMax) bas = mil;
-    else haut = mil - 1;
-  }
-  return { texte: couperMilieu(bas), tronque: true };
 }
 
 // Découpe la courbe du plafond en suites pleines (même forfait, comparaison sans casse) et ponts pointillés
@@ -312,37 +207,6 @@ export function formaterPartReconstructions(ctx) {
   }).join(' · ');
 }
 
-const longueurChars = s => Array.from(s).length;
-
-const cleAutoModele = modele => 'm_' + String(modele ?? '').toLowerCase()
-  .replace(/(\d)\.(\d)/g, '$1-$2')
-  .replace(/[^a-z0-9-]+/g, '_')
-  .replace(/^_|_$/g, '');
-
-// Modèles signalés sans tarif dans la table `modeles` ou `sessions` (coût compté à 0 $).
-export function modelesSansTarif(ctx) {
-  const ensemble = new Set();
-  for (const nom of ['modeles', 'sessions']) {
-    const table = ctx.table?.(nom);
-    if (table?.status !== 'ok') continue;
-    for (const r of table.data) {
-      if (estSansTarif(r) && r.modele) ensemble.add(String(r.modele));
-    }
-  }
-  return ensemble;
-}
-
-export function serieEstSansTarif(cle, nom, sansTarif) {
-  if (!sansTarif || !sansTarif.size) return false;
-  const nomBas = String(nom ?? '').toLowerCase();
-  for (const modele of sansTarif) {
-    const mBas = String(modele).toLowerCase();
-    if (cle && cleAutoModele(modele) === cle) return true;
-    if (mBas === nomBas || mBas.startsWith(nomBas + ' ')) return true;
-  }
-  return false;
-}
-
 function comparerBinaire(a, b) {
   if (a < b) return -1;
   if (a > b) return 1;
@@ -384,7 +248,6 @@ export function construireAnonymatDossiers(tables) {
   return rangs;
 }
 
-// partSousAgents et totalJetons : colonnes propres à la vue Antigravity (#130)
 const CHAMPS_NOMBRES = ['appels', 'sousAgents', 'ctxMax', 'cout', 'jetons', 'partSousAgents', 'totalJetons'];
 
 // Les dates formatées contiennent des espaces insécables, que personne ne tape
@@ -473,26 +336,6 @@ export function formaterCompteSessions({ affichees, totalFiltre, totalPeriode, f
     return `${ctx.int(affichees.length)} / ${ctx.int(totalFiltre)} (${ctx.int(totalPeriode)} ${mot})`;
   }
   return `${ctx.int(totalFiltre)} / ${ctx.int(totalPeriode)} ${mot}`;
-}
-
-// Cellules d’une ligne du tableau #sessions : une colonne par unité (cc-usd / cc-jet), masquée en CSS selon l’unité.
-export function cellulesSession(r, ctx, series) {
-  const dossier = ctx.nomDossier ? ctx.nomDossier(r.projet) : String(r.projet ?? '');
-  const coupeDossier = tronquerTexte(dossier, MAX_DOSSIER_SESSION, longueurChars);
-  const clsDossier = coupeDossier.tronque ? 'cc-dossier cc-lib-tronque' : 'cc-dossier';
-  const titreDossier = coupeDossier.tronque ? dossier : '';
-  const sousAgents = Number(r.sousAgents ?? 0);
-  return [
-    [r.session, 'cc-mono'],
-    [coupeDossier.texte, clsDossier, null, titreDossier],
-    [r.debut, 'cc-hide-narrow cc-muted-cell'],
-    [r.modele, 'cc-hide-narrow', couleurModele(r.modele, series)],
-    [ctx.int(r.appels), 'cc-num'],
-    [sousAgents > 0 ? ctx.compact(sousAgents) : '—', 'cc-num cc-hide-narrow'],
-    [ctx.compact(r.ctxMax), 'cc-num'],
-    [ctx.usd(r.cout), 'cc-num cc-usd'],
-    [r.jetons == null ? '' : ctx.compact(r.jetons), 'cc-num cc-jet'],
-  ];
 }
 
 const MOTIF_FORMULE_CSV = /^[\s\u00A0]*[=+\-@\t\r]/;
@@ -591,60 +434,6 @@ export function construireCsvPlafondFable(ctx) {
       nombreCsv(r.plafond),
       nombreCsv(r.sortie),
     ]);
-    return { nomFichier, contenu: encoderCsv(entetes, lignes), nbLignes: lignes.length };
-  });
-}
-
-export function construireCsvSessions(ctx) {
-  return avecLangueCtx(ctx, () => {
-    const nomFichier = tr('csv.fichier.sessions');
-    const entetes = [
-      tr('csv.col.session'),
-      tr('dossier.anonyme'),
-      tr('csv.col.debut'),
-      tr('csv.col.modele'),
-      tr('csv.col.tarif'),
-      tr('csv.col.appels'),
-      tr('csv.col.sousAgents'),
-      tr('csv.col.ctxMax'),
-      tr('csv.col.cout'),
-      tr('tip.jetons'),
-    ];
-    const table = ctx.table?.('sessions');
-    const sansTarifSet = modelesSansTarif(ctx);
-    const nomDossier = d => (ctx.nomDossier ? ctx.nomDossier(d) : String(d ?? ''));
-    const filtre = {
-      texte: String(ctx.filtreSessions?.texte ?? ''),
-      projet: String(ctx.filtreSessions?.projet ?? ''),
-      modele: String(ctx.filtreSessions?.modele ?? ''),
-    };
-    const brutes = table?.status === 'ok'
-      ? filtrerSessions(table.data, {
-        periode: ctx.periode,
-        dernierJour: ctx.dernierJour?.(),
-        filtre,
-        tri: ctx.tri,
-        champCout: ctx.champ ? ctx.champ() : 'cout',
-        locale: ctx.locale ? ctx.locale() : LANGUES[libelles.langue]?.locale,
-        nomDossier,
-      }).correspondantes
-      : [];
-    const mentionSansTarif = tr('modele.sansTarif');
-    const lignes = brutes.map(r => {
-      const nonTarife = estSansTarif(r) || sansTarifSet.has(r.modele);
-      return [
-        r.session ?? '',
-        nomDossier(r.projet),
-        r.debut ?? '',
-        r.modele ?? '',
-        nonTarife ? mentionSansTarif : '',
-        nombreCsv(r.appels),
-        nombreCsv(r.sousAgents ?? 0),
-        nombreCsv(r.ctxMax),
-        nombreCsv(r.cout),
-        nombreCsv(r.jetons),
-      ];
-    });
     return { nomFichier, contenu: encoderCsv(entetes, lignes), nbLignes: lignes.length };
   });
 }

@@ -17,16 +17,16 @@ import {
   formaterPlageCourte, formaterPlagePhrase,
 } from './page/dico.js';
 import {
-  horsPC, tronquerTexte, seriesSemaines, filtrerSeriesActives, libelleFois, causesPertes,
-  couleurModele, nomSerie,
-  forfaitLigne, suitesEtPontsPlafond, formaterPartReconstructions, cellulesSession,
-  construireAnonymatDossiers, filtrerSessions, formaterCompteSessions, modelesSansTarif,
-  neutraliserFormuleCsv, celluleCsv, encoderCsv,
-  construireCsvPlafond, construireCsvPlafondFable, construireCsvSessions,
-  dessinerTablePlafond, dessinerTableSessions, MAX_DOSSIER_SESSION, dessinerTablePlafondFable,
-  dessinerPlafond, dessinerPlafondFable, dessinerJours, dessinerSemaines, dessinerLegendeSemaines,
-  dessinerPentes, dessinerPlafond5h, dessinerContexte, dessinerProjets, dessinerModeles, dessinerReconstructions,
+  horsPC, libelleFois, causesPertes, forfaitLigne, suitesEtPontsPlafond, formaterPartReconstructions,
+  construireAnonymatDossiers, filtrerSessions, formaterCompteSessions, neutraliserFormuleCsv, celluleCsv, encoderCsv,
+  construireCsvPlafond, construireCsvPlafondFable,
+} from './page/graphiques-calcul.js';
+import {
+  dessinerTablePlafond, dessinerTablePlafondFable, dessinerPlafond, dessinerPlafondFable, dessinerPentes,
+  dessinerPlafond5h, dessinerReconstructions,
 } from './page/graphiques.js';
+import { construireCsvSessions } from './page/vue-calcul.js';
+import { vueClaude } from './page/claude.js';
 import {
   etat as etatApp, ctx as ctxApp, DESSINS_PERIODE, aErreurLot, dessinerUn, appliquerLibelles,
   appliquerLangue, choisirPeriode, chargerDonnees, brancherBoutonMaj, brancherPanneauDates,
@@ -38,8 +38,8 @@ const lirePage = nom => readFileSync(new URL(`./page/${nom}`, import.meta.url), 
 const html = lirePage('index.html');
 const css = lirePage('theme.css');
 const FICHIERS_JS = [
-  'theme-init.js', 'dico.js', 'libelles.js', 'donnees.js', 'contexte.js', 'maj.js', 'antigravity.js',
-  'vue-calcul.js', 'graphiques-vue.js',
+  'theme-init.js', 'dico.js', 'libelles.js', 'donnees.js', 'contexte.js', 'maj.js', 'antigravity.js', 'claude.js',
+  'modeles.js', 'vue-calcul.js', 'vue-outils.js', 'graphiques-vue.js',
   'graphiques-calcul.js', 'graphiques-socle.js', 'graphiques-plafonds.js',
   'graphiques-tendances.js', 'graphiques-repartition.js', 'tableaux.js',
   'graphiques.js', 'app.js',
@@ -325,9 +325,9 @@ test('complétude : une fausse langue xx (copie, jamais dans la page) est signal
   const sansXx = textesManquants('xx');
   assert.equal(sansXx.length, variantes);
   const attendus = [
-    'xx : texte fixe « Plafond hebdo »',
-    'xx : texte fixe « Coût par jour » (usd)',
-    'xx : texte fixe « Jetons par jour » (jet)',
+    'xx : texte fixe « Plafond hebdo Fable »',
+    'xx : texte fixe « Équivalent API en dollars » (usd)',
+    'xx : texte fixe « Jetons consommés » (jet)',
   ];
   for (const m of attendus) assert.ok(sansXx.includes(m), m);
 });
@@ -419,25 +419,6 @@ test('textes fixes (#34) : chaque texte a chaque langue une fois par variante, e
   }
   assert.ok(css.includes('.cc:not(.cc-jetons) .cc-jet, .cc.cc-jetons .cc-usd { display: none; }'), 'CSS des variantes');
   assert.doesNotMatch(corps, / data-t="| data-jet="|data-draw="t"/, 'ancienne forme (data-t, data-jet, dessin « t »)');
-  // Sessions : une colonne par unité, chacune avec son repère (data-field) ; une seule visible (#49).
-  // \s avant class : la balise peut être coupée sur deux lignes (règle des 120 caractères, #71)
-  assert.match(corps, /<th data-field="cout"[^>]*\sclass="cc-num cc-usd">/);
-  assert.match(corps, /<th data-field="jetons"[^>]*\sclass="cc-num cc-jet">/);
-  const ctxCell = { int: v => String(v), compact: v => `${v}k`, usd: v => `${v} $` };
-  const avecJetons = cellulesSession(
-    { session: 's1', projet: 'p', debut: '2026-11-20 10:00', modele: 'Opus 5.5', appels: 2, ctxMax: 50,
-      cout: 3, jetons: 90 },
-    ctxCell,
-    [],
-  );
-  const sansJetons = cellulesSession(
-    { session: 's2', projet: 'p', debut: '2026-11-20 10:00', modele: 'Opus 5.5', appels: 2, ctxMax: 50,
-      cout: 3, jetons: null },
-    ctxCell,
-    [],
-  );
-  assert.deepEqual(avecJetons.slice(-2), [['3 $', 'cc-num cc-usd'], ['90k', 'cc-num cc-jet']]);
-  assert.deepEqual(sansJetons.slice(-2), [['3 $', 'cc-num cc-usd'], ['', 'cc-num cc-jet']]);
   // Aucun lang= ailleurs dans <body> que sur ces spans : la règle CSS cacherait l'élément entier.
   assert.equal((corps.match(/ lang="/g) ?? []).length, textesFixes.flat().length, 'lang= hors des textes fixes');
 });
@@ -497,14 +478,6 @@ test('horsPC (#32) : vide en texte ou en null → rien ; sinon « ≈ N pts sur 
     regler('fr');
   }
   assert.ok(!TOUS_JS.includes('r.horsEstime == null'), 'plus de test « == null » sur horsEstime dans la page');
-});
-
-// #18 : l'infobulle par semaine ne liste que les modèles utilisés cette semaine-là (plus de « Fable : 0 $ »).
-test('infobulle semaine (#18) : séries filtrées sur la valeur de la semaine survolée', () => {
-  const SERIES = [['opus55'], ['opus48'], ['sonnet'], ['fable']];
-  const r = { opus55: '12.5', opus48: 0, sonnet: 3, fable: '0', jopus55: 900, jopus48: 0, jsonnet: 0, jfable: 40 };
-  assert.deepEqual(filtrerSeriesActives(SERIES, r, c => c).map(s => s[0]), ['opus55', 'sonnet']);
-  assert.deepEqual(filtrerSeriesActives(SERIES, r, c => 'j' + c).map(s => s[0]), ['opus55', 'fable']);
 });
 
 test('reconstructions : chaque cause de lib/agregats.mjs a son libellé dans chaque langue', () => {
@@ -599,31 +572,6 @@ test('tr() : repli sur le français par défaut et sélection explicite', () => 
   assert.equal(tr('tip.semaine', 'en'), 'Week of');
 });
 
-test('tronquerTexte (#69) : laisse les noms courts intacts et tronque au milieu (début…fin) sous largMax', () => {
-  const mesurer = s => Array.from(s).length * 8;
-  assert.deepEqual(tronquerTexte('conso-tokens', 160, mesurer), { texte: 'conso-tokens', tronque: false });
-  const api = 'Documents-Claude-Code-client-super-long-service-api';
-  const web = 'Documents-Claude-Code-client-super-long-service-web';
-  const resApi = tronquerTexte(api, 160, mesurer);
-  const resWeb = tronquerTexte(web, 160, mesurer);
-  assert.equal(resApi.tronque, true);
-  assert.ok(mesurer(resApi.texte) <= 160);
-  // 20 caractères à 8 px = 160 px : 19 gardés (8 au début, « … », 11 à la fin) → les deux suffixes se distinguent
-  assert.equal(resApi.texte, 'Document…service-api');
-  assert.equal(resWeb.texte, 'Document…service-web');
-  assert.notEqual(resApi.texte, resWeb.texte);
-
-  // Police proportionnelle (lettres larges et fines mêlées) : reste toujours sous largMax
-  const prop = s => Array.from(s).reduce((n, c) => n + (c === 'W' ? 14 : 4), 0);
-  const melange = 'WWWWWWWWWW-milieu-iiiiiiiiii-fin';
-  const resProp = tronquerTexte(melange, 80, prop);
-  assert.equal(resProp.tronque, true);
-  assert.ok(prop(resProp.texte) <= 80);
-
-  assert.deepEqual(tronquerTexte('abc', 0, mesurer), { texte: '…', tronque: true });
-  assert.deepEqual(tronquerTexte('', 0, mesurer), { texte: '', tronque: false });
-});
-
 test('Fable (#6) : statutFable bilingue, estResetFable et masquage par défaut sur la page', () => {
   assert.equal(L.estResetFable({ type: 'fable' }), true);
   assert.equal(L.estResetFable({ type: 'hebdo' }), false);
@@ -658,7 +606,7 @@ test('Fable (#6) : statutFable bilingue, estResetFable et masquage par défaut s
   );
 });
 
-test('période globale unique en barre haute et bascule Semaines | Mois (#68)', () => {
+test('période globale unique en barre haute et bascule Jours | Semaines | Mois (#68)', () => {
   // Un seul groupe [data-periode], dans .cc-topbar-ctrl, défaut sur 90 j ; plus aucun doublon dans les cartes
   const boutonsPeriode = [...corps.matchAll(/data-periode="([^"]+)"/g)].map(m => m[1]);
   assert.deepEqual(boutonsPeriode, ['7', '30', '90', '365', 'tout']);
@@ -672,24 +620,11 @@ test('période globale unique en barre haute et bascule Semaines | Mois (#68)', 
   const zoneContenu = corps.slice(corps.indexOf('<main class="cc-contenu">'));
   assert.doesNotMatch(zoneContenu, /data-periode="/);
 
-  // Bascule Semaines | Mois dans #semaines, clé localStorage cc-grain dans app.js
+  // Bascule Jours | Semaines | Mois dans #tendances, clé localStorage cc-grain dans app.js
   const boutonsGrain = [...corps.matchAll(/data-grain="([^"]+)"/g)].map(m => m[1]);
-  assert.deepEqual(boutonsGrain, ['semaines', 'mois']);
+  assert.deepEqual(boutonsGrain, ['jours', 'semaines', 'mois']);
   assert.match(corps, /data-grain="semaines"\s+aria-pressed="true"/);
   assert.ok(SOURCES_JS['app.js'].includes("'cc-grain'"));
-
-  // Couleurs de séries stables quand une période filtrée n'a qu'un sous-ensemble des modèles du jeu complet
-  const complet = [
-    { opus55: 10, jopus55: 100, m_alpha: 50, jm_alpha: 500, m_beta: 10, jm_beta: 100 },
-  ];
-  const filtre = [
-    { opus55: 0, jopus55: 0, m_alpha: 0, jm_alpha: 0, m_beta: 4, jm_beta: 40 },
-  ];
-  const [, , indiceComplet] = seriesSemaines(complet, false).find(s => s[0] === 'm_beta');
-  const seriesFiltrees = seriesSemaines(filtre, false, complet);
-  assert.equal(seriesFiltrees.length, 1);
-  assert.equal(seriesFiltrees[0][0], 'm_beta');
-  assert.equal(seriesFiltrees[0][2], indiceComplet);
 });
 
 test('axes X et infobulles multi-années (#68) : année ajoutée automatiquement dès 2 années calendaires', () => {
@@ -724,60 +659,6 @@ test('axes X et infobulles multi-années (#68) : année ajoutée automatiquement
   assert.doesNotMatch(dateHeureParis(instant, 'en', false), /2026/);
   assert.match(dateHeureParis(instant, 'fr', true), /2026/);
   assert.match(dateHeureParis(instant, 'en', true), /2026/);
-});
-
-test('dessinerTableSessions (#69) : Dossier sur une ligne, tronqué au milieu avec title sur chemin long', () => {
-  assert.match(css, /\.cc-dossier\s*\{\s*white-space:\s*nowrap;\s*\}/);
-  const creerNoeud = tag => ({
-    tag, className: '', title: '', textContent: '', dataset: {}, style: {}, attrs: {}, enfants: [],
-    setAttribute(k, v) { this.attrs[k] = v; },
-    replaceChildren(...n) { this.enfants = [...n]; },
-    append(...n) { this.enfants.push(...n); },
-  });
-  const docAvant = globalThis.document;
-  globalThis.document = { createElement: creerNoeud, createTextNode: texte => ({ texte }) };
-  try {
-    const longA = 'Documents-Claude-Code-organisation-plateforme-service-alpha';
-    const longB = 'Documents-Claude-Code-organisation-plateforme-service-bravo';
-    const court = 'Claude Desktop (scratch)';
-    const donnees = [
-      { session: 's1', projet: longB, jourFin: '2026-11-20', debut: '2026-11-20 10:00', modele: 'Opus 5.5',
-        appels: 10, ctxMax: 80000, cout: 5, jetons: 90000 },
-      { session: 's2', projet: court, jourFin: '2026-11-20', debut: '2026-11-20 11:00', modele: 'Opus 5.5',
-        appels: 8, ctxMax: 50000, cout: 4, jetons: 60000 },
-      { session: 's3', projet: longA, jourFin: '2026-11-20', debut: '2026-11-20 12:00', modele: 'Opus 5.5',
-        appels: 6, ctxMax: 40000, cout: 3, jetons: 45000 },
-    ];
-    const corpsTableau = creerNoeud('tbody');
-    const ctx = {
-      periode: 'tout',
-      // Ancre de période globale (#68) : dernier jour de Paris des données
-      dernierJour: () => '2026-11-20',
-      tri: { champ: 'projet', sens: 1 },
-      enJetons: () => false,
-      champ: () => 'cout',
-      locale: () => 'fr-FR',
-      int: v => String(v),
-      compact: v => String(v),
-      usd: v => `${v} $`,
-      table: nom => (nom === 'sessions' ? { status: 'ok', data: donnees } : { status: 'ok', data: [] }),
-    };
-    dessinerTableSessions(corpsTableau, ctx);
-    // Tri alphabétique sur le nom complet : « Claude Desktop (scratch) », puis …-alpha, puis …-bravo
-    assert.deepEqual(corpsTableau.enfants.map(trEl => trEl.dataset.key), ['s2', 's3', 's1']);
-    const [tdCourt, tdAlpha, tdBravo] = corpsTableau.enfants.map(trEl => trEl.enfants[1]);
-    assert.equal(tdCourt.className, 'cc-dossier');
-    assert.equal(tdCourt.textContent, court);
-    assert.equal(tdCourt.title, '');
-    assert.equal(tdAlpha.className, 'cc-dossier cc-lib-tronque');
-    assert.equal(tdAlpha.title, longA);
-    assert.ok(Array.from(tdAlpha.textContent).length <= MAX_DOSSIER_SESSION);
-    assert.ok(tdAlpha.textContent.includes('…'));
-    assert.ok(tdAlpha.textContent.endsWith('service-alpha'));
-    assert.ok(tdBravo.textContent.endsWith('service-bravo'));
-  } finally {
-    globalThis.document = docAvant;
-  }
 });
 
 test('dessinerTablePlafondFable (#6 + #68) : suit le filtre de période global comme #plafond', () => {
@@ -835,14 +716,12 @@ test('graphiques : dash-skeleton retiré dès status === "ok", même sur une pé
   try {
     // Tant que la table charge, le squelette reste en place
     const fonctions = [
-      dessinerPlafond, dessinerPlafondFable, dessinerJours, dessinerSemaines,
-      dessinerPentes, dessinerPlafond5h, dessinerContexte, dessinerProjets,
-      dessinerModeles, dessinerReconstructions,
+      dessinerPlafond, dessinerPlafondFable, dessinerPentes, dessinerPlafond5h, dessinerReconstructions,
     ];
     for (const fn of fonctions) {
       const enChargement = creerZone();
       fn(enChargement, {
-        periode: '7', grain: 'semaines', dernierJour: () => '2026-11-20',
+        periode: '7', dernierJour: () => '2026-11-20',
         table: () => ({ status: 'loading', data: [] }),
       });
       assert.equal(enChargement.classList.contains('dash-skeleton'), true, `${fn.name} (loading)`);
@@ -863,7 +742,6 @@ test('graphiques : dash-skeleton retiré dès status === "ok", même sur une pé
     };
     const ctxVide = {
       periode: '7',
-      grain: 'semaines',
       dernierJour: () => '2026-11-20',
       enJetons: () => false,
       champ: () => 'cout',
@@ -887,148 +765,23 @@ test('graphiques : dash-skeleton retiré dès status === "ok", même sur une pé
   }
 });
 
-test('dessinerSemaines (#97) : semaine en cours calculée avec ctx.resetDu et non midi UTC', () => {
-  const tousNoeuds = [];
-  const creerSelection = (noeuds = []) => {
-    const sel = {
-      noeuds,
-      append(tag) {
-        const n = { tag, attrs: {}, styles: {}, txt: '' };
-        tousNoeuds.push(n);
-        return creerSelection([n]);
-      },
-      attr(k, v) {
-        noeuds.forEach((n, i) => { n.attrs[k] = typeof v === 'function' ? v(n.__datum, i) : v; });
-        return sel;
-      },
-      style(k, v) {
-        noeuds.forEach((n, i) => { n.styles[k] = typeof v === 'function' ? v(n.__datum, i) : v; });
-        return sel;
-      },
-      text(v) {
-        noeuds.forEach((n, i) => { n.txt = typeof v === 'function' ? v(n.__datum, i) : v; });
-        return sel;
-      },
-      selectAll() { return sel; },
-      data(arg) {
-        const arr = typeof arg === 'function' ? noeuds.flatMap(n => arg(n.__datum)) : arg;
-        const copies = arr.map(d => ({ tag: 'rect', attrs: {}, styles: {}, txt: '', __datum: d }));
-        tousNoeuds.push(...copies);
-        return creerSelection(copies);
-      },
-      join() { return sel; },
-      call() { return sel; },
-      select() { return sel; },
-      remove() { return sel; },
-      on() { return sel; },
-    };
-    return sel;
-  };
-  const creerNoeud = tag => ({
-    tag, className: '', style: {}, clientWidth: 600, enfants: [],
-    replaceChildren(...n) { this.enfants = [...n]; },
-    append(...n) { this.enfants.push(...n); },
-    querySelector: () => null,
-    classList: { remove() {} },
-  });
-  const docAvant = globalThis.document;
-  const d3Avant = globalThis.d3;
-  const nowAvant = Date.now;
-  globalThis.document = { createElement: creerNoeud };
-  globalThis.d3 = {
-    max: (arr, fn) => Math.max(...arr.map(fn)),
-    scaleBand: (dom) => {
-      const fn = k => dom.indexOf(k) * 40;
-      fn.padding = () => fn;
-      fn.bandwidth = () => 20;
-      return fn;
-    },
-    scaleLinear: () => {
-      const fn = v => 200 - v;
-      fn.nice = () => fn;
-      return fn;
-    },
-    axisLeft: () => Object.assign(() => {}, {
-      ticks: () => ({ tickSize: () => ({ tickFormat: () => () => {} }) }),
-    }),
-    axisBottom: () => ({ tickSize: () => ({ tickPadding: () => ({ tickFormat: () => () => {} }) }) }),
-    stack: () => ({
-      keys: ks => ({
-        value: fn => rows => ks.map(k => rows.map(r => Object.assign([0, fn(r, k)], { data: r }))),
-      }),
-    }),
-    select: () => creerSelection([]),
-  };
-  try {
-    regler('fr');
-    const semaines = [
-      { debut: '2026-11-08', cout: 10, appels: 5, opus55: 10, jopus55: 100 },
-      { debut: '2026-11-15', cout: 4, appels: 2, opus55: 4, jopus55: 40 },
-    ];
-    const executer = (maintenantIso, heureUTC) => {
-      tousNoeuds.length = 0;
-      Date.now = () => Date.parse(maintenantIso);
-      const zone = creerNoeud('div');
-      dessinerSemaines(zone, {
-        langue: 'fr',
-        periode: 'tout',
-        grain: 'semaines',
-        dernierJour: () => '2026-11-15',
-        enJetons: () => false,
-        champ: () => 'cout',
-        serie: c => c,
-        fmt: v => `${v} $`,
-        int: v => String(v),
-        usd: v => `${v} $`,
-        jourParis: d => d.toISOString().slice(0, 10),
-        jourCourt: d => d,
-        resetDu: j => new Date(Date.parse(`${j}T${heureUTC}:00Z`)),
-        table: nom => ({ status: 'ok', data: nom === 'semaines' ? semaines : [] }),
-      });
-      const rects = tousNoeuds
-        .filter(n => n.__datum?.data && n.attrs['fill-opacity'] !== undefined)
-        .map(n => [n.__datum.data.debut, n.attrs['fill-opacity']]);
-      const libEnCours = tousNoeuds.filter(n => n.txt === tr('en.cours')).length;
-      return { rects, libEnCours };
-    };
-
-    // Cycle 10:00 UTC, à 11:00 UTC le dimanche : 2026-11-08 est déjà finie (1), 2026-11-15 est en cours (0.45)
-    const defaut = executer('2026-11-15T11:00:00Z', '10:00');
-    assert.deepEqual(defaut.rects, [['2026-11-08', 1], ['2026-11-15', 0.45]]);
-    assert.equal(defaut.libEnCours, 1);
-
-    // Cycle 22:00 UTC, à 20:00 UTC le dimanche : 2026-11-08 est encore en cours (0.45) malgré midi UTC dépassé
-    const tardif = executer('2026-11-15T20:00:00Z', '22:00');
-    assert.deepEqual(tardif.rects, [['2026-11-08', 0.45], ['2026-11-15', 0.45]]);
-  } finally {
-    Date.now = nowAvant;
-    globalThis.d3 = d3Avant;
-    globalThis.document = docAvant;
-  }
-});
-
-test('fuseau dynamique (#98) : dateHeureParis paramétré et 5 repères data-fuseau dans index.html', () => {
+test('fuseau dynamique (#98) : dateHeureParis paramétré et 2 repères data-fuseau dans index.html', () => {
   const instant = new Date('2026-01-01T03:30:00Z');
   assert.match(dateHeureParis(instant, 'fr', true, 'Europe/Paris'), /2026/);
   assert.match(dateHeureParis(instant, 'fr', true, 'America/New_York'), /2025/);
   assert.match(dateHeureParis(instant, 'en', true, 'America/New_York'), /Dec 31, 2025/);
 
-  // Un repère est dans la vue Antigravity
-  // 5 repères <span data-fuseau>Europe/Paris</span>, aucune mention statique résiduelle de Paris
+  // 2 repères <span data-fuseau>Europe/Paris</span>, aucune mention statique résiduelle de Paris
   const reperes = [...html.matchAll(/<span\s+data-fuseau>Europe\/Paris<\/span>/g)];
-  assert.equal(reperes.length, 5);
+  assert.equal(reperes.length, 2);
   assert.doesNotMatch(html, /heure de Paris|Paris time|Paris calendar|Paris daylight/);
   assert.equal(DICO.paris, undefined);
   assert.equal(DICO['prochain.heure'], undefined);
 });
 
 test('CSS et HTML (#101) : #plafondFable, bannière bilingue et clés etat.erreur / etat.absent', () => {
-  // #plafondFable partage la même règle scroll-margin-top dynamique (--sticky-h) que les autres ancres
-  const motifScroll = new RegExp(
-    '#synthese,\\s*#plafond,\\s*#plafondFable,\\s*#semaines,\\s*#jours,\\s*#repartition,\\s*#sessions,\\s*#methode'
-      + '\\s*\\{\\s*scroll-margin-top:\\s*calc\\(var\\(--sticky-h\\)\\s*\\+\\s*12px\\);',
-  );
-  assert.match(css, motifScroll);
+  // Une seule règle scroll-margin-top dynamique (--sticky-h) pour toutes les ancres de la page
+  assert.match(css, /\.cc-contenu \[id\] \{ scroll-margin-top: calc\(var\(--sticky-h\) \+ 12px\); \}/);
   const debutMedia = css.indexOf('@media (max-width: 960px)');
   assert.ok(debutMedia >= 0, 'règle @media (max-width: 960px) introuvable');
   const blocMedia = css.slice(debutMedia, css.indexOf('@media (max-width: 520px)', debutMedia));
@@ -1200,12 +953,10 @@ test('app.js (#101) : distinction erreur vs vide, bannière Réessayer, traducti
   const racine = creerEl('div');
   const banniere = creerEl('div', { hidden: true });
   const btnReessayer = creerEl('button');
-  const zoneJours = creerEl('div', { dataset: { draw: 'chJours' } });
-  zoneJours.classList.add('dash-skeleton');
-  const zoneTypes = creerEl('div', { dataset: { draw: 'chTypes' } });
+  const zoneHeures = creerEl('div', { dataset: { draw: 'vueHeures' } });
+  zoneHeures.classList.add('dash-skeleton');
+  const zoneTypes = creerEl('div', { dataset: { draw: 'vueTypes' } });
   zoneTypes.classList.add('dash-skeleton');
-  const zoneSemaines = creerEl('div', { dataset: { draw: 'chSemaines' } });
-  zoneSemaines.classList.add('dash-skeleton');
   const btnMaj = creerEl('button');
   const etatMajErreur = creerEl('span', { hidden: true, dataset: { majEtat: 'erreur' } });
   const etatMajOk = creerEl('span', { hidden: true, dataset: { majEtat: 'ok' } });
@@ -1226,12 +977,11 @@ test('app.js (#101) : distinction erreur vs vide, bannière Réessayer, traducti
     querySelectorAll(sel) {
       if (sel === '[data-erreur-lot]') return [banniere];
       if (sel === '[data-reessayer]') return [btnReessayer];
-      if (sel === '[data-draw="chJours"]') return [zoneJours];
-      if (sel === '[data-draw="chTypes"]') return [zoneTypes];
-      if (sel === '[data-draw="chSemaines"]') return [zoneSemaines];
-      if (sel === '[data-draw]') return [zoneJours, zoneTypes, zoneSemaines];
+      if (sel === '[data-draw="vueHeures"]') return [zoneHeures];
+      if (sel === '[data-draw="vueTypes"]') return [zoneTypes];
+      if (sel === '[data-draw]') return [zoneHeures, zoneTypes];
       if (sel === '[data-absent]') {
-        return [zoneJours, zoneTypes, zoneSemaines].filter(el => el.dataset.absent !== undefined);
+        return [zoneHeures, zoneTypes].filter(el => el.dataset.absent !== undefined);
       }
       return [];
     },
@@ -1259,15 +1009,16 @@ test('app.js (#101) : distinction erreur vs vide, bannière Réessayer, traducti
     });
     assert.equal(btnReessayer.disabled, true, 'Réessayer doit être désactivé pendant le chargement');
     resoudreErreur({
-      jours: { status: 'error', data: [] },
-      types: { status: 'ok', data: [] },
+      heures: { status: 'error', data: [] },
+      details: { status: 'ok', data: [] },
+      sessions: { status: 'ok', data: [] },
     });
     await promErreur;
     assert.equal(btnReessayer.disabled, false);
     assert.equal(banniere.hidden, false, 'la bannière doit apparaître si au moins une table est en erreur');
-    assert.equal(zoneJours.classList.contains('dash-skeleton'), false);
-    assert.equal(zoneJours.dataset.erreur, '1');
-    assert.equal(zoneJours.dataset.absent, 'Impossible de charger les données');
+    assert.equal(zoneHeures.classList.contains('dash-skeleton'), false);
+    assert.equal(zoneHeures.dataset.erreur, '1');
+    assert.equal(zoneHeures.dataset.absent, 'Impossible de charger les données');
     assert.equal(zoneTypes.dataset.erreur, undefined);
     assert.equal(zoneTypes.dataset.absent, 'Aucune donnée à afficher');
 
@@ -1275,8 +1026,8 @@ test('app.js (#101) : distinction erreur vs vide, bannière Réessayer, traducti
     regler('en');
     etatApp.langue = 'en';
     appliquerLibelles();
-    assert.equal(zoneJours.dataset.absent, 'Unable to load data');
-    assert.equal(zoneJours.dataset.erreur, '1');
+    assert.equal(zoneHeures.dataset.absent, 'Unable to load data');
+    assert.equal(zoneHeures.dataset.erreur, '1');
     assert.equal(zoneTypes.dataset.absent, 'No data to display');
     assert.equal(zoneTypes.dataset.erreur, undefined);
     regler('fr');
@@ -1287,12 +1038,13 @@ test('app.js (#101) : distinction erreur vs vide, bannière Réessayer, traducti
       rechargement: false,
       chargerLotFn: async () => ({
         jours: { status: 'ok', data: [] },
-        types: { status: 'ok', data: [] },
+        details: { status: 'ok', data: [] },
+        sessions: { status: 'ok', data: [] },
       }),
     });
     assert.equal(banniere.hidden, true, 'la bannière doit se fermer quand toutes les tables sont ok');
-    assert.equal(zoneJours.dataset.erreur, undefined);
-    assert.equal(zoneJours.dataset.absent, 'Aucune donnée à afficher');
+    assert.equal(zoneHeures.dataset.erreur, undefined);
+    assert.equal(zoneHeures.dataset.absent, 'Aucune donnée à afficher');
 
     // 5) Anti-course : réponse #1 lente ne doit ni écraser etat ni effacer refreshing de #2
     let resoudreLent;
@@ -1305,12 +1057,12 @@ test('app.js (#101) : distinction erreur vs vide, bannière Réessayer, traducti
       rechargement: true,
       chargerLotFn: () => new Promise(r => { resoudreRapide = r; }),
     });
-    assert.equal(zoneJours.dataset.dashSourceState, 'refreshing');
+    assert.equal(zoneHeures.dataset.dashSourceState, 'refreshing');
 
     // #1 arrive alors que #2 est encore en vol : ignorée, refreshing intact
     resoudreLent({ jours: { status: 'ok', data: [{ jour: '2025-01-01', cout: 1 }] } });
     await p1;
-    assert.equal(zoneJours.dataset.dashSourceState, 'refreshing');
+    assert.equal(zoneHeures.dataset.dashSourceState, 'refreshing');
     assert.notEqual(etatApp.dernierJour, '2025-01-01');
     assert.equal(btnReessayer.disabled, true);
 
@@ -1318,7 +1070,7 @@ test('app.js (#101) : distinction erreur vs vide, bannière Réessayer, traducti
     resoudreRapide({ jours: { status: 'ok', data: [{ jour: '2026-11-20', cout: 5 }] } });
     await p2;
     assert.equal(etatApp.dernierJour, '2026-11-20');
-    assert.equal(zoneJours.dataset.dashSourceState, undefined);
+    assert.equal(zoneHeures.dataset.dashSourceState, undefined);
     assert.equal(btnReessayer.disabled, false);
 
     // 6) Anti-course Actualiser : clic Actualiser invalide un chargement initial encore en vol avant lancerMaj
@@ -1332,7 +1084,8 @@ test('app.js (#101) : distinction erreur vs vide, bannière Réessayer, traducti
       lancerMajFn: () => new Promise(r => { resoudreMaj = r; }),
       chargerLotFn: async () => ({
         jours: { status: 'ok', data: [{ jour: '2026-12-01', cout: 9 }] },
-        types: { status: 'ok', data: [] },
+        details: { status: 'ok', data: [] },
+        sessions: { status: 'ok', data: [] },
       }),
     });
     const pClicMaj = btnMaj.cliquer();
@@ -1350,20 +1103,21 @@ test('app.js (#101) : distinction erreur vs vide, bannière Réessayer, traducti
     assert.equal(btnReessayer.disabled, false);
 
     // 7) Exception pendant un dessin : dessinerUn affiche etat.erreur
-    etatApp.tables = { jours: { status: 'ok', data: [{ jour: '2026-12-01', cout: 1 }] } };
+    const reponse = { jour: '2026-12-01', heure: 9, appels: 1, cout: 1, jetons: 9 };
+    etatApp.tables = { heures: { status: 'ok', data: [reponse] } };
     globalThis.d3 = {
       sum: (arr, fn) => arr.reduce((s, r) => s + fn(r), 0),
       scaleBand() { throw new Error('panne D3 simulée'); },
     };
-    dessinerUn('chJours');
-    assert.equal(zoneJours.dataset.erreur, '1');
-    assert.equal(zoneJours.dataset.absent, 'Impossible de charger les données');
+    dessinerUn('vueHeures');
+    assert.equal(zoneHeures.dataset.erreur, '1');
+    assert.equal(zoneHeures.dataset.absent, 'Impossible de charger les données');
 
     // 8) Rejet de chargerLotFn() au 1er chargement : bannière visible, etat.erreur et squelette retiré
     etatApp.charge = false;
-    zoneJours.classList.add('dash-skeleton');
-    delete zoneJours.dataset.absent;
-    delete zoneJours.dataset.erreur;
+    zoneHeures.classList.add('dash-skeleton');
+    delete zoneHeures.dataset.absent;
+    delete zoneHeures.dataset.erreur;
     await chargerDonnees({
       rechargement: false,
       chargerLotFn: async () => { throw new Error('réseau coupé'); },
@@ -1371,9 +1125,9 @@ test('app.js (#101) : distinction erreur vs vide, bannière Réessayer, traducti
     assert.equal(etatApp.charge, true);
     assert.equal(banniere.hidden, false);
     assert.equal(btnReessayer.disabled, false);
-    assert.equal(zoneJours.classList.contains('dash-skeleton'), false);
-    assert.equal(zoneJours.dataset.erreur, '1');
-    assert.equal(zoneJours.dataset.absent, 'Impossible de charger les données');
+    assert.equal(zoneHeures.classList.contains('dash-skeleton'), false);
+    assert.equal(zoneHeures.dataset.erreur, '1');
+    assert.equal(zoneHeures.dataset.absent, 'Impossible de charger les données');
 
     // 9) Échec de lancerMajFn() pendant chargement initial en vol : pas de blocage sur dash-skeleton
     const btnMajEchec = creerEl('button');
@@ -1382,8 +1136,8 @@ test('app.js (#101) : distinction erreur vs vide, bannière Réessayer, traducti
     etatApp.dernierJour = '';
     etatApp.tables = {};
     banniere.hidden = true;
-    zoneJours.classList.add('dash-skeleton');
-    zoneJours.dataset.dashSourceState = 'refreshing';
+    zoneHeures.classList.add('dash-skeleton');
+    zoneHeures.dataset.dashSourceState = 'refreshing';
     let resoudreInitEchec;
     const pInitEchec = chargerDonnees({
       rechargement: false,
@@ -1392,8 +1146,9 @@ test('app.js (#101) : distinction erreur vs vide, bannière Réessayer, traducti
     brancherBoutonMaj({
       lancerMajFn: async () => ({ ok: false, codeHttp: 500, corps: { message: 'panne serveur' } }),
       chargerLotFn: async () => ({
-        jours: { status: 'error', data: [] },
-        types: { status: 'error', data: [] },
+        heures: { status: 'error', data: [] },
+        details: { status: 'error', data: [] },
+        sessions: { status: 'error', data: [] },
       }),
     });
     const pMajEchec = btnMajEchec.cliquer();
@@ -1403,10 +1158,10 @@ test('app.js (#101) : distinction erreur vs vide, bannière Réessayer, traducti
     await pMajEchec;
     assert.equal(etatApp.charge, true);
     assert.equal(etatApp.dernierJour, '');
-    assert.equal(zoneJours.classList.contains('dash-skeleton'), false);
-    assert.equal(zoneJours.dataset.dashSourceState, undefined);
+    assert.equal(zoneHeures.classList.contains('dash-skeleton'), false);
+    assert.equal(zoneHeures.dataset.dashSourceState, undefined);
     assert.equal(banniere.hidden, false);
-    assert.equal(zoneJours.dataset.erreur, '1');
+    assert.equal(zoneHeures.dataset.erreur, '1');
     assert.equal(etatMajErreur.hidden, false);
     assert.equal(btnReessayer.disabled, false);
 
@@ -1415,60 +1170,43 @@ test('app.js (#101) : distinction erreur vs vide, bannière Réessayer, traducti
     blocMaj._boutonMaj = btnMajRejet;
     etatApp.charge = false;
     banniere.hidden = true;
-    zoneJours.classList.add('dash-skeleton');
+    zoneHeures.classList.add('dash-skeleton');
     brancherBoutonMaj({
       lancerMajFn: async () => { throw new Error('réseau coupé'); },
       chargerLotFn: async () => ({
         jours: { status: 'ok', data: [] },
-        types: { status: 'ok', data: [] },
+        details: { status: 'ok', data: [] },
+        sessions: { status: 'ok', data: [] },
       }),
     });
     await btnMajRejet.cliquer();
     assert.equal(etatApp.charge, true);
-    assert.equal(zoneJours.classList.contains('dash-skeleton'), false);
+    assert.equal(zoneHeures.classList.contains('dash-skeleton'), false);
     assert.equal(banniere.hidden, true);
-    assert.equal(zoneJours.dataset.erreur, undefined);
-    assert.equal(zoneJours.dataset.absent, 'Aucune donnée à afficher');
+    assert.equal(zoneHeures.dataset.erreur, undefined);
+    assert.equal(zoneHeures.dataset.absent, 'Aucune donnée à afficher');
 
     // 10) Cas jumeau : lancerMajFn() ok mais rechargement tout en erreur alors que !etat.charge
     const btnMajReloadKo = creerEl('button');
     blocMaj._boutonMaj = btnMajReloadKo;
     etatApp.charge = false;
     banniere.hidden = true;
-    zoneJours.classList.add('dash-skeleton');
+    zoneHeures.classList.add('dash-skeleton');
     brancherBoutonMaj({
       lancerMajFn: async () => ({ ok: true, codeHttp: 200, corps: { ok: true, controles: 'OK' } }),
       chargerLotFn: async () => ({
-        jours: { status: 'error', data: [] },
-        types: { status: 'error', data: [] },
+        heures: { status: 'error', data: [] },
+        details: { status: 'error', data: [] },
+        sessions: { status: 'error', data: [] },
       }),
     });
     await btnMajReloadKo.cliquer();
     assert.equal(etatApp.charge, true);
-    assert.equal(zoneJours.classList.contains('dash-skeleton'), false);
+    assert.equal(zoneHeures.classList.contains('dash-skeleton'), false);
     assert.equal(banniere.hidden, false);
-    assert.equal(zoneJours.dataset.erreur, '1');
+    assert.equal(zoneHeures.dataset.erreur, '1');
     assert.equal(etatMajErreur.hidden, false);
     assert.equal(etatMajOk.hidden, true);
-
-    // 11) Grain 'mois' sur chSemaines : distingue mois en erreur vs mois ok vide même si semaines est ok
-    etatApp.charge = true;
-    etatApp.grain = 'mois';
-    etatApp.tables = {
-      semaines: { status: 'ok', data: [{ debut: '2026-11-15', cout: 5, jetons: 50, appels: 1 }] },
-      mois: { status: 'error', data: [] },
-    };
-    dessinerUn('chSemaines');
-    assert.equal(zoneSemaines.dataset.erreur, '1');
-    assert.equal(zoneSemaines.dataset.absent, 'Impossible de charger les données');
-
-    etatApp.tables = {
-      semaines: { status: 'ok', data: [{ debut: '2026-11-15', cout: 5, jetons: 50, appels: 1 }] },
-      mois: { status: 'ok', data: [] },
-    };
-    dessinerUn('chSemaines');
-    assert.equal(zoneSemaines.dataset.erreur, undefined);
-    assert.equal(zoneSemaines.dataset.absent, 'Aucune donnée à afficher');
   } finally {
     console.error = consoleErrAvant;
     globalThis.d3 = d3Avant;
@@ -1483,7 +1221,7 @@ test('app.js (#101) : distinction erreur vs vide, bannière Réessayer, traducti
   }
 });
 
-test('#121 : barre sticky compacte, bascule unité globale unique et KPI synchronisés sur la période', async () => {
+test('#121 : barre sticky compacte, bascule unité globale unique et deux boutons Actualiser', async () => {
   // 1) Un seul groupe [data-unite] (dollars | jetons) dans toute la page, dans .cc-topbar-ctrl (0 dans main/aside)
   const boutonsUnite = [...corps.matchAll(/data-unite="([^"]+)"/g)].map(m => m[1]);
   assert.deepEqual(boutonsUnite, ['usd', 'jetons']);
@@ -1523,8 +1261,8 @@ test('#121 : barre sticky compacte, bascule unité globale unique et KPI synchro
   assert.match(bloc960, /\.cc-maj \.cc-maj-btn\s*\{\s*display:\s*none;\s*\}/);
   assert.match(bloc960, /\.cc-maj:not\(\[data-maj-actif\]\)\s*\{\s*display:\s*none;\s*\}/);
 
-  // 4) DESSINS_PERIODE met à jour les 4 KPI (#synthese) lors d'un changement de période
-  for (const nom of ['tCout', 'tAppels', 'tOpus', 'tGros']) {
+  // 4) Changer de période redessine toute la partie commune et les blocs propres à Claude
+  for (const nom of ['vueCles', 'vueTendances', 'vueSessions', 'chPlafond', 'chReconstr']) {
     assert.ok(DESSINS_PERIODE.includes(nom), `${nom} doit être dans DESSINS_PERIODE`);
   }
 
@@ -1567,12 +1305,6 @@ test('#121 : barre sticky compacte, bascule unité globale unique et KPI synchro
   const dernierAvant = etatApp.dernierJour;
   const anneesAvant = etatApp.annees;
 
-  const kpis = {
-    tCout: creerNoeud(),
-    tAppels: creerNoeud(),
-    tOpus: creerNoeud(),
-    tGros: creerNoeud(),
-  };
   const btnMajComplet = creerNoeud({ hidden: true });
   const btnMajCompact = creerNoeud({ hidden: true });
   const blocMaj = creerNoeud({ hidden: true });
@@ -1584,8 +1316,6 @@ test('#121 : barre sticky compacte, bascule unité globale unique et KPI synchro
     createElement: () => creerNoeud(),
     querySelector: sel => (sel === '.cc-maj' ? blocMaj : null),
     querySelectorAll(sel) {
-      const m = sel.match(/^\[data-draw="(\w+)"\]$/);
-      if (m && kpis[m[1]]) return [kpis[m[1]]];
       if (sel === '[data-maj]') return [btnMajCompact, btnMajComplet];
       return [];
     },
@@ -1598,48 +1328,7 @@ test('#121 : barre sticky compacte, bascule unité globale unique et KPI synchro
     etatApp.charge = true;
     etatApp.dernierJour = '2026-11-20';
     etatApp.annees = ['2025', '2026'];
-    etatApp.tables = {
-      jours: {
-        status: 'ok',
-        data: [
-          { jour: '2025-06-10', cout: 100, jetons: 500000, appels: 50 },
-          { jour: '2026-11-18', cout: 40, jetons: 200000, appels: 10 },
-        ],
-      },
-      modeles: {
-        status: 'ok',
-        data: [
-          { jour: '2025-06-10', modele: 'Sonnet 5.5', cout: 100, jetons: 500000 },
-          { jour: '2026-11-18', modele: 'Opus 5.5', cout: 30, jetons: 150000 },
-          { jour: '2026-11-18', modele: 'Sonnet 5.5', cout: 10, jetons: 50000 },
-        ],
-      },
-      contexte: {
-        status: 'ok',
-        data: [
-          { jour: '2025-06-10', tranche: '0-50k', appels: 50 },
-          { jour: '2026-11-18', tranche: '150-250k', appels: 4 },
-          { jour: '2026-11-18', tranche: '0-50k', appels: 6 },
-        ],
-      },
-    };
-
-    choisirPeriode('7', { sauver: false });
-    assert.equal(kpis.tCout.textContent, '$40');
-    assert.equal(kpis.tAppels.textContent, '10');
-    assert.equal(kpis.tOpus.textContent, '75%');
-    assert.equal(kpis.tGros.textContent, '40%');
-
-    choisirPeriode('tout', { sauver: false });
-    assert.equal(kpis.tCout.textContent, '$140');
-    assert.equal(kpis.tAppels.textContent, '60');
-
-    // Période vide : 0 sur les totaux, « — » sur les ratios (jamais un faux 0 %)
-    choisirPeriode('2024', { sauver: false });
-    assert.equal(kpis.tCout.textContent, '$0');
-    assert.equal(kpis.tAppels.textContent, '0');
-    assert.equal(kpis.tOpus.textContent, '—');
-    assert.equal(kpis.tGros.textContent, '—');
+    etatApp.tables = {};
 
     // Synchronisation des deux boutons [data-maj] (complet + compact)
     let resoudre;
@@ -1691,7 +1380,7 @@ test('#121 : barre sticky compacte, bascule unité globale unique et KPI synchro
   }
 });
 
-test('#104 : plage personnalisée Dates…, panneau repliable, 9 repères perso, FR ↔ EN et ctxLigne', () => {
+test('#104 : plage personnalisée Dates…, panneau repliable, repère perso, FR ↔ EN', () => {
   // 1) Structure HTML : bouton [data-periode-dates] dans .cc-topbar-ctrl, panneau en enfant direct de .cc-topbar
   const finCtrl = corps.indexOf('</div>', corps.indexOf('<div class="cc-topbar-ctrl">'));
   const finHeader = corps.indexOf('</header>');
@@ -1706,10 +1395,9 @@ test('#104 : plage personnalisée Dates…, panneau repliable, 9 repères perso,
   assert.match(apresCtrl, /data-dates-ok><span lang="fr">OK<\/span><span lang="en">OK<\/span><\/button>/);
   assert.doesNotMatch(apresCtrl, /\bmin=|\bmax=/, 'aucun min/max bloquant sur les champs date');
 
-  // 9 emplacements [data-per="perso"] : 4 tuiles #synthese + 5 cartes (contexte, projets, modeles, rec, sessions)
-  assert.equal([...corps.matchAll(/data-per="perso"/g)].length, 9);
-  assert.equal([...corps.matchAll(/data-per-perso(?![-\w])/g)].length, 4);
-  assert.equal([...corps.matchAll(/data-per-perso-long/g)].length, 5);
+  // Un seul emplacement [data-per="perso"] : la phrase des reconstructions ; ailleurs, le résumé donne les dates
+  assert.equal([...corps.matchAll(/data-per="perso"/g)].length, 1);
+  assert.equal([...corps.matchAll(/data-per-perso-long/g)].length, 1);
 
   // CSS : --barre-ctrl-h, nowrap sur le bouton et panneau sticky sous 960 px
   assert.match(css, /--barre-ctrl-h:\s*45px;/);
@@ -1742,7 +1430,7 @@ test('#104 : plage personnalisée Dates…, panneau repliable, 9 repères perso,
   );
   assert.doesNotMatch(formaterPlagePhrase('2026-11-10', '2026-11-18', 'fr', '2026-11-20'), /\.$/);
 
-  // 3) Interactions panneau, bascule FR ↔ EN et ctxLigne() dynamique sur plage personnalisée
+  // 3) Interactions panneau, bascule FR ↔ EN sur plage personnalisée
   const creerEl = (attrs = {}) => {
     const ecouteurs = new Map();
     const el = {
@@ -1815,8 +1503,6 @@ test('#104 : plage personnalisée Dates…, panneau repliable, 9 repères perso,
       if (sel === '[data-per]') return [per90, perPerso];
       if (sel === '[data-per-perso]') return [spanPersoCourt];
       if (sel === '[data-per-perso-long]') return [spanPersoLong];
-      if (sel === '[data-draw="ctxPart"]') return [elCtxPart];
-      if (sel === '[data-draw="ctxObj"]') return [elCtxObj];
       return [];
     },
     addEventListener(type, fn) {
@@ -1833,18 +1519,7 @@ test('#104 : plage personnalisée Dates…, panneau repliable, 9 repères perso,
     etatApp.premierJour = '2026-10-01';
     etatApp.dernierJour = '2026-11-20';
     etatApp.periode = 'tout';
-    etatApp.tables = {
-      ctxPeriodes: { status: 'ok', data: [{ periode: 'tout', part: 0.25, appels: 20 }] },
-      contexte: {
-        status: 'ok',
-        data: [
-          { jour: '2026-10-01', tranche: '0-50k', appels: 10 },
-          { jour: '2026-11-12', tranche: '250k+', appels: 6 },
-          { jour: '2026-11-15', tranche: '0-50k', appels: 4 },
-        ],
-      },
-      reglages: { status: 'ok', data: [{ partMaxContexte: 0.5 }] },
-    };
+    etatApp.tables = {};
 
     brancherPanneauDates();
 
@@ -1871,16 +1546,12 @@ test('#104 : plage personnalisée Dates…, panneau repliable, 9 repères perso,
     assert.equal(etatApp.periode, '2026-11-11..2026-11-11');
     assert.equal(panneau.hidden, false);
 
-    // Ajustement de début puis fin : applique la plage complète et recalcule ctxLigne() dynamiquement
+    // Ajustement de début puis fin : applique la plage complète
     inputDebut.value = '2026-11-12';
     inputDebut.declencher('change');
     inputFin.value = '2026-11-15';
     inputFin.declencher('change');
     assert.equal(etatApp.periode, '2026-11-12..2026-11-15');
-    assert.deepEqual(ctxApp.ctxLigne(), { periode: '2026-11-12..2026-11-15', part: 0.6, appels: 10 });
-    assert.equal(elCtxPart.textContent, '60\u00a0%');
-    assert.equal(elObjOk.hidden, true);
-    assert.equal(elObjKo.hidden, false);
 
     // Clic OK : replie le panneau, garde le bouton actif avec libellé court et repères perso visibles
     btnOk.declencher('click');
@@ -1943,10 +1614,10 @@ test('#104 : plage personnalisée Dates…, panneau repliable, 9 repères perso,
   }
 });
 
-test('#103 : filtrerSessions, colonne Sous-agents, outils #sessions, clic #projets et pastille sans tarif', () => {
+test('#103 : filtrerSessions, colonne Sous-agents et outils #sessions', () => {
   // 1) Structure HTML et CSS : colonne sousAgents, barre d'outils sans placeholder figé, classes narrow et barres
   const zoneSessions = corps.slice(corps.indexOf('<section class="cc-card" id="sessions"'));
-  assert.match(zoneSessions, /data-field="appels"[\s\S]*data-field="sousAgents"[^>]*class="cc-num cc-hide-narrow"/);
+  assert.match(zoneSessions, /data-field="appels"[\s\S]*data-field="partSousAgents"[^>]*class="cc-num cc-vue-large"/);
   assert.match(zoneSessions, /class="cc-sessions-outils"/);
   assert.match(zoneSessions, /data-sessions-recherche[^>]*data-t-aria="sessions\.recherche\.aria"/);
   assert.doesNotMatch(zoneSessions, /\bplaceholder="/, 'le placeholder doit être renseigné par appliquerLibelles()');
@@ -1957,12 +1628,6 @@ test('#103 : filtrerSessions, colonne Sous-agents, outils #sessions, clic #proje
     zoneSessions,
     /data-sessions-reset\s+hidden><span lang="fr">Effacer<\/span><span lang="en">Clear<\/span>/,
   );
-  assert.match(css, /\.cc \.cc-only-narrow\s*\{\s*display:\s*none;\s*\}/);
-  const bloc520 = css.slice(css.indexOf('@media (max-width: 520px)'));
-  assert.match(bloc520, /\.cc \.cc-only-narrow\s*\{\s*display:\s*inline-block;\s*\}/);
-  assert.match(css, /\.cc-barre-cliquable\s*\{/);
-  assert.match(css, /rect\.cc-barre-active\s*\{/);
-  assert.match(css, /\.cc-barre-attenuee\s*\{/);
 
   // 2) filtrerSessions : filtre AVANT la coupe aux 30, tri sousAgents, conservation de sélection absente
   const trenteCinq = Array.from({ length: 35 }, (_, i) => ({
@@ -2031,318 +1696,9 @@ test('#103 : filtrerSessions, colonne Sous-agents, outils #sessions, clic #proje
     affichees: [{}], totalFiltre: 1, totalPeriode: 1, filtreActif: false,
   }, ctxInt), '1 session');
   regler('fr');
-
-  // 3) cellulesSession : colonne sousAgents à l'indice 5 (« — » si 0, compact sinon)
-  const ctxCell = { int: v => String(v), compact: v => `${Math.round(v / 1000)}k`, usd: v => `${v} $` };
-  const cellZero = cellulesSession({
-    session: 's0', projet: 'p', debut: '2026-11-20 10:00', modele: 'Opus 5.5',
-    appels: 3, sousAgents: 0, ctxMax: 40000, cout: 2, jetons: 50000,
-  }, ctxCell, []);
-  const cellAvec = cellulesSession({
-    session: 's1', projet: 'p', debut: '2026-11-20 10:00', modele: 'Opus 5.5',
-    appels: 3, sousAgents: 12000, ctxMax: 40000, cout: 2, jetons: 50000,
-  }, ctxCell, []);
-  assert.deepEqual(cellZero[5], ['—', 'cc-num cc-hide-narrow']);
-  assert.deepEqual(cellAvec[5], ['12k', 'cc-num cc-hide-narrow']);
-
-  // 4) Rendu DOM : #sessions (badges sans tarif + outils + état vide + FR/EN), #legSemaines, #modeles et clic #projets
-  const creerNoeud = tag => {
-    const classes = new Set();
-    const ecouteurs = new Map();
-    return {
-      tag,
-      className: '',
-      title: '',
-      textContent: '',
-      placeholder: '',
-      value: '',
-      hidden: false,
-      clientWidth: 420,
-      dataset: {},
-      style: {},
-      attrs: {},
-      enfants: [],
-      scrollCalls: [],
-      classList: {
-        add: c => classes.add(c),
-        remove: c => classes.delete(c),
-        toggle: (c, f) => (f ? classes.add(c) : classes.delete(c)),
-        contains: c => classes.has(c),
-      },
-      setAttribute(k, v) { this.attrs[k] = String(v); },
-      getAttribute(k) { return this.attrs[k] ?? null; },
-      hasChildNodes() { return this.enfants.length > 0; },
-      replaceChildren(...n) { this.enfants = [...n]; },
-      append(...n) { this.enfants.push(...n); },
-      scrollIntoView(opts) { this.scrollCalls.push(opts); },
-      addEventListener(type, fn) {
-        const liste = ecouteurs.get(type) ?? [];
-        liste.push(fn);
-        ecouteurs.set(type, liste);
-      },
-      declencher(type, ev = {}) {
-        for (const fn of ecouteurs.get(type) ?? []) fn({ preventDefault() {}, ...ev });
-      },
-    };
-  };
-
-  const creerD3Barres = tous => {
-    const creerSel = (noeuds = []) => {
-      const sel = {
-        noeuds,
-        append(tag) {
-          const n = {
-            tag, attrs: {}, styles: {}, classes: new Set(), handlers: {}, txt: '',
-            getComputedTextLength: () => 40,
-          };
-          tous.push(n);
-          return creerSel([n]);
-        },
-        selectAll() { return sel; },
-        data(arr) {
-          const copies = arr.map(d => ({
-            tag: '', attrs: {}, styles: {}, classes: new Set(), handlers: {}, txt: '', __datum: d,
-            getComputedTextLength: () => 40,
-          }));
-          tous.push(...copies);
-          return creerSel(copies);
-        },
-        join(tag) {
-          noeuds.forEach(n => { n.tag = tag; });
-          return sel;
-        },
-        attr(k, v) {
-          noeuds.forEach((n, i) => { n.attrs[k] = typeof v === 'function' ? v(n.__datum, i) : v; });
-          return sel;
-        },
-        style(k, v) {
-          noeuds.forEach((n, i) => { n.styles[k] = typeof v === 'function' ? v(n.__datum, i) : v; });
-          return sel;
-        },
-        text(v) {
-          noeuds.forEach((n, i) => { n.txt = typeof v === 'function' ? v(n.__datum, i) : v; });
-          return sel;
-        },
-        classed(nom, val) {
-          noeuds.forEach((n, i) => {
-            const actif = typeof val === 'function' ? val(n.__datum, i) : Boolean(val);
-            if (actif) n.classes.add(nom);
-            else n.classes.delete(nom);
-          });
-          return sel;
-        },
-        on(type, fn) {
-          noeuds.forEach(n => { n.handlers[type] = fn; });
-          return sel;
-        },
-        each(fn) {
-          noeuds.forEach((n, i) => fn.call(n, n.__datum, i));
-          return sel;
-        },
-      };
-      return sel;
-    };
-    return {
-      max: (arr, fn) => Math.max(...arr.map(fn)),
-      scaleLinear: () => v => Number(v),
-      select: () => creerSel([]),
-    };
-  };
-
-  const docAvant = globalThis.document;
-  const d3Avant = globalThis.d3;
-  const winAvant = globalThis.window;
-  const langueAvant = etatApp.langue;
-  const uniteAvant = etatApp.unite;
-  const periodeAvant = etatApp.periode;
-  const chargeAvant = etatApp.charge;
-  const tablesAvant = etatApp.tables;
-  const dernierAvant = etatApp.dernierJour;
-  const filtreAvant = etatApp.filtreSessions;
-
-  const inputRecherche = creerNoeud('input');
-  const selProjet = creerNoeud('select');
-  const selModele = creerNoeud('select');
-  const spanCompte = creerNoeud('span');
-  const btnReset = creerNoeud('button');
-  btnReset.hidden = true;
-  const tbodySessions = creerNoeud('tbody');
-  const sectionSessions = creerNoeud('section');
-  const zoneProjets = creerNoeud('div');
-  const zoneModeles = creerNoeud('div');
-  const legSemaines = creerNoeud('div');
-
-  const tousNoeudsSvg = [];
-  globalThis.d3 = creerD3Barres(tousNoeudsSvg);
-  globalThis.window = { matchMedia: () => ({ matches: true }) };
-  globalThis.document = {
-    documentElement: { lang: 'fr' },
-    createElement: creerNoeud,
-    createTextNode: texte => ({ texte }),
-    getElementById: id => (id === 'sessions' ? sectionSessions : null),
-    querySelector: () => null,
-    querySelectorAll(sel) {
-      if (sel === '[data-sessions-recherche]') return [inputRecherche];
-      if (sel === '[data-sessions-projet]') return [selProjet];
-      if (sel === '[data-sessions-modele]') return [selModele];
-      if (sel === '[data-sessions-compte]') return [spanCompte];
-      if (sel === '[data-sessions-reset]') return [btnReset];
-      if (sel === '[data-draw="tabSessions"]') return [tbodySessions];
-      if (sel === '[data-draw="chProjets"]') return [zoneProjets];
-      if (sel === '[data-draw="chModeles"]') return [zoneModeles];
-      if (sel === '[data-draw="legSemaines"]') return [legSemaines];
-      return [];
-    },
-  };
-
-  try {
-    regler('fr');
-    etatApp.langue = 'fr';
-    etatApp.unite = 'usd';
-    etatApp.periode = 'tout';
-    etatApp.charge = true;
-    etatApp.dernierJour = '2026-11-20';
-    etatApp.filtreSessions = { texte: '', projet: '', modele: '' };
-    etatApp.tables = {
-      semaines: {
-        status: 'ok',
-        data: [{
-          debut: '2026-11-15', cout: 10, appels: 5, jetons: 60000,
-          opus55: 10, jopus55: 50000, m_claude_futur: 0, jm_claude_futur: 10000,
-        }],
-      },
-      projets: {
-        status: 'ok',
-        data: [
-          { jour: '2026-11-20', projet: 'alpha', cout: 10, jetons: 50000 },
-          { jour: '2026-11-20', projet: 'beta', cout: 2, jetons: 10000 },
-        ],
-      },
-      modeles: {
-        status: 'ok',
-        data: [
-          { jour: '2026-11-20', modele: 'Opus 5.5', cout: 10, appels: 3, jetons: 50000, sansTarif: false },
-          { jour: '2026-11-20', modele: 'Claude Futur', cout: 0, appels: 2, jetons: 10000, sansTarif: true },
-        ],
-      },
-      sessions: {
-        status: 'ok',
-        data: [
-          {
-            session: 's-opus', projet: 'alpha', jourFin: '2026-11-20', debut: '2026-11-20 10:00',
-            modele: 'Opus 5.5', appels: 3, sousAgents: 4000, ctxMax: 50000, cout: 10, jetons: 50000, sansTarif: false,
-          },
-          {
-            session: 's-futur', projet: 'beta', jourFin: '2026-11-20', debut: '2026-11-20 11:00',
-            modele: 'Claude Futur', appels: 2, sousAgents: 0, ctxMax: 20000, cout: 0, jetons: 10000, sansTarif: true,
-          },
-        ],
-      },
-    };
-
-    assert.deepEqual([...modelesSansTarif(ctxApp)], ['Claude Futur']);
-
-    // Placeholder FR puis EN via appliquerLibelles()
-    appliquerLibelles();
-    assert.equal(inputRecherche.placeholder, 'Filtrer (ID, dossier, modèle…)');
-
-    // Légende #legSemaines en vue dollars (coût 0 $) : le modèle sans tarif reste affiché avec la pastille
-    dessinerLegendeSemaines(legSemaines, ctxApp);
-    assert.equal(legSemaines.enfants.length, 2);
-    const entreeSansTarifFr = legSemaines.enfants[1];
-    assert.equal(entreeSansTarifFr.enfants[1], 'Claude futur');
-    assert.equal(entreeSansTarifFr.enfants[2].tag, 'b');
-    assert.equal(entreeSansTarifFr.enfants[2].className, 'cc-pastille cc-ko cc-sans-tarif');
-    assert.equal(entreeSansTarifFr.enfants[2].textContent, 'sans tarif');
-
-    // Carte #modeles : mention « sans tarif » en FR
-    tousNoeudsSvg.length = 0;
-    dessinerModeles(zoneModeles, ctxApp);
-    const libModelesFr = tousNoeudsSvg
-      .filter(n => n.tag === 'text' && n.attrs.fill === 'var(--color-fg)')
-      .map(n => n.txt);
-    assert.deepEqual(libModelesFr, ['Opus 5.5', 'Claude Futur · sans tarif']);
-
-    // Tableau #sessions : badges dans Modèle principal ET dans Session (cc-only-narrow) pour s-futur
-    brancherFiltresSessions();
-    dessinerTableSessions(tbodySessions, ctxApp);
-    assert.equal(spanCompte.textContent, '2 sessions');
-    assert.equal(btnReset.hidden, true);
-    const ligneFuturFr = tbodySessions.enfants.find(r => r.dataset.key === 's-futur');
-    const badgeSessionFr = ligneFuturFr.enfants[0].enfants.find(e => e.tag === 'span');
-    const badgeModeleFr = ligneFuturFr.enfants[3].enfants.find(e => e.className?.includes('cc-sans-tarif'));
-    assert.equal(badgeSessionFr.className, 'cc-pastille cc-ko cc-sans-tarif cc-only-narrow');
-    assert.equal(badgeSessionFr.textContent, 'sans tarif');
-    assert.equal(badgeModeleFr.className, 'cc-pastille cc-ko cc-sans-tarif');
-    assert.equal(badgeModeleFr.textContent, 'sans tarif');
-
-    // Bascule EN : placeholder, #legSemaines, #modeles et badges #sessions passent en anglais
-    appliquerLangue('en');
-    assert.equal(inputRecherche.placeholder, 'Filter (ID, folder, model…)');
-    dessinerLegendeSemaines(legSemaines, ctxApp);
-    assert.equal(legSemaines.enfants[1].enfants[2].textContent, 'no price');
-    tousNoeudsSvg.length = 0;
-    dessinerModeles(zoneModeles, ctxApp);
-    assert.ok(tousNoeudsSvg.some(n => n.txt === 'Claude Futur · no price'));
-    dessinerTableSessions(tbodySessions, ctxApp);
-    const ligneFuturEn = tbodySessions.enfants.find(r => r.dataset.key === 's-futur');
-    const badgeModeleEn = ligneFuturEn.enfants[3].enfants.find(e => e.className?.includes('cc-sans-tarif'));
-    assert.equal(badgeModeleEn.textContent, 'no price');
-
-    // Clic sur une barre de #projets → filtre #sessions, scrollIntoView (reduced motion -> auto), active/atténue
-    tousNoeudsSvg.length = 0;
-    dessinerProjets(zoneProjets, ctxApp);
-    const rectsProj = tousNoeudsSvg.filter(n => n.tag === 'rect');
-    assert.equal(rectsProj.length, 2);
-    assert.equal(rectsProj[0].attrs.role, 'button');
-    assert.equal(rectsProj[0].attrs.tabindex, '0');
-    rectsProj[1].handlers.click({}, rectsProj[1].__datum);
-    assert.equal(etatApp.filtreSessions.projet, 'beta');
-    assert.deepEqual(tbodySessions.enfants.map(r => r.dataset.key), ['s-futur']);
-    assert.equal(btnReset.hidden, false);
-    assert.deepEqual(sectionSessions.scrollCalls, [{ behavior: 'auto', block: 'start' }]);
-
-    // Re-rendu de #projets : beta actif, alpha atténué
-    tousNoeudsSvg.length = 0;
-    dessinerProjets(zoneProjets, ctxApp);
-    const rectsApres = tousNoeudsSvg.filter(n => n.tag === 'rect');
-    assert.match(rectsApres.find(n => n.__datum.projet === 'beta').attrs.class, /cc-barre-active/);
-    assert.match(rectsApres.find(n => n.__datum.projet === 'alpha').attrs.class, /cc-barre-attenuee/);
-
-    // 2e clic clavier (Enter) sur le même dossier → retire le filtre sans re-défiler
-    const rectBeta = rectsApres.find(n => n.__datum.projet === 'beta');
-    rectBeta.handlers.keydown({ key: 'Enter', preventDefault() {} }, rectBeta.__datum);
-    assert.equal(etatApp.filtreSessions.projet, '');
-    assert.equal(tbodySessions.enfants.length, 2);
-    assert.equal(sectionSessions.scrollCalls.length, 1);
-
-    // Filtre texte sans résultat → ligne colspan="9" en EN, puis Effacer réinitialise tout
-    inputRecherche.value = 'introuvable-xyz';
-    inputRecherche.declencher('input');
-    assert.equal(tbodySessions.enfants.length, 1);
-    assert.equal(tbodySessions.enfants[0].enfants[0].attrs.colspan, '9');
-    assert.equal(tbodySessions.enfants[0].enfants[0].textContent, 'No session matches this filter.');
-
-    reinitialiserFiltreSessions();
-    assert.deepEqual(etatApp.filtreSessions, { texte: '', projet: '', modele: '' });
-    assert.equal(tbodySessions.enfants.length, 2);
-    assert.equal(btnReset.hidden, true);
-  } finally {
-    globalThis.document = docAvant;
-    globalThis.d3 = d3Avant;
-    globalThis.window = winAvant;
-    etatApp.langue = langueAvant;
-    etatApp.unite = uniteAvant;
-    etatApp.periode = periodeAvant;
-    etatApp.charge = chargeAvant;
-    etatApp.tables = tablesAvant;
-    etatApp.dernierJour = dernierAvant;
-    etatApp.filtreSessions = filtreAvant;
-    regler('fr');
-  }
 });
 
-test('#65 : mode anonyme déterministe (zéro fuite sur #projets, #sessions, select, recherche, tri et CSV)', () => {
+test('#65 : mode anonyme déterministe (numéros, tri et recherche)', () => {
   // 1) Structure HTML & CSS des boutons #65
   const zonePrefs = corps.slice(corps.indexOf('<div class="cc-prefs">'), corps.indexOf('</nav>'));
   const posTheme = zonePrefs.indexOf('data-theme-toggle');
@@ -2425,278 +1781,6 @@ test('#65 : mode anonyme déterministe (zéro fuite sur #projets, #sessions, sel
     filtre: { texte: 'dossier 2' }, locale: 'fr-FR', nomDossier: nomAnonyme,
   });
   assert.deepEqual(rechercheAnonyme.affichees.map(r => r.session), ['s-2']);
-
-  // 4) DOM complet : stabilité sur changement de période, #projets (text + title + aria-label),
-  // #sessions, select, clic filtre et bascule FR ↔ EN.
-  const creerNoeud = tag => {
-    const classes = new Set();
-    const ecouteurs = new Map();
-    return {
-      tag, className: '', title: '', textContent: '', value: '', hidden: false, disabled: false,
-      clientWidth: 260, dataset: {}, style: {}, attrs: {}, enfants: [],
-      classList: {
-        add: c => classes.add(c),
-        remove: c => classes.delete(c),
-        toggle: (c, f) => (f ? classes.add(c) : classes.delete(c)),
-        contains: c => classes.has(c),
-      },
-      setAttribute(k, v) { this.attrs[k] = String(v); },
-      getAttribute(k) { return this.attrs[k] ?? null; },
-      hasChildNodes() { return this.enfants.length > 0; },
-      replaceChildren(...n) { this.enfants = [...n]; },
-      append(...n) { this.enfants.push(...n); },
-      addEventListener(type, fn) {
-        const liste = ecouteurs.get(type) ?? [];
-        liste.push(fn);
-        ecouteurs.set(type, liste);
-      },
-      declencher(type, ev = {}) {
-        for (const fn of ecouteurs.get(type) ?? []) fn({ preventDefault() {}, ...ev });
-      },
-    };
-  };
-  const creerD3AvecTitle = tous => {
-    const creerSel = (noeuds = []) => {
-      const sel = {
-        noeuds,
-        node() { return noeuds[0]; },
-        append(tag) {
-          const n = {
-            tag, attrs: {}, styles: {}, classes: new Set(), handlers: {}, txt: '', titres: [],
-            getComputedTextLength() { return Array.from(this.txt).length * 9; },
-          };
-          tous.push(n);
-          return creerSel([n]);
-        },
-        insert(tag) {
-          const t = { tag, txt: '' };
-          if (noeuds[0]) noeuds[0].titres.push(t);
-          tous.push(t);
-          return creerSel([t]);
-        },
-        selectAll() { return sel; },
-        data(arr) {
-          const copies = arr.map(d => ({
-            tag: '', attrs: {}, styles: {}, classes: new Set(), handlers: {}, txt: '', titres: [], __datum: d,
-            getComputedTextLength() { return Array.from(this.txt).length * 9; },
-          }));
-          tous.push(...copies);
-          return creerSel(copies);
-        },
-        join(tag) { noeuds.forEach(n => { n.tag = tag; }); return sel; },
-        attr(k, v) {
-          noeuds.forEach((n, i) => { n.attrs[k] = typeof v === 'function' ? v(n.__datum, i) : v; });
-          return sel;
-        },
-        style(k, v) {
-          noeuds.forEach((n, i) => { n.styles[k] = typeof v === 'function' ? v(n.__datum, i) : v; });
-          return sel;
-        },
-        text(v) {
-          noeuds.forEach((n, i) => { n.txt = typeof v === 'function' ? v(n.__datum, i) : v; });
-          return sel;
-        },
-        classed(nom, val) {
-          noeuds.forEach((n, i) => {
-            const actif = typeof val === 'function' ? val(n.__datum, i) : Boolean(val);
-            if (actif) n.classes.add(nom);
-            else n.classes.delete(nom);
-          });
-          return sel;
-        },
-        on(type, fn) { noeuds.forEach(n => { n.handlers[type] = fn; }); return sel; },
-        each(fn) { noeuds.forEach((n, i) => fn.call(n, n.__datum, i)); return sel; },
-      };
-      return sel;
-    };
-    return {
-      max: (arr, fn) => Math.max(...arr.map(fn)),
-      scaleLinear: () => v => Number(v),
-      select: cible => (cible && typeof cible === 'object' && 'txt' in cible ? creerSel([cible]) : creerSel([])),
-    };
-  };
-
-  const docAvant = globalThis.document;
-  const d3Avant = globalThis.d3;
-  const lsDesc = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
-  const langueAvant = etatApp.langue;
-  const periodeAvant = etatApp.periode;
-  const anonymeAvant = etatApp.anonyme;
-  const chargeAvant = etatApp.charge;
-  const tablesAvant = etatApp.tables;
-  const dernierAvant = etatApp.dernierJour;
-  const filtreAvant = etatApp.filtreSessions;
-
-  const stockage = new Map();
-  const btnAnonyme = creerNoeud('button');
-  const zoneProjets = creerNoeud('div');
-  const tbodySessions = creerNoeud('tbody');
-  const selProjet = creerNoeud('select');
-  const btnCsvSessions = creerNoeud('button');
-  const svgNoeuds = [];
-
-  Object.defineProperty(globalThis, 'localStorage', {
-    configurable: true,
-    writable: true,
-    value: {
-      getItem: k => stockage.get(k) ?? null,
-      setItem: (k, v) => stockage.set(k, String(v)),
-    },
-  });
-  globalThis.d3 = creerD3AvecTitle(svgNoeuds);
-  globalThis.document = {
-    documentElement: { lang: 'fr' },
-    createElement: creerNoeud,
-    createTextNode: texte => ({ texte }),
-    querySelector: () => null,
-    querySelectorAll(sel) {
-      if (sel === '[data-anonyme-toggle]') return [btnAnonyme];
-      if (sel === '[data-draw="chProjets"]') return [zoneProjets];
-      if (sel === '[data-draw="tabSessions"]') return [tbodySessions];
-      if (sel === '[data-sessions-projet]') return [selProjet];
-      if (sel === '[data-csv="sessions"]') return [btnCsvSessions];
-      return [];
-    },
-  };
-
-  const nomLongPrive = 'Documents-Confidentiel-Client-Banque-Super-Long-Projet-Alpha';
-  const nomSecond = 'Projet-Interne-Beta';
-  try {
-    regler('fr');
-    etatApp.langue = 'fr';
-    etatApp.periode = 'tout';
-    etatApp.anonyme = false;
-    etatApp.charge = true;
-    etatApp.dernierJour = '2026-11-20';
-    etatApp.filtreSessions = { texte: '', projet: '', modele: '' };
-    etatApp.tables = {
-      semaines: { status: 'ok', data: [] },
-      projets: {
-        status: 'ok',
-        data: [
-          // Gros historique sur nomLongPrive (rang 1 sur tout), mais petit sur 7 j
-          { jour: '2026-10-01', projet: nomLongPrive, cout: 200, jetons: 500000 },
-          { jour: '2026-11-20', projet: nomLongPrive, cout: 5, jetons: 10000 },
-          { jour: '2026-11-20', projet: nomSecond, cout: 40, jetons: 80000 },
-        ],
-      },
-      sessions: {
-        status: 'ok',
-        data: [
-          {
-            session: 's-long', projet: nomLongPrive, jourFin: '2026-11-20', debut: '2026-11-20 09:00',
-            modele: 'Opus 5.5', appels: 4, sousAgents: 0, ctxMax: 40000, cout: 5, jetons: 10000,
-          },
-          {
-            session: 's-beta', projet: nomSecond, jourFin: '2026-11-20', debut: '2026-11-20 10:00',
-            modele: 'Opus 5.5', appels: 8, sousAgents: 2000, ctxMax: 60000, cout: 40, jetons: 80000,
-          },
-        ],
-      },
-    };
-
-    // Bascule ON : persistance cc-anonyme='1', aria-pressed='true', redessin immédiat
-    basculerAnonyme();
-    assert.equal(ctxApp.anonyme, true);
-    assert.equal(stockage.get('cc-anonyme'), '1');
-    assert.equal(btnAnonyme.attrs['aria-pressed'], 'true');
-
-    // Stabilité entre « tout » et « 7 j » : nomLongPrive reste Dossier 1 même quand nomSecond le dépasse sur 7 j
-    assert.equal(ctxApp.nomDossier(nomLongPrive), 'Dossier 1');
-    assert.equal(ctxApp.nomDossier(nomSecond), 'Dossier 2');
-    choisirPeriode('7', { sauver: false });
-    assert.equal(ctxApp.nomDossier(nomLongPrive), 'Dossier 1');
-    assert.equal(ctxApp.nomDossier(nomSecond), 'Dossier 2');
-
-    // Vérifier zéro fuite dans #projets (text, title, aria-label) et que le clic filtre bien #sessions
-    svgNoeuds.length = 0;
-    dessinerProjets(zoneProjets, ctxApp);
-    const textesSvg = svgNoeuds.filter(n => n.tag === 'text' && n.attrs.fill === 'var(--color-fg)').map(n => n.txt);
-    assert.deepEqual(textesSvg, ['Dossier 2', 'Dossier 1']);
-    for (const n of svgNoeuds) {
-      assert.ok(!String(n.txt ?? '').includes('Confidentiel'), 'fuite dans text SVG');
-      assert.ok(!String(n.attrs?.['aria-label'] ?? '').includes('Confidentiel'), 'fuite dans aria-label SVG');
-      for (const t of n.titres ?? []) {
-        assert.ok(!String(t.txt ?? '').includes('Confidentiel'), 'fuite dans <title> SVG');
-      }
-    }
-    const rectDossier1 = svgNoeuds.find(n => n.tag === 'rect' && n.__datum.projet === nomLongPrive);
-    assert.ok(rectDossier1.attrs['aria-label'].startsWith('Dossier 1 ('));
-    rectDossier1.handlers.click({}, rectDossier1.__datum);
-    assert.equal(etatApp.filtreSessions.projet, nomLongPrive);
-    assert.deepEqual(tbodySessions.enfants.map(r => r.dataset.key), ['s-long']);
-    // Retirer le filtre pour vérifier la suite sur toutes les lignes
-    reinitialiserFiltreSessions();
-
-    // Vérifier zéro fuite dans #sessions (td.textContent, td.title, options <select> textContent ET value)
-    brancherFiltresSessions();
-    dessinerTableSessions(tbodySessions, ctxApp);
-    const tdDossiers = tbodySessions.enfants.map(trEl => trEl.enfants[1]);
-    assert.deepEqual(tdDossiers.map(td => td.textContent), ['Dossier 2', 'Dossier 1']);
-    assert.deepEqual(tdDossiers.map(td => td.title), ['', '']);
-    assert.deepEqual(selProjet.enfants.map(o => o.textContent), ['Tous les dossiers', 'Dossier 1', 'Dossier 2']);
-    assert.deepEqual(selProjet.enfants.map(o => o.value), ['', '#1', '#2']);
-    for (const opt of selProjet.enfants) {
-      assert.ok(!opt.value.includes('Confidentiel') && !opt.value.includes('Interne-Beta'), 'fuite dans option.value');
-    }
-
-    // Sélection via <select> en mode anonyme (#1 → nomLongPrive, #2 → nomSecond) : filtre bien les bonnes sessions
-    selProjet.value = '#1';
-    selProjet.declencher('change');
-    assert.equal(etatApp.filtreSessions.projet, nomLongPrive);
-    assert.deepEqual(tbodySessions.enfants.map(r => r.dataset.key), ['s-long']);
-    assert.equal(selProjet.value, '#1');
-
-    selProjet.value = '#2';
-    selProjet.declencher('change');
-    assert.equal(etatApp.filtreSessions.projet, nomSecond);
-    assert.deepEqual(tbodySessions.enfants.map(r => r.dataset.key), ['s-beta']);
-    assert.equal(selProjet.value, '#2');
-
-    // Bascule FR → EN avec filtre actif : #2 reste sélectionné et Dossier 1..2 passe à Folder 1..2
-    appliquerLangue('en');
-    assert.deepEqual(selProjet.enfants.map(o => o.textContent), ['All folders', 'Folder 1', 'Folder 2']);
-    assert.deepEqual(selProjet.enfants.map(o => o.value), ['', '#1', '#2']);
-    assert.equal(selProjet.value, '#2');
-    assert.deepEqual(tbodySessions.enfants.map(trEl => trEl.enfants[1].textContent), ['Folder 2']);
-
-    // Effacer le filtre via <select> ('') puis vérifier toutes les lignes en EN
-    selProjet.value = '';
-    selProjet.declencher('change');
-    assert.equal(etatApp.filtreSessions.projet, '');
-    assert.deepEqual(tbodySessions.enfants.map(trEl => trEl.enfants[1].textContent), ['Folder 2', 'Folder 1']);
-
-    // CSV sessions en mode anonyme (EN) : zéro fuite du nom réel
-    const csvAnonyme = construireCsvSessions(ctxApp);
-    assert.ok(!csvAnonyme.contenu.includes('Confidentiel'));
-    assert.ok(!csvAnonyme.contenu.includes('Interne-Beta'));
-    assert.ok(csvAnonyme.contenu.includes('Folder 1'));
-    assert.ok(csvAnonyme.contenu.includes('Folder 2'));
-
-    // Bascule OFF avec filtre actif (#2 → nomSecond) : retour aux noms réels + cc-anonyme='0' sans perdre le filtre
-    selProjet.value = '#2';
-    selProjet.declencher('change');
-    basculerAnonyme();
-    assert.equal(ctxApp.anonyme, false);
-    assert.equal(stockage.get('cc-anonyme'), '0');
-    assert.equal(btnAnonyme.attrs['aria-pressed'], 'false');
-    assert.equal(ctxApp.nomDossier(nomSecond), nomSecond);
-    assert.equal(selProjet.value, nomSecond);
-    assert.deepEqual(tbodySessions.enfants.map(r => r.dataset.key), ['s-beta']);
-  } finally {
-    globalThis.document = docAvant;
-    globalThis.d3 = d3Avant;
-    if (lsDesc) Object.defineProperty(globalThis, 'localStorage', lsDesc);
-    else delete globalThis.localStorage;
-    etatApp.langue = langueAvant;
-    etatApp.periode = periodeAvant;
-    etatApp.anonyme = anonymeAvant;
-    etatApp.charge = chargeAvant;
-    etatApp.tables = tablesAvant;
-    etatApp.dernierJour = dernierAvant;
-    etatApp.filtreSessions = filtreAvant;
-    regler('fr');
-  }
 });
 
 test('#65 : neutralisation injection CSV, encodage RFC 4180, constructeurs CSV complets et téléchargement', () => {
@@ -2800,6 +1884,7 @@ test('#65 : neutralisation injection CSV, encodage RFC 4180, constructeurs CSV c
     jetons: 10000 + i,
     sansTarif: i === 34,
   }));
+  const sessionsPreparees = vueClaude({ sessions: { status: 'ok', data: trenteCinq } }).sessions;
   const ctxSess = {
     langue: 'fr',
     periode: 'tout',
@@ -2809,7 +1894,10 @@ test('#65 : neutralisation injection CSV, encodage RFC 4180, constructeurs CSV c
     champ: () => 'cout',
     locale: () => 'fr-FR',
     nomDossier: d => String(d ?? ''),
-    table: nom => (nom === 'sessions' ? { status: 'ok', data: trenteCinq } : { status: 'ok', data: [] }),
+    nomModele: m => m,
+    annees: () => ['2026'],
+    dateHeureParis: d => d.toISOString(),
+    table: nom => (nom === 'sessions' ? sessionsPreparees : { status: 'ok', data: [] }),
   };
   const csvSess = construireCsvSessions(ctxSess);
   assert.equal(csvSess.nomFichier, 'conso-tokens-sessions.csv');
@@ -2818,12 +1906,12 @@ test('#65 : neutralisation injection CSV, encodage RFC 4180, constructeurs CSV c
   assert.equal(lignesSess.length, 36);
   assert.equal(
     lignesSess[0],
-    'Session,Dossier,Début (UTC),Modèle,Tarif,Appels,Sous-agents (jetons),Contexte max,Coût ($),Jetons',
+    'Session,Dossier,Début (UTC),Modèle,Tarif,Réponses,Sous-agents (jetons),Contexte max,Coût ($),Jetons',
   );
-  // Dernière ligne (rang 35, hors top 30) présente, formule neutralisée et tarif « sans tarif »
+  // Dernière ligne (rang 35, hors top 30) présente, formule neutralisée, et réserve sur un coût partiel
   assert.equal(
     lignesSess[35],
-    'sess-34,"\'=HYPERLINK(""http://evil"")",2026-11-20 10:00,Claude Futur,sans tarif,35,3400,30000,16,10034',
+    'sess-34,"\'=HYPERLINK(""http://evil"")",2026-11-20 10:00,Claude Futur,coût partiel,35,3400,30000,16,10034',
   );
 
   // 5) Synchronisation disabled des boutons [data-csv] et téléchargement hors-ligne avec BOM UTF-8
@@ -2838,7 +1926,6 @@ test('#65 : neutralisation injection CSV, encodage RFC 4180, constructeurs CSV c
 
   const btnPlaf = { disabled: false };
   const btnFable = { disabled: false };
-  const btnSess = { disabled: false };
   const telechargements = [];
   const blobs = [];
   const creerElem = tag => ({
@@ -2868,7 +1955,6 @@ test('#65 : neutralisation injection CSV, encodage RFC 4180, constructeurs CSV c
     querySelectorAll(sel) {
       if (sel === '[data-csv="plafond"]') return [btnPlaf];
       if (sel === '[data-csv="plafondFable"]') return [btnFable];
-      if (sel === '[data-csv="sessions"]') return [btnSess];
       return [];
     },
   };
@@ -2881,15 +1967,11 @@ test('#65 : neutralisation injection CSV, encodage RFC 4180, constructeurs CSV c
     etatApp.tables = {
       plafondsHebdo: { status: 'ok', data: plafondsHebdo },
       plafondsFable: { status: 'ok', data: [] },
-      sessions: { status: 'ok', data: trenteCinq },
-      semaines: { status: 'ok', data: [] },
     };
     dessinerTablePlafond(creerElem('tbody'), ctxApp);
     dessinerTablePlafondFable(creerElem('tbody'), ctxApp);
-    dessinerTableSessions(creerElem('tbody'), ctxApp);
     assert.equal(btnPlaf.disabled, false);
     assert.equal(btnFable.disabled, true);
-    assert.equal(btnSess.disabled, false);
 
     // Export Fable vide → aucun téléchargement ; export plafond → BOM UTF-8 + nom de fichier FR
     exporterCsv('plafondFable');
@@ -2910,58 +1992,4 @@ test('#65 : neutralisation injection CSV, encodage RFC 4180, constructeurs CSV c
     etatApp.langue = langueAvant;
     regler('fr');
   }
-});
-
-test('séries et couleurs (#131) : opus56 dédié sans décaler les couleurs historiques 0..3', () => {
-  assert.equal(nomSerie('opus56'), 'Opus 5.6');
-  const tarifs = {
-    'Opus 5.6': [4, 20, 0.2], 'Opus 5.5': [4, 20, 0.2], 'Opus 4.8': [5, 25, 0.5],
-    'Sonnet 5.6': [2, 10, 0.1], 'Haiku 5.5': [0.1, 0.5, 0.01], 'Fable 5.2': [8, 40, 0.2],
-  };
-  const creerAppel = (ts, modele, sortie) => ({
-    ts, projet: 'p1', session: 's1', sousAgent: false, modele,
-    entree: 0, ecritureCache: 0, ecriture1h: 0, ecriture5m: 0, lectureCache: 0, sortie, reflexion: 0,
-  });
-  const donnees = agreger({
-    appels: [
-      creerAppel('2026-11-16T09:00:00Z', 'Opus 5.5', 50000),
-      creerAppel('2026-11-16T10:00:00Z', 'Opus 4.8', 40000),
-      creerAppel('2026-11-16T11:00:00Z', 'Sonnet 5.6', 100000),
-      creerAppel('2026-11-16T12:00:00Z', 'Haiku 5.5', 200000),
-      creerAppel('2026-11-16T13:00:00Z', 'Opus 5.6', 50000),
-      creerAppel('2026-11-16T14:00:00Z', 'Fable 5.2', 25000),
-    ],
-    limites: [], releves: [], tarifs, paliers: {}, cycle: CYCLE_DEFAUT, resets: {}, resetsPrecis: [],
-  });
-  const { tables } = construireTables(donnees, {
-    cycle: CYCLE_DEFAUT, resets: {}, resetsPrecis: [], forfaits: [], trous: [],
-    maintenant: Date.parse('2026-11-18T12:00:00Z'),
-  });
-  const series = seriesSemaines(tables.semaines, false);
-  assert.deepEqual(series, [
-    ['opus55', 'Opus 5.5', 0],
-    ['opus48', 'Opus 4.8', 1],
-    ['sonnet', 'Sonnet', 2],
-    ['haiku', 'Haiku', 3],
-    ['opus56', 'Opus 5.6', 4],
-    ['m_fable_5-2', 'Fable 5.2', 5],
-  ]);
-  assert.equal(couleurModele('Opus 5.5', series), 'var(--cc-serie-0)');
-  assert.equal(couleurModele('Opus 4.8', series), 'var(--cc-serie-1)');
-  assert.equal(couleurModele('Sonnet 5.6', series), 'var(--cc-serie-2)');
-  assert.equal(couleurModele('Haiku 5.5', series), 'var(--cc-serie-3)');
-  assert.equal(couleurModele('Opus 5.6', series), 'var(--cc-serie-4)');
-  assert.equal(couleurModele('Fable 5.2', series), 'var(--cc-serie-5)');
-
-  // Historique partiel (sans Opus 4.8 ni Haiku) : construireTables écrit toutes les clés de GROUPES à 0, donc opus56
-  // garde quand même l'indice 4
-  const partiel = agreger({
-    appels: [creerAppel('2026-11-16T13:00:00Z', 'Opus 5.6', 50000)],
-    limites: [], releves: [], tarifs, paliers: {}, cycle: CYCLE_DEFAUT, resets: {}, resetsPrecis: [],
-  });
-  const { tables: tablesPartielles } = construireTables(partiel, {
-    cycle: CYCLE_DEFAUT, resets: {}, resetsPrecis: [], forfaits: [], trous: [],
-    maintenant: Date.parse('2026-11-18T12:00:00Z'),
-  });
-  assert.deepEqual(seriesSemaines(tablesPartielles.semaines, false), [['opus56', 'Opus 5.6', 4]]);
 });

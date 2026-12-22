@@ -3,28 +3,18 @@
 import { libelles } from './libelles.js';
 import { LANGUES, DICO, tr, formaterPlageCourte, formaterPlagePhrase } from './dico.js';
 import {
-  chargerLot, calculerDerives, calculerSynthesePeriode, lancerMaj,
+  chargerLot, lancerMaj,
   PERIODE_DEFAUT, periodeValide, jourIsoValide, extrairePlageDates, bornesPeriode,
   premierJourDonnees, dernierJourDonnees, anneesDonnees,
 } from './donnees.js';
 import { etat, ctx, formateurCache, ecrireStockage, lireStockage } from './contexte.js';
 import { marquerAbsence } from './graphiques-socle.js';
 import { monterCarteMaj } from './maj.js';
-import {
-  antigravityPresente, sourceAffichable, sourceLisible, tablesClaude, vueAntigravity,
-} from './antigravity.js';
-import {
-  construireCsvHeures, construireCsvJours, construireCsvSessionsAntigravity,
-} from './vue-calcul.js';
+import { antigravityPresente, sourceAffichable, sourceLisible, vueAntigravity } from './antigravity.js';
+import { detailAbsent, vueClaude } from './claude.js';
+import { construireCsvHeures, construireCsvJours, construireCsvSessions } from './vue-calcul.js';
 import { DESSINS_VUE } from './graphiques-vue.js';
 import {
-  dessinerLegendeSemaines,
-  dessinerSemaines,
-  dessinerJours,
-  dessinerTypes,
-  dessinerContexte,
-  dessinerProjets,
-  dessinerModeles,
   dessinerReconstructions,
   formaterPartReconstructions,
   dessinerPlafond,
@@ -33,61 +23,15 @@ import {
   dessinerPlafond5h,
   dessinerTablePlafond,
   dessinerTablePlafondFable,
-  dessinerTableSessions,
   construireCsvPlafond,
   construireCsvPlafondFable,
-  construireCsvSessions,
 } from './graphiques.js';
 
 const MOTIF_ANNEE = /^\d{4}$/;
 
-// Tuile texte : la première ligne d’une table, avec un tiret tant qu’elle manque.
-function dessinTexte(nomTable, choisirChamp, formater) {
-  return el => {
-    const table = ctx.table(nomTable);
-    const champ = choisirChamp();
-    el.textContent = table.status === 'ok' && table.data.length ? formater(table.data[0][champ]) : '—';
-  };
-}
-
-const synthesePeriode = () => calculerSynthesePeriode(etat.tables, etat.periode, etat.dernierJour);
-
-const DESSINS = {
-  semDebut: dessinTexte('semCourante', () => 'debut', ctx.jourLong),
-  semCout: dessinTexte('semCourante', ctx.champ, ctx.fmt),
-  semPrec: dessinTexte('semCourante', () => (ctx.enJetons() ? 'precJetons' : 'prec'), ctx.fmt),
-  tCout: el => {
-    const s = synthesePeriode();
-    const valeur = ctx.enJetons() ? s.jetons : s.cout;
-    el.textContent = s.aTotaux ? ctx.fmt(valeur) : '—';
-  },
-  tAppels: el => {
-    const s = synthesePeriode();
-    el.textContent = s.aTotaux ? ctx.int(s.appels) : '—';
-  },
-  tOpus: el => {
-    const s = synthesePeriode();
-    const ok = ctx.enJetons() ? s.aOpusJetons : s.aOpusCout;
-    const part = ctx.enJetons() ? s.partOpusJetons : s.partOpus;
-    el.textContent = ok ? ctx.pct(part) : '—';
-  },
-  tGros: el => {
-    const s = synthesePeriode();
-    el.textContent = s.aGros ? ctx.pct(s.partGros) : '—';
-  },
-  objCtx: el => { el.textContent = ctx.pct(ctx.objectifContexte()); },
-  ctxPart: el => {
-    const ligne = ctx.ctxLigne();
-    el.textContent = ligne && ligne.appels ? ctx.pct(ligne.part) : '—';
-  },
-  ctxObj: el => {
-    const ligne = ctx.ctxLigne();
-    let etatObj = '';
-    if (ligne && ligne.appels) etatObj = ligne.part < ctx.objectifContexte() ? 'ok' : 'ko';
-    el.parentElement?.querySelectorAll('[data-obj]').forEach(s => {
-      s.hidden = s.dataset.obj !== etatObj;
-    });
-  },
+// Propres à Claude Code : cycle du forfait, plafonds et cache reconstruit. Le reste de la page est commun aux deux
+// sources (DESSINS_VUE), qui n'ont que leurs données de séparées : etat.tables n'en contient jamais qu'une.
+const DESSINS_CLAUDE = {
   prochain: el => {
     const reset = ctx.prochainReset();
     el.textContent = reset
@@ -102,13 +46,6 @@ const DESSINS = {
     document.querySelectorAll('[data-repli]').forEach(p => { p.hidden = !manque; });
   },
   recPart: el => { el.textContent = formaterPartReconstructions(ctx); },
-  legSemaines: el => dessinerLegendeSemaines(el, ctx),
-  chSemaines: el => dessinerSemaines(el, ctx),
-  chJours: el => dessinerJours(el, ctx),
-  chTypes: el => dessinerTypes(el, ctx),
-  chContexte: el => dessinerContexte(el, ctx),
-  chProjets: el => dessinerProjets(el, ctx),
-  chModeles: el => dessinerModeles(el, ctx),
   chReconstr: el => dessinerReconstructions(el, ctx),
   chPlafond: el => dessinerPlafond(el, ctx),
   chPlafondFable: el => dessinerPlafondFable(el, ctx),
@@ -116,48 +53,38 @@ const DESSINS = {
   chPlafond5h: el => dessinerPlafond5h(el, ctx),
   tabPlafond: tb => dessinerTablePlafond(tb, ctx),
   tabPlafondFable: tb => dessinerTablePlafondFable(tb, ctx),
-  tabSessions: tb => dessinerTableSessions(tb, ctx),
 };
 
-// Chaque source a ses propres emplacements et ses propres dessins (#130) : changer la vue Antigravity ne peut pas
-// toucher celle de Claude. Un emplacement de l'autre vue, caché, n'est pas dessiné.
 const NOMS_VUE = Object.keys(DESSINS_VUE);
-const TOUS_DESSINS = [...Object.keys(DESSINS), ...NOMS_VUE];
-const choisirDessin = nom => (etat.source === 'antigravity' ? DESSINS_VUE : DESSINS)[nom];
+const TOUS_DESSINS = [...Object.keys(DESSINS_CLAUDE), ...NOMS_VUE];
+// Un emplacement propre à Claude Code, caché dans l'autre vue, n'y est pas dessiné
+const choisirDessin = nom => DESSINS_VUE[nom] ?? (etat.source === 'claude' ? DESSINS_CLAUDE[nom] : undefined);
 
 const DESSINS_PERIODE = [
-  'tCout', 'tAppels', 'tOpus', 'tGros',
-  'chPlafond', 'tabPlafond', 'chPlafondFable', 'tabPlafondFable', 'chPentes', 'chPlafond5h',
-  'legSemaines', 'chSemaines', 'chJours',
-  'chTypes', 'chProjets', 'chModeles', 'chContexte',
-  'ctxPart', 'ctxObj', 'chReconstr', 'recPart', 'tabSessions',
+  'chPlafond', 'tabPlafond', 'chPlafondFable', 'tabPlafondFable', 'chPentes', 'chPlafond5h', 'chReconstr', 'recPart',
   ...NOMS_VUE,
 ];
 
 const DESSINS_GRAPHIQUES = [
-  'chSemaines', 'chJours', 'chContexte', 'chProjets',
-  'chModeles', 'chReconstr', 'chPlafond', 'chPlafondFable', 'chPentes', 'chPlafond5h',
-  'vueJours', 'vueHeures', 'vueSemaine',
+  'chReconstr', 'chPlafond', 'chPlafondFable', 'chPentes', 'chPlafond5h', 'vueTendances', 'vueHeures', 'vueSemaine',
 ];
 
+const DESSINS_TENDANCES = ['vueTitreTendances', 'vueSousTitreTendances', 'vueLegende', 'vueTendances'];
+
 const TABLES_DESSINS = {
-  chSemaines: () => (etat.grain === 'mois' ? 'mois' : 'semaines'),
-  chJours: () => 'jours',
-  chTypes: () => 'types',
-  chContexte: () => 'contexte',
-  chProjets: () => 'projets',
-  chModeles: () => 'modeles',
   chReconstr: () => 'reconstructions',
   chPlafond: () => 'plafondsHebdo',
   chPlafondFable: () => 'plafondsFable',
   chPentes: () => 'pentes',
   chPlafond5h: () => 'plafonds5h',
+  vueForfait: () => 'plafondsHebdo',
   vueCles: () => 'modeles',
   vueModeles: () => 'modeles',
-  vueJours: () => 'modeles',
+  vueTendances: () => 'modeles',
   vueHeures: () => 'heures',
   vueSemaine: () => 'heures',
   vueTypes: () => 'modeles',
+  vueContexte: () => 'modeles',
   vueDossiers: () => 'projets',
 };
 
@@ -422,8 +349,8 @@ function choisirLangue(code) {
   appliquerLangue(code);
 }
 
-// Vue Antigravity : coût et jetons ont chacun leur colonne ; la liste suit d'abord l'unité affichée
-const champTotal = () => (etat.source === 'antigravity' && etat.unite === 'jetons' ? 'totalJetons' : 'cout');
+// Coût et jetons ont chacun leur colonne ; la liste suit d'abord l'unité affichée
+const champTotal = () => (etat.unite === 'jetons' ? 'totalJetons' : 'cout');
 const triParDefaut = () => ({ champ: champTotal(), sens: -1 });
 
 function choisirUnite(unite) {
@@ -456,10 +383,7 @@ function choisirGrain(grain, { sauver = true } = {}) {
   document.querySelectorAll('[data-grain]').forEach(b => {
     b.setAttribute('aria-pressed', String(b.dataset.grain === grain));
   });
-  document.querySelectorAll('[data-grain-texte]').forEach(el => {
-    el.hidden = el.dataset.grainTexte !== grain;
-  });
-  if (etat.charge) dessinerListe(['legSemaines', 'chSemaines']);
+  if (etat.charge) dessinerListe(DESSINS_TENDANCES);
 }
 
 // Thème clair / sombre persisté dans localStorage (cohérent avec theme-init.js).
@@ -495,7 +419,7 @@ function basculerAnonyme() {
   synchroniserBoutonAnonyme();
   // Le texte tapé peut être un vrai nom de dossier : il resterait lisible dans le champ de recherche
   if (etat.anonyme) etat.filtreSessions = { ...etat.filtreSessions, texte: '' };
-  if (etat.charge) dessinerListe(['chProjets', 'tabSessions', 'vueDossiers', 'vueSessions']);
+  if (etat.charge) dessinerListe(['vueDossiers', 'vueSessions']);
 }
 
 // Export CSV 100 % hors ligne avec BOM UTF-8 (lecture directe sous Excel Windows).
@@ -521,7 +445,6 @@ const CONSTRUCTEURS_CSV = {
   sessions: construireCsvSessions,
   vueJours: construireCsvJours,
   vueHeures: construireCsvHeures,
-  vueSessions: construireCsvSessionsAntigravity,
 };
 
 function exporterCsv(cible) {
@@ -532,37 +455,37 @@ function exporterCsv(cible) {
   telechargerCsv(nomFichier, contenu);
 }
 
-// Les colonnes dollars et jetons (une seule visible selon l’unité) partagent la clé de tri 'cout' :
-// tableaux.js trie ensuite sur la bonne unité, et changer d’unité garde le tri en cours.
-const cleTri = champ => (champ === 'jetons' ? 'cout' : champ);
-
-function trierSessions(th) {
-  const champ = cleTri(th.dataset.field);
+// Colonne entière (th), ou l'un des boutons de la première : dossier, modèle et début y partagent la même cellule
+function trierSessions(el) {
+  const champ = el.dataset.field;
   if (etat.tri.champ === champ) {
     etat.tri = { champ, sens: -etat.tri.sens };
   } else {
-    etat.tri = { champ, sens: th.dataset.tri === 'asc' ? 1 : -1 };
+    etat.tri = { champ, sens: el.dataset.tri === 'asc' ? 1 : -1 };
   }
   synchroniserTri();
-  if (etat.charge) dessinerListe(['tabSessions', 'vueSessions']);
+  if (etat.charge) dessinerListe(['vueSessions']);
 }
 
 function synchroniserTri() {
-  document.querySelectorAll('th[data-tri]').forEach(t => {
-    let ordre = 'none';
-    if (cleTri(t.dataset.field) === etat.tri.champ) {
-      ordre = etat.tri.sens > 0 ? 'ascending' : 'descending';
-    }
-    t.setAttribute('aria-sort', ordre);
+  const sens = etat.tri.sens > 0 ? 'ascending' : 'descending';
+  document.querySelectorAll('[data-tri]').forEach(el => {
+    const ordre = el.dataset.field === etat.tri.champ ? sens : 'none';
+    // aria-sort n'existe que sur un en-tête : un bouton le reporte sur le sien
+    if (el.tagName !== 'BUTTON') { el.setAttribute('aria-sort', ordre); return; }
+    el.dataset.ordre = ordre;
+  });
+  document.querySelectorAll('th[data-tris]').forEach(th => {
+    const actif = [...th.querySelectorAll('[data-tri]')].some(el => el.dataset.field === etat.tri.champ);
+    th.setAttribute('aria-sort', actif ? sens : 'none');
   });
 }
 
 function majFiltreSessions(modif) {
   etat.filtreSessions = { ...etat.filtreSessions, ...modif };
   if (!etat.charge) return;
-  // Vue Antigravity : le modèle choisi filtre presque toute la page, le dossier et la recherche les seules sessions
-  const toute = etat.source === 'antigravity' && Object.hasOwn(modif, 'modele');
-  dessinerListe(toute ? NOMS_VUE : ['chProjets', 'tabSessions', 'vueTout', 'vueDossiers', 'vueSessions']);
+  // Le modèle choisi filtre presque toute la page, le dossier et la recherche les seules sessions
+  dessinerListe(Object.hasOwn(modif, 'modele') ? NOMS_VUE : ['vueTout', 'vueDossiers', 'vueSessions']);
 }
 
 function reinitialiserFiltreSessions() {
@@ -574,7 +497,7 @@ function choisirProjetSessions(projet) {
   const suivant = etat.filtreSessions.projet === cible ? '' : cible;
   majFiltreSessions({ projet: suivant });
   if (suivant) {
-    const section = document.getElementById?.(etat.source === 'antigravity' ? 'ag-sessions' : 'sessions');
+    const section = document.getElementById?.('sessions');
     if (section?.scrollIntoView) {
       const reduit = globalThis.window?.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
       section.scrollIntoView({ behavior: reduit ? 'auto' : 'smooth', block: 'start' });
@@ -663,11 +586,14 @@ function installerTables() {
   const precedente = etat.source;
   etat.source = sourceAffichable(etat.sourceVoulue, etat.brutes);
   const antigravity = etat.source === 'antigravity';
-  const lues = antigravity ? vueAntigravity(etat.brutes) : tablesClaude(etat.brutes);
+  const lues = antigravity ? vueAntigravity(etat.brutes) : vueClaude(etat.brutes);
   etat.premierJour = premierJourDonnees(lues);
   etat.dernierJour = dernierJourDonnees(lues);
   etat.annees = anneesDonnees(lues);
-  etat.tables = antigravity ? lues : { ...lues, ...calculerDerives(lues) };
+  etat.tables = lues;
+  document.querySelectorAll('[data-detail-absent]').forEach(el => {
+    el.hidden = antigravity || !detailAbsent(etat.brutes);
+  });
   // Un dossier, un modèle ou un tri de l'autre source fausserait le tableau des sessions sans raison visible
   if (etat.source !== precedente) {
     etat.filtreSessions = { texte: '', projet: '', modele: '' };
@@ -847,8 +773,8 @@ function brancherHauteurSticky() {
   }
 }
 
-// #jours fait partie de la rubrique « Tendances » (#semaines) dans la navigation.
-const ALIAS_SCROLLSPY = { jours: 'semaines' };
+// Cartes sans lien à elles, dans la rubrique d'une autre
+const ALIAS_SCROLLSPY = { dossiers: 'repartition', methode: 'reconstructions' };
 
 // Mise en évidence déterministe de la section visible dans la barre de navigation.
 function brancherScrollspy() {
@@ -961,7 +887,7 @@ function demarrer() {
       chargerDonnees({ rechargement: false });
     });
   });
-  document.querySelectorAll('th[data-tri]').forEach(th => {
+  document.querySelectorAll('[data-tri]').forEach(th => {
     th.addEventListener('click', () => trierSessions(th));
     th.addEventListener('keydown', ev => {
       if (ev.key === 'Enter' || ev.key === ' ') {

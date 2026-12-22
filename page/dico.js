@@ -68,7 +68,7 @@ export const DICO = {
   'maj.aria': { en: 'Refresh' },
   'csv.vueJours.aria': { en: 'Export replies per day and per model as CSV' },
   'csv.vueHeures.aria': { en: 'Export replies per hour and per model as CSV' },
-  'vue.jours.aria': { en: 'Stacked bars per day and per model; same figures in the CSV' },
+  'vue.jours.aria': { en: 'Stacked bars per model; same figures, per day, in the CSV' },
   'vue.heures.aria': { en: 'Heat map per date and two-hour slot; same figures in the CSV' },
   'vue.semaine.aria': { en: 'Heat map per day of the week, on average' },
   'sessions.recherche.aria': { en: 'Search a session' },
@@ -147,7 +147,7 @@ export const DICO = {
   'valeur.inconnue': { fr: 'inconnu', en: 'unknown' },
   'dossier.sans': { fr: '(sans dossier)', en: '(no folder)' },
   'dossier.anonyme': { fr: 'Dossier', en: 'Folder' },
-  // Vue Antigravity (#130)
+  // Page commune aux deux sources (#130, #152)
   'vue.equivalent': { fr: 'Équivalent API', en: 'API-equivalent' },
   'vue.equivalent.sous': {
     fr: 'ce que coûterait la même conso à l’API, pas une facture',
@@ -201,6 +201,11 @@ export const DICO = {
     fr: 'Réponses à compteur manquant, coût sous-estimé', en: 'Replies with a missing counter, cost underestimated',
   },
   'vue.q.sansDossier': { fr: 'Sessions sans dossier connu', en: 'Sessions without a known folder' },
+  'vue.sousAgents': { fr: 'Sous-agents', en: 'Subagents' },
+  'vue.q.sansJournaux': { fr: 'Jours déclarés sans journaux', en: 'Days declared without logs' },
+  'vue.q.compactagesCache': { fr: 'Compactages repérés', en: 'Compactions spotted' },
+  'vue.q.semainesPlafond': { fr: 'Semaines au plafond connu', en: 'Weeks with a known cap' },
+  'vue.q.horsPC': { fr: 'Forfait hebdo pris hors de ce PC', en: 'Weekly plan used off this PC' },
   'vue.q.absents': { fr: 'Écriture du cache, réflexion', en: 'Cache write, reasoning' },
   'csv.fichier.plafond': { fr: 'conso-tokens-plafond.csv', en: 'conso-tokens-weekly-cap.csv' },
   'csv.fichier.fable': { fr: 'conso-tokens-plafond-fable.csv', en: 'conso-tokens-fable-cap.csv' },
@@ -208,6 +213,8 @@ export const DICO = {
   'csv.fichier.sessions.antigravity': {
     fr: 'conso-tokens-sessions-antigravity.csv', en: 'conso-tokens-antigravity-sessions.csv',
   },
+  'csv.fichier.jours': { fr: 'conso-tokens-jours.csv', en: 'conso-tokens-days.csv' },
+  'csv.fichier.heures': { fr: 'conso-tokens-heures.csv', en: 'conso-tokens-hours.csv' },
   'csv.fichier.jours.antigravity': {
     fr: 'conso-tokens-jours-antigravity.csv', en: 'conso-tokens-antigravity-days.csv',
   },
@@ -232,7 +239,6 @@ export const DICO = {
   'csv.col.debut': { fr: 'Début (UTC)', en: 'Start (UTC)' },
   'csv.col.modele': { fr: 'Modèle', en: 'Model' },
   'csv.col.tarif': { fr: 'Tarif', en: 'Pricing' },
-  'csv.col.appels': { fr: 'Appels', en: 'Calls' },
   'csv.col.sousAgents': { fr: 'Sous-agents (jetons)', en: 'Subagents (tokens)' },
   'csv.col.ctxMax': { fr: 'Contexte max', en: 'Max context' },
   'csv.col.cout': { fr: 'Coût ($)', en: 'Cost ($)' },
