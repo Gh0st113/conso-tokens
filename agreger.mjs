@@ -1,4 +1,6 @@
 // Agrège les compteurs de jetons des journaux Claude Code (~/.claude/projects/**/*.jsonl) dans donnees.json.
+// Avec la clé de config antigravity (éteinte par défaut, #130), range aussi ceux des transcripts d'Antigravity à part,
+// dans archive-antigravity.json : donnees.json n'en dépend pas encore.
 // Usage : node agreger.mjs [--output fichier.json] [--logs dossier]... [--quota-log quota-log.jsonl] [--full]
 //   --output (ancien nom : --sortie) : défaut donnees.json dans le dossier des données (lib/config.mjs)
 //   --logs (ancien nom : --journaux) : dossier « projects » de plus, au format Claude Code (ex. copie venue d'un autre
@@ -15,7 +17,7 @@ import { fileURLToPath } from 'node:url';
 import { chargerTarifs } from './lib/tarifs.mjs';
 import {
   racinesCowork, lister, lireArchive, ecrireArchive, lireJournaux, choisirFichierReleves, lireRelevesManuels,
-  relevesDeLAppli, lireSonar,
+  relevesDeLAppli, lireSonar, parcourir, antigravity, lireArchiveAntigravity, ecrireArchiveAntigravity,
 } from './lib/lecture.mjs';
 import { agreger } from './lib/agregats.mjs';
 import { avecVerrou, ecrireAtomique } from './lib/fichiers.mjs';
@@ -97,6 +99,40 @@ function verifierDossiersLogs(dossiersLogs, racine, nomOption) {
   return [...new Set(resolus)].filter(r => r !== resolve(racine));
 }
 
+const CHAMPS_ATTENDUS = ['modele', 'entree', 'lectureCache', 'sortie'];
+
+// Lit les transcripts d'Antigravity, met à jour son archive et affiche son bilan
+async function archiverAntigravity(archive, fichierArchive, complet) {
+  const dejaArchivees = archive.reponses.size;
+  const fichiers = antigravity.lister(homedir());
+  const { illisibles, fichiersEnEchec, modifiee, fichiersRelus } = await parcourir(
+    fichiers, archive.fichiers, entree => antigravity.lireFichier(entree, archive), { complet },
+  );
+  const archiveEcrite = archive.nouvelle || modifiee || complet;
+  if (archiveEcrite) ecrireArchiveAntigravity(fichierArchive, archive);
+
+  const reponses = [...archive.reponses.values()];
+  const absents = antigravity.champsAbsents(reponses);
+  // Seulement les champs de toute réponse : un compteur fourni un jour manquera toujours aux réponses d'avant
+  const incompletes = reponses.filter(r => CHAMPS_ATTENDUS.some(nom => r[nom] === null));
+  const ambigues = [...reponses, ...archive.compactages.values()].filter(r => r.ambigue);
+  const detailEchecs = fichiersEnEchec ? `, ${fichiersEnEchec} fichier(s) en échec` : '';
+  const detailArchive = archiveEcrite ? `-> ${fichierArchive}` : `(inchangée : ${fichierArchive})`;
+  console.log(`Antigravity : ${reponses.length} réponses, dont ${reponses.length - dejaArchivees} nouvelles, et `
+    + `${archive.compactages.size} compactages comptés à part, ${fichiersRelus}/${fichiers.length} transcripts lus `
+    + `(${illisibles} lignes illisibles${detailEchecs}) ${detailArchive}`);
+  if (reponses.length && absents.length) {
+    console.log(`Antigravity : compteurs non fournis par ses transcripts : ${absents.join(', ')}`);
+  }
+  if (incompletes.length) {
+    console.log(`ATTENTION : Antigravity : ${incompletes.length} réponse(s) sans modèle ou à compteur manquant`);
+  }
+  if (ambigues.length) {
+    console.log(`ATTENTION : Antigravity : ${ambigues.length} étape(s) de même numéro et de même heure qu'une autre, `
+      + 'aux compteurs différents : seule la plus longue est comptée');
+  }
+}
+
 async function main(argv) {
   let opts;
   try {
@@ -141,18 +177,21 @@ async function main(argv) {
   // Import dynamique après validation des options : config.mjs crée DONNEES sur le disque dès son chargement
   const {
     DONNEES, BASE, MODE, TARIFS_ECRITS, TARIFS_LIVRES, REMISE_A_ZERO, RESETS, RESETS_PRECIS, CACHE, FUSEAU, nomProjet,
-    PROMOTIONS, CREDITS_FABLE,
+    PROMOTIONS, CREDITS_FABLE, ANTIGRAVITY,
   } = await import('./lib/config.mjs');
 
   const sortie = opts.sortie ?? join(DONNEES, 'donnees.json');
   const journalQuota = opts.journalQuota ?? join(homedir(), '.claude', 'sonar', 'quota-log.jsonl');
   const fichierArchive = join(DONNEES, 'archive-appels.json');
+  const fichierArchiveAntigravity = join(DONNEES, 'archive-antigravity.json');
   const { tarifs, paliers } = chargerTarifs([TARIFS_ECRITS, TARIFS_LIVRES]);
 
   try {
     await avecVerrou(DONNEES, async () => {
       const fichierReleves = choisirFichierReleves(DONNEES);
       const archive = lireArchive(fichierArchive);
+      // Lue avant toute écriture : illisible, elle arrête le passage comme celle de Claude Code
+      const archiveAntigravity = ANTIGRAVITY.active ? lireArchiveAntigravity(fichierArchiveAntigravity) : null;
       // Paquet npm, premier passage : l'archive d'un clone éventuel n'est pas reprise d'elle-même
       if (archive.nouvelle && MODE === 'paquet') {
         console.log(`Info : nouvelle archive des compteurs créée dans ${DONNEES}. Si vous aviez un clone de `
@@ -199,6 +238,7 @@ async function main(argv) {
         console.log(`ATTENTION : modèle(s) sans tarif, comptés à 0 $ : ${sansTarif.join(', ')} `
           + '→ relancer node maj-tarifs.mjs, sinon les ajouter à INTEGRES (lib/tarifs.mjs)');
       }
+      if (archiveAntigravity) await archiverAntigravity(archiveAntigravity, fichierArchiveAntigravity, opts.complet);
     });
   } catch (e) {
     if (e?.code === 'EVERROU') {

@@ -7,7 +7,7 @@ import {
 } from 'node:fs';
 import { spawn, spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { lireOptionsAgreger } from './agreger.mjs';
 import { NOM_VERROU } from './lib/fichiers.mjs';
@@ -326,4 +326,140 @@ test(
   } finally {
     rmSync(base, { recursive: true, force: true });
   }
+});
+
+// { chemin relatif: contenu + date de modification } de tout ce qui est sous dossier
+function photographier(dossier) {
+  return Object.fromEntries(readdirSync(dossier, { recursive: true }).sort().map(nom => {
+    const info = statSync(join(dossier, nom));
+    return [nom, `${info.mtimeMs} ${info.isFile() ? readFileSync(join(dossier, nom), 'utf8') : 'dossier'}`];
+  }));
+}
+
+const TEMOIN = 'TEXTE-TEMOIN-PRIVE';
+const etapeAntigravity = (step_index, champs = {}) => JSON.stringify({
+  step_index, source: 'MODEL', type: 'PLANNER_RESPONSE', status: 'DONE', created_at: '2026-12-20T10:00:00Z',
+  model: 'gemini-4-neon-high', input_tokens: 100, cache_read_tokens: 2000, output_tokens: 50,
+  content: TEMOIN, thinking: TEMOIN, tool_calls: [{ name: 'outil', args: { texte: TEMOIN } }], ...champs,
+});
+
+// Maison avec un journal Claude Code et deux transcripts Antigravity ; lancer(args) rend le résultat du passage
+function avecAntigravity(fn) {
+  const base = mkdtempSync(join(tmpdir(), 'conso-agr-source-'));
+  try {
+    const maison = join(base, 'home'), dataDir = join(base, 'conso'), donnees = join(dataDir, 'data');
+    creerJournalMinimal(maison);
+    mkdirSync(dataDir);
+    const transcript = (appli, conversation) => join(
+      maison, '.gemini', appli, 'brain', conversation, '.system_generated', 'logs', 'transcript.jsonl',
+    );
+    const [f1, f2] = [transcript('antigravity', 'c1'), transcript('antigravity-cli', 'c2')];
+    for (const f of [f1, f2]) mkdirSync(dirname(f), { recursive: true });
+    ecrireFroid(f1, [
+      JSON.stringify({ step_index: 0, type: 'USER_INPUT', created_at: '2026-12-20T09:59:00Z', content: TEMOIN }),
+      etapeAntigravity(1), etapeAntigravity(2, { status: 'ERROR', error: TEMOIN, output_tokens: undefined }),
+      etapeAntigravity(3), etapeAntigravity(3, { output_tokens: 60 }),
+      etapeAntigravity(4, { type: 'CHECKPOINT', model: undefined }),
+      `{"type":"PLANNER_RESPONSE","content":"${TEMOIN}`,
+    ].join('\n') + '\n');
+    ecrireFroid(f2, etapeAntigravity(1, { model: 'modele-jamais-vu' }) + '\n');
+    fn({
+      maison, donnees, f1, archive: join(donnees, 'archive-antigravity.json'),
+      configurer: config => writeFileSync(join(dataDir, 'config.local.json'), JSON.stringify(config)),
+      lancer: (...args) => spawnSync(process.execPath, [AGREGER, ...args], {
+        env: envIsole(maison, dataDir), encoding: 'utf8',
+      }),
+    });
+  } finally {
+    rmSync(base, { recursive: true, force: true });
+  }
+}
+
+test('agreger.mjs (#130) : source Antigravity éteinte → ~/.gemini pas ouvert, aucune archive, aucun message', () => {
+  avecAntigravity(({ maison, donnees, configurer, lancer }) => {
+    // brain remplacé par un fichier : l'ouvrir donnerait un avertissement
+    rmSync(join(maison, '.gemini'), { recursive: true });
+    mkdirSync(join(maison, '.gemini', 'antigravity'), { recursive: true });
+    writeFileSync(join(maison, '.gemini', 'antigravity', 'brain'), 'piège');
+    for (const config of [{}, { antigravity: { enabled: false } }]) {
+      configurer(config);
+      const r = lancer();
+      assert.equal(r.status, 0, r.stderr);
+      assert.doesNotMatch(r.stdout + r.stderr, /antigravity/i);
+      assert.deepEqual(readdirSync(donnees).sort(), ['archive-appels.json', 'donnees.json']);
+    }
+    // Contre-épreuve : allumée, le même piège est bien signalé, sans arrêter le passage
+    configurer({ antigravity: { enabled: true } });
+    const r = lancer();
+    assert.equal(r.status, 0, r.stderr);
+    assert.match(r.stderr, /dossier Antigravity illisible/);
+  });
+});
+
+test('agreger.mjs (#130) : archive Antigravity, second passage, suppression ; aucun texte, ~/.gemini intact', () => {
+  avecAntigravity(({ maison, donnees, f1, archive, configurer, lancer }) => {
+    configurer({ antigravity: { enabled: true } });
+    const avant = photographier(join(maison, '.gemini'));
+    const sorties = [];
+    const passer = (...args) => {
+      const r = lancer(...args);
+      assert.equal(r.status, 0, r.stderr);
+      sorties.push(r.stdout + r.stderr);
+      return r.stdout;
+    };
+
+    const premier = passer();
+    assert.match(premier, /Antigravity : 4 réponses, dont 4 nouvelles, et 1 compactages comptés à part, 2\/2 trans/);
+    assert.match(premier, /1 lignes illisibles/);
+    assert.match(premier, /non fournis par ses transcripts : ecritureCache, reflexion, ecriture5m, ecriture1h/);
+    assert.match(premier, /1 réponse\(s\) sans modèle ou à compteur manquant/);
+    assert.match(premier, /1 étape\(s\) de même numéro et de même heure/);
+    const { reponses, compactages } = JSON.parse(readFileSync(archive, 'utf8'));
+    assert.deepEqual(Object.values(reponses).map(r => [r.modele, r.sortie]), [
+      ['gemini-4-neon-high', 50], ['gemini-4-neon-high', null], ['gemini-4-neon-high', 60], ['modele-jamais-vu', 50],
+    ]);
+    assert.equal(Object.values(compactages).length, 1);
+
+    // Second passage : rien relu, archive pas réécrite, cas à signaler toujours signalés
+    const octets = readFileSync(archive, 'utf8');
+    const second = passer();
+    assert.match(second, /dont 0 nouvelles.*0\/2 transcripts lus \(1 lignes illisibles\) \(inchangée/);
+    assert.match(second, /1 étape\(s\) de même numéro et de même heure/);
+    assert.equal(readFileSync(archive, 'utf8'), octets);
+    // --full : tout relu, mêmes compteurs
+    assert.match(passer('--full'), /2\/2 transcripts lus/);
+    assert.deepEqual(JSON.parse(readFileSync(archive, 'utf8')).reponses, reponses);
+    assert.deepEqual(photographier(join(maison, '.gemini')), avant);
+
+    // Le témoin est dans les transcripts, mais dans aucun fichier produit ni aucun message
+    assert.ok(readFileSync(f1, 'utf8').includes(TEMOIN));
+    for (const [nom, contenu] of Object.entries(photographier(donnees))) assert.ok(!contenu.includes(TEMOIN), nom);
+    assert.ok(!sorties.join('').includes(TEMOIN));
+
+    unlinkSync(f1);
+    passer();
+    const apres = JSON.parse(readFileSync(archive, 'utf8'));
+    assert.deepEqual(apres.reponses, reponses);
+    assert.deepEqual(apres.compactages, compactages);
+    assert.equal(Object.keys(apres.fichiers).length, 1);
+  });
+});
+
+test('agreger.mjs (#130) : archive Antigravity illisible → arrêt avant toute écriture, rien d’écrasé', () => {
+  avecAntigravity(({ donnees, archive, configurer, lancer }) => {
+    configurer({ antigravity: { enabled: true } });
+    mkdirSync(donnees, { recursive: true });
+    for (const contenu of ['{archive-cassee', '{"reponses":[]}']) {
+      writeFileSync(archive, contenu);
+      const r = lancer();
+      assert.notEqual(r.status, 0);
+      assert.match(r.stderr, /archive (illisible|de forme inattendue), rien n'est écrit/);
+      assert.equal(readFileSync(archive, 'utf8'), contenu);
+      assert.deepEqual(readdirSync(donnees), ['archive-antigravity.json']);
+    }
+    // Une fois la source éteinte, l'archive cassée ne gêne plus Claude Code et reste en place
+    configurer({});
+    assert.equal(lancer().status, 0);
+    assert.equal(readFileSync(archive, 'utf8'), '{"reponses":[]}');
+  });
 });

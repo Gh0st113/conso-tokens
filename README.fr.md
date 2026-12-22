@@ -6,7 +6,7 @@ Tableau de bord **100 % local et hors ligne** pour suivre votre usage de Claude 
 de forfait, mois calendaire, jour, dossier, modèle et session, reconstructions du cache, taille du contexte et
 estimation du **plafond hebdo** en dollars.
 
-Il ne lit que les compteurs de jetons et horodatages de `~/.claude/projects` (et, sous Windows, l'historique Cowork local si présent), **jamais le contenu de vos conversations** (sauf le bandeau de limite `<synthetic>` pour dater les limites atteintes). Aucune dépendance npm, aucun compte cloud, interface bilingue **FR / EN** en thème **sombre ou clair**.
+Il ne lit que les compteurs de jetons et horodatages de `~/.claude/projects` (et, sous Windows, l'historique Cowork local si présent ; en option, les transcripts d'Antigravity, éteints par défaut), **jamais le contenu de vos conversations** (sauf le bandeau de limite `<synthetic>` pour dater les limites atteintes). Aucune dépendance npm, aucun compte cloud, interface bilingue **FR / EN** en thème **sombre ou clair**.
 
 ![Tableau de bord conso-tokens en mode sombre : barre latérale, tuiles de synthèse et plafond hebdo](docs/apercu-cockpit-fr.png)
 
@@ -154,8 +154,15 @@ Copiez `config.exemple.json` en `config.local.json` (dans `~/.conso-tokens/` pou
 | `cache` | Reconstructions du cache pour `main` et `subagents` : `{ "main": { "ttl": "auto", "minWrite": 20000 }, "subagents": { "ttl": "auto", "minWrite": 10000 } }` (`ttl` : `auto`, `5m` ou `1h`) |
 | `contextGoal` | Objectif max d'appels > 150k : `{ "maxShare": 0.4 }` (défaut `0.5`, entre `0.01` et `1`) |
 | `updateTimeoutSeconds` | Délai maximal par étape (`aggregate`, puis `export`) du bouton Actualiser (`POST /api/update`) : entier `5`–`3600` s (défaut `120` ; surchargé par `--update-timeout`) |
+| `antigravity` | Google Antigravity comme seconde source : `{ "enabled": true }` (défaut : éteinte, `~/.gemini` n'est pas ouvert). Pour l'instant, ses compteurs de jetons sont seulement archivés, voir plus bas |
 
 Chaque clé s'écrit en anglais **ou** sous son ancien nom français, pas les deux.
+
+**Antigravity (`antigravity`)** : une fois activée, `update` lit aussi les compteurs de jetons, le modèle et l'heure de
+chaque réponse dans les transcripts locaux d'Antigravity (`~/.gemini`, où rien n'est jamais écrit), **jamais le contenu
+des conversations**, et les garde dans `archive-antigravity.json`, à part de ceux de Claude Code. Ils sont conservés dès
+maintenant, même si Antigravity supprime un transcript plus tard, mais le tableau de bord ne les montre pas encore et
+aucun chiffre de Claude Code ne change.
 
 **Noms de dossiers** : les dossiers temporaires de Claude Desktop (`…-Claude-…-scratch-workspaces-…` sous `AppData`,
 `Application Support` ou `.config` / `.local/share`, et `…-Temp-claude-…-scratchpad`) sont regroupés par défaut sous
@@ -224,7 +231,7 @@ clé, toute réponse Fable compte, comme en Max. Après l'avoir modifiée, lance
 
 - Ouvrir `page/index.html` directement en `file://` ne fonctionne pas (les navigateurs bloquent `fetch` sur fichiers locaux) : passez par un serveur HTTP (`conso-tokens serve`, nginx, Caddy, TrueNAS…).
 - **Sous-chemin** (ex. `/conso/`) : redirigez `/conso` → `/conso/` (barre oblique finale obligatoire pour `./export/_tables.json`).
-- **Exposition minimale** : exposez **uniquement** `export/`, **jamais** le dossier parent (`data/` ou `~/.conso-tokens/`) qui contient `donnees.json`, `archive-appels.json`, `readings.json` et `config.local.json`.
+- **Exposition minimale** : exposez **uniquement** `export/`, **jamais** le dossier parent (`data/` ou `~/.conso-tokens/`) qui contient `donnees.json`, `archive-appels.json`, `archive-antigravity.json`, `readings.json` et `config.local.json`.
 - **Durcissement recommandé** : désactivez le listing (`autoindex off` sous nginx, sans `browse` sous Caddy), gardez l'accès privé (LAN ou authentification), et envoyez :
   - `Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; style-src-attr 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`
   - `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, `Cross-Origin-Opener-Policy: same-origin`, `Cross-Origin-Resource-Policy: same-origin`

@@ -24,6 +24,7 @@
     "lib/lecture.mjs",
     "lib/sources/parcours.mjs",
     "lib/sources/claude-code.mjs",
+    "lib/sources/antigravity.mjs",
     "lib/fichiers.mjs",
     "lib/agregats.mjs",
     "lib/promotions.mjs",
