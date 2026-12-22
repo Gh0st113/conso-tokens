@@ -130,7 +130,10 @@ read and write files, and print. Everything else is in `lib/`; only `config`, `t
   and `multiplicateur`, plus `plafondBase` for the two tables `controles.mjs` compares (`plafondsHebdo`, `pentes`), all
   `null` without a promotion. `agreger.mjs` stores the promotions it used in
   `donnees.json`, and `exporter.mjs` refuses to run if they differ from the config.
-- `tables.mjs` is pure: `donnees.json` → the 17 tables (`construireTables`), with `GROUPES` and `formatAncien`.
+- `tables.mjs` is pure: `donnees.json` → the 19 tables (`construireTables`), with `GROUPES` and `formatAncien`.
+  `details` has one row per day, plan week and model (counters, cost per token type, replies per context size), so the
+  page can filter every figure by model; the day of the weekly reset has rows in two weeks. `heures` has one row per
+  day, clock hour and model, like `heures_antigravity`. Their costs are rounded to a millionth of a dollar.
 - `controles.mjs` is pure (no disk access, `maintenant` passed in). There are two levels: `anomalie` (a certain bug in
   agreger/exporter) and `aVerifier` (implausible but possibly true). It owns `ETATS_HEBDO` (the list of weekly states,
   same list as `ETATS` in the page), `controlerAntigravity` (each Antigravity table against its own total, no session

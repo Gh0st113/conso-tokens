@@ -86,7 +86,7 @@ node cli.mjs serve
 
 | Command | Purpose |
 |---|---|
-| `conso-tokens update` | Aggregates logs then exports the 17 tables (23 with `antigravity` on) + `_tables.json` and consistency checks (`--full` to re-read all logs) |
+| `conso-tokens update` | Aggregates logs then exports the 19 tables (25 with `antigravity` on) + `_tables.json` and consistency checks (`--full` to re-read all logs) |
 | `conso-tokens serve` | Starts the local server on `127.0.0.1:8421` (`--port <n>`, `--no-open`, `--update-timeout <seconds>`, `--demo`) |
 | `conso-tokens aggregate` | Reads logs → `donnees.json` (`--logs <dir>`, `--output <file>`, `--quota-log <file>`, `--full`) |
 | `conso-tokens export` | Generates `export/*.json` from `donnees.json` + checks |

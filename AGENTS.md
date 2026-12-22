@@ -17,7 +17,7 @@ Node.js 22+, plain ES modules (`.mjs`), no dependency, no build or lint step. `p
 
 ```
 node agreger.mjs                 # logs → <data>/donnees.json (+ archive-appels.json; Antigravity: + 2 files)
-node exporter.mjs                # donnees.json → <data>/export/*.json (17 tables, or 23), CONTRÔLES, DÉPÔT
+node exporter.mjs                # donnees.json → <data>/export/*.json (19 tables, or 25), CONTRÔLES, DÉPÔT
 node servir.mjs [--port <n>] [--no-open]   # offline server on 127.0.0.1: page, export/, POST /api/update
 node --test                      # all tests (lib/**/*.test.mjs and the root ones)
 node --test lib/semaine.test.mjs # one file
@@ -49,7 +49,7 @@ Simulated data, isolated from your real logs and `config.local.json`: `demo/gene
    written to a temp file and then renamed. With `"antigravity": { "enabled": true }` (off by default), it also stores
    the counters of the Antigravity transcripts (`~/.gemini`, never written to), and the folders and parent of each
    conversation, in `archive-antigravity.json`, then prices them in `donnees-antigravity.json`: never mixed with Claude
-   Code's answers, never used by `donnees.json` or the 17 tables (#130).
+   Code's answers, never used by `donnees.json` or the 19 tables (#130).
 2. **`exporter.mjs`** turns `donnees.json` into the dashboard tables (what it computes: `docs/ARCHITECTURE.md`). Tables
    hold **codes and numbers, never sentences** (e.g. `etat: 'projete'`, `type: 'cacheRead'`). It uses one `maintenant`
    for the whole run. With Antigravity on, it adds the `…_antigravity` tables; off, it deletes leftover ones. At the end

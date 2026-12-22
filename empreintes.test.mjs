@@ -33,10 +33,12 @@ const TARIFS = {
 };
 
 const ATTENDUES = {
-  '_tables.json': '7ba80f57c95a4bd8',
+  '_tables.json': '4099042d6cf0c74f',
   'contexte.json': '96acff3ee1a8be1f',
-  'donnees.json': 'e78b56caeb414394',
+  'details.json': '0cddfba0314a3286',
+  'donnees.json': 'c2ed6c0719a9f5aa',
   'forfaits.json': '4f53cda18c2baa0c',
+  'heures.json': '3071b74f6eb8ed02',
   'jours.json': 'e9943158f39f9f4e',
   'modeles.json': 'cad7a031fd61dbef',
   'mois.json': 'b548240e17935371',
@@ -76,7 +78,7 @@ const RELEVES_FABLE = [
 // Seuls ces fichiers changent avec les réglages : les tables de consommation doivent rester celles d'au-dessus
 const ATTENDUES_REGLEES = {
   ...ATTENDUES,
-  'donnees.json': '1d364d5c53325c8c',
+  'donnees.json': 'e3e045a89f0dd565',
   'forfaits.json': 'b570f5c8a3a351d2',
   'pentes.json': 'b7dc655b9b7d75d8',
   'plafondsFable.json': '27c074da7f41390e',
