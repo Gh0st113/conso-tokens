@@ -774,7 +774,7 @@ function brancherHauteurSticky() {
 }
 
 // Cartes sans lien à elles, dans la rubrique d'une autre
-const ALIAS_SCROLLSPY = { dossiers: 'repartition', methode: 'reconstructions' };
+const ALIAS_SCROLLSPY = { dossiers: 'repartition' };
 
 // Mise en évidence déterministe de la section visible dans la barre de navigation.
 function brancherScrollspy() {
@@ -812,7 +812,7 @@ function brancherScrollspy() {
   const ciblesVisibles = () => cibles.filter(({ el, pour }) => !el.hidden && (!pour || pour === etat.source));
   const calculer = () => {
     const visibles = ciblesVisibles();
-    // En bas de page, #methode peut rester sous la ligne de lecture : on l'active de façon réversible.
+    // En bas de page, la dernière carte peut rester sous la ligne de lecture : on l'active de façon réversible.
     const enBas = window.scrollY > 0
       && window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 24;
     if (enBas) {
