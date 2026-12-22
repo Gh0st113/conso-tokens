@@ -47,10 +47,10 @@ read and write files, and print. Everything else is in `lib/`; only `config`, `t
 - `tarifs-antigravity.mjs` is pure: the Gemini prices (`GEMINI`, entered by hand with their source and date in
   `SOURCE_GEMINI`; `suppose: true` marks a price that is not on Google's page) and `chiffrer(answer, { tarifs, paliers
   })`, which returns a copy with the model without its effort suffix (`sansEffort`), its costs, `sansTarif` and
-  `suppose`. Claude models use the Anthropic prices, long-context tier included. Unknown model: cost
-  `null`. Missing counter: that part is `null` and the total counts the rest. Cache writes are not provided today; if they are one day, Claude and (from 2027-01-12) Gemini 4 pay 1.25 ×
-  input;
-  Helium, which the page does not name, gets an unknown price from that date.
+  `suppose`. Claude models use the Anthropic prices, long-context tier included. Unknown model: cost `null`. Missing
+  counter: that part is `null` and the total counts the rest. Cache writes are not provided today; if they are one day,
+  Claude and (from 2027-01-12) Gemini 4 pay 1.25 × input; Helium, which the page does not name, gets an unknown price
+  from that date.
 - `lecture.mjs`: archive (`lireArchive` / `ecrireArchive`), the readings file (`choisirFichierReleves`,
   `lireRelevesManuels`), the Antigravity archive (`lireArchiveAntigravity` / `ecrireArchiveAntigravity`, same
   guarantees) and the sonar log (`lireSonar` keeps the lines without `source` or with
