@@ -296,7 +296,7 @@ export function calculerForfait(ctx) {
     const estime = mesuree
       ? Number(mesuree[champPlafond]) * Number(mesuree.plafondBase ?? mesuree.plafond) / Number(mesuree.plafond) : 0;
     // Déjà dépassé : ce n'est plus le plafond de cette semaine
-    if (estime > comptee) { plafond = estime; reference = mesuree.semaine; }
+    if (mesuree && estime > comptee) { plafond = estime; reference = mesuree.semaine; }
   }
   const atteint = libelles.atteint(ligne);
   const horsPC = absent(ligne.horsEstime) || coupee ? 0 : Number(ligne.horsEstime) / 100;

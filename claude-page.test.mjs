@@ -156,6 +156,8 @@ test('semaine de forfait : plafond mesuré, repris d\'une semaine passée, attei
   // Autre forfait, ou plafond passé déjà dépassé : pas d'estimation
   assert.equal(lire([ligne({ semaine: '2026-11-08', forfait: 'Pro' }), ligne(sans)]).plafond, null);
   assert.equal(lire([ligne({ semaine: '2026-11-08' }), ligne({ ...sans, consomme: 210 })]).part, null);
+  // Crédits supérieurs au consommé et aucune semaine mesurée : pas d'estimation non plus
+  assert.equal(lire([ligne({ ...sans, consomme: 0, coutCredits: 1 })]).plafond, null);
 
   assert.equal(lire([ligne({ etat: 'atteint' })]).atteint, true);
   const coupee = lire([ligne({ coupeeDepuis: '2026-11-17T12:00', horsEstime: 20 })]);
