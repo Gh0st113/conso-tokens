@@ -126,9 +126,15 @@ test('exports identiques octet par octet, avec ou sans autre source (relevés so
       step_index: 1, type: 'PLANNER_RESPONSE', status: 'DONE', created_at: '2026-12-18T10:00:00Z',
       model: 'claude-opus-5-5-high', input_tokens: 5e6, cache_read_tokens: 5e6, output_tokens: 5e6,
     }) + '\n');
+    const sonarAntigravity = join(maison, '.gemini', 'sonar');
+    mkdirSync(sonarAntigravity);
+    writeFileSync(join(sonarAntigravity, 'sessions-index.jsonl'), JSON.stringify({
+      conversationId: 'conv', cwd: join(maison, 'projet'),
+    }) + '\n');
     writeFileSync(join(base, 'config.local.json'), JSON.stringify({ antigravity: { enabled: true } }));
     const avecAntigravity = agregerEtExporter('--full');
     assert.match(avecAntigravity.sortie, /Antigravity : 1 réponses/);
+    assert.match(avecAntigravity.sortie, /Antigravity : 1 dossiers, 0 sous-agents, 0 réponses sans dossier/);
     assert.ok(existsSync(join(base, 'data', 'archive-antigravity.json')));
     assert.deepEqual(empreintes(avecAntigravity.fichiers), ATTENDUES);
     for (const [nom, contenu] of Object.entries(seul.fichiers)) {

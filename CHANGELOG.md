@@ -12,6 +12,10 @@ All notable changes to `conso-tokens` are listed here. The format follows
   Google Antigravity transcripts (desktop app, IDE and `agy` CLI) and keeps them in `archive-antigravity.json`, apart from
   the Claude Code archive. Never any conversation content, nothing is written under `~/.gemini`. The dashboard does not
   show them yet; without the key, and for every Claude Code figure, results are unchanged (#130).
+- Antigravity folders and sub-agents: the archive also keeps the folders and the parent of each conversation, read from
+  Antigravity's `conversation_summaries.db` (three columns, never titles or previews; no file created or changed next to
+  it), with the sonar plugin's `sessions-index.jsonl` and the folders already known as fallbacks. `renameProjects` and
+  `projectPattern` apply (#130).
 
 ### Fixed
 

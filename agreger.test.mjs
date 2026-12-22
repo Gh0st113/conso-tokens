@@ -363,12 +363,13 @@ function avecAntigravity(fn) {
       `{"type":"PLANNER_RESPONSE","content":"${TEMOIN}`,
     ].join('\n') + '\n');
     ecrireFroid(f2, etapeAntigravity(1, { model: 'modele-jamais-vu' }) + '\n');
+    const lancerAvec = (env, ...args) => spawnSync(process.execPath, [AGREGER, ...args], {
+      env: { ...envIsole(maison, dataDir), ...env }, encoding: 'utf8',
+    });
     fn({
       maison, donnees, f1, archive: join(donnees, 'archive-antigravity.json'),
       configurer: config => writeFileSync(join(dataDir, 'config.local.json'), JSON.stringify(config)),
-      lancer: (...args) => spawnSync(process.execPath, [AGREGER, ...args], {
-        env: envIsole(maison, dataDir), encoding: 'utf8',
-      }),
+      lancer: (...args) => lancerAvec({}, ...args), lancerAvec,
     });
   } finally {
     rmSync(base, { recursive: true, force: true });
@@ -461,5 +462,67 @@ test('agreger.mjs (#130) : archive Antigravity illisible → arrêt avant toute 
     configurer({});
     assert.equal(lancer().status, 0);
     assert.equal(readFileSync(archive, 'utf8'), '{"reponses":[]}');
+  });
+});
+
+test('agreger.mjs (#130) : dossiers arrivés après, perdus par la base, node:sqlite absent', async () => {
+  const { DatabaseSync } = await import('node:sqlite');
+  avecAntigravity(({ maison, donnees, archive, configurer, lancerAvec }) => {
+    // Deux dossiers renommés pareil : le bilan n'en compte qu'un
+    configurer({ antigravity: { enabled: true }, renameProjects: [['dossier-secret', 'Masqué']] });
+    const gemini = join(maison, '.gemini'), base = join(gemini, 'antigravity', 'conversation_summaries.db');
+    const creerBase = lignes => {
+      rmSync(base, { force: true });
+      const db = new DatabaseSync(base);
+      db.exec('PRAGMA journal_mode = WAL');
+      db.exec('CREATE TABLE conversation_summaries (conversation_id, title, preview, workspace_uris, '
+        + 'parent_conversation_id)');
+      const ajout = db.prepare('INSERT INTO conversation_summaries VALUES (?, ?, ?, ?, ?)');
+      for (const [id, uri, parent] of lignes) ajout.run(id, TEMOIN, TEMOIN, JSON.stringify([uri]), parent);
+      db.close();
+    };
+    const lireJson = () => JSON.parse(readFileSync(archive, 'utf8'));
+    const passer = (env = {}) => {
+      const avant = photographier(gemini);
+      const r = lancerAvec(env);
+      assert.equal(r.status, 0, r.stderr);
+      assert.deepEqual(photographier(gemini), avant);
+      assert.doesNotMatch(r.stdout + r.stderr, new RegExp(`${TEMOIN}|dossier-secret|Masqué`));
+      for (const [nom, contenu] of Object.entries(photographier(donnees))) assert.ok(!contenu.includes(TEMOIN), nom);
+      return r.stdout + r.stderr;
+    };
+
+    const sansBase = passer();
+    assert.match(sansBase, /Antigravity : 0 dossiers, 0 sous-agents, 4 réponses sans dossier/);
+    assert.match(sansBase, /aucune base des conversations lue/);
+    const { reponses, conversations: vides, ...reste } = lireJson();
+    assert.deepEqual(vides, {});
+    // Archive écrite avant la table des conversations : toujours lisible
+    writeFileSync(archive, JSON.stringify({ reponses, ...reste }));
+
+    creerBase([
+      ['c1', 'file:///c%3A/dossier-secret-1', ''], ['c2', 'file:///home/dossier-secret-2', 'c1'],
+    ]);
+    const avecBase = passer();
+    assert.match(avecBase, /0\/2 transcripts lus/);
+    assert.match(avecBase, /Antigravity : 1 dossiers, 1 sous-agents, 0 réponses sans dossier/);
+    assert.doesNotMatch(avecBase, /aucune base/);
+    const complete = lireJson();
+    assert.deepEqual(complete.reponses, reponses);
+    assert.deepEqual(complete.conversations, {
+      c1: { dossiers: ['C:\\dossier-secret-1'], parent: null },
+      c2: { dossiers: ['/home/dossier-secret-2'], parent: 'c1' },
+    });
+
+    const octets = readFileSync(archive, 'utf8');
+    const inchangee = () => assert.equal(readFileSync(archive, 'utf8'), octets);
+    creerBase([]);
+    assert.match(passer(), /Antigravity : 1 dossiers, 1 sous-agents, 0 réponses sans dossier/);
+    inchangee();
+    // Option de Node.js qui retire node:sqlite, comme une version qui ne l'a pas
+    const sansSqlite = passer({ NODE_OPTIONS: '--no-experimental-sqlite' });
+    assert.match(sansSqlite, /node:sqlite absent/);
+    assert.match(sansSqlite, /Antigravity : 1 dossiers, 1 sous-agents, 0 réponses sans dossier/);
+    inchangee();
   });
 });
