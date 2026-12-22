@@ -872,19 +872,20 @@ function brancherScrollspy() {
     }
   };
 
-  const dernierNavId = cibles.at(-1).navId;
+  // Celles de l'autre source, cachées, ne comptent pas : ni en haut, ni en bas de page
+  const ciblesVisibles = () => cibles.filter(({ el, pour }) => !el.hidden && (!pour || pour === etat.source));
   const calculer = () => {
+    const visibles = ciblesVisibles();
     // En bas de page, #methode peut rester sous la ligne de lecture : on l'active de façon réversible.
     const enBas = window.scrollY > 0
       && window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 24;
     if (enBas) {
-      activer(dernierNavId);
+      activer((visibles.at(-1) ?? cibles.at(-1)).navId);
       return;
     }
     const ligneLecture = hauteurBarreSticky() + Math.min(140, window.innerHeight * 0.22);
-    let actif = cibles[0].navId;
-    for (const { el, navId, pour } of cibles) {
-      if (el.hidden || (pour && pour !== etat.source)) continue;
+    let actif = (visibles[0] ?? cibles[0]).navId;
+    for (const { el, navId } of visibles) {
       const rect = el.getBoundingClientRect();
       if (rect.height === 0) continue;
       if (rect.top <= ligneLecture) actif = navId;
@@ -938,7 +939,11 @@ function demarrer() {
     b.addEventListener('click', () => exporterCsv(b.dataset.csv));
   });
   document.querySelectorAll('[data-ag-tout]').forEach(b => {
-    b.addEventListener('click', () => majFiltreSessions({ projet: '', modele: '' }));
+    b.addEventListener('click', () => {
+      majFiltreSessions({ projet: '', modele: '' });
+      // Le bouton vient de se cacher : le focus passe à la première case, sinon il repartirait du haut de la page
+      document.querySelector('[data-draw="agModeles"] button')?.focus({ preventScroll: true });
+    });
   });
   document.querySelectorAll('[data-reessayer]').forEach(b => {
     b.addEventListener('click', () => {

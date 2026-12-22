@@ -284,7 +284,7 @@ function dessinerHeures(el, ctx) {
   const h = calculerHeures(ctx);
   synchroniserBoutonCsv('agHeures', Boolean(h));
   if (!h) return;
-  const n = h.colonnes.length, multi = multiAnnees(h.colonnes.map(c => c.debut));
+  const n = h.colonnes.length, multi = multiAnnees(h.colonnes.flatMap(c => [c.debut, c.fin]));
   const titre = c => (h.parSemaine
     ? LANGUES[ctx.langue].plagePhrase(ctx.jourCourt(c.debut, multi), ctx.jourCourt(c.fin, multi))
     : ctx.jourLong(c.debut, multi));
