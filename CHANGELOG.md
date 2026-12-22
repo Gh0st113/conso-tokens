@@ -6,6 +6,11 @@ All notable changes to `conso-tokens` are listed here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- Both views: "How these figures are made" is now a collapsible note inside "Data quality" in the Claude Code view as
+  well, laid out in two columns on wide screens with shorter items and bold lead-ins.
+
 ## [0.10.0] - 2026-12-22
 
 ### Added

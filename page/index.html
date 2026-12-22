@@ -350,50 +350,118 @@
             compris.</span><span lang="en">What is counted apart, assumed or missing from the logs, all models
             included.</span></p>
           <dl class="cc-vue-faits-qualite" data-draw="vueQualite"></dl>
-          <details class="cc-aide" data-pour="antigravity">
+          <details class="cc-aide">
             <summary><span lang="fr">Comment ces chiffres sont faits</span><span lang="en">How these figures are
               made</span></summary>
             <div class="cc-aide-corps">
-          <ul class="cc-muted">
-            <li><span lang="fr">Source : les transcripts de Google Antigravity sur ce PC (appli de bureau, IDE et CLI
-              agy, sous ~/.gemini, où rien n'est jamais écrit). Seuls le modèle, l'heure et les compteurs de jetons sont
-              lus, jamais le contenu des échanges ; le dossier et la conversation d'origine d'un sous-agent viennent de
-              la base d'Antigravity.</span><span lang="en">Source: the Google Antigravity transcripts on this PC
-              (desktop app, IDE and agy CLI, under ~/.gemini, never written to). Only the model, the time and the token
-              counters are read, never the content of the exchanges; the folder and the parent conversation of a
-              subagent come from Antigravity's database.</span></li>
-            <li><span lang="fr">Chiffres à part : forfaits et semaines diffèrent de ceux de Claude Code, donc aucun
-              total commun. Les quotas d'Antigravity ne sont pas encore affichés.</span><span lang="en">Separate
-              figures: plans and weeks differ from Claude Code's, so there is no common total. Antigravity's quotas are
-              not shown yet.</span></li>
-            <li><span lang="fr">« Équivalent API » : tarifs publics par million de jetons, ceux de Google pour Gemini et
-              ceux d'Anthropic pour Claude. Ce n'est pas une facture : l'abonnement ne se paie pas ainsi. Un prix absent
-              de la page de Google est repris d'un modèle voisin et signalé « prix supposé
-              ».</span><span lang="en">"API-equivalent": public prices per million tokens, Google's for Gemini and
-              Anthropic's for Claude. It is not a bill: the subscription is not paid this way. A price missing from
-              Google's page is taken from a similar model and marked "assumed price".</span></li>
-            <li><span lang="fr">Vue « jetons » (bouton en haut) : somme de l'entrée neuve, du contexte relu dans le
-              cache et de la sortie. Le contexte est relu à chaque message : il fait l'essentiel du
-              total.</span><span lang="en">"Tokens" view (button at the top): sum of fresh input, context read back from
-              the cache, and output. The context is read again at each message: it makes up most of the
-              total.</span></li>
-            <li><span lang="fr">Coût sans doute un peu bas : l'écriture du cache n'est pas dans les transcripts, et rien
-              ne prouve que les jetons de sortie contiennent la réflexion, que Google
-              facture.</span><span lang="en">Cost probably a little low: cache writes are not in the transcripts, and
-              nothing proves that the output tokens include the reasoning, which Google bills.</span></li>
-            <li><span lang="fr">« Non fourni » ou « inconnu » ne veut jamais dire zéro : le compteur manque, ou le
-              modèle n'a pas de tarif connu. Ses jetons restent comptés.</span><span lang="en">"Not provided" or
-              "unknown" never means zero: the counter is missing, or the model has no known price. Its tokens are still
-              counted.</span></li>
-            <li><span lang="fr">Compactages (résumé d'une conversation trop longue) : comptés à part. Leur modèle n'est
-              pas écrit, donc aucun prix sûr, et leurs jetons n'entrent dans aucun
-              total.</span><span lang="en">Compactions (summary of a conversation that got too long): counted apart.
-              Their model is not written, so no safe price, and their tokens are in no total.</span></li>
-            <li><span lang="fr">Une session est une conversation et ses sous-agents. Une archive locale garde chaque
-              réponse déjà comptée, même si Antigravity supprime le transcript.</span><span lang="en">A session is a
-              conversation and its subagents. A local archive keeps each reply already counted, even if Antigravity
-              deletes the transcript.</span></li>
-          </ul>
+              <ul class="cc-muted" data-pour="claude">
+                <li>
+                  <b><span lang="fr">Source.</span><span lang="en">Source.</span></b>
+                  <span><span lang="fr">Journaux locaux Claude Code (dossier </span><span lang="en">Local Claude Code
+                  logs (</span></span><code>projects</code><span><span lang="fr">) et Cowork Windows (jusqu'à fin oct.
+                  2026 ; Mac et Linux non lus). Seuls compteurs et relevés sont lus, jamais vos
+                  échanges.</span><span lang="en"> folder) and Windows Cowork (until late Oct. 2026; Mac and Linux
+                  unread). Only counters and limit readings are read, never your exchanges.</span></span></li>
+                <li>
+                  <b><span lang="fr">Dédoublonnage.</span><span lang="en">Deduplication.</span></b>
+                  <span><span lang="fr">Une réponse s'étale parfois sur plusieurs lignes et une session reprise recopie
+                  son historique : chacune n'est comptée qu'une fois, par son identifiant.</span><span lang="en">A reply
+                  can span several log lines and a resumed session copies its history: each reply is counted only once,
+                  by its identifier.</span></span></li>
+                <li>
+                  <b><span lang="fr">Hors périmètre.</span><span lang="en">Out of scope.</span></b>
+                  <span><span lang="fr">Discussions claude.ai et application mobile (stockées chez Anthropic), ainsi que
+                  les sessions d'autres PC (ajoutables avec </span><span lang="en">Conversations on claude.ai and the
+                  mobile app (stored at Anthropic), plus sessions from other PCs (addable with
+                  </span></span><code>--logs</code>).</li>
+                <li>
+                  <b><span lang="fr">Jours vides.</span><span lang="en">Empty days.</span></b>
+                  <span><span lang="fr">Un jour sans barre n'a aucune réponse dans les journaux de ce PC ; une bande
+                  orange signale une période dont on sait que les journaux manquent.</span><span lang="en">A day without
+                  a bar has no reply in this PC's logs; an orange band marks a period known to be missing from the
+                  logs.</span></span></li>
+                <li>
+                  <b><span lang="fr">Archive locale.</span><span lang="en">Local archive.</span></b>
+                  <span><span lang="fr">Claude Code supprime par défaut les sessions non modifiées depuis 30 jours
+                  (</span><span lang="en">Claude Code deletes by default sessions unchanged for 30 days
+                  (</span></span><code>cleanupPeriodDays</code><span><span lang="fr">) ; l'archive conserve chaque
+                  réponse déjà comptée.</span><span lang="en">); the archive keeps every reply already
+                  counted.</span></span></li>
+                <li>
+                  <b><span lang="fr">Équivalent API.</span><span lang="en">API-equivalent.</span></b>
+                  <span><span lang="fr">Tarifs publics par million de jetons (écriture cache 1 h = 2× l'entrée) : un
+                  repère pour comparer les semaines, ni une facture ni le % de </span><span lang="en">Public prices per
+                  million tokens (1-hour cache write = 2× input): a yardstick to compare weeks, neither a bill nor the
+                  </span></span><code>/usage</code><span><span lang="fr">.</span><span lang="en">
+                  percentage.</span></span></li>
+                <li>
+                  <b><span lang="fr">Vue jetons.</span><span lang="en">Tokens view.</span></b>
+                  <span><span lang="fr">Somme de l'entrée, du cache (écrit et relu) et de la sortie. Reflète surtout le
+                  contexte relu ; le forfait suit plutôt un coût proche des dollars.</span><span lang="en">Sum of input,
+                  cache (written and read) and output. Mainly reflects re-read context, while the plan follows a cost
+                  closer to dollars.</span></span></li>
+                <li>
+                  <b><span lang="fr">Mise à jour.</span><span lang="en">Updating.</span></b>
+                  <span><span lang="fr">Bouton Actualiser sur le serveur local (</span><span lang="en">Refresh button on
+                  the local server (</span></span><code>conso-tokens serve</code><span><span lang="fr">) ou
+                  </span><span lang="en">) or </span></span><code>conso-tokens update</code><span><span lang="fr"> pour
+                  régénérer </span><span lang="en"> to
+                  regenerate </span></span><code>export/</code><span><span lang="fr"> (100 % hors
+                  ligne).</span><span lang="en"> (100 % offline).</span></span></li>
+              </ul>
+              <ul class="cc-muted" data-pour="antigravity">
+                <li>
+                  <b><span lang="fr">Source.</span><span lang="en">Source.</span></b>
+                  <span><span lang="fr">Transcripts locaux d'Antigravity (bureau, IDE et
+                  CLI </span><span lang="en">Local Antigravity transcripts (desktop app, IDE
+                  and </span></span><code>agy</code><span><span lang="fr"> sous </span><span lang="en"> CLI under
+                  </span></span><code>~/.gemini</code><span><span lang="fr">, jamais modifié). Seuls modèle, heure et
+                  compteurs sont lus ; dossier et parent viennent de sa base.</span><span lang="en">, never written to).
+                  Only model, time and counters are read; folder and parent come from its database.</span></span></li>
+                <li>
+                  <b><span lang="fr">Chiffres séparés.</span><span lang="en">Separate figures.</span></b>
+                  <span><span lang="fr">Forfaits et cycles diffèrent de ceux de Claude Code : aucun total commun. Les
+                  quotas d'Antigravity ne sont pas encore affichés.</span><span lang="en">Plans and cycles differ from
+                  Claude Code's, so there is no combined total. Antigravity's quotas are not shown
+                  yet.</span></span></li>
+                <li>
+                  <b><span lang="fr">Équivalent API.</span><span lang="en">API-equivalent.</span></b>
+                  <span><span lang="fr">Tarifs publics Google et Anthropic par million de jetons (un repère, pas une
+                  facture). Un prix absent chez Google reprend un modèle voisin (« prix
+                  supposé »).</span><span lang="en">Public Google and Anthropic prices per million tokens (a yardstick,
+                  not a bill). A price missing from Google's page uses a similar model ("assumed
+                  price").</span></span></li>
+                <li>
+                  <b><span lang="fr">Vue jetons.</span><span lang="en">Tokens view.</span></b>
+                  <span><span lang="fr">Somme de l'entrée neuve, du contexte relu en cache et de la sortie. Relu à
+                  chaque tour, le contexte représente l'essentiel du volume.</span><span lang="en">Sum of fresh input,
+                  cached context read back and output. Read again on every turn, context makes up most of the
+                  volume.</span></span></li>
+                <li>
+                  <b><span lang="fr">Coût sous-estimé.</span><span lang="en">Understated cost.</span></b>
+                  <span><span lang="fr">Les transcripts n'indiquent pas l'écriture du cache, et rien ne prouve que la
+                  sortie inclut les jetons de réflexion facturés par Google.</span><span lang="en">Transcripts do not
+                  record cache writes, and nothing proves that output tokens include reasoning, which Google
+                  bills.</span></span></li>
+                <li>
+                  <b><span lang="fr">Valeurs absentes.</span><span lang="en">Missing values.</span></b>
+                  <span><span lang="fr">« Non fourni » ou « inconnu » ne vaut jamais zéro : compteur absent ou modèle
+                  sans tarif connu (ses jetons restent comptés).</span><span lang="en">"Not provided" or "unknown" never
+                  means zero: the counter is missing or the model has no known price (its tokens are still
+                  counted).</span></span></li>
+                <li>
+                  <b><span lang="fr">Compactages.</span><span lang="en">Compactions.</span></b>
+                  <span><span lang="fr">Résumés des conversations trop longues, comptés à part : leur modèle n'étant pas
+                  inscrit, leurs jetons et leur prix restent hors des totaux.</span><span lang="en">Summaries of long
+                  conversations, counted apart: because their model is not recorded, their tokens and cost stay out of
+                  all totals.</span></span></li>
+                <li>
+                  <b><span lang="fr">Sessions et archive.</span><span lang="en">Sessions and archive.</span></b>
+                  <span><span lang="fr">Une session réunit une conversation et ses sous-agents ; l'archive locale garde
+                  chaque réponse comptée si un transcript est supprimé.</span><span lang="en">A session groups a
+                  conversation and its subagents; the local archive keeps every counted reply if a transcript is
+                  deleted.</span></span></li>
+              </ul>
             </div>
           </details>
         </section>
@@ -637,55 +705,6 @@
           <p><span><span lang="fr">Sur cette période : </span><span lang="en">Over this period: </span></span><b
             data-draw="recPart">—</b></p>
           <div class="cc-chart cc-short dash-skeleton" data-draw="chReconstr"></div>
-        </section>
-
-        <section class="cc-card" id="methode" data-pour="claude">
-          <h2><span lang="fr">Comment ces chiffres sont faits</span><span lang="en">How these figures are
-            made</span></h2>
-          <ul class="cc-muted">
-            <li><span lang="fr">Source : les journaux des sessions Claude Code (dossier projects de Claude Code) et,
-              sous Windows, Cowork (sessions locales de Claude Desktop, écrites jusqu'à fin octobre 2026, lues pour
-              l'historique) de ce PC ; les sessions Cowork d'un Mac ou de Linux ne sont pas lues. Seuls les compteurs de
-              jetons et les relevés de limite sont lus, jamais le contenu des échanges.</span><span lang="en">Source:
-              the Claude Code session logs (Claude Code's projects folder) and, on Windows, Cowork (local Claude Desktop
-              sessions, written until the end of October 2026, read for history) on this PC; Cowork sessions from a Mac
-              or Linux are not read. Only the token counters and the limit readings are read, never the content of the
-              exchanges.</span></li>
-            <li><span lang="fr">Une réponse occupe souvent plusieurs lignes du journal, et une session reprise recopie
-              l'historique : chaque réponse n'est comptée qu'une fois, par son identifiant.</span><span lang="en">A
-              reply often takes several lines of the log, and a resumed session copies its history: each reply is
-              counted only once, by its identifier.</span></li>
-            <li><span lang="fr">Hors périmètre : discussions claude.ai et application mobile (stockées chez Anthropic),
-              sessions d'autres PC (ajoutables avec --logs).</span><span lang="en">Out of scope: claude.ai conversations
-              and the mobile app (stored at Anthropic), sessions from other PCs (addable with --logs).</span></li>
-            <li><span lang="fr">Un jour sans barre n'a aucune réponse dans les journaux de ce PC. Une bande orange, s'il
-              y en a, marque une période dont on sait que les journaux manquent.</span><span lang="en">A day without a
-              bar has no reply in this PC's logs. An orange band, if there is one, marks a period known to be missing
-              from the logs.</span></li>
-            <li><span lang="fr">Claude Code efface par défaut les sessions non modifiées depuis 30 jours (réglage
-              cleanupPeriodDays). Une archive des compteurs garde chaque réponse déjà comptée, même si son journal
-              disparaît.</span><span lang="en">Claude Code deletes by default the sessions unchanged for 30 days
-              (setting cleanupPeriodDays). An archive of the counters keeps each reply already counted, even if its log
-              disappears.</span></li>
-            <li><span lang="fr">« Équivalent API » : tarifs publics par million de jetons, écriture en cache 1 h comptée
-              deux fois le prix d'entrée. Le forfait ne se facture pas ainsi : c'est un ordre de grandeur pour comparer
-              les semaines, pas le pourcentage affiché par /usage.</span><span lang="en">"API-equivalent": public prices
-              per million tokens, 1-hour cache write counted at twice the input price. The plan is not billed this way:
-              it is an order of magnitude for comparing weeks, not the percentage shown by /usage.</span></li>
-            <li><span lang="fr">Vue « jetons » (bouton en haut) : somme de l'entrée neuve, de l'écriture et de la
-              lecture du cache et de la sortie. Le forfait suit plutôt un coût pondéré, proche de la vue en dollars : la
-              vue en jetons montre surtout le poids du contexte relu. Le choix est gardé dans ce navigateur
-              seulement.</span><span lang="en">"Tokens" view (button at the top): sum of fresh input, cache write and
-              read, and output. The plan follows a weighted cost, closer to the dollars view: the tokens view mainly
-              shows the weight of re-read context. The choice is kept in this browser only.</span></li>
-            <li><span><span lang="fr">Mise à jour : cliquer sur Actualiser avec le serveur local
-              (</span><span lang="en">Update: click Refresh with the local server (</span></span><code>conso-tokens
-              serve</code><span><span lang="fr">), ou lancer </span><span lang="en">), or run
-              </span></span><code>conso-tokens update</code><span><span lang="fr"> en ligne de commande pour regénérer
-              les fichiers de </span><span lang="en"> from the command line to regenerate the files in
-              </span></span><code>export/</code><span><span lang="fr"> (100 % local, hors ligne).</span><span lang="en">
-              (100 % local, offline).</span></span></li>
-          </ul>
         </section>
       </main>
     </div>
