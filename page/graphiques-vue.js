@@ -208,7 +208,7 @@ function teinteCase(v, max) {
 }
 
 const MESURES_HEURES = {
-  jours: { minPas: 12, maxCase: 34, date: [84, 110], unite: () => tr('vue.par2h') },
+  jours: { minPas: 12, maxCase: 16, date: [84, 110], unite: () => tr('vue.par2h') },
   semaines: { minPas: 16, maxCase: 44, date: [76, 104], unite: () => tr('vue.parSem2h') },
   mois: { minPas: 28, maxCase: 52, date: [42, 76], unite: () => tr('vue.parMois2h') },
 };
@@ -330,7 +330,9 @@ function brancherApercuHeures(el, ctx, h, grille) {
   if (!elFenetre && !elApercu && !elEchelle) return;
   const p = phrases(ctx), n = h.colonnes.length;
   const plageTotale = formaterPlageCourte(h.debut, h.fin, ctx.langue, ctx.dernierJour());
-  if (!grille.large) {
+  // En mode Jours, la mini-frise reste toujours affichée (même sous 50 jours) pour garder le même pied que les longs
+  // historiques et ne jamais dupliquer l'échelle « / 2 h » déjà présente sous la semaine type.
+  if (!grille.large && h.grain !== 'jours') {
     if (elFenetre) elFenetre.textContent = p.fenetreHeures(plageTotale, false);
     if (elApercu) { elApercu.hidden = true; elApercu.replaceChildren(); }
     if (elEchelle) {
@@ -341,30 +343,32 @@ function brancherApercuHeures(el, ctx, h, grille) {
   }
   if (elEchelle) { elEchelle.hidden = true; elEchelle.replaceChildren(); }
   const { cadre } = grille.defil;
-  let departX = null, scrollDepart = 0;
-  cadre.addEventListener('pointerdown', ev => {
-    if (ev.button !== 0) return;
-    departX = ev.clientX;
-    scrollDepart = cadre.scrollLeft;
-  });
-  cadre.addEventListener('pointermove', ev => {
-    if (departX === null) return;
-    const dx = ev.clientX - departX;
-    if (Math.abs(dx) > 4) cadre.scrollLeft = scrollDepart - dx;
-  });
-  const lacherGrille = () => { departX = null; };
-  cadre.addEventListener('pointerup', lacherGrille);
-  cadre.addEventListener('pointercancel', lacherGrille);
-  cadre.addEventListener('pointerleave', lacherGrille);
+  if (grille.large) {
+    let departX = null, scrollDepart = 0;
+    cadre.addEventListener('pointerdown', ev => {
+      if (ev.button !== 0) return;
+      departX = ev.clientX;
+      scrollDepart = cadre.scrollLeft;
+    });
+    cadre.addEventListener('pointermove', ev => {
+      if (departX === null) return;
+      const dx = ev.clientX - departX;
+      if (Math.abs(dx) > 4) cadre.scrollLeft = scrollDepart - dx;
+    });
+    const lacherGrille = () => { departX = null; };
+    cadre.addEventListener('pointerup', lacherGrille);
+    cadre.addEventListener('pointercancel', lacherGrille);
+    cadre.addEventListener('pointerleave', lacherGrille);
+  }
   let cadreApercu = null;
   if (elApercu) {
     elApercu.hidden = false;
     const compte = p.compteColonnesHeures(h.grain, n, ctx.int(n));
+    const action = grille.large ? [noeud('span', '', tr('vue.apercuAction'))] : [];
     const tete = noeud('div', 'cc-heures-apercu-tete',
-      noeud('span', '', p.apercuHeures(compte, plageTotale)),
-      noeud('span', '', tr('vue.apercuAction')));
+      noeud('span', '', p.apercuHeures(compte, plageTotale)), ...action);
     const piste = noeud('div', 'cc-heures-apercu-piste');
-    piste.tabIndex = 0;
+    if (grille.large) piste.tabIndex = 0;
     elApercu.replaceChildren(tete, piste);
     const largeurPiste = piste.clientWidth || el.clientWidth || 600;
     const bacs = bacsApercu(h.colonnes, largeurPiste), maxBac = Math.max(...bacs) || 1;
@@ -376,36 +380,46 @@ function brancherApercuHeures(el, ctx, h, grille) {
       .attr('y', 1).attr('height', 10).attr('rx', 1.5).style('fill', v => teinteCase(v, maxBac));
     cadreApercu = noeud('div', 'cc-heures-apercu-cadre');
     piste.append(cadreApercu);
-    const allerA = clientX => {
-      const zone = piste.getBoundingClientRect();
-      if (!zone.width) return;
-      const visibleW = Math.max(1, (cadre.clientWidth || el.clientWidth || 600) - grille.marges.l);
-      const totalW = Math.max(visibleW, grille.largeur - grille.marges.l);
-      const ratioLargeur = Math.min(1, visibleW / totalW);
-      const libre = Math.max(1e-6, 1 - ratioLargeur);
-      const fraction = Math.min(1, Math.max(0, ((clientX - zone.left) / zone.width - ratioLargeur / 2) / libre));
-      cadre.scrollLeft = fraction * (cadre.scrollWidth - cadre.clientWidth);
-    };
-    let glisse = false;
-    piste.addEventListener('pointerdown', ev => {
-      glisse = true;
-      piste.setPointerCapture?.(ev.pointerId);
-      allerA(ev.clientX);
-    });
-    piste.addEventListener('pointermove', ev => { if (glisse) allerA(ev.clientX); });
-    const stopper = () => { glisse = false; };
-    piste.addEventListener('pointerup', stopper);
-    piste.addEventListener('pointercancel', stopper);
-    piste.addEventListener('keydown', ev => {
-      const saut = Math.max(grille.pas, ((cadre.clientWidth || 600) - grille.marges.l) * 0.25);
-      const maxScroll = Math.max(0, cadre.scrollWidth - cadre.clientWidth);
-      const cibles = {
-        ArrowLeft: cadre.scrollLeft - saut, ArrowRight: cadre.scrollLeft + saut, Home: 0, End: maxScroll,
+    if (!grille.large) {
+      cadreApercu.style.width = '100%';
+      cadreApercu.style.left = '0%';
+    }
+    if (grille.large) {
+      const allerA = clientX => {
+        const zone = piste.getBoundingClientRect();
+        if (!zone.width) return;
+        const visibleW = Math.max(1, (cadre.clientWidth || el.clientWidth || 600) - grille.marges.l);
+        const totalW = Math.max(visibleW, grille.largeur - grille.marges.l);
+        const ratioLargeur = Math.min(1, visibleW / totalW);
+        const libre = Math.max(1e-6, 1 - ratioLargeur);
+        const fraction = Math.min(1, Math.max(0, ((clientX - zone.left) / zone.width - ratioLargeur / 2) / libre));
+        cadre.scrollLeft = fraction * (cadre.scrollWidth - cadre.clientWidth);
       };
-      if (!Object.hasOwn(cibles, ev.key)) return;
-      ev.preventDefault();
-      cadre.scrollLeft = Math.min(maxScroll, Math.max(0, cibles[ev.key]));
-    });
+      let glisse = false;
+      piste.addEventListener('pointerdown', ev => {
+        glisse = true;
+        piste.setPointerCapture?.(ev.pointerId);
+        allerA(ev.clientX);
+      });
+      piste.addEventListener('pointermove', ev => { if (glisse) allerA(ev.clientX); });
+      const stopper = () => { glisse = false; };
+      piste.addEventListener('pointerup', stopper);
+      piste.addEventListener('pointercancel', stopper);
+      piste.addEventListener('keydown', ev => {
+        const saut = Math.max(grille.pas, ((cadre.clientWidth || 600) - grille.marges.l) * 0.25);
+        const maxScroll = Math.max(0, cadre.scrollWidth - cadre.clientWidth);
+        const cibles = {
+          ArrowLeft: cadre.scrollLeft - saut, ArrowRight: cadre.scrollLeft + saut, Home: 0, End: maxScroll,
+        };
+        if (!Object.hasOwn(cibles, ev.key)) return;
+        ev.preventDefault();
+        cadre.scrollLeft = Math.min(maxScroll, Math.max(0, cibles[ev.key]));
+      });
+    }
+  }
+  if (!grille.large) {
+    if (elFenetre) elFenetre.textContent = p.fenetreHeures(plageTotale, false);
+    return;
   }
   const synchroniser = () => {
     const visibleW = Math.max(1, (cadre.clientWidth || el.clientWidth || 600) - grille.marges.l);

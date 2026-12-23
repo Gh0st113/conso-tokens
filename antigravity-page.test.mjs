@@ -422,6 +422,43 @@ test('heures : bascule Jours | Semaines | Mois sur 121 et 600 jours, sans rien p
     assert.deepEqual([centVingtEtUn.grain, centVingtEtUn.colonnes.length], ['jours', 121]);
     DESSINS_VUE.vueGrainHeures(elTitre, ctx);
     assert.equal(elTitre.textContent, 'Jour par jour · 121 jours');
+
+    // Cas court (20 jours, sans défilement) : tuiles plafonnées à 16 px et mini-frise gardée en mode Jours
+    const largeursCases = [];
+    let dansCases = false;
+    const trace = new Proxy({}, {
+      get: (_, nom) => (...args) => {
+        if (nom === 'attr' && args[0] === 'class') dansCases = args[1] === 'cc-vue-cases';
+        if (nom === 'attr' && args[0] === 'width' && dansCases && typeof args[1] === 'number') {
+          largeursCases.push(args[1]);
+        }
+        return trace;
+      },
+    });
+    const d3Avant = globalThis.d3;
+    globalThis.d3 = { select: () => trace, range: n => Array.from({ length: n }, (_, i) => i) };
+    try {
+      etat.periode = '2026-12-03..2026-12-22';
+      const elApercu = Object.assign(fauxElement(), { hidden: true });
+      const elEchelle = Object.assign(fauxElement(), { hidden: true });
+      const elFenetre = fauxElement();
+      const correspondances = {
+        '[data-apercu-heures]': elApercu, '[data-echelle-grille]': elEchelle, '[data-fenetre-heures]': elFenetre,
+      };
+      const bloc = { querySelector: sel => correspondances[sel] ?? null };
+      const elGrille = Object.assign(fauxElement(), {
+        clientWidth: 640, closest: () => bloc, querySelector: () => null,
+      });
+      DESSINS_VUE.vueHeures(elGrille, ctx);
+      assert.equal(largeursCases[0], 16);
+      assert.deepEqual([elApercu.hidden, elEchelle.hidden], [false, true]);
+      assert.doesNotMatch(texteDe(elApercu), /cliquer ou glisser/);
+      choisirGrainHeures('semaines');
+      DESSINS_VUE.vueHeures(elGrille, ctx);
+      assert.deepEqual([elApercu.hidden, elEchelle.hidden], [true, false]);
+    } finally {
+      globalThis.d3 = d3Avant;
+    }
   }, { brutes, periode: 'tout' });
 });
 
