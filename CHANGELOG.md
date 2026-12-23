@@ -6,6 +6,14 @@ All notable changes to `conso-tokens` are listed here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- Claude Code view: declared resets had disappeared from the default view since the single trend chart of 0.10.0, which
+  drew them per day only. Weeks with a declared reset now carry a `↺` with its own legend, and the weekly and monthly
+  tooltips give the type, date and note of each reset. Per day, the lines are drawn in front of the bars and in the text
+  colour: they were the colour of the Opus bars, which could hide them.
+- Tooltips wider than their card wrap instead of overflowing.
+
 ## [0.10.1] - 2026-12-23
 
 ### Changed
