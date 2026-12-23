@@ -21,7 +21,8 @@ function basculerLegende(el, nom, visible) {
 }
 const basculerLegendePromo = (el, visible) => basculerLegende(el, 'promo', visible);
 
-const daterEn = ctx => iso => ctx.dateHeureParis(new Date(`${iso}:00Z`));
+const daterEn = (ctx, multi) => iso => ctx.dateHeureParis(new Date(`${iso}:00Z`), multi);
+const apercuNuage = el => el.closest?.('.cc-card')?.querySelector('[data-apercu-nuage]');
 
 // Fond gris des promotions, sous les autres tracés : sans lui, une bosse ×2 passerait plus tard pour une anomalie
 function dessinerBandesPromo(svg, bandes, { haut, bas }) {
@@ -233,7 +234,7 @@ export function dessinerPlafond(el, ctx) {
     nbTicksY: 5,
     avecForfaits: true,
     contenuInfobulle: (r, multi) => {
-      const lignes = [[null, tr('tip.100'), libelles.statutHebdo(r, daterEn(ctx))]];
+      const lignes = [[null, tr('tip.100'), libelles.statutHebdo(r, daterEn(ctx, multi))]];
       if (r.forfait) lignes.push([null, tr('tip.forfait'), r.forfait]);
       lignes.push([null, enJetons ? tr('tip.consomme.sortie') : tr('tip.consomme'), ctx.fmt(r.consomme)]);
       if (enJetons) lignes.push([null, tr('tip.consomme.usd'), ctx.usd(r.usd)]);
@@ -288,7 +289,7 @@ export function dessinerPlafondFable(el, ctx) {
     nbTicksY: 4,
     avecForfaits: false,
     contenuInfobulle: (r, multi) => {
-      const lignes = [[null, tr('tip.100.fable'), libelles.statutFable(r, daterEn(ctx))]];
+      const lignes = [[null, tr('tip.100.fable'), libelles.statutFable(r, daterEn(ctx, multi))]];
       lignes.push([null, enJetons ? tr('tip.consomme.sortie') : tr('tip.consomme'), ctx.fmt(r.consomme)]);
       if (enJetons) lignes.push([null, tr('tip.consomme.usd'), ctx.usd(r.usd)]);
       const libPlafond = tr('tip.plafond') + (enJetons ? tr('tip.sortie') : '');
@@ -475,11 +476,10 @@ function dessinerNuageUtc(el, ctx, {
   ajouterCiblesPoints(creuxIndividuels, 'cc-cible-creux');
   ajouterCiblesPoints(pleins, 'cc-cible-plein');
 
-  const elApercu = el.closest?.('.cc-card')?.querySelector('[data-apercu-nuage]');
-  if (largeur <= (el.clientWidth || 600)) { viderApercu(elApercu); return; }
+  if (largeur <= (el.clientWidth || 600)) return;
   const jours = [etendue[0], new Date(etendue[1] - 1)].map(d => d.toISOString().slice(0, 10));
   const p = phrases(ctx);
-  brancherApercu(elApercu, el, {
+  brancherApercu(apercuNuage(el), el, {
     cadre: defil.cadre, large: true, marge: marges.l, largeur, pas: largeurUtile / nbJours,
     titre: p.apercuHeures(p.compteColonnesHeures('jours', nbJours, ctx.int(nbJours)),
       formaterPlageCourte(...jours, ctx.langue, ctx.dernierJour())),
@@ -499,11 +499,12 @@ function dessinerNuageUtc(el, ctx, {
 export function dessinerPentes(el, ctx) {
   const tablePentes = ctx.table('pentes');
   el.replaceChildren();
+  viderApercu(apercuNuage(el));
   basculerLegendePromo(el, false);
   if (tablePentes.status !== 'ok') return;
   el.classList.remove('dash-skeleton');
   const brutes = momentsDansPeriode(tablePentes.data, ctx.periode, 'fin', ctx.dernierJour(), ctx.fuseau?.());
-  if (!brutes.length) { viderApercu(el.closest?.('.cc-card')?.querySelector('[data-apercu-nuage]')); return; }
+  if (!brutes.length) return;
 
   const rows = brutes.map(r => ({
     ...r,
@@ -541,12 +542,13 @@ export function dessinerPentes(el, ctx) {
 export function dessinerPlafond5h(el, ctx) {
   const tablePlafonds5h = ctx.table('plafonds5h');
   el.replaceChildren();
+  viderApercu(apercuNuage(el));
   basculerLegendePromo(el, false);
   basculerLegende(el, 'moustaches', false);
   if (tablePlafonds5h.status !== 'ok') return;
   el.classList.remove('dash-skeleton');
   const brutes = momentsDansPeriode(tablePlafonds5h.data, ctx.periode, 'moment', ctx.dernierJour(), ctx.fuseau?.());
-  if (!brutes.length) { viderApercu(el.closest?.('.cc-card')?.querySelector('[data-apercu-nuage]')); return; }
+  if (!brutes.length) return;
 
   const rows = brutes.map(r => ({
     ...r,

@@ -36,6 +36,7 @@ function brancherPiste(piste, { cadre, proportion, saut }) {
   };
   let glisse = false;
   piste.addEventListener('pointerdown', ev => {
+    if (ev.button !== 0) return;
     glisse = true;
     piste.setPointerCapture?.(ev.pointerId);
     allerA(ev.clientX);

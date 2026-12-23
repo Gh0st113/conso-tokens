@@ -70,6 +70,8 @@ function detailsPlafond(r, ctx, multi) {
   }
   const fourchette = fourchettePlafond(r, ctx);
   details.push(
+    // La pastille abrège : ici, pourquoi « non mesurable » et le % lu. Un reset sans heure est déjà dit plus haut.
+    [tr('tip.100'), r.etat === 'reset' ? '' : libelles.etatSeul(r)],
     [tr('detail.fourchette'), libelles.incertaine(r) ? `${fourchette} (${tr('detail.incertaine')})` : fourchette],
     [tr('tip.plafond'), plafond === null && borne !== null ? `${tr('tip.au.moins')} ${ctx.fmt(borne)}` : ''],
     enJetons ? [tr('detail.plafondUsd'), siVu(plafond, ctx.usd)]
@@ -178,12 +180,13 @@ export function dessinerTablePlafondFable(corpsTableau, ctx) {
   }
   const fenetres = semainesDansPeriode(tableFable.data, ctx.periode, 'semaine', ctx.dernierJour());
   synchroniserBoutonCsv('plafondFable', fenetres.length > 0);
+  const multi = multiAnnees(fenetres.map(r => r.semaine));
   for (const r of fenetres) {
     const ligne = document.createElement('tr');
     ligne.dataset.key = r.debutFenetre || r.semaine;
     remplirLigne(ligne, [
       [r.semaine],
-      [libelles.statutFable(r, iso => ctx.dateHeureParis(instantUtc(iso)))],
+      [libelles.statutFable(r, iso => ctx.dateHeureParis(instantUtc(iso), multi))],
       [ctx.usd(Number(r.consomme)), 'cc-num'],
       [r.plafond == null ? '' : ctx.usd(Number(r.plafond)), 'cc-num'],
       [r.sortie == null ? '' : ctx.compact(Number(r.sortie)), 'cc-num cc-hide-narrow'],

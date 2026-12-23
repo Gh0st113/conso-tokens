@@ -114,7 +114,8 @@ test('tableau : la ligne ouvre son détail, encore ouvert après un nouveau dess
   assert.equal(detail(0).hidden, false);
   lignes[0].ecouteurs.click({ detail: 1 });
   assert.equal(detail(0).hidden, true);
-  assert.match(detail(2).textContent.replace(/\s/g, ' '), /Plafondau moins 90 \$/);
+  assert.match(detail(2).textContent.replace(/\s/g, ' '),
+    /100 % hebdopas atteint \(projection à 33 % dépassée\).*Plafondau moins 90 \$/);
 });
 
 test('tableau : une sélection de texte bloque le clic de souris, pas le clavier', t => {
@@ -162,8 +163,19 @@ test('tableau : survoler une ligne surligne la même semaine sur le graphique, e
   assert.deepEqual(surlignees(), []);
 });
 
+test('infobulle du plafond : le reset porte l\'année quand la période en couvre deux', () => {
+  const el = new Noeud('div');
+  const coupee = { coupeePremier: '2027-01-05T12:00', coupeeDepuis: '2027-01-05T12:00' };
+  dessinerPlafond(el, contexte({
+    plafondsHebdo: ok([ligne('2026-12-27'), ligne('2027-01-03', coupee)]), forfaits: ok([]), promotions: ok([]),
+  }, { dernierJour: () => '2027-01-08' }));
+  const zone = el.querySelectorAll('[data-semaine]').at(-1);
+  zone.ecouteurs.pointermove.call(zone, {});
+  assert.match(el.querySelector('.cc-tip').textContent, /coupée par un reset le 5 janv\. 2027/);
+});
+
 const jourPlus = (debut, n) => new Date(Date.parse(`${debut}T00:00:00Z`) + n * 864e5).toISOString().slice(0, 10);
-function nuage(dessiner, nbJours, largeur = 1000) {
+function nuage(dessiner, nbJours, largeur = 1000, puis = () => {}) {
   const carte = new Noeud('section'), el = new Noeud('div'), apercu = new Noeud('div');
   carte.className = 'cc-card';
   apercu.setAttribute('data-apercu-nuage', '');
@@ -179,9 +191,11 @@ function nuage(dessiner, nbJours, largeur = 1000) {
     promotions: ok([]),
   }, { dernierJour: () => jours.at(-1) }));
   const svg = el.querySelector('.cc-defil').enfants[0];
+  puis({ el, apercu });
   const dates = svg.enfants[2].querySelectorAll('.tick').map(n => (
     { x: Number(/\(([\d.]+)/.exec(n.getAttribute('transform'))[1]), texte: n.textContent }));
-  return { apercu, dates, largeurSvg: Number(svg.getAttribute('viewBox').split(' ')[2]) };
+  const cadre = el.querySelector('.cc-defil');
+  return { apercu, dates, cadre, largeurSvg: Number(svg.getAttribute('viewBox').split(' ')[2]) };
 }
 
 for (const [nom, dessiner] of [['pentes', dessinerPentes], ['fenêtres de 5 h', dessinerPlafond5h]]) {
@@ -206,5 +220,21 @@ for (const [nom, dessiner] of [['pentes', dessinerPentes], ['fenêtres de 5 h', 
     assert.match(apercu.textContent, /Vue d’ensemble · 120 jours/);
     assert.equal(apercu.querySelectorAll('circle').length, 120);
     assert.ok(Number.parseFloat(apercu.querySelector('.cc-heures-apercu-cadre').style.width) < 40);
+  });
+
+  test(`${nom} : table devenue illisible, la vue d'ensemble disparaît avec le graphique`, () => {
+    const { apercu } = nuage(dessiner, 120, 1000, ({ el }) => dessiner(el, contexte({})));
+    assert.deepEqual([apercu.hidden, apercu.enfants.length], [true, 0]);
+  });
+
+  test(`${nom} : la piste ne suit que le bouton principal`, () => {
+    const { apercu, cadre } = nuage(dessiner, 120);
+    const piste = apercu.querySelector('.cc-heures-apercu-piste');
+    cadre.scrollWidth = 2700;
+    piste.ecouteurs.pointerdown({ button: 2, clientX: 900 });
+    assert.equal(cadre.scrollLeft, 1000); // position d'ouverture
+    piste.getBoundingClientRect = () => ({ left: 0, width: 1000 });
+    piste.ecouteurs.pointerdown({ button: 0, clientX: 0 });
+    assert.equal(cadre.scrollLeft, 0);
   });
 }

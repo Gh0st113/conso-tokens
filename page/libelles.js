@@ -373,6 +373,8 @@ export const libelles = {
     if (vide(r.pct)) return pastille(r.etat === 'enCours' ? p.enCours : p.sansReleve, 'info');
     return r.etat === 'pasAtteint' ? pastille(p.fini(r.pct), 'ok') : pastille(p.a(r.pct), 'ok');
   },
+  // Phrase de l'état seul (« pas atteint (fini à 56 %, 100 % projeté) »), sans hors PC, fourchette ni reset
+  etatSeul: r => (r.etat === undefined ? '' : base({ ...r, horsEstime: null })),
   // dater : la page passe son fuseau ; sans lui (CSV), l'heure reste celle de l'export et le dit
   statutHebdo(r, dater = dateUtc) {
     if (r.etat === undefined) return r.statut ?? '';
