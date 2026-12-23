@@ -214,8 +214,10 @@ graphiques, le tableau des sessions, les filtres et les exports CSV.
 **Types de resets (`resets`)** : sous forme de liste (`[{ "when": "AAAA-MM-JJTHH:MMZ", "type": "…", "note": "…" }]`),
 `"weekly"` (ou `"hebdo"`) découpe la semaine tous modèles en segments, tandis que `"fable"` découpe la **fenêtre de
 5 h** et la **fenêtre hebdo Fable** sans toucher au plafond hebdo tous modèles. `"all"` découpe les trois d'un coup : à
-utiliser pour le bouton de reset de *Settings > Usage* quand il vide tous les compteurs. Sur le graphe par jour, les
-resets `"fable"` déclarés ont un trait pointillé accent distinct, et les resets `"all"` un trait plein accent.
+utiliser pour le bouton de reset de *Settings > Usage* quand il vide tous les compteurs. Sur le graphe par jour,
+chaque reset déclaré est un trait devant les barres : fin pour `"weekly"`, pointillé pour `"fable"`, épais pour
+`"all"`. Sur le graphe par semaine, un `↺` surmonte chaque semaine avec un reset déclaré ; les infobulles des semaines
+et des mois donnent sa date et sa note.
 
 **Promotions d'usage (`promotions`)** : pendant une promotion, les compteurs du forfait se remplissent `multiplier`
 fois moins vite (`2` = deux fois plus d'usage, de `0.1` à `10`), sans reset. Déclarez son début (`start`) et sa fin
