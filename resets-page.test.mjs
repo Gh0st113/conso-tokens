@@ -7,9 +7,11 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import { vueClaude } from './page/claude.js';
-import { ctx as ctxPage } from './page/contexte.js';
+import { ctx as ctxPage, etat } from './page/contexte.js';
+import { LANGUES } from './page/dico.js';
 import { dernierJourDonnees, premierJourDonnees } from './page/donnees.js';
 import { dessinerTendances } from './page/graphiques-tendances.js';
+import { libelles } from './page/libelles.js';
 
 class Noeud {
   constructor(balise) {
@@ -64,6 +66,9 @@ class Noeud {
 const LEGENDES = ['cycle', 'precis', 'fable', 'complet', 'semaine'].map(nom => `cc-reset-${nom}`);
 let avant, legende;
 before(() => {
+  // La page suit la langue du système, anglais sur GitHub : les phrases attendues ici sont en français
+  etat.langue = libelles.langue = 'fr';
+  libelles.formats = LANGUES.fr;
   avant = { document: globalThis.document, d3: globalThis.d3 };
   legende = new Noeud('div');
   globalThis.document = {
@@ -111,7 +116,7 @@ function dessiner(grain, { resets = RESETS, source = 'claude' } = {}) {
     mois: ok(['2026-11', '2026-12'].map(mois => ({ mois, manque: '' }))),
   });
   const ctx = Object.create(ctxPage, Object.getOwnPropertyDescriptors({
-    source, grain, periode: 'tout', langue: 'fr', filtreSessions: { modele: '' },
+    source, grain, periode: 'tout', filtreSessions: { modele: '' },
     premierJour: () => premierJourDonnees(tables), dernierJour: () => dernierJourDonnees(tables),
     table: nom => tables[nom] ?? { status: 'error', data: [] },
   }));
