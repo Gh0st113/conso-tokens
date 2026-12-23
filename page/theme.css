@@ -903,6 +903,9 @@ html, body {
 
 .cc-legend .cc-bande-promo { width: 14px; background: var(--color-fg-muted); opacity: 0.25; }
 
+.cc-moustache-cle { fill: none; stroke: var(--cc-serie-0); stroke-width: 1.5; stroke-linecap: round; }
+.cc-moustache-cle path:last-child { stroke-width: 2.4; }
+
 .cc-legend .cc-rule-complet {
   width: 14px;
   height: 0;

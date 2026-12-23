@@ -3,7 +3,6 @@
 // les tendances dans graphiques-tendances.js.
 import { libelles } from './libelles.js';
 import { LANGUES, tr, multiAnnees, formaterPlageCourte } from './dico.js';
-import { SEMAINE_MS } from './graphiques-calcul.js';
 import { creerDefilement, creerInfobulle } from './graphiques-socle.js';
 import {
   dessinerLegendeTendances, dessinerSousTitreTendances, dessinerTendances, dessinerTitreTendances,
@@ -154,16 +153,25 @@ function dessinerPartOpus(el, ctx) {
   el.textContent = part === null ? '' : phrases(ctx).partFamille('Opus', ctx.pctFin(part), ctx.enJetons());
 }
 
+const momentReset = (iso, ctx) => {
+  const instant = new Date(`${iso}:00Z`);
+  return `${ctx.jourCourt(ctx.jourParis(instant))} ${tr('mot.a')} ${ctx.heureParis(instant)}`;
+};
+
 // Semaine de forfait en cours. Deux tons : ce PC, puis ce que les relevés ont repéré ailleurs. Leur somme est
 // comparable au pourcentage de /usage ; ce PC seul paraîtrait en dessous.
 function dessinerForfait(el, ctx) {
   const f = calculerForfait(ctx), p = phrases(ctx);
   el.classList.remove('dash-skeleton');
   if (!f) { el.replaceChildren(); return; }
-  const enCours = ctx.resetDu(f.semaine).getTime() + SEMAINE_MS > Date.now(), reset = ctx.prochainReset();
+  const { enCours } = f, reset = ctx.prochainReset();
   const texte = p.forfait({
     conso: ctx.fmt(f.conso), plafond: f.plafond === null ? null : ctx.fmt(f.plafond), enJetons: ctx.enJetons(),
     reference: f.reference && ctx.jourCourt(f.reference), atteint: f.atteint, coupee: f.coupee,
+    depuis: f.depuis && {
+      conso: ctx.fmt(f.depuis.conso), plafond: f.depuis.plafond === null ? null : ctx.fmt(f.depuis.plafond),
+      date: momentReset(f.depuis.instant, ctx), mesureAvant: f.depuis.mesureAvant, atteint: f.depuis.atteint,
+    },
     horsPC: f.horsPC ? ctx.pct(f.horsPC) : null, avant: f.avant === null ? null : ctx.fmt(f.avant),
     reset: enCours && reset
       ? `${ctx.jourLong(ctx.jourParis(reset))} ${tr('mot.a')} ${ctx.heureParis(reset)}` : null,
@@ -424,6 +432,8 @@ function brancherApercuHeures(el, ctx, h, grille) {
     return;
   }
   const synchroniser = () => {
+    // Dessin déjà remplacé (source puis période changées dans la même image) : il réécrirait ses anciennes dates
+    if (cadre.isConnected === false) return;
     const visibleW = Math.max(1, (cadre.clientWidth || el.clientWidth || 600) - grille.marges.l);
     const totalW = Math.max(visibleW, grille.largeur - grille.marges.l);
     const maxScroll = Math.max(1, totalW - visibleW);

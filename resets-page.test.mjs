@@ -4,64 +4,14 @@
 // Lancer : node --test
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import vm from 'node:vm';
 import { vueClaude } from './page/claude.js';
 import { ctx as ctxPage, etat } from './page/contexte.js';
 import { LANGUES } from './page/dico.js';
 import { dernierJourDonnees, premierJourDonnees } from './page/donnees.js';
+import { dessinerPlafond } from './page/graphiques-plafonds.js';
 import { dessinerTendances } from './page/graphiques-tendances.js';
 import { libelles } from './page/libelles.js';
-
-class Noeud {
-  constructor(balise) {
-    Object.assign(this, { tagName: balise, enfants: [], attributs: new Map(), ecouteurs: {}, texte: '', dataset: {} });
-    this.styles = new Map();
-    this.style = { setProperty: (nom, v) => this.styles.set(nom, v), removeProperty: nom => this.styles.delete(nom) };
-    this.classList = { remove() {}, add() {} };
-    this.clientWidth = 1000;
-    this.offsetWidth = this.offsetHeight = this.scrollLeft = 0;
-  }
-  get ownerDocument() { return globalThis.document; }
-  get namespaceURI() { return 'http://www.w3.org/2000/svg'; }
-  get children() { return this.enfants; }
-  get childNodes() { return this.enfants; }
-  get firstChild() { return this.enfants[0] ?? null; }
-  get nextSibling() { return this.parentNode?.enfants[this.parentNode.enfants.indexOf(this) + 1] ?? null; }
-  get className() { return this.getAttribute('class') ?? ''; }
-  set className(v) { this.setAttribute('class', v); }
-  get textContent() { return this.texte + this.enfants.map(e => e.textContent).join(''); }
-  set textContent(v) { this.enfants = []; this.texte = String(v); }
-  setAttribute(nom, v) { this.attributs.set(nom, String(v)); }
-  getAttribute(nom) { return this.attributs.get(nom) ?? null; }
-  removeAttribute(nom) { this.attributs.delete(nom); }
-  hasAttribute(nom) { return this.attributs.has(nom); }
-  compareDocumentPosition() { return 4; } // déjà dans l'ordre : D3 n'a rien à déplacer
-  addEventListener(type, f) { this.ecouteurs[type] = f; }
-  removeEventListener(type) { delete this.ecouteurs[type]; }
-  getBoundingClientRect() { return { width: this.clientWidth }; }
-  insertBefore(enfant, suivant) {
-    enfant.parentNode?.removeChild(enfant);
-    enfant.parentNode = this;
-    this.enfants.splice(suivant ? this.enfants.indexOf(suivant) : this.enfants.length, 0, enfant);
-    return enfant;
-  }
-  appendChild(enfant) { return this.insertBefore(enfant, null); }
-  removeChild(enfant) { this.enfants.splice(this.enfants.indexOf(enfant), 1); enfant.parentNode = null; return enfant; }
-  append(...enfants) { enfants.forEach(e => this.appendChild(e)); }
-  replaceChildren(...enfants) { this.enfants = []; this.texte = ''; this.append(...enfants); }
-  tous() { return this.enfants.flatMap(e => [e, ...e.tous()]); }
-  // Sélecteurs utilisés par la page et D3 : « balise », « .classe », et leur descendance « .tick line »
-  querySelectorAll(selecteur) {
-    const convient = (n, s) => (s[0] === '.' ? n.className.split(' ').includes(s.slice(1)) : n.tagName === s);
-    const [dernier, ...parents] = selecteur.split(' ').reverse();
-    return this.tous().filter(n => {
-      if (!convient(n, dernier)) return false;
-      return parents.every(s => { for (let p = n.parentNode; p; p = p.parentNode) if (convient(p, s)) return true; });
-    });
-  }
-  querySelector(selecteur) { return this.querySelectorAll(selecteur)[0] ?? null; }
-}
+import { Noeud, chargerD3, creerDocument } from './tests-dom.mjs';
 
 const LEGENDES = ['cycle', 'precis', 'fable', 'complet', 'semaine'].map(nom => `cc-reset-${nom}`);
 let avant, legende;
@@ -71,15 +21,9 @@ before(() => {
   libelles.formats = LANGUES.fr;
   avant = { document: globalThis.document, d3: globalThis.d3 };
   legende = new Noeud('div');
-  globalThis.document = {
-    documentElement: new Noeud('html'),
-    createElement: balise => new Noeud(balise), createElementNS: (_, balise) => new Noeud(balise),
-    createTextNode: texte => { const n = new Noeud('#text'); n.texte = texte; return n; },
-    querySelectorAll: s => (s.startsWith('#legJours ') ? legende.querySelectorAll(s.slice(10)) : []),
-  };
-  const bac = {};
-  vm.runInNewContext(readFileSync(new URL('./page/vendor/d3.v7.min.js', import.meta.url), 'utf8'), bac);
-  globalThis.d3 = bac.d3;
+  globalThis.document = creerDocument(s => (
+    s.startsWith('#legJours ') ? legende.querySelectorAll(s.slice(10)) : []));
+  globalThis.d3 = chargerD3();
 });
 after(() => Object.assign(globalThis, avant));
 
@@ -139,7 +83,7 @@ test('jours : un trait par reset déclaré, devant les barres et dans la couleur
   const { noeuds, traits, marques, legendes, survoler } = dessiner('jours');
   assert.deepEqual(traits.map(t => [t.getAttribute('stroke-width'), t.getAttribute('stroke-dasharray')]).sort(),
     [['1.5', '6 3'], ['1.5', null], ['3', null]].sort());
-  const derniereBarre = noeuds.findLastIndex(n => n.tagName === 'path' && n.getAttribute('fill-opacity'));
+  const derniereBarre = noeuds.findLastIndex(n => n.tagName === 'path' && /^M.*Q.*Z$/.test(n.getAttribute('d') ?? ''));
   assert.ok(derniereBarre > 0);
   for (const trait of traits) assert.ok(noeuds.indexOf(trait) > derniereBarre, 'trait caché par une barre');
   // Du 16 novembre au 2 décembre : 17 jours. À Paris : 18 novembre 18:20, et 1er décembre 00:30 (la veille en UTC)
@@ -187,4 +131,29 @@ test('ancienne forme sans heure : montrée sur sa semaine, seule date connue ; r
   assert.doesNotMatch(dessiner('mois', { resets }).survoler(0), /déclaré/);
   const antigravity = dessiner('semaines', { source: 'antigravity' });
   assert.deepEqual([antigravity.marques.length, antigravity.legendes], [0, []]);
+});
+
+test('plafond hebdo : ↺ au-dessus de la barre et du plafond des seules semaines avec un reset', () => {
+  const ligne = (semaine, champs) => ({
+    semaine, etat: 'pasAtteint', consomme: 100, plafond: 200, pct: 50, coupeePremier: null, coupeeDepuis: null,
+    ...champs,
+  });
+  const tables = {
+    plafondsHebdo: ok([
+      ligne('2026-11-15', { consomme: 300, coupeePremier: '2026-11-18T17:20', coupeeDepuis: '2026-11-15T10:00' }),
+      ligne('2026-11-22'), ligne('2026-11-29', { etat: 'reset', plafond: null, resetNote: 'nuit' }),
+    ]),
+    forfaits: ok([]), promotions: ok([]),
+  };
+  const ctx = Object.create(ctxPage, Object.getOwnPropertyDescriptors({
+    periode: 'tout', dernierJour: () => '2026-12-05', table: nom => tables[nom] ?? { status: 'error', data: [] },
+  }));
+  const el = new Noeud('div');
+  dessinerPlafond(el, ctx);
+  const noeuds = el.tous(), marques = noeuds.filter(n => n.textContent === '↺' && n.tagName === 'text');
+  assert.equal(marques.length, 2);
+  const cercle = noeuds.find(n => n.tagName === 'circle');
+  assert.equal(marques[0].getAttribute('x'), cercle.getAttribute('cx'));
+  assert.ok(Number(marques[0].getAttribute('y')) <= Number(cercle.getAttribute('cy')) - 24);
+  assert.ok(marques.every(m => Number(m.getAttribute('y')) >= 12));
 });

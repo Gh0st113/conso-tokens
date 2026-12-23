@@ -294,10 +294,14 @@
           <section class="cc-card">
             <div class="cc-vue-titre-rappel"><h2><span lang="fr">Où partent les jetons</span><span lang="en">Where the
               tokens go</span></h2><span class="cc-vue-rappel" data-draw="vueRappel" hidden></span></div>
-            <p class="cc-muted"><span lang="fr">Le contexte relu domine en volume, mais pèse bien moins dans le coût :
-              chaque message renvoie tout le contexte, relu à prix réduit.</span><span lang="en">Context read back
-                dominates in volume, but weighs much
-              less in the cost: each message sends back the whole context, read again at a reduced price.</span></p>
+            <p class="cc-muted" data-pour="claude"><span lang="fr">Le contexte relu domine en volume, mais pèse bien
+              moins dans le coût : chaque message renvoie tout le contexte, relu à prix
+              réduit.</span><span lang="en">Context read back dominates in volume, but weighs much less in the cost:
+              each message sends back the whole context, read again at a reduced price.</span></p>
+            <p class="cc-muted" data-pour="antigravity"><span lang="fr">Le contexte relu domine en volume : chaque
+              message renvoie tout le contexte. Le coût par type n'est pas calculé pour
+              Antigravity.</span><span lang="en">Context read back dominates in volume: each message sends back the
+              whole context. The cost per type is not computed for Antigravity.</span></p>
             <div class="cc-vue-zone dash-skeleton" data-draw="vueTypes"></div>
           </section>
           <section class="cc-card" id="contexte" data-pour="claude">
@@ -569,6 +573,11 @@
                   <span><span lang="fr">Un usage extérieur non repéré fait paraître le plafond trop bas, et Anthropic ne
                   compte pas forcément l'usage au prix de l'API.</span><span lang="en">Undetected outside usage makes
                   the cap look too low, and Anthropic may not count usage at API prices.</span></span></li>
+                <li>
+                  <b><span lang="fr">Semaine avec reset (↺).</span><span lang="en">Week with a reset (↺).</span></b>
+                  <span><span lang="fr">La barre compte toute la semaine, le point un seul segment : elle peut le
+                  dépasser.</span><span lang="en">The bar counts the whole week, the dot a single segment: the bar can
+                  exceed it.</span></span></li>
               </ul>
             </div>
           </details>
@@ -585,6 +594,8 @@
               (deux forfaits)</span><span lang="en">indicative cap (two plans)</span></span></span>
             <span data-promo-legende hidden><i class="cc-bande-promo"></i><span><span lang="fr">promotion
               déclarée</span><span lang="en">declared promotion</span></span></span>
+            <span data-reset-legende hidden><span aria-hidden="true">↺</span><span><span lang="fr">semaine avec un reset
+              déclaré</span><span lang="en">week with a declared reset</span></span></span>
           </div>
           <div class="cc-chart dash-skeleton" data-draw="chPlafond"></div>
           <div class="cc-table-box">
@@ -678,6 +689,11 @@
                 reached</span></span></span>
               <span><i
                 class="cc-hollow"></i><span><span lang="fr">projeté</span><span lang="en">projected</span></span></span>
+              <span data-moustaches-legende hidden><svg class="cc-moustache-cle" viewBox="0 0 14 16" width="14"
+                height="16" aria-hidden="true"><path d="M7 2V14M4 2h6M4 14h6"/><path
+                d="M2 8h10"/></svg><span><span lang="fr">projetés d'un même jour : minimum,
+                médiane, maximum</span><span lang="en">projected on the same day: minimum, median,
+                maximum</span></span></span>
               <span data-promo-legende hidden><i class="cc-bande-promo"></i><span><span lang="fr">promotion
                 déclarée</span><span lang="en">declared promotion</span></span></span>
             </div>

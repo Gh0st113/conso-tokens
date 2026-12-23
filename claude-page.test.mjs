@@ -27,6 +27,7 @@ function creerCtx(brutes, champs = {}) {
   const enJetons = () => champs.unite === 'jetons';
   return {
     source: 'claude', periode: 'tout', filtreSessions: { modele: champs.modele ?? '' }, enJetons,
+    resetDu: jour => new Date(`${jour}T10:00:00Z`),
     champ: () => (enJetons() ? 'jetons' : 'cout'), nomModele: m => m,
     premierJour: () => premierJourDonnees(tables), dernierJour: () => dernierJourDonnees(tables),
     table: nom => tables[nom] ?? { status: 'error', data: [] }, ...champs,
@@ -165,6 +166,17 @@ test('semaine de forfait : plafond mesuré, repris d\'une semaine passée, attei
   assert.deepEqual(
     [coupee.coupee, coupee.atteint, coupee.plafond, coupee.part, coupee.horsPC], [true, false, null, null, 0],
   );
+  // En cours, avec les colonnes d'après le reset : la jauge suit le nouveau compteur, sur le plafond déjà mesuré
+  const apresReset = ligne({
+    coupeeDepuis: '2026-11-15T10:00', depuisReset: '2026-11-17T12:00', consommeDepuis: 20, sortieDepuis: 500,
+    plafondDepuis: 200, plafondDepuisSortie: null,
+  });
+  const ctxReset = creerCtx({ plafondsHebdo: ok([apresReset]) });
+  const depuis = calculerForfait(ctxReset, Date.parse('2026-11-18T12:00:00Z'));
+  assert.deepEqual([depuis.part, depuis.depuis.conso, depuis.depuis.mesureAvant], [0.1, 20, true]);
+  // Page rouverte la semaine suivante sans nouvel export : ce compteur est fini
+  const finie = calculerForfait(ctxReset, Date.parse('2026-11-24T12:00:00Z'));
+  assert.deepEqual([finie.enCours, finie.depuis, finie.part], [false, null, null]);
   assert.equal(calculerForfait(creerCtx({})), null);
 });
 

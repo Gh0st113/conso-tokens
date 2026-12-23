@@ -103,9 +103,9 @@ export const PHRASES = {
       sousTendances: (grain, avecForfait, fuseau) => ({
         jours: `Jours du calendrier, fuseau ${fuseau}.`,
         semaines: `${avecForfait ? 'D\'une remise à zéro à la suivante' : 'Du lundi au dimanche'}. Chaque semaine`
-          + ' est entière, même au bord de la période ; la barre plus claire est la semaine en cours.',
-        mois: `Mois du calendrier, fuseau ${fuseau}, entiers même au bord de la période ; la barre plus claire est`
-          + ' le mois en cours.',
+          + ' est entière, même au bord de la période ; la barre au contour pointillé est la semaine en cours.',
+        mois: `Mois du calendrier, fuseau ${fuseau}, entiers même au bord de la période ; la barre au contour`
+          + ' pointillé est le mois en cours.',
       }[grain]),
       partFamille: (famille, part, enJetons) => (
         `${famille}, toutes versions : ${part} ${enJetons ? 'des jetons' : 'du coût'}`
@@ -113,8 +113,17 @@ export const PHRASES = {
       titreForfait: (enCours, jour) => (
         enCours ? `Semaine de forfait en cours, depuis le ${jour}` : `Dernière semaine de forfait connue, du ${jour}`
       ),
-      forfait: ({ conso, plafond, enJetons, reference, atteint, coupee, horsPC, avant, reset }) => {
-        let texte = conso + (enJetons ? ' jetons de sortie' : '');
+      forfait: ({ conso, plafond, enJetons, reference, atteint, coupee, horsPC, avant, reset, depuis }) => {
+        const unite = enJetons ? ' jetons de sortie' : '';
+        if (depuis) {
+          const avantReset = ` (plafond ${depuis.atteint ? 'mesuré' : 'projeté'} avant le reset)`;
+          const origine = depuis.mesureAvant ? avantReset : ' projetés';
+          let sur = depuis.plafond ? `, sur environ ${depuis.plafond}${origine}` : ', plafond pas encore estimé';
+          if (depuis.atteint && !depuis.mesureAvant) sur = ', plafond atteint';
+          return `${depuis.conso}${unite} depuis le reset du ${depuis.date}${sur}. Semaine entière : ${conso}.`
+            + (reset ? ` Remise à zéro ${reset}.` : '');
+        }
+        let texte = conso + unite;
         if (atteint) texte += ', plafond atteint';
         else if (plafond) texte += ` sur environ ${plafond} projetés`;
         else if (!coupee) texte += ', plafond pas encore estimé';
@@ -225,9 +234,9 @@ export const PHRASES = {
       sousTendances: (grain, avecForfait, fuseau) => ({
         jours: `Calendar days, time zone ${fuseau}.`,
         semaines: `${avecForfait ? 'From one reset to the next' : 'Monday to Sunday'}. Each week is whole, even`
-          + ' at the edge of the period; the lighter bar is the week in progress.',
-        mois: `Calendar months, time zone ${fuseau}, whole even at the edge of the period; the lighter bar is the month`
-          + ' in progress.',
+          + ' at the edge of the period; the bar with a dashed outline is the week in progress.',
+        mois: `Calendar months, time zone ${fuseau}, whole even at the edge of the period; the bar with a dashed`
+          + ' outline is the month in progress.',
       }[grain]),
       partFamille: (famille, part, enJetons) => (
         `${famille}, all versions: ${part} ${enJetons ? 'of the tokens' : 'of the cost'}`
@@ -235,8 +244,17 @@ export const PHRASES = {
       titreForfait: (enCours, jour) => (
         enCours ? `Current plan week, since ${jour}` : `Last known plan week, from ${jour}`
       ),
-      forfait: ({ conso, plafond, enJetons, reference, atteint, coupee, horsPC, avant, reset }) => {
-        let texte = conso + (enJetons ? ' output tokens' : '');
+      forfait: ({ conso, plafond, enJetons, reference, atteint, coupee, horsPC, avant, reset, depuis }) => {
+        const unite = enJetons ? ' output tokens' : '';
+        if (depuis) {
+          const avantReset = ` (cap ${depuis.atteint ? 'measured' : 'projected'} before the reset)`;
+          const origine = depuis.mesureAvant ? avantReset : ' projected';
+          let sur = depuis.plafond ? `, out of about ${depuis.plafond}${origine}` : ', cap not estimated yet';
+          if (depuis.atteint && !depuis.mesureAvant) sur = ', cap reached';
+          return `${depuis.conso}${unite} since the reset on ${depuis.date}${sur}. Whole week: ${conso}.`
+            + (reset ? ` Reset on ${reset}.` : '');
+        }
+        let texte = conso + unite;
         if (atteint) texte += ', cap reached';
         else if (plafond) texte += ` of about ${plafond} projected`;
         else if (!coupee) texte += ', cap not estimated yet';

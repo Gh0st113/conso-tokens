@@ -7,7 +7,9 @@ import { libelles } from './libelles.js';
 import {
   bornesPeriode, dansPeriode, moisDansPeriode, semainesDansPeriode, sessionsDansPeriode,
 } from './donnees.js';
-import { JOUR_MS, ajouterConnu, encoderCsv, filtrerSessions, nombreOuNul } from './graphiques-calcul.js';
+import {
+  JOUR_MS, SEMAINE_MS, ajouterConnu, encoderCsv, filtrerSessions, nombreOuNul,
+} from './graphiques-calcul.js';
 import { SANS_DOSSIER } from './antigravity.js';
 import { comparerModeles } from './modeles.js';
 
@@ -321,7 +323,7 @@ export function calculerContexte(ctx) {
 
 // Semaine de forfait la plus récente : consommé, plafond et part prise. En jetons, seule la sortie se compare au
 // plafond.
-export function calculerForfait(ctx) {
+export function calculerForfait(ctx, maintenant = Date.now()) {
   const table = ctx.table('plafondsHebdo');
   const ligne = table.status === 'ok' ? table.data.at(-1) : null;
   if (!ligne) return null;
@@ -343,11 +345,20 @@ export function calculerForfait(ctx) {
     // Déjà dépassé : ce n'est plus le plafond de cette semaine
     if (mesuree && estime > comptee) { plafond = estime; reference = mesuree.semaine; }
   }
+  // Coupée et en cours : la jauge suit le compteur reparti de 0 au reset. Colonnes absentes d'un export plus ancien ;
+  // semaine finie depuis l'export : ce compteur n'existe plus.
+  const enCours = ctx.resetDu(ligne.semaine).getTime() + SEMAINE_MS > maintenant;
+  const depuis = !enCours || absent(ligne.depuisReset) ? null : {
+    instant: ligne.depuisReset, conso: Number(ligne[ctx.enJetons() ? 'sortieDepuis' : 'consommeDepuis']),
+    plafond: nombreOuNul(ligne[ctx.enJetons() ? 'plafondDepuisSortie' : 'plafondDepuis']),
+    mesureAvant: ligne.coupeeDepuis !== ligne.depuisReset, atteint: libelles.atteint(ligne),
+  };
+  const partDepuis = depuis?.plafond ? Math.min(1, depuis.conso / depuis.plafond) : null;
   const atteint = !coupee && libelles.atteint(ligne);
   const horsPC = absent(ligne.horsEstime) || coupee ? 0 : Number(ligne.horsEstime) / 100;
   return {
-    semaine: ligne.semaine, conso, plafond, reference, atteint, coupee, horsPC,
-    part: plafond ? Math.min(1, comptee / plafond) : null,
+    semaine: ligne.semaine, enCours, conso, plafond, reference, atteint, coupee, horsPC, depuis,
+    part: plafond ? Math.min(1, comptee / plafond) : partDepuis,
     avant: avant ? Number(avant[champConso]) : null,
   };
 }
