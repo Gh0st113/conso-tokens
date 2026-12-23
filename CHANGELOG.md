@@ -6,8 +6,17 @@ All notable changes to `conso-tokens` are listed here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- Claude Code view: the four other collapsible notes (weekly cap and "Off PC", dot types, cache rebuild causes, cycle
+  details) are now short items with bold lead-ins, in two columns where the card is wide enough, like "How these figures
+  are made".
+
 ### Fixed
 
+- Collapsible notes, checked against the code: when a week has no dot, sonar as a source of the readings, the 8-point
+  minimum gap of a slope, pauses among the causes of a rebuild, and the current name of the `weeklyReset` key. In "How
+  these figures are made": what is read from the logs, remote Cowork as out of scope, and assumed prices.
 - Claude Code view: declared resets had disappeared from the default view since the single trend chart of 0.10.0, which
   drew them per day only. Weeks with a declared reset now carry a `↺` with its own legend, and the weekly and monthly
   tooltips give the type, date and note of each reset. Per day, the lines are drawn in front of the bars and in the text

@@ -811,6 +811,13 @@ html, body {
   max-width: none;
 }
 
+/* Carte à demi-largeur et barre latérale : deux colonnes y seraient illisibles */
+.cc .cc-aide-etroite .cc-aide-corps ul { grid-template-columns: minmax(0, 1fr); }
+
+/* Dans la barre latérale, chaque pixel compte : ni puces ni retrait */
+.cc .cc-reset .cc-aide-corps { padding: 10px; }
+.cc .cc-reset .cc-aide-corps ul { list-style: none; padding: 0; }
+
 .cc-aide-corps li b {
   color: var(--color-fg);
   font-weight: 600;
