@@ -6,6 +6,18 @@ All notable changes to `conso-tokens` are listed here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- Claude Code view: the four other collapsible notes (weekly cap and "Off PC", dot types, cache rebuild causes, cycle
+  details) are now short items with bold lead-ins, in two columns where the card is wide enough, like "How these figures
+  are made".
+
+### Fixed
+
+- Collapsible notes, checked against the code: when a week has no dot, sonar as a source of the readings, the 8-point
+  minimum gap of a slope, pauses among the causes of a rebuild, and the current name of the `weeklyReset` key. In "How
+  these figures are made": what is read from the logs, remote Cowork as out of scope, and assumed prices.
+
 ## [0.10.1] - 2026-12-23
 
 ### Changed
