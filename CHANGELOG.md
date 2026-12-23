@@ -6,6 +6,8 @@ All notable changes to `conso-tokens` are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.10.2] - 2026-12-23
+
 ### Changed
 
 - Claude Code view: the four other collapsible notes (weekly cap and "Off PC", dot types, cache rebuild causes, cycle
@@ -303,7 +305,8 @@ All notable changes to `conso-tokens` are listed here. The format follows
 0.1.0 to 0.3.2 (2026-11-17 to 2026-11-24): first npm releases (installable `conso-tokens` command, English names,
 advisor tokens counted from 0.3.1). See the git history for details.
 
-[Unreleased]: https://github.com/Gh0st113/conso-tokens/compare/v0.10.1...HEAD
+[Unreleased]: https://github.com/Gh0st113/conso-tokens/compare/v0.10.2...HEAD
+[0.10.2]: https://github.com/Gh0st113/conso-tokens/compare/v0.10.1...v0.10.2
 [0.10.1]: https://github.com/Gh0st113/conso-tokens/compare/v0.10.0...v0.10.1
 [0.10.0]: https://github.com/Gh0st113/conso-tokens/compare/v0.9.1...v0.10.0
 [0.9.1]: https://github.com/Gh0st113/conso-tokens/compare/v0.9.0...v0.9.1
