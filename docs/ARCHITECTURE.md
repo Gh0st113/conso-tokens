@@ -120,8 +120,10 @@ read and write files, and print. Everything else is in `lib/`; only `config`, `t
   `indicatif…`, `resetNote`), the same columns in every row (`forfait` carries the active plan for each week, or `null`
   before the first declared plan, so the page never recomputes it). Without a cap, `borneBasse` / `borneBasseSortie`
   (« at least X ») carry the costliest segment of the week: each segment restarts at 0 % and fits within 100 %, so the
-  cap is at least that one, never their sum (`null` for a reset declared without its time). It never modifies
-  `donnees`.
+  cap is at least that one, never their sum (`null` for a reset declared without its time). For the current week cut by
+  a reset, `depuisReset`, `consommeDepuis`, `sortieDepuis`, `plafondDepuis` and `plafondDepuisSortie` describe the
+  segment since the last reset (cap measured on the retained segment, at the rate of this one; `null` when unknown): the
+  page's gauge uses them. It never modifies `donnees`.
 - `promotions.mjs` is pure: temporary usage promotions (`multiplicateurA`, `promoFenetre`, `plafondReel`). A weighted
   cost (each answer ÷ the multiplier at its time) moves like the plan meter, so weighted cost ÷ % is the base cap, even
   when a window straddles a promotion boundary; every comparison (off-PC, slopes, checks) uses it. The displayed cap is
@@ -182,8 +184,8 @@ read and write files, and print. Everything else is in `lib/`; only `config`, `t
     totals, folder anonymity, session filters, CSV encoding and the CSV files of the caps).
   - `graphiques-socle.js`: shared SVG/DOM primitives (horizontal scrolling with pinned Y axis, tooltips, axis styling,
     horizontal bars, UTC extent, empty/error markers).
-  - `graphiques-plafonds.js`: weekly cap charts (all-models and Fable, sharing a common renderer) and UTC scatter plots
-    (slopes and 5 h caps, sharing a common renderer).
+  - `graphiques-plafonds.js`: weekly cap charts (all-models and Fable, sharing a common renderer; `↺` on the
+    all-models weeks with a declared reset) and UTC scatter plots (slopes and 5 h caps, sharing a common renderer).
   - `graphiques-tendances.js`: the single trend chart (days, weeks or months, stacked by model) with its title and
     legend; for Claude Code, also the declared resets (lines per day, `↺` per week, tooltip per month), days without logs
     and incomplete weeks.

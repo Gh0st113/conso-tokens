@@ -20,8 +20,8 @@ export function dessinerReconstructions(el, ctx) {
     return {
       fil,
       cause: `${libelles.fil(fil)} · ${libelles.cause(c)} (${ctx.int(nombre)} ${motFois})`,
-      v: entree[ctx.champ()],
+      v: entree[ctx.champ()], nombre,
     };
-  }));
+  })).filter(r => r.nombre > 0); // une cause sans aucun cas n'apprend rien
   dessinerBarresHorizontales(el, rows, 'cause', 'v', ctx.fmt, d => COULEURS_FILS[d.fil]);
 }

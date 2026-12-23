@@ -14,9 +14,10 @@ function couleurFondPointPlafond(r) {
 }
 
 // Légende « promotion déclarée » de la carte : visible seulement si une promotion y est dessinée
-function basculerLegendePromo(el, visible) {
-  el.closest?.('.cc-card')?.querySelectorAll('[data-promo-legende]').forEach(node => { node.hidden = !visible; });
+function basculerLegende(el, nom, visible) {
+  el.closest?.('.cc-card')?.querySelectorAll(`[data-${nom}-legende]`).forEach(node => { node.hidden = !visible; });
 }
+const basculerLegendePromo = (el, visible) => basculerLegende(el, 'promo', visible);
 
 // Fond gris des promotions, sous les autres tracés : sans lui, une bosse ×2 passerait plus tard pour une anomalie
 function dessinerBandesPromo(svg, bandes, { haut, bas }) {
@@ -45,7 +46,10 @@ function promosVisibles(ctx, [debut, fin]) {
 function dessinerGraphePlafond(el, ctx, { rows, hauteur, nbTicksY, avecForfaits, contenuInfobulle }) {
   const d3 = globalThis.d3;
   const parCle = new Map(rows.map(r => [r.cleBande, r]));
-  const marges = { t: 22, r: 12, b: 26, l: 50 };
+  // Semaine coupée par un reset : la barre compte toute la semaine, le point un seul segment, et peut être dessous
+  const coupees = avecForfaits ? rows.filter(r => !libelles.vide(r.coupeePremier) || r.etat === 'reset') : [];
+  if (avecForfaits) basculerLegende(el, 'reset', coupees.length > 0);
+  const marges = { t: coupees.length ? 38 : 22, r: 12, b: 26, l: 50 };
   const paddingX = 0.3;
   const largeur = largeurGraphe(el, rows.length, 44, marges, paddingX);
   const x = d3.scaleBand(rows.map(r => r.cleBande), [marges.l, largeur - marges.r]).padding(paddingX);
@@ -145,6 +149,12 @@ function dessinerGraphePlafond(el, ctx, { rows, hauteur, nbTicksY, avecForfaits,
     .attr('fill', avecForfaits ? couleurTexte : 'var(--color-fg)')
     .style('font-size', 'var(--cds-font-size-caption)');
 
+  // Repère de reset au-dessus de la barre et de l'étiquette du plafond
+  const hautRepere = r => Math.min(y(r.consomme) - 6, r.plafond == null ? Infinity : y(r.plafond) - 24);
+  svg.append('g').selectAll('text').data(coupees).join('text').text('↺')
+    .attr('x', centreX).attr('y', hautRepere)
+    .attr('text-anchor', 'middle').attr('fill', 'var(--color-fg)').style('font-size', '16px');
+
   const infobulle = creerInfobulle(el, ctx);
   svg.append('g').selectAll('rect').data(rows).join('rect')
     .attr('x', r => x(r.cleBande))
@@ -177,6 +187,7 @@ export function dessinerPlafond(el, ctx) {
   const tablePlafonds = ctx.table('plafondsHebdo');
   el.replaceChildren();
   basculerLegendePromo(el, false);
+  basculerLegende(el, 'reset', false);
   if (tablePlafonds.status !== 'ok') return;
   el.classList.remove('dash-skeleton');
   const brutes = semainesDansPeriode(tablePlafonds.data, ctx.periode, 'semaine', ctx.dernierJour());
@@ -350,6 +361,7 @@ function dessinerNuageUtc(el, ctx, {
     actif: Boolean(grouperParJour) && nbCreux > seuilMoustache,
   });
 
+  basculerLegende(el, 'moustaches', moustaches.length > 0);
   const nbElements = pleins.length + creuxIndividuels.length + moustaches.length;
   const espace = largeurUtile / Math.max(1, nbElements);
   const facteurLargeur = Math.min(1, Math.max(0, (largeurUtile - 240) / 260));
@@ -495,6 +507,7 @@ export function dessinerPlafond5h(el, ctx) {
   const tablePlafonds5h = ctx.table('plafonds5h');
   el.replaceChildren();
   basculerLegendePromo(el, false);
+  basculerLegende(el, 'moustaches', false);
   if (tablePlafonds5h.status !== 'ok') return;
   el.classList.remove('dash-skeleton');
   const brutes = momentsDansPeriode(tablePlafonds5h.data, ctx.periode, 'moment', ctx.dernierJour(), ctx.fuseau?.());

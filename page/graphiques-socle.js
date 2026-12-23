@@ -52,6 +52,7 @@ export function creerDefilement(el, largeurSvg, marges, hauteurSvg) {
       if (tipEl) tipEl.hidden = true;
     }, { passive: true });
     requestAnimationFrame(() => {
+      if (cadre.isConnected === false) return; // dessin déjà remplacé : son axe se poserait sur le nouveau
       cadre.scrollLeft = cadre.scrollWidth;
       const axe = cadre.querySelector('svg > g');
       if (!axe) return;

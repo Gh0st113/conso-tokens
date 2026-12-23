@@ -119,8 +119,9 @@ names); fix it when you touch it, in a change of its own if it is more than form
   Claude view that is the same with the source on or off.
 - `claude-page.test.mjs` (root) covers what the shared page computes for Claude Code: key figures, unpriced models, token
   types, plan weeks and the day they share, week in progress, plan gauge, and an export older than `details`.
-- `resets-page.test.mjs` (root) draws the trend chart with the real D3 in a minimal DOM: declared resets must show in
-  days, weeks and months.
+- `resets-page.test.mjs` (root) draws the trend chart and the weekly cap chart with the real D3 in a minimal DOM
+  (`tests-dom.mjs`, shared): declared resets must show in days, weeks and months, and on the caps.
+- `heures-page.test.mjs` (root) draws the hours grid twice in one frame: the first drawing must not overwrite the dates.
 - `couleurs.test.mjs` (root) reads `page/theme.css` and computes the contrast of the accent and warning texts, and the
   distance between the model colours of each view, also as seen with three kinds of colour blindness.
 - `semaine`, `reglages` and `maj-tarifs` tests are pure. `maj-tarifs.test.mjs` breaks a saved copy of the Pricing page

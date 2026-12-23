@@ -36,7 +36,7 @@ function segments(colonne, y, x, largeur) {
     const r = dernier ? Math.min(3, bas - haut, largeur / 2) : 0;
     const droite = x + largeur;
     return {
-      couleur: elementModele(modele).couleur, enCours: colonne.enCours,
+      couleur: elementModele(modele).couleur,
       trace: `M${x} ${bas}V${haut + r}Q${x} ${haut} ${x + r} ${haut}H${droite - r}`
         + `Q${droite} ${haut} ${droite} ${haut + r}V${bas}Z`,
     };
@@ -158,7 +158,7 @@ export function dessinerTendances(el, ctx) {
   const coupees = new Set(grain === 'semaines' ? resets.declares.map(r => r.cle) : []);
   // À droite, la moitié de la dernière date ; en haut, la place des mentions « en cours » et « incomplète », et du
   // repère de reset au-dessus d'elles
-  const haut = coupees.size ? 42 : 24;
+  const haut = coupees.size ? 46 : 24;
   const marges = { t: grain === 'jours' ? 12 : haut, r: multi ? 42 : 22, b: 26, l: 54 }, hauteur = 260;
   const largeur = largeurGraphe(el, colonnes.length, mesures.parBarre, marges);
   const x = d3.scaleBand(colonnes.map(c => c.cle), [marges.l, largeur - marges.r]);
@@ -197,10 +197,17 @@ export function dessinerTendances(el, ctx) {
     .attr('y', marges.t).attr('height', hauteur - marges.t - marges.b)
     .attr('fill', 'var(--color-warn)').attr('fill-opacity', 0.25);
 
-  // La semaine ou le mois en cours est plus clair : son total n'est pas encore définitif
   svg.append('g').selectAll('path')
     .data(colonnes.flatMap(c => segments(c, y, gauche(c.cle), largeurBarre))).join('path')
-    .attr('d', s => s.trace).attr('fill', s => s.couleur).attr('fill-opacity', s => (s.enCours ? 0.45 : 1));
+    .attr('d', s => s.trace).attr('fill', s => s.couleur);
+  // Semaine ou mois en cours : contour, car son total n'est pas définitif. Pas de couleur atténuée : celle d'un modèle
+  // y devenait celle d'une version plus ancienne.
+  const hautContour = c => y(c.total ?? 0) - (c.parts.some(p => p.v === null) ? 14 : 4);
+  svg.append('g').selectAll('rect').data(colonnes.filter(c => c.enCours && c.appels)).join('rect')
+    .attr('class', 'cc-en-cours').attr('fill', 'none').attr('rx', 4)
+    .attr('stroke', 'var(--color-fg-muted)').attr('stroke-width', 1.5).attr('stroke-dasharray', '4 3')
+    .attr('x', c => gauche(c.cle) - 4).attr('width', largeurBarre + 8)
+    .attr('y', hautContour).attr('height', c => hauteur - marges.b - hautContour(c));
   // Valeur inconnue : contour en pointillé au-dessus du connu, pour ne pas passer pour une colonne sans réponse
   svg.append('g').selectAll('rect').data(colonnes.filter(c => c.parts.some(p => p.v === null))).join('rect')
     .attr('class', 'cc-vue-inconnu').attr('fill', 'none').attr('rx', 2)
