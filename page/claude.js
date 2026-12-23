@@ -2,6 +2,7 @@
 // Un modèle sans tarif est compté à 0 $ dans l'export : ici son coût devient null (« inconnu »), pour ne pas passer
 // pour une consommation gratuite. Module sans DOM, testable directement sous Node.
 import { preparerSessions, tablesClaude } from './antigravity.js';
+import { noterModelesConnus } from './modeles.js';
 
 const COUTS = ['cout', 'coutEntree', 'coutEcriture', 'coutLecture', 'coutSortie'];
 const estSansTarif = r => r.sansTarif === true || r.sansTarif === 'true';
@@ -28,7 +29,7 @@ export function vueClaude(brutes) {
     table?.status === 'ok' ? { status: 'ok', data: fn(table.data) } : { status: 'error', data: [] }
   );
   const { details, heures, modeles, sessions, ...autres } = tables;
-  return {
+  const resultat = {
     ...autres,
     modeles: details
       ? deriver(details, lignes => lignes.map(preparerLigne))
@@ -37,6 +38,8 @@ export function vueClaude(brutes) {
     heures: heures ? deriver(heures, lignes => lignes.map(preparerLigne)) : { status: 'absente', data: [] },
     sessions: deriver(sessions, lignes => preparerSessions(lignes.map(preparerSession))),
   };
+  noterModelesConnus(resultat);
+  return resultat;
 }
 
 export const detailAbsent = brutes => Object.hasOwn(brutes ?? {}, 'modeles') && !Object.hasOwn(brutes, 'details');

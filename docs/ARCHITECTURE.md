@@ -165,8 +165,10 @@ read and write files, and print. Everything else is in `lib/`; only `config`, `t
     `details` and `heures`; the cost of a model without a price, 0 in the export, becomes `null`. With an export from
     before 0.10, the missing counters are `null`, the hours card says so, and `detailAbsent` shows a note.
   - `modeles.js`: name, symbol, version and colour of a model, for both sources. `nomModele` makes a readable name from
-    any slug; `elementModele` works from the name, never from the rank: six hues per source checked for colour blindness
-    (`--cc-vue-f0` to `f5`), then a neutral grey. Versions that share a hue share a legend entry (`legendeModeles`).
+    any slug; `FAMILLES_CLAUDE` declares each Claude family's hues (Opus and Sonnet grade their three latest versions
+    across the full history, then fall back to neutral grey), and Antigravity reuses `--cc-opus-0` and `--cc-sonnet-0`
+    alongside its Gemini hues (`--cc-vue-f0` to `f4`). All hues are checked for colour blindness in `couleurs.test.mjs`;
+    models sharing a hue share one legend entry (`legendeModeles`).
   - `vue-calcul.js`: pure computations of the shared blocks and their three CSV files. The period is clipped to the
     data; averages follow the dollars / tokens unit, and cost averages leave out replies without a known price; the model
     filter (`filtreSessions.modele`, also the one of the sessions table) applies everywhere except the plan gauge, caps,

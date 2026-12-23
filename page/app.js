@@ -12,6 +12,7 @@ import { marquerAbsence } from './graphiques-socle.js';
 import { monterCarteMaj } from './maj.js';
 import { antigravityPresente, sourceAffichable, sourceLisible, vueAntigravity } from './antigravity.js';
 import { detailAbsent, vueClaude } from './claude.js';
+import { noterModelesConnus } from './modeles.js';
 import { construireCsvHeures, construireCsvJours, construireCsvSessions } from './vue-calcul.js';
 import { DESSINS_VUE } from './graphiques-vue.js';
 import {
@@ -574,6 +575,7 @@ function viderDonnees() {
   etat.annees = [];
   etat.brutes = {};
   etat.tables = {};
+  noterModelesConnus(null);
   etat.source = sourceAffichable(etat.sourceVoulue, etat.brutes);
   synchroniserSource();
 }
@@ -597,6 +599,7 @@ function installerTables() {
   etat.source = sourceAffichable(etat.sourceVoulue, etat.brutes);
   const antigravity = etat.source === 'antigravity';
   const lues = antigravity ? vueAntigravity(etat.brutes) : vueClaude(etat.brutes);
+  noterModelesConnus(lues);
   etat.premierJour = premierJourDonnees(lues);
   etat.dernierJour = dernierJourDonnees(lues);
   etat.annees = anneesDonnees(lues);

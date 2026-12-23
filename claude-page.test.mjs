@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import { detailAbsent, vueClaude } from './page/claude.js';
 import { dernierJourDonnees, premierJourDonnees } from './page/donnees.js';
 import { estEnCours } from './page/graphiques-tendances.js';
+import { elementModele, noterModelesConnus } from './page/modeles.js';
 import {
   calculerChiffresCles, calculerContexte, calculerForfait, calculerModeles, calculerQualiteClaude, calculerTendances,
   calculerTypes, partFamille,
@@ -165,4 +166,25 @@ test('semaine de forfait : plafond mesuré, repris d\'une semaine passée, attei
     [coupee.coupee, coupee.atteint, coupee.plafond, coupee.part, coupee.horsPC], [true, false, null, null, 0],
   );
   assert.equal(calculerForfait(creerCtx({})), null);
+});
+
+test('couleurs d\'Opus figées sur tout l\'historique, quelle que soit la période filtrée', () => {
+  const brutes = {
+    details: ok([
+      detail({ jour: '2026-10-15', modele: 'Opus 5.6', cout: 10 }),
+      detail({ jour: '2026-12-01', modele: 'Opus 6.0', cout: 15 }),
+      detail({ jour: '2026-12-10', modele: 'Opus 5.5', cout: 5 }),
+    ]),
+    sessions: ok([]),
+  };
+  try {
+    const ctx = creerCtx(brutes, { periode: '7' });
+    const lignes = calculerModeles(ctx);
+    assert.deepEqual(lignes.map(m => m.modele), ['Opus 5.5']);
+    assert.equal(elementModele('Opus 5.5').couleur, 'var(--cc-opus-2)');
+    assert.equal(elementModele('Opus 5.6').couleur, 'var(--cc-opus-1)');
+    assert.equal(elementModele('Opus 6.0').couleur, 'var(--cc-opus-0)');
+  } finally {
+    noterModelesConnus(null);
+  }
 });
