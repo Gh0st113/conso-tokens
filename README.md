@@ -57,11 +57,11 @@ node cli.mjs serve
 
 - **Current plan week at a glance**: a gauge of what this PC used and, in a second tone, of the **off-PC** usage that was
   spotted, against the cap and the previous week.
-- **Weekly cap, Fable cap & 5-hour windows**: price of 100 % of the plan in `$` and output tokens (reached, projected or
-  range), week-by-week history, scatter plots with a zoomed Y-axis (`//`) and daily min-max/median whiskers on narrow
-  screens to spot cap shifts, **off-PC** usage detection (claude.ai, phone, remote Cowork), plan-change markers
-  (`plans`), and an automatic **Fable weekly cap** card whenever logs, sonar or `readings.json` report Fable weekly
-  limits.
+- **Weekly cap, Fable cap & 5-hour windows**: price of 100 % of the plan in `$` and output tokens (reached, projected
+  or range), week-by-week history in a table you can sort and open for details, side-scrolling scatter plots with a
+  zoomed Y-axis (`//`) and daily min-max/median whiskers on narrow screens to spot cap shifts, **off-PC** usage
+  detection (claude.ai, phone, remote Cowork), plan-change markers (`plans`), and an automatic **Fable weekly cap**
+  card whenever logs, sonar or `readings.json` report Fable weekly limits.
 - **Trends & global filters**: costs or tokens stacked by model per **day, plan week or calendar month** (`Days | Weeks |
   Months`, *advisor* tokens included, in your IANA `timeZone`), and by **hour of the day and day of the week**, driven by
   a single period filter (**7 d / 30 d / 90 d / 1 yr / year / all / custom `Dates…` range**) and one **dollars / tokens**

@@ -130,6 +130,12 @@ function lignesResets(cle, { declares }, ctx, multi) {
   });
 }
 
+// Resets qui ont coupé le compteur tous modèles de cette semaine : un reset Fable n'y touche pas
+export function lignesResetsSemaine(semaine, ctx, multi) {
+  const { declares } = resetsDesColonnes(ctx, 'semaines', [{ cle: semaine }]);
+  return lignesResets(semaine, { declares: declares.filter(r => r.style !== RESET_FABLE) }, ctx, multi);
+}
+
 // parBarre : largeur minimale d'une colonne avant défilement ; date : place d'une étiquette de l'axe, sans et avec
 // l'année ; plein : part de la colonne prise par la barre
 const MESURES = {

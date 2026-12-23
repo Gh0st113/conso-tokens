@@ -1,6 +1,7 @@
 // Dessins de la page commune aux deux sources (#152) : semaine de forfait, chiffres clés, cases des modèles, cartes des
 // heures, types de jetons, contexte, dossiers, sessions et qualité des données. Les calculs sont dans vue-calcul.js,
 // les tendances dans graphiques-tendances.js.
+import { brancherApercu, viderApercu } from './apercu.js';
 import { libelles } from './libelles.js';
 import { LANGUES, tr, multiAnnees, formaterPlageCourte } from './dico.js';
 import { creerDefilement, creerInfobulle } from './graphiques-socle.js';
@@ -332,8 +333,8 @@ function bacsApercu(colonnes, largeurPiste) {
   });
 }
 
-function brancherApercuHeures(el, ctx, h, grille) {
-  const d3 = globalThis.d3, bloc = el.closest?.('.cc-heures-bloc');
+function dessinerApercuHeures(el, ctx, h, grille) {
+  const bloc = el.closest?.('.cc-heures-bloc');
   const elFenetre = bloc?.querySelector?.('[data-fenetre-heures]');
   const elApercu = bloc?.querySelector?.('[data-apercu-heures]');
   const elEchelle = bloc?.querySelector?.('[data-echelle-grille]');
@@ -344,7 +345,7 @@ function brancherApercuHeures(el, ctx, h, grille) {
   // historiques et ne jamais dupliquer l'échelle « / 2 h » déjà présente sous la semaine type.
   if (!grille.large && h.grain !== 'jours') {
     if (elFenetre) elFenetre.textContent = p.fenetreHeures(plageTotale, false);
-    if (elApercu) { elApercu.hidden = true; elApercu.replaceChildren(); }
+    viderApercu(elApercu);
     if (elEchelle) {
       elEchelle.hidden = false;
       remplirEchelleThermique(elEchelle, ctx, grille.maxConnu, MESURES_HEURES[h.grain].unite());
@@ -352,106 +353,25 @@ function brancherApercuHeures(el, ctx, h, grille) {
     return;
   }
   if (elEchelle) { elEchelle.hidden = true; elEchelle.replaceChildren(); }
-  const { cadre } = grille.defil;
-  if (grille.large) {
-    let departX = null, scrollDepart = 0;
-    cadre.addEventListener('pointerdown', ev => {
-      if (ev.button !== 0) return;
-      departX = ev.clientX;
-      scrollDepart = cadre.scrollLeft;
-    });
-    cadre.addEventListener('pointermove', ev => {
-      if (departX === null) return;
-      const dx = ev.clientX - departX;
-      if (Math.abs(dx) > 4) cadre.scrollLeft = scrollDepart - dx;
-    });
-    const lacherGrille = () => { departX = null; };
-    cadre.addEventListener('pointerup', lacherGrille);
-    cadre.addEventListener('pointercancel', lacherGrille);
-    cadre.addEventListener('pointerleave', lacherGrille);
-  }
-  let cadreApercu = null;
-  if (elApercu) {
-    elApercu.hidden = false;
-    const compte = p.compteColonnesHeures(h.grain, n, ctx.int(n));
-    const action = grille.large ? [noeud('span', '', tr('vue.apercuAction'))] : [];
-    const tete = noeud('div', 'cc-heures-apercu-tete',
-      noeud('span', '', p.apercuHeures(compte, plageTotale)), ...action);
-    const piste = noeud('div', 'cc-heures-apercu-piste');
-    if (grille.large) piste.tabIndex = 0;
-    elApercu.replaceChildren(tete, piste);
-    const largeurPiste = piste.clientWidth || el.clientWidth || 600;
-    const bacs = bacsApercu(h.colonnes, largeurPiste), maxBac = Math.max(...bacs) || 1;
-    const pasBac = largeurPiste / bacs.length, ecartBac = pasBac > 4 ? 0.8 : 0.4;
-    const svg = d3.select(piste).append('svg')
-      .attr('viewBox', `0 0 ${largeurPiste} 12`).attr('preserveAspectRatio', 'none').attr('aria-hidden', 'true');
-    svg.selectAll('rect').data(bacs).join('rect')
-      .attr('x', (_, i) => i * pasBac + ecartBac).attr('width', Math.max(1.2, pasBac - 2 * ecartBac))
-      .attr('y', 1).attr('height', 10).attr('rx', 1.5).style('fill', v => teinteCase(v, maxBac));
-    cadreApercu = noeud('div', 'cc-heures-apercu-cadre');
-    piste.append(cadreApercu);
-    if (!grille.large) {
-      cadreApercu.style.width = '100%';
-      cadreApercu.style.left = '0%';
-    }
-    if (grille.large) {
-      const allerA = clientX => {
-        const zone = piste.getBoundingClientRect();
-        if (!zone.width) return;
-        const visibleW = Math.max(1, (cadre.clientWidth || el.clientWidth || 600) - grille.marges.l);
-        const totalW = Math.max(visibleW, grille.largeur - grille.marges.l);
-        const ratioLargeur = Math.min(1, visibleW / totalW);
-        const libre = Math.max(1e-6, 1 - ratioLargeur);
-        const fraction = Math.min(1, Math.max(0, ((clientX - zone.left) / zone.width - ratioLargeur / 2) / libre));
-        cadre.scrollLeft = fraction * (cadre.scrollWidth - cadre.clientWidth);
-      };
-      let glisse = false;
-      piste.addEventListener('pointerdown', ev => {
-        glisse = true;
-        piste.setPointerCapture?.(ev.pointerId);
-        allerA(ev.clientX);
-      });
-      piste.addEventListener('pointermove', ev => { if (glisse) allerA(ev.clientX); });
-      const stopper = () => { glisse = false; };
-      piste.addEventListener('pointerup', stopper);
-      piste.addEventListener('pointercancel', stopper);
-      piste.addEventListener('keydown', ev => {
-        const saut = Math.max(grille.pas, ((cadre.clientWidth || 600) - grille.marges.l) * 0.25);
-        const maxScroll = Math.max(0, cadre.scrollWidth - cadre.clientWidth);
-        const cibles = {
-          ArrowLeft: cadre.scrollLeft - saut, ArrowRight: cadre.scrollLeft + saut, Home: 0, End: maxScroll,
-        };
-        if (!Object.hasOwn(cibles, ev.key)) return;
-        ev.preventDefault();
-        cadre.scrollLeft = Math.min(maxScroll, Math.max(0, cibles[ev.key]));
-      });
-    }
-  }
-  if (!grille.large) {
-    if (elFenetre) elFenetre.textContent = p.fenetreHeures(plageTotale, false);
-    return;
-  }
-  const synchroniser = () => {
-    // Dessin déjà remplacé (source puis période changées dans la même image) : il réécrirait ses anciennes dates
-    if (cadre.isConnected === false) return;
-    const visibleW = Math.max(1, (cadre.clientWidth || el.clientWidth || 600) - grille.marges.l);
-    const totalW = Math.max(visibleW, grille.largeur - grille.marges.l);
-    const maxScroll = Math.max(1, totalW - visibleW);
-    const ratioLargeur = Math.min(1, visibleW / totalW);
-    const fraction = Math.min(1, Math.max(0, cadre.scrollLeft / maxScroll));
-    if (cadreApercu) {
-      cadreApercu.style.width = `${ratioLargeur * 100}%`;
-      cadreApercu.style.left = `${fraction * (1 - ratioLargeur) * 100}%`;
-    }
-    if (elFenetre) {
-      const iDebut = Math.max(0, Math.min(n - 1, Math.floor(cadre.scrollLeft / grille.pas)));
-      const iFin = Math.max(iDebut, Math.min(n - 1, Math.ceil((cadre.scrollLeft + visibleW) / grille.pas) - 1));
+  if (elFenetre && !grille.large) elFenetre.textContent = p.fenetreHeures(plageTotale, false);
+  brancherApercu(elApercu, el, {
+    cadre: grille.defil.cadre, large: grille.large, marge: grille.marges.l, largeur: grille.largeur, pas: grille.pas,
+    titre: p.apercuHeures(p.compteColonnesHeures(h.grain, n, ctx.int(n)), plageTotale),
+    dessinerFond: (svg, largeurPiste) => {
+      const bacs = bacsApercu(h.colonnes, largeurPiste), maxBac = Math.max(...bacs) || 1;
+      const pasBac = largeurPiste / bacs.length, ecartBac = pasBac > 4 ? 0.8 : 0.4;
+      svg.selectAll('rect').data(bacs).join('rect')
+        .attr('x', (_, i) => i * pasBac + ecartBac).attr('width', Math.max(1.2, pasBac - 2 * ecartBac))
+        .attr('y', 1).attr('height', 10).attr('rx', 1.5).style('fill', v => teinteCase(v, maxBac));
+    },
+    auDefilement: (scroll, visible) => {
+      if (!elFenetre) return;
+      const iDebut = Math.max(0, Math.min(n - 1, Math.floor(scroll / grille.pas)));
+      const iFin = Math.max(iDebut, Math.min(n - 1, Math.ceil((scroll + visible) / grille.pas) - 1));
       const plage = formaterPlageCourte(h.colonnes[iDebut].debut, h.colonnes[iFin].fin, ctx.langue, ctx.dernierJour());
       elFenetre.textContent = p.fenetreHeures(plage, true);
-    }
-  };
-  cadre.addEventListener('scroll', synchroniser, { passive: true });
-  requestAnimationFrame(synchroniser);
+    },
+  });
 }
 
 function dessinerHeures(el, ctx) {
@@ -464,7 +384,7 @@ function dessinerHeures(el, ctx) {
     const elApercu = bloc?.querySelector?.('[data-apercu-heures]');
     const elEchelle = bloc?.querySelector?.('[data-echelle-grille]');
     if (elFenetre) elFenetre.textContent = '';
-    if (elApercu) { elApercu.hidden = true; elApercu.replaceChildren(); }
+    viderApercu(elApercu);
     if (elEchelle) { elEchelle.hidden = true; elEchelle.replaceChildren(); }
     return;
   }
@@ -482,7 +402,7 @@ function dessinerHeures(el, ctx) {
         .filter(({ i, fin }) => (n - 1 - i) % pas === 0 && (fin || (i + 0.5) * largeur / n > garde));
     },
   });
-  brancherApercuHeures(el, ctx, h, grille);
+  dessinerApercuHeures(el, ctx, h, grille);
 }
 
 function dessinerSemaineType(el, ctx) {

@@ -16,12 +16,6 @@ export function largeurGraphe(el, nbBarres, parBarre, marges, padding = 0) {
   return Math.max(largeurCadre, Math.ceil(marges.l + marges.r + nbBarres * parBarre));
 }
 
-export function etendueUtc(rows) {
-  const [min, max] = globalThis.d3.extent(rows, r => r.t);
-  if (min.getTime() < max.getTime()) return [min, max];
-  return [new Date(min.getTime() - 12 * 36e5), new Date(max.getTime() + 12 * 36e5)];
-}
-
 export function marquerAbsence(el, absent, enErreur = false) {
   if (!absent) {
     delete el.dataset.absent;
