@@ -193,8 +193,7 @@ export function calculerTendances(ctx, grain = ctx.grain) {
 export const HEURES_PAR_TRANCHE = 2;
 const NB_TRANCHES = 24 / HEURES_PAR_TRANCHE;
 const TRANCHES_PAR_MOMENT = NB_TRANCHES / 4;
-// Au-delà, une colonne par jour serait trop étroite pour être lue : une colonne par semaine
-const MAX_COLONNES_JOURS = 120;
+const GRAINS_HEURES = ['jours', 'semaines', 'mois'];
 const colonneVide = () => Array.from({ length: NB_TRANCHES }, () => ({ v: 0, autre: 0, appels: 0 }));
 
 function ajouterCase(cellule, r, champs, diviseur = 1) {
@@ -206,40 +205,86 @@ function ajouterCase(cellule, r, champs, diviseur = 1) {
   cellule.appels += r.appels / diviseur;
 }
 
-// Cases de deux heures : par date (ou par semaine) et en moyenne par jour de semaine. v null : coût inconnu ;
-// autre : la même case dans l'autre unité.
-export function calculerHeures(ctx) {
+function colonnesMoisHeures(debut, fin) {
+  const [anFin, moisFin] = fin.slice(0, 7).split('-').map(Number);
+  let [an, mois] = debut.slice(0, 7).split('-').map(Number);
+  const colonnes = [], rangs = new Map();
+  while (an < anFin || (an === anFin && mois <= moisFin)) {
+    const cle = `${an}-${String(mois).padStart(2, '0')}`;
+    const premier = `${cle}-01`;
+    const suivant = mois === 12 ? `${an + 1}-01-01` : `${an}-${String(mois + 1).padStart(2, '0')}-01`;
+    const dernier = jourPlus(suivant, -1);
+    rangs.set(cle, colonnes.length);
+    colonnes.push({
+      debut: premier < debut ? debut : premier, fin: dernier > fin ? fin : dernier, cases: colonneVide(),
+    });
+    if (mois === 12) { an++; mois = 1; } else { mois++; }
+  }
+  return { colonnes, rang: jour => rangs.get(jour.slice(0, 7)) };
+}
+
+function colonnesHeures(e, grain) {
+  if (grain === 'mois') return colonnesMoisHeures(e.debut, e.fin);
+  if (grain === 'semaines') {
+    const decalage = jourSemaine(e.debut); // première semaine entamée
+    const rang = jour => Math.floor((ecartJours(e.debut, jour) + decalage) / 7);
+    const colonnes = Array.from({ length: rang(e.fin) + 1 }, (_, i) => {
+      const lundi = jourPlus(e.debut, i * 7 - decalage), dimanche = jourPlus(lundi, 6);
+      return {
+        debut: lundi < e.debut ? e.debut : lundi, fin: dimanche > e.fin ? e.fin : dimanche, cases: colonneVide(),
+      };
+    });
+    return { colonnes, rang };
+  }
+  const colonnes = Array.from({ length: e.n }, (_, i) => {
+    const jour = jourPlus(e.debut, i);
+    return { debut: jour, fin: jour, cases: colonneVide() };
+  });
+  return { colonnes, rang: jour => ecartJours(e.debut, jour) };
+}
+
+// Cases de deux heures : selon le grain choisi (jours, semaines du calendrier ou mois, bornés à la période), en
+// moyenne par jour de semaine, et réparties sur les quatre moments de 6 h. v null : coût inconnu ; autre : l'autre
+// unité.
+export function calculerHeures(ctx, grainChoisi = ctx.grainHeures) {
   const e = etendue(ctx);
   const lignes = duModele(lignesPeriode(ctx, 'heures'), modeleFiltre(ctx));
   if (!e || !lignes.length) return null;
+  const grain = GRAINS_HEURES.includes(grainChoisi) ? grainChoisi : 'jours';
   const champ = ctx.champ(), champs = { v: champ, autre: autreChamp(ctx) };
-  const parSemaine = e.n > MAX_COLONNES_JOURS;
-  const decalage = jourSemaine(e.debut); // première semaine entamée
-  const rang = jour => {
-    const n = ecartJours(e.debut, jour);
-    return parSemaine ? Math.floor((n + decalage) / 7) : n;
-  };
-  const colonnes = Array.from({ length: rang(e.fin) + 1 }, (_, i) => {
-    if (!parSemaine) return { debut: jourPlus(e.debut, i), fin: jourPlus(e.debut, i), cases: colonneVide() };
-    const lundi = jourPlus(e.debut, i * 7 - decalage), dimanche = jourPlus(lundi, 6);
-    return {
-      debut: lundi < e.debut ? e.debut : lundi, fin: dimanche > e.fin ? e.fin : dimanche, cases: colonneVide(),
-    };
-  });
-  const occurrences = Array(7).fill(0);
+  const { colonnes, rang } = colonnesHeures(e, grain);
+  const decalage = jourSemaine(e.debut), occurrences = Array(7).fill(0);
   for (let i = 0; i < e.n; i++) occurrences[(decalage + i) % 7]++;
   const semaine = Array.from({ length: 7 }, colonneVide);
-  const moments = Array(4).fill(0);
+  const sommesMoments = [0, 0, 0, 0], appelsMoments = [0, 0, 0, 0];
   for (const r of lignes) {
     const tranche = Math.floor(r.heure / HEURES_PAR_TRANCHE), js = jourSemaine(r.jour);
+    const m = Math.floor(tranche / TRANCHES_PAR_MOMENT);
     ajouterCase(colonnes[rang(r.jour)].cases[tranche], r, champs);
     ajouterCase(semaine[js][tranche], r, champs, occurrences[js]);
-    moments[Math.floor(tranche / TRANCHES_PAR_MOMENT)] += r[champ] ?? 0;
+    sommesMoments[m] = ajouterConnu(!appelsMoments[m] ? null : sommesMoments[m], r[champ]);
+    appelsMoments[m] += r.appels;
   }
-  const total = moments.reduce((a, b) => a + b, 0), plus = Math.max(...moments);
+  const total = sommesMoments.reduce((a, b) => a + (b ?? 0), 0);
+  const plus = Math.max(...sommesMoments.map(v => v ?? 0));
+  const momentPic = total > 0 ? sommesMoments.findIndex(v => v === plus) : -1;
+  const moments = sommesMoments.map((v, moment) => ({
+    moment, v, appels: appelsMoments[moment],
+    part: total > 0 && v !== null ? v / total : null,
+    pic: moment === momentPic,
+  }));
+  let picSemaine = null, maxSemaine = null;
+  for (let jour = 0; jour < 7; jour++) {
+    for (let rangee = 0; rangee < NB_TRANCHES; rangee++) {
+      const { v, appels } = semaine[jour][rangee];
+      if (appels > 0 && v !== null && (maxSemaine === null || v > maxSemaine)) maxSemaine = v;
+      if (v !== null && v > (picSemaine?.v ?? 0)) picSemaine = { jour, rangee, v };
+    }
+  }
   return {
-    parSemaine, colonnes, semaine,
-    charge: total > 0 ? { moment: moments.indexOf(plus), part: plus / total } : null,
+    grain, debut: e.debut, fin: e.fin, jours: e.n, colonnes, semaine, moments,
+    charge: total > 0 ? { moment: momentPic, part: plus / total } : null,
+    picSemaine, maxSemaine,
   };
 }
 

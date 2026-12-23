@@ -1152,34 +1152,132 @@ html, body {
 }
 
 /* Cartes des heures */
-.cc-vue-chaud { display: grid; grid-template-columns: minmax(0, 2.4fr) minmax(0, 1fr); gap: 28px; }
+#heures {
+  --cc-heures-fond: color-mix(in oklab, var(--cc-page-bg) 55%, var(--color-panel));
+  --cc-heures-vide: color-mix(in oklab, var(--color-border-line) 58%, var(--color-panel));
+  --cc-heures-rail: color-mix(in oklab, var(--color-border-line) 24%, var(--cc-heures-fond));
+}
+.cc-heures-moments { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.cc-heures-moments[hidden] { display: none; }
+.cc-heures-moment {
+  display: grid;
+  gap: 7px;
+  padding: 10px 12px;
+  border: 1px solid var(--color-border-line);
+  border-radius: var(--cds-radius-sm);
+  background: var(--cc-heures-fond);
+}
+.cc-heures-moment.cc-heures-pic {
+  border-color: color-mix(in oklab, var(--cc-accent) 52%, var(--color-border-line));
+  background: color-mix(in oklab, var(--cc-accent) 9%, var(--cc-heures-fond));
+}
+.cc-heures-moment-tete { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.cc-heures-moment-nom { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 6px; min-width: 0; }
+.cc-heures-moment-nom b { font-size: 0.875rem; font-weight: 600; }
+.cc-heures-moment.cc-heures-pic .cc-heures-moment-nom b,
+.cc-heures-moment.cc-heures-pic strong { color: var(--cc-accent); }
+.cc-heures-moment-nom small { color: var(--color-fg-muted); font-size: 0.76rem; white-space: nowrap; }
+.cc-heures-moment-part { display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; }
+.cc-heures-moment-part strong { font-size: 1rem; font-weight: 600; font-family: var(--font-anthropic-serif); }
+.cc-heures-badge {
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: var(--cc-accent);
+  color: var(--cc-accent-fg);
+  font-size: 0.65rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+.cc-vue-chaud { display: grid; grid-template-columns: minmax(0, 2.55fr) minmax(228px, 1fr); gap: 16px; }
 /* minmax(0, …) : sans lui, un long historique élargit la page au lieu de défiler dans la carte */
-.cc-vue-chaud > div {
+.cc-heures-bloc {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 8px;
-  align-content: start;
+  grid-template-rows: auto auto 1fr;
+  gap: 10px;
+  padding: 14px 16px;
+  border: 1px solid var(--color-border-line);
+  border-radius: var(--cds-radius);
+  background: var(--cc-heures-fond);
   min-width: 0;
 }
-.cc-chart.cc-vue-carte { min-height: 120px; }
-.cc-vue-grille text, .cc-vue-carte .cc-axe-fixe text { fill: var(--color-fg-muted); font-size: 12px; }
-.cc-vue-grille .cc-vue-fort, .cc-vue-carte .cc-axe-fixe .cc-vue-fort { fill: var(--color-fg); font-weight: 500; }
-.cc-vue-inconnu { stroke: var(--color-fg-muted); stroke-dasharray: 2 2; }
-.cc-vue-echelle {
+/* La mini-frise sert de barre de défilement : masquer celle du navigateur évite qu'elle morde sur les dates */
+.cc-heures-bloc .cc-defil { scrollbar-width: none; }
+.cc-heures-bloc .cc-defil::-webkit-scrollbar { display: none; }
+/* Débord de 2 px à gauche : couvre l'arrondi sous-pixel à 125 % / 150 % quand les cases défilent dessous */
+.cc-heures-bloc .cc-axe-fixe {
+  left: -2px;
+  padding-left: 2px;
+  box-sizing: content-box;
+  background: var(--cc-heures-fond);
+}
+.cc-heures-tete {
   display: flex;
-  align-items: center;
-  gap: 10px;
-  font-size: var(--cds-font-size-caption);
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px 12px;
+  min-height: 40px;
+}
+.cc-heures-titres { display: grid; gap: 2px; min-width: 0; }
+.cc .cc-heures-titres h3 { margin: 0; font-size: 0.9375rem; font-weight: 600; line-height: 1.25; }
+.cc .cc-heures-titres p { margin: 0; max-width: none; font-size: 0.78rem; line-height: 1.3; }
+.cc-chart.cc-vue-carte { min-height: 120px; }
+.cc-vue-grille text, .cc-vue-carte .cc-axe-fixe text { fill: var(--color-fg-muted); font-size: 11.5px; }
+.cc-vue-grille .cc-heures-tick, .cc-vue-carte .cc-axe-fixe .cc-heures-tick {
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.cc-vue-grille .cc-vue-fort, .cc-vue-carte .cc-axe-fixe .cc-vue-fort { fill: var(--color-fg); font-weight: 500; }
+.cc-vue-cases rect { transition: stroke 80ms ease; }
+.cc-vue-cases rect:hover { stroke: var(--color-fg); stroke-width: 1.5px; }
+.cc-vue-inconnu { stroke: var(--color-fg-muted); stroke-dasharray: 2 2; }
+.cc-heures-point-pic {
+  fill: #ffffff;
+  stroke: rgba(18, 17, 16, 0.38);
+  stroke-width: 1px;
+  pointer-events: none;
+}
+.cc-heures-apercu, .cc-heures-echelle {
+  align-self: end;
+  display: grid;
+  gap: 6px;
+  padding-top: 10px;
+  border-top: 1px solid var(--color-border-line);
+  font-size: 0.76rem;
   color: var(--color-fg-muted);
 }
-.cc-vue-echelle i {
-  width: 150px;
-  height: 8px;
-  border-radius: 4px;
-  background: linear-gradient(
-    to right, var(--cc-vue-vide), color-mix(in oklab, var(--cc-accent) 45%, var(--cc-vue-vide)), var(--cc-accent)
-  );
+.cc-heures-apercu[hidden], .cc-heures-echelle[hidden] { display: none; }
+.cc-heures-apercu-tete, .cc-heures-echelle-tete {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 10px;
 }
+.cc-heures-apercu-piste {
+  position: relative;
+  height: 18px;
+  padding: 2px 3px;
+  border: 1px solid var(--color-border-line);
+  border-radius: 5px;
+  background: var(--cc-page-bg);
+  cursor: ew-resize;
+  touch-action: none;
+  user-select: none;
+}
+.cc-heures-apercu-piste:focus-visible { outline: 2px solid var(--cc-accent); outline-offset: 2px; }
+.cc-heures-apercu-piste svg { display: block; width: 100%; height: 100%; }
+.cc-heures-apercu-cadre {
+  position: absolute;
+  top: -1px;
+  bottom: -1px;
+  border: 1.5px solid var(--cc-accent);
+  border-radius: 5px;
+  background: color-mix(in oklab, var(--cc-accent) 16%, transparent);
+  pointer-events: none;
+}
+.cc-heures-paliers { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; }
+.cc-heures-paliers i { display: block; height: 7px; border-radius: 3.5px; }
 
 /* Jetons et dossiers */
 .cc-vue-deux { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
@@ -1254,8 +1352,13 @@ html, body {
   .cc-vue-faits-qualite { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
+@media (max-width: 860px) {
+  .cc-heures-moments { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
 @media (max-width: 760px) {
-  .cc-vue-chaud { grid-template-columns: minmax(0, 1fr); gap: 20px; }
+  .cc-vue-chaud { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  .cc-heures-tete { min-height: 0; }
 }
 
 @media (max-width: 620px) {

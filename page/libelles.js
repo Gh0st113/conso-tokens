@@ -77,6 +77,8 @@ export const PHRASES = {
       sousAgents: (n, texte) => (n ? `${texte} avec sous-agents` : 'aucune avec sous-agents'),
       joursActifs: (n, texte, total) => `${texte} jour${n > 1 ? 's' : ''} actif${n > 1 ? 's' : ''} sur ${total}`,
       heures: (debut, fin) => `${debut} h à ${fin} h`,
+      plageMoment: (debut, fin) => `${debut} h – ${fin} h`,
+      heureAxe: h => `${String(h).padStart(2, '0')}h`,
       jourMoyen: jour => `Un ${jour} moyen`,
       tranches: (enJetons, fuseau) => (
         `${enJetons ? 'Jetons' : 'Coût'} des réponses par tranche de deux heures (fuseau ${fuseau}).`
@@ -85,6 +87,14 @@ export const PHRASES = {
         const nom = ['la nuit', 'le matin', 'l\'après-midi', 'le soir'][moment];
         return `Moment le plus chargé : ${nom}, ${part} de la période.`;
       },
+      picHebdo: (jour, debut, fin) => `Créneau moyen record : ${jour}, ${debut} h à ${fin} h.`,
+      compteColonnesHeures: (grain, n, texte) => ({
+        jours: `${texte} jour${n > 1 ? 's' : ''}`,
+        semaines: `${texte} semaine${n > 1 ? 's' : ''}`,
+        mois: `${texte} mois`,
+      }[grain]),
+      fenetreHeures: (plage, defile) => (defile ? `Fenêtre active : ${plage}` : plage),
+      apercuHeures: (compte, plage) => `Vue d’ensemble · ${compte} (${plage})`,
       jetonsCompactages: texte => ` (${texte} jetons)`,
       titreTendances: (grain, enJetons, avecForfait) => {
         const semaine = avecForfait ? 'semaine de forfait' : 'semaine';
@@ -189,6 +199,8 @@ export const PHRASES = {
       sousAgents: (n, texte) => (n ? `${texte} with subagents` : 'none with subagents'),
       joursActifs: (n, texte, total) => `${texte} active day${n > 1 ? 's' : ''} out of ${total}`,
       heures: (debut, fin) => `${debut}:00–${fin}:00`,
+      plageMoment: (debut, fin) => `${debut}:00–${fin}:00`,
+      heureAxe: h => `${String(h).padStart(2, '0')}:00`,
       jourMoyen: jour => `Average ${jour}`,
       tranches: (enJetons, fuseau) => (
         `${enJetons ? 'Tokens' : 'Cost'} of the replies in two-hour slots (time zone ${fuseau}).`
@@ -197,6 +209,14 @@ export const PHRASES = {
         const nom = ['night', 'morning', 'afternoon', 'evening'][moment];
         return `Busiest time: ${nom}, ${part} of the period.`;
       },
+      picHebdo: (jour, debut, fin) => `Busiest average slot: ${jour}, ${debut}:00–${fin}:00.`,
+      compteColonnesHeures: (grain, n, texte) => ({
+        jours: `${texte} day${n > 1 ? 's' : ''}`,
+        semaines: `${texte} week${n > 1 ? 's' : ''}`,
+        mois: `${texte} month${n > 1 ? 's' : ''}`,
+      }[grain]),
+      fenetreHeures: (plage, defile) => (defile ? `Active window: ${plage}` : plage),
+      apercuHeures: (compte, plage) => `Overview · ${compte} (${plage})`,
       jetonsCompactages: texte => ` (${texte} tokens)`,
       titreTendances: (grain, enJetons, avecForfait) => {
         const par = { jours: 'day', semaines: avecForfait ? 'plan week' : 'week', mois: 'month' }[grain];

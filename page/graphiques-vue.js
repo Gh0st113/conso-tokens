@@ -2,9 +2,9 @@
 // heures, types de jetons, contexte, dossiers, sessions et qualité des données. Les calculs sont dans vue-calcul.js,
 // les tendances dans graphiques-tendances.js.
 import { libelles } from './libelles.js';
-import { LANGUES, tr, multiAnnees } from './dico.js';
+import { LANGUES, tr, multiAnnees, formaterPlageCourte } from './dico.js';
 import { SEMAINE_MS } from './graphiques-calcul.js';
-import { creerDefilement, creerInfobulle, largeurGraphe } from './graphiques-socle.js';
+import { creerDefilement, creerInfobulle } from './graphiques-socle.js';
 import {
   dessinerLegendeTendances, dessinerSousTitreTendances, dessinerTendances, dessinerTitreTendances,
 } from './graphiques-tendances.js';
@@ -191,70 +191,272 @@ const nomsJours = () => [
 const CASE_H = 20, CREUX = 7; // hauteur d'une tranche ; vide entre deux moments de la journée
 const hautTranche = i => i * CASE_H + Math.floor(i / 3) * CREUX;
 
-// Carte de chaleur : colonnes = [{ cases, titre }], 12 tranches de haut en bas réunies par moment de la journée
-function dessinerGrille(el, ctx, { colonnes, avecMoments, parColonne, etiquettes, decimales }) {
+// Six paliers discrets (0 + 5 niveaux calibrés pour séparer nettement creux, régime moyen et pics sur tous les grains)
+const PALIERS_CHALEUR = [0, 18, 36, 56, 78, 100];
+const SEUILS_CHALEUR = [0.12, 0.28, 0.48, 0.72];
+function teintePalier(rang) {
+  if (rang <= 0) return 'var(--cc-heures-vide)';
+  if (rang >= 5) return 'var(--cc-accent)';
+  return `color-mix(in oklab, var(--cc-accent) ${PALIERS_CHALEUR[rang]}%, var(--cc-heures-vide))`;
+}
+function teinteCase(v, max) {
+  if (!(v > 0)) return teintePalier(0);
+  const ratio = v / max;
+  let rang = 1;
+  for (const seuil of SEUILS_CHALEUR) if (ratio >= seuil) rang++;
+  return teintePalier(rang);
+}
+
+const MESURES_HEURES = {
+  jours: { minPas: 12, maxCase: 34, date: [84, 110], unite: () => tr('vue.par2h') },
+  semaines: { minPas: 16, maxCase: 44, date: [76, 104], unite: () => tr('vue.parSem2h') },
+  mois: { minPas: 28, maxCase: 52, date: [42, 76], unite: () => tr('vue.parMois2h') },
+};
+
+function remplirEchelleThermique(el, ctx, max, texteUnite) {
+  const bornes = max !== null ? `${ctx.fmt(0)} — ${valeur(max, ctx)} ${texteUnite}` : tr('valeur.inconnue');
+  const paliers = noeud('div', 'cc-heures-paliers', ...PALIERS_CHALEUR.map((_, rang) => {
+    const barre = noeud('i');
+    barre.style.background = teintePalier(rang);
+    return barre;
+  }));
+  paliers.setAttribute('aria-hidden', 'true');
+  el.replaceChildren(
+    noeud('div', 'cc-heures-echelle-tete', noeud('span', '', tr('vue.echelle')), noeud('span', 'cc-num', bornes)),
+    paliers,
+  );
+}
+
+// Carte de chaleur : colonnes = [{ cases, titre }], 12 tranches de haut en bas réunies par moment de la journée.
+// Le canevas occupe toute la largeur du panneau (pas de vide mort à droite) tandis que chaque case est plafonnée à
+// maxCase avec un rail discret sur les périodes courtes (ex. 5 mois ou 7 j).
+function dessinerGrille(el, ctx, { colonnes, avecMoments, minPas, maxCase, etiquettes, decimales, pic }) {
   const d3 = globalThis.d3;
-  const marges = { t: 0, r: 0, b: 22, l: avecMoments ? 86 : 0 };
+  const marges = { t: 0, r: 0, b: 22, l: avecMoments ? 116 : 0 };
   const hauteur = hautTranche(12) + marges.b;
-  const largeur = largeurGraphe(el, colonnes.length, parColonne, marges);
-  const pas = (largeur - marges.l) / colonnes.length, ecart = pas > 14 ? 1.5 : 0.75;
+  const largeurCadre = el.clientWidth || 600;
+  const largeur = Math.max(largeurCadre, Math.round(marges.l + marges.r + colonnes.length * minPas));
+  const largeurUtile = largeur - marges.l - marges.r;
+  const pas = largeurUtile / colonnes.length, ecart = pas > 14 ? 1.5 : 1;
+  const largeurCase = Math.min(maxCase, Math.max(2, pas - 2 * ecart));
+  const decalageCase = (pas - largeurCase) / 2;
   const defil = creerDefilement(el, largeur, marges, hauteur);
   const svg = d3.select(defil.cadre).append('svg')
-    .attr('width', defil.largeur).attr('viewBox', `0 0 ${largeur} ${hauteur}`).attr('class', 'cc-vue-grille');
+    .attr('width', largeur).attr('height', hauteur).attr('viewBox', `0 0 ${largeur} ${hauteur}`)
+    .attr('class', 'cc-vue-grille');
   // Premier groupe : gardé à gauche par creerDefilement quand la carte défile
   const axe = svg.append('g');
   if (avecMoments) {
     nomsMoments().forEach((nom, i) => {
-      axe.append('text').attr('class', 'cc-vue-fort').attr('y', hautTranche(i * 3) + 26).text(nom);
-      axe.append('text').attr('y', hautTranche(i * 3) + 42).text(phrases(ctx).heures(i * 6, i * 6 + 6));
+      const haut = hautTranche(i * 3);
+      axe.append('text').attr('class', 'cc-vue-fort').attr('x', 68).attr('y', haut + 34)
+        .attr('text-anchor', 'end').text(nom);
+      axe.append('line').attr('x1', 75).attr('x2', 75).attr('y1', haut + 3).attr('y2', haut + 3 * CASE_H - 3)
+        .attr('stroke', 'var(--color-border-line)').attr('stroke-width', 1.5);
     });
+    for (let rangee = 0; rangee < 12; rangee++) {
+      axe.append('text').attr('class', 'cc-heures-tick').attr('x', 110).attr('y', hautTranche(rangee) + 14)
+        .attr('text-anchor', 'end').text(phrases(ctx).heureAxe(rangee * HEURES_PAR_TRANCHE));
+    }
+  }
+  // Sur quelques colonnes espacées (ex. 5 mois ou 7 j), de fins rails guident l'œil d'un bout à l'autre de la tranche
+  if (pas > largeurCase + 8) {
+    svg.append('g').attr('aria-hidden', 'true').selectAll('rect').data(d3.range(12)).join('rect')
+      .attr('x', marges.l).attr('width', largeurUtile)
+      .attr('y', rangee => hautTranche(rangee) + 3).attr('height', CASE_H - 6).attr('rx', 3)
+      .style('fill', 'var(--cc-heures-rail)');
   }
   const cases = colonnes.flatMap((c, i) => c.cases.map((x, rangee) => ({ ...x, i, rangee, titre: c.titre })));
-  const max = Math.max(...cases.map(c => c.v ?? 0)) || 1;
+  const chiffrable = cases.some(c => c.appels > 0 && c.v !== null);
+  const maxConnu = cases.reduce((m, c) => (c.v !== null && c.v > m ? c.v : m), 0);
+  const max = maxConnu || 1;
   const infobulle = creerInfobulle(el, ctx);
-  // Racine carrée : sans elle, une seule heure très chargée effacerait toutes les autres. 14 % au moins : visible.
-  const teinte = c => (c.v > 0
-    ? `color-mix(in oklab, var(--cc-accent) ${Math.round(14 + 86 * Math.sqrt(c.v / max))}%, var(--cc-vue-vide))`
-    : 'var(--cc-vue-vide)');
-  svg.append('g').selectAll('rect').data(cases).join('rect')
-    .attr('x', c => marges.l + c.i * pas + ecart).attr('width', pas - 2 * ecart)
-    .attr('y', c => hautTranche(c.rangee) + 1.5).attr('height', CASE_H - 3).attr('rx', Math.min(3, pas / 4))
+  svg.append('g').attr('class', 'cc-vue-cases').selectAll('rect').data(cases).join('rect')
+    .attr('x', c => marges.l + c.i * pas + decalageCase).attr('width', largeurCase)
+    .attr('y', c => hautTranche(c.rangee) + 1.5).attr('height', CASE_H - 3)
+    .attr('rx', Math.min(3.5, largeurCase / 4))
     // Des réponses, mais un coût inconnu : contour, pour ne pas passer pour une heure calme
     .classed('cc-vue-inconnu', c => c.v === null)
-    .style('fill', teinte)
+    .style('fill', c => teinteCase(c.v, max))
     .on('pointermove', (ev, c) => {
       const debut = c.rangee * HEURES_PAR_TRANCHE;
+      const estPic = Boolean(pic && pic.jour === c.i && pic.rangee === c.rangee);
+      const entete = `${c.titre}, ${phrases(ctx).heures(debut, debut + HEURES_PAR_TRANCHE)}`
+        + (estPic ? ` · ${tr('vue.creneauPic')}` : '');
       const lignes = [[null, null, c.appels ? valeur(c.v, ctx) : tr('vue.rien')]];
       const reponses = decimales ? ctx.dec(+c.appels.toFixed(1)) : ctx.int(c.appels);
       if (c.appels) lignes.push(ligneAutre(c.autre, ctx), [null, tr('tip.reponses'), reponses]);
-      infobulle.show(`${c.titre}, ${phrases(ctx).heures(debut, debut + HEURES_PAR_TRANCHE)}`, lignes,
+      infobulle.show(entete, lignes,
         defil.x(marges.l + (c.i + 0.5) * pas), defil.y(hautTranche(c.rangee)));
     })
     .on('pointerleave', () => infobulle.hide());
-  svg.append('g').selectAll('text').data(etiquettes(largeur - marges.l)).join('text')
+  if (pic) {
+    svg.append('circle').attr('class', 'cc-heures-point-pic')
+      .attr('cx', marges.l + (pic.jour + 0.5) * pas).attr('cy', hautTranche(pic.rangee) + CASE_H / 2).attr('r', 2.6);
+  }
+  svg.append('g').selectAll('text').data(etiquettes(largeurUtile)).join('text')
     .attr('x', e => marges.l + (e.fin ? e.i + 1 : e.i + 0.5) * pas).attr('y', hauteur - 3)
     .attr('text-anchor', e => (e.fin ? 'end' : 'middle')).text(e => e.texte);
+  return { defil, largeur, marges, pas, maxConnu: chiffrable ? maxConnu : null, large: largeur > largeurCadre };
+}
+
+function titreColonneHeures(c, grain, ctx, multi) {
+  if (grain === 'jours') return ctx.jourLong(c.debut, multi);
+  if (grain === 'mois') {
+    const lendemain = new Date(Date.parse(`${c.fin}T12:00:00Z`) + 86_400_000);
+    if (c.debut.endsWith('-01') && lendemain.getUTCDate() === 1) return ctx.moisLong(c.debut.slice(0, 7));
+  }
+  if (c.debut === c.fin) return ctx.jourLong(c.debut, multi);
+  return LANGUES[ctx.langue].plagePhrase(ctx.jourCourt(c.debut, multi), ctx.jourCourt(c.fin, multi));
+}
+
+// Regroupe un très long historique (ex. 600 jours) en bacs d'au moins 5 px pour garder une mini-frise nette
+function bacsApercu(colonnes, largeurPiste) {
+  const n = colonnes.length, nbBacs = Math.min(n, Math.max(24, Math.floor(largeurPiste / 5)));
+  const totaux = colonnes.map(c => c.cases.reduce((somme, x) => somme + (x.v ?? 0), 0));
+  return Array.from({ length: nbBacs }, (_, b) => {
+    const debut = Math.floor(b * n / nbBacs), fin = Math.max(debut + 1, Math.floor((b + 1) * n / nbBacs));
+    let pic = 0;
+    for (let i = debut; i < fin; i++) if (totaux[i] > pic) pic = totaux[i];
+    return pic;
+  });
+}
+
+function brancherApercuHeures(el, ctx, h, grille) {
+  const d3 = globalThis.d3, bloc = el.closest?.('.cc-heures-bloc');
+  const elFenetre = bloc?.querySelector?.('[data-fenetre-heures]');
+  const elApercu = bloc?.querySelector?.('[data-apercu-heures]');
+  const elEchelle = bloc?.querySelector?.('[data-echelle-grille]');
+  if (!elFenetre && !elApercu && !elEchelle) return;
+  const p = phrases(ctx), n = h.colonnes.length;
+  const plageTotale = formaterPlageCourte(h.debut, h.fin, ctx.langue, ctx.dernierJour());
+  if (!grille.large) {
+    if (elFenetre) elFenetre.textContent = p.fenetreHeures(plageTotale, false);
+    if (elApercu) { elApercu.hidden = true; elApercu.replaceChildren(); }
+    if (elEchelle) {
+      elEchelle.hidden = false;
+      remplirEchelleThermique(elEchelle, ctx, grille.maxConnu, MESURES_HEURES[h.grain].unite());
+    }
+    return;
+  }
+  if (elEchelle) { elEchelle.hidden = true; elEchelle.replaceChildren(); }
+  const { cadre } = grille.defil;
+  let departX = null, scrollDepart = 0;
+  cadre.addEventListener('pointerdown', ev => {
+    if (ev.button !== 0) return;
+    departX = ev.clientX;
+    scrollDepart = cadre.scrollLeft;
+  });
+  cadre.addEventListener('pointermove', ev => {
+    if (departX === null) return;
+    const dx = ev.clientX - departX;
+    if (Math.abs(dx) > 4) cadre.scrollLeft = scrollDepart - dx;
+  });
+  const lacherGrille = () => { departX = null; };
+  cadre.addEventListener('pointerup', lacherGrille);
+  cadre.addEventListener('pointercancel', lacherGrille);
+  cadre.addEventListener('pointerleave', lacherGrille);
+  let cadreApercu = null;
+  if (elApercu) {
+    elApercu.hidden = false;
+    const compte = p.compteColonnesHeures(h.grain, n, ctx.int(n));
+    const tete = noeud('div', 'cc-heures-apercu-tete',
+      noeud('span', '', p.apercuHeures(compte, plageTotale)),
+      noeud('span', '', tr('vue.apercuAction')));
+    const piste = noeud('div', 'cc-heures-apercu-piste');
+    piste.tabIndex = 0;
+    elApercu.replaceChildren(tete, piste);
+    const largeurPiste = piste.clientWidth || el.clientWidth || 600;
+    const bacs = bacsApercu(h.colonnes, largeurPiste), maxBac = Math.max(...bacs) || 1;
+    const pasBac = largeurPiste / bacs.length, ecartBac = pasBac > 4 ? 0.8 : 0.4;
+    const svg = d3.select(piste).append('svg')
+      .attr('viewBox', `0 0 ${largeurPiste} 12`).attr('preserveAspectRatio', 'none').attr('aria-hidden', 'true');
+    svg.selectAll('rect').data(bacs).join('rect')
+      .attr('x', (_, i) => i * pasBac + ecartBac).attr('width', Math.max(1.2, pasBac - 2 * ecartBac))
+      .attr('y', 1).attr('height', 10).attr('rx', 1.5).style('fill', v => teinteCase(v, maxBac));
+    cadreApercu = noeud('div', 'cc-heures-apercu-cadre');
+    piste.append(cadreApercu);
+    const allerA = clientX => {
+      const zone = piste.getBoundingClientRect();
+      if (!zone.width) return;
+      const visibleW = Math.max(1, (cadre.clientWidth || el.clientWidth || 600) - grille.marges.l);
+      const totalW = Math.max(visibleW, grille.largeur - grille.marges.l);
+      const ratioLargeur = Math.min(1, visibleW / totalW);
+      const libre = Math.max(1e-6, 1 - ratioLargeur);
+      const fraction = Math.min(1, Math.max(0, ((clientX - zone.left) / zone.width - ratioLargeur / 2) / libre));
+      cadre.scrollLeft = fraction * (cadre.scrollWidth - cadre.clientWidth);
+    };
+    let glisse = false;
+    piste.addEventListener('pointerdown', ev => {
+      glisse = true;
+      piste.setPointerCapture?.(ev.pointerId);
+      allerA(ev.clientX);
+    });
+    piste.addEventListener('pointermove', ev => { if (glisse) allerA(ev.clientX); });
+    const stopper = () => { glisse = false; };
+    piste.addEventListener('pointerup', stopper);
+    piste.addEventListener('pointercancel', stopper);
+    piste.addEventListener('keydown', ev => {
+      const saut = Math.max(grille.pas, ((cadre.clientWidth || 600) - grille.marges.l) * 0.25);
+      const maxScroll = Math.max(0, cadre.scrollWidth - cadre.clientWidth);
+      const cibles = {
+        ArrowLeft: cadre.scrollLeft - saut, ArrowRight: cadre.scrollLeft + saut, Home: 0, End: maxScroll,
+      };
+      if (!Object.hasOwn(cibles, ev.key)) return;
+      ev.preventDefault();
+      cadre.scrollLeft = Math.min(maxScroll, Math.max(0, cibles[ev.key]));
+    });
+  }
+  const synchroniser = () => {
+    const visibleW = Math.max(1, (cadre.clientWidth || el.clientWidth || 600) - grille.marges.l);
+    const totalW = Math.max(visibleW, grille.largeur - grille.marges.l);
+    const maxScroll = Math.max(1, totalW - visibleW);
+    const ratioLargeur = Math.min(1, visibleW / totalW);
+    const fraction = Math.min(1, Math.max(0, cadre.scrollLeft / maxScroll));
+    if (cadreApercu) {
+      cadreApercu.style.width = `${ratioLargeur * 100}%`;
+      cadreApercu.style.left = `${fraction * (1 - ratioLargeur) * 100}%`;
+    }
+    if (elFenetre) {
+      const iDebut = Math.max(0, Math.min(n - 1, Math.floor(cadre.scrollLeft / grille.pas)));
+      const iFin = Math.max(iDebut, Math.min(n - 1, Math.ceil((cadre.scrollLeft + visibleW) / grille.pas) - 1));
+      const plage = formaterPlageCourte(h.colonnes[iDebut].debut, h.colonnes[iFin].fin, ctx.langue, ctx.dernierJour());
+      elFenetre.textContent = p.fenetreHeures(plage, true);
+    }
+  };
+  cadre.addEventListener('scroll', synchroniser, { passive: true });
+  requestAnimationFrame(synchroniser);
 }
 
 function dessinerHeures(el, ctx) {
   preparerZone(el);
   const h = calculerHeures(ctx);
   synchroniserBoutonCsv('vueHeures', Boolean(h));
-  if (!h) return;
-  const n = h.colonnes.length, multi = multiAnnees(h.colonnes.flatMap(c => [c.debut, c.fin]));
-  const titre = c => (h.parSemaine
-    ? LANGUES[ctx.langue].plagePhrase(ctx.jourCourt(c.debut, multi), ctx.jourCourt(c.fin, multi))
-    : ctx.jourLong(c.debut, multi));
-  dessinerGrille(el, ctx, {
-    colonnes: h.colonnes.map(c => ({ cases: c.cases, titre: titre(c) })), avecMoments: true, parColonne: 6,
+  if (!h) {
+    const bloc = el.closest?.('.cc-heures-bloc');
+    const elFenetre = bloc?.querySelector?.('[data-fenetre-heures]');
+    const elApercu = bloc?.querySelector?.('[data-apercu-heures]');
+    const elEchelle = bloc?.querySelector?.('[data-echelle-grille]');
+    if (elFenetre) elFenetre.textContent = '';
+    if (elApercu) { elApercu.hidden = true; elApercu.replaceChildren(); }
+    if (elEchelle) { elEchelle.hidden = true; elEchelle.replaceChildren(); }
+    return;
+  }
+  const n = h.colonnes.length, multi = multiAnnees([h.debut, h.fin]);
+  const mesures = MESURES_HEURES[h.grain];
+  const dateAxe = c => (h.grain === 'mois' ? ctx.moisCourt(c.debut.slice(0, 7), multi) : ctx.jourCourt(c.debut, multi));
+  const grille = dessinerGrille(el, ctx, {
+    colonnes: h.colonnes.map(c => ({ cases: c.cases, titre: titreColonneHeures(c, h.grain, ctx, multi) })),
+    avecMoments: true, minPas: mesures.minPas, maxCase: mesures.maxCase,
     etiquettes: largeur => {
-      const pas = Math.max(1, Math.ceil(n / Math.max(1, Math.floor(largeur / (multi ? 110 : 84)))));
-      const etroite = largeur / n < 60;
-      return h.colonnes.map((c, i) => ({ i, texte: ctx.jourCourt(c.debut, multi), fin: etroite && i === n - 1 }))
-        // La première date déborderait sur les noms des moments
-        .filter(({ i, fin }) => (n - 1 - i) % pas === 0 && (fin || (i + 0.5) * largeur / n > 28));
+      const pas = Math.max(1, Math.ceil(n / Math.max(1, Math.floor(largeur / mesures.date[multi ? 1 : 0]))));
+      const etroite = largeur / n < 56, garde = h.grain === 'mois' && !multi ? 12 : 28;
+      return h.colonnes.map((c, i) => ({ i, texte: dateAxe(c), fin: etroite && i === n - 1 }))
+        // La première date déborderait sur les heures de l'axe fixe
+        .filter(({ i, fin }) => (n - 1 - i) % pas === 0 && (fin || (i + 0.5) * largeur / n > garde));
     },
   });
+  brancherApercuHeures(el, ctx, h, grille);
 }
 
 function dessinerSemaineType(el, ctx) {
@@ -266,22 +468,56 @@ function dessinerSemaineType(el, ctx) {
   const seule = Boolean(globalThis.matchMedia?.('(max-width: 760px)').matches);
   dessinerGrille(el, ctx, {
     colonnes: h.semaine.map((cases, i) => ({ cases, titre: phrases(ctx).jourMoyen(jours[i]) })),
-    avecMoments: seule, parColonne: 20, decimales: true,
+    avecMoments: seule, minPas: 24, maxCase: 38, decimales: true, pic: h.picSemaine,
     etiquettes: () => jours.map((jour, i) => ({ i, texte: jour.slice(0, 3) })),
   });
 }
 
+function dessinerMomentsHeures(el, ctx) {
+  const h = calculerHeures(ctx);
+  if (!h) { el.hidden = true; el.replaceChildren(); return; }
+  el.hidden = false;
+  const noms = nomsMoments(), p = phrases(ctx);
+  el.replaceChildren(...h.moments.map(m => {
+    const plage = p.plageMoment(m.moment * 6, m.moment * 6 + 6);
+    const nom = noeud('span', 'cc-heures-moment-nom', noeud('b', '', noms[m.moment]), noeud('small', '', plage));
+    const badge = m.pic ? [noeud('span', 'cc-heures-badge', tr('vue.pic'))] : [];
+    const part = noeud('span', 'cc-heures-moment-part', ...badge,
+      noeud('strong', 'cc-num', siConnu(m.part, ctx.pct, '—')));
+    const carte = noeud('div', m.pic ? 'cc-heures-moment cc-heures-pic' : 'cc-heures-moment',
+      noeud('div', 'cc-heures-moment-tete', nom, part),
+      barreProportion(m.part ?? 0, m.pic ? '' : 'cc-vue-clair'));
+    carte.title = `${noms[m.moment]} (${plage})${LANGUES[ctx.langue].sep}${valeur(m.v, ctx)}`;
+    return carte;
+  }));
+}
+
+function dessinerEchelleHeures(el, ctx) {
+  const h = calculerHeures(ctx);
+  if (!h) { el.hidden = true; el.replaceChildren(); return; }
+  el.hidden = false;
+  remplirEchelleThermique(el, ctx, h.maxSemaine, tr('vue.par2h'));
+}
+
 function dessinerResumeHeures(el, ctx) {
   if (ctx.table('heures').status === 'absente') { el.textContent = tr('vue.heuresAbsentes'); return; }
-  const h = calculerHeures(ctx);
-  const debut = phrases(ctx).tranches(ctx.enJetons(), ctx.fuseau());
-  const suite = h?.charge
-    ? ` ${phrases(ctx).charge(h.charge.moment, ctx.pctFin(h.charge.part))}` : '';
-  el.textContent = debut + suite;
+  const h = calculerHeures(ctx), p = phrases(ctx);
+  const morceaux = [p.tranches(ctx.enJetons(), ctx.fuseau())];
+  if (h?.charge) morceaux.push(p.charge(h.charge.moment, ctx.pctFin(h.charge.part)));
+  if (h?.picSemaine) {
+    const debut = h.picSemaine.rangee * HEURES_PAR_TRANCHE;
+    morceaux.push(p.picHebdo(nomsJours()[h.picSemaine.jour], debut, debut + HEURES_PAR_TRANCHE));
+  }
+  el.textContent = morceaux.join(' ');
 }
 
 function dessinerGrainHeures(el, ctx) {
-  el.textContent = calculerHeures(ctx)?.parSemaine ? tr('vue.parSemaine') : tr('vue.jourParJour');
+  const h = calculerHeures(ctx);
+  const grain = h?.grain ?? ctx.grainHeures ?? 'jours';
+  const base = { jours: tr('vue.jourParJour'), semaines: tr('vue.parSemaine'), mois: tr('vue.parMois') }[grain];
+  if (!h) { el.textContent = base; return; }
+  const n = h.colonnes.length;
+  el.textContent = `${base} · ${phrases(ctx).compteColonnesHeures(grain, n, ctx.int(n))}`;
 }
 
 // Claude Code compte la réflexion dans la sortie ; Antigravity la donnerait à part
@@ -476,6 +712,8 @@ export const DESSINS_VUE = {
   vueTendances: dessinerTendances,
   vueHeures: dessinerHeures,
   vueSemaine: dessinerSemaineType,
+  vueMomentsHeures: dessinerMomentsHeures,
+  vueEchelleHeures: dessinerEchelleHeures,
   vueResumeHeures: dessinerResumeHeures,
   vueGrainHeures: dessinerGrainHeures,
   vueTypes: dessinerTypes,

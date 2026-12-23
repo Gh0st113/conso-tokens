@@ -8,6 +8,10 @@ All notable changes to `conso-tokens` are listed here. The format follows
 
 ### Changed
 
+- Both views: redesigned "At what hours" with a top strip of the four 6-hour time blocks (micro-gauges and `PEAK`
+  badge), an explicit `Days | Weeks | Months` switch (default `Days`, persisted, keeping daily columns even past 120 or
+  600 days), an interactive overview minimap bar when the grid scrolls, a peak-slot marker on the typical week, and a
+  quantified 6-step heat scale.
 - Both views: "How these figures are made" is now a collapsible note inside "Data quality" in the Claude Code view as
   well, laid out in two columns on wide screens with shorter items and bold lead-ins.
 
