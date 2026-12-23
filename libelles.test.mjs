@@ -620,11 +620,15 @@ test('période globale unique en barre haute et bascule Jours | Semaines | Mois 
   const zoneContenu = corps.slice(corps.indexOf('<main class="cc-contenu">'));
   assert.doesNotMatch(zoneContenu, /data-periode="/);
 
-  // Bascule Jours | Semaines | Mois dans #tendances, clé localStorage cc-grain dans app.js
+  // Bascule Jours | Semaines | Mois dans #tendances (défaut semaines) et dans #heures (défaut jours)
   const boutonsGrain = [...corps.matchAll(/data-grain="([^"]+)"/g)].map(m => m[1]);
   assert.deepEqual(boutonsGrain, ['jours', 'semaines', 'mois']);
   assert.match(corps, /data-grain="semaines"\s+aria-pressed="true"/);
   assert.ok(SOURCES_JS['app.js'].includes("'cc-grain'"));
+  const boutonsGrainHeures = [...corps.matchAll(/data-grain-heures="([^"]+)"/g)].map(m => m[1]);
+  assert.deepEqual(boutonsGrainHeures, ['jours', 'semaines', 'mois']);
+  assert.match(corps, /data-grain-heures="jours"\s+aria-pressed="true"/);
+  assert.ok(SOURCES_JS['app.js'].includes("'cc-grain-heures'"));
 });
 
 test('axes X et infobulles multi-années (#68) : année ajoutée automatiquement dès 2 années calendaires', () => {

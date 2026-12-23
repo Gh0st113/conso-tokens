@@ -231,28 +231,52 @@
           <div class="cc-titre">
             <div class="cc-vue-titre-rappel"><h2><span lang="fr">À quelles heures</span><span lang="en">At what
               hours</span></h2><span class="cc-vue-rappel" data-draw="vueRappel" hidden></span></div>
-            <button type="button" class="cc-btn cc-csv-btn" data-csv="vueHeures"
-              data-t-aria="csv.vueHeures.aria" aria-label="Exporter les réponses par heure et par modèle en CSV"
-              disabled><span lang="fr">⬇ CSV</span><span lang="en">⬇ CSV</span></button>
           </div>
           <p class="cc-muted" data-draw="vueResumeHeures"></p>
+          <div class="cc-heures-moments" data-draw="vueMomentsHeures" hidden></div>
           <div class="cc-vue-chaud">
-            <div>
-              <h3 data-draw="vueGrainHeures"></h3>
+            <div class="cc-heures-bloc">
+              <div class="cc-heures-tete">
+                <div class="cc-heures-titres">
+                  <h3 data-draw="vueGrainHeures"></h3>
+                  <p class="cc-muted" data-fenetre-heures></p>
+                </div>
+                <span class="cc-ctrl">
+                  <span class="cc-seg" role="group" data-t-aria="grain.aria" aria-label="Découpage temporel"><button
+                    type="button" data-grain-heures="jours"
+                    aria-pressed="true"><span lang="fr">Jours</span><span lang="en">Days</span></button><button
+                    type="button" data-grain-heures="semaines"
+                    aria-pressed="false"><span lang="fr">Semaines</span><span lang="en">Weeks</span></button><button
+                    type="button" data-grain-heures="mois"
+                    aria-pressed="false"><span lang="fr">Mois</span><span lang="en">Months</span></button></span>
+                  <button type="button" class="cc-btn cc-csv-btn" data-csv="vueHeures"
+                    data-t-aria="csv.vueHeures.aria" aria-label="Exporter les réponses par heure et par modèle en CSV"
+                    disabled><span lang="fr">⬇ CSV</span><span lang="en">⬇ CSV</span></button>
+                </span>
+              </div>
               <div class="cc-chart cc-vue-carte dash-skeleton" data-draw="vueHeures" role="img"
                 data-t-aria="vue.heures.aria"
                 aria-label="Carte de chaleur par date et par tranche de deux heures ; mêmes chiffres dans le CSV"></div>
+              <div class="cc-heures-apercu" data-apercu-heures role="group" data-t-aria="vue.apercu.aria"
+                aria-label="Vue d’ensemble de la période ; cliquer ou glisser pour déplacer la fenêtre visible"
+                hidden></div>
+              <div class="cc-heures-echelle" data-echelle-grille hidden></div>
             </div>
-            <div>
-              <h3><span lang="fr">Moyenne par jour de semaine</span><span lang="en">Average per day of the
-                week</span></h3>
+            <div class="cc-heures-bloc">
+              <div class="cc-heures-tete">
+                <div class="cc-heures-titres">
+                  <h3><span lang="fr">Semaine type (Lun – Dim)</span><span lang="en">Typical week
+                    (Mon – Sun)</span></h3>
+                  <p class="cc-muted"><span lang="fr">Moyenne par tranche de 2 h</span><span lang="en">Average per
+                    2-hour slot</span></p>
+                </div>
+              </div>
               <div class="cc-chart cc-vue-carte dash-skeleton" data-draw="vueSemaine" role="img"
                 data-t-aria="vue.semaine.aria"
                 aria-label="Carte de chaleur par jour de semaine, en moyenne"></div>
+              <div class="cc-heures-echelle" data-draw="vueEchelleHeures"></div>
             </div>
           </div>
-          <p class="cc-vue-echelle"><span lang="fr">peu</span><span lang="en">little</span><i
-            aria-hidden="true"></i><span lang="fr">beaucoup</span><span lang="en">a lot</span></p>
         </section>
 
         <div class="cc-vue-deux" id="repartition">

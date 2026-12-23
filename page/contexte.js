@@ -40,6 +40,7 @@ export const etat = {
   unite: 'usd',
   periode: PERIODE_DEFAUT,
   grain: 'semaines',
+  grainHeures: 'jours',
   anonyme: false,
   annees: [],
   premierJour: '',
@@ -68,6 +69,8 @@ const periodeSauvee = lireStockage('cc-periode');
 if (periodeSauvee && periodeValide(periodeSauvee)) etat.periode = periodeSauvee;
 const grainSauve = lireStockage('cc-grain');
 if (grainSauve && GRAINS.includes(grainSauve)) etat.grain = grainSauve;
+const grainHeuresSauve = lireStockage('cc-grain-heures');
+if (grainHeuresSauve && GRAINS.includes(grainHeuresSauve)) etat.grainHeures = grainHeuresSauve;
 if (lireStockage('cc-anonyme') === '1') etat.anonyme = true;
 
 // Numéros d'Antigravity à la suite de ceux de Claude Code : un dossier commun aux deux garde le même, et ceux de Claude
@@ -128,6 +131,7 @@ export const ctx = {
   get langue() { return etat.langue; },
   get periode() { return etat.periode; },
   get grain() { return etat.grain; },
+  get grainHeures() { return etat.grainHeures; },
   get anonyme() { return etat.anonyme; },
   get tri() { return etat.tri; },
   get filtreSessions() { return etat.filtreSessions; },

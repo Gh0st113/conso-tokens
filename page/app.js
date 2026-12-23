@@ -70,6 +70,7 @@ const DESSINS_GRAPHIQUES = [
 ];
 
 const DESSINS_TENDANCES = ['vueTitreTendances', 'vueSousTitreTendances', 'vueLegende', 'vueTendances'];
+const DESSINS_HEURES = ['vueGrainHeures', 'vueHeures'];
 
 const TABLES_DESSINS = {
   chReconstr: () => 'reconstructions',
@@ -384,6 +385,15 @@ function choisirGrain(grain, { sauver = true } = {}) {
     b.setAttribute('aria-pressed', String(b.dataset.grain === grain));
   });
   if (etat.charge) dessinerListe(DESSINS_TENDANCES);
+}
+
+function choisirGrainHeures(grain, { sauver = true } = {}) {
+  etat.grainHeures = grain;
+  if (sauver) ecrireStockage('cc-grain-heures', grain);
+  document.querySelectorAll('[data-grain-heures]').forEach(b => {
+    b.setAttribute('aria-pressed', String(b.dataset.grainHeures === grain));
+  });
+  if (etat.charge) dessinerListe(DESSINS_HEURES);
 }
 
 // Thème clair / sombre persisté dans localStorage (cohérent avec theme-init.js).
@@ -865,6 +875,9 @@ function demarrer() {
   document.querySelectorAll('[data-grain]').forEach(b => {
     b.addEventListener('click', () => choisirGrain(b.dataset.grain));
   });
+  document.querySelectorAll('[data-grain-heures]').forEach(b => {
+    b.addEventListener('click', () => choisirGrainHeures(b.dataset.grainHeures));
+  });
   document.querySelectorAll('[data-theme-toggle]').forEach(b => {
     b.addEventListener('click', basculerTheme);
   });
@@ -905,6 +918,7 @@ function demarrer() {
   etat.tri = triParDefaut(); // unité et source mémorisées : la page peut s'ouvrir déjà en jetons
   choisirUnite(etat.unite);
   choisirGrain(etat.grain, { sauver: false });
+  choisirGrainHeures(etat.grainHeures, { sauver: false });
   appliquerLangue(etat.langue);
   choisirPeriode(etat.periode, { sauver: false });
 
@@ -930,4 +944,5 @@ export {
   appliquerLangue, choisirPeriode, chargerDonnees, brancherBoutonMaj, brancherPanneauDates,
   brancherFiltresSessions, choisirProjetSessions, reinitialiserFiltreSessions,
   basculerAnonyme, synchroniserBoutonAnonyme, telechargerCsv, exporterCsv, choisirSource, choisirUnite,
+  choisirGrainHeures,
 };

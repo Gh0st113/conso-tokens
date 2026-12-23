@@ -16,7 +16,7 @@ import {
 import { filtrerSessions } from './page/graphiques-calcul.js';
 import { DESSINS_VUE } from './page/graphiques-vue.js';
 import {
-  etat, ctx, aErreurLot, basculerAnonyme, chargerDonnees, choisirSource, choisirUnite,
+  etat, ctx, aErreurLot, basculerAnonyme, chargerDonnees, choisirGrainHeures, choisirSource, choisirUnite,
 } from './page/app.js';
 import { sessionsDansPeriode } from './page/donnees.js';
 
@@ -307,7 +307,7 @@ test('semaines et mois du calendrier : entiers au bord de la période, vides com
   }, { brutes, periode: '2026-12-02..2026-12-13' });
 });
 
-test('heures : tranches de 2 h, moyenne divisée par le nombre de ces jours, moment le plus chargé', async () => {
+test('heures : tranches de 2 h, moyenne hebdo, quatre moments (null contre 0) et créneau record', async () => {
   const brutes = { ...lesDeux(), heures_antigravity: heures(
     ['2026-12-10', 8, { cout: 1 }], ['2026-12-10', 9, { cout: 2 }], // jeudi, même tranche
     ['2026-12-12', 23, { cout: 5 }], // samedi
@@ -315,7 +315,7 @@ test('heures : tranches de 2 h, moyenne divisée par le nombre de ces jours, mom
   ) };
   await avecVue(() => {
     const h = calculerHeures(ctx);
-    assert.deepEqual([h.parSemaine, h.colonnes.length], [false, 14]);
+    assert.deepEqual([h.grain, h.jours, h.colonnes.length], ['jours', 14, 14]);
     // Du lundi 30 novembre au dimanche 13 décembre : deux jeudis, dont un sans réponse
     assert.deepEqual(h.colonnes[10].cases[4], { v: 3, autre: 200, appels: 2 });
     assert.deepEqual(h.semaine[3][4], { v: 1.5, autre: 100, appels: 1 });
@@ -324,25 +324,102 @@ test('heures : tranches de 2 h, moyenne divisée par le nombre de ces jours, mom
     assert.deepEqual(h.colonnes[0].cases[0], { v: 0, autre: 0, appels: 0 });
     assert.equal(h.charge.moment, 3);
     proche(h.charge.part, 5 / 8);
+    assert.deepEqual(h.moments.map(m => [m.v, m.appels, m.pic]), [
+      [null, 3, false], [3, 2, false], [0, 0, false], [5, 1, true],
+    ]);
+    assert.equal(h.moments[0].part, null, 'moment sans tarif : part inconnue, jamais 0 %');
+    assert.equal(h.moments[2].part, 0, 'moment sans réponse : vrai 0 %');
+    proche(h.moments[3].part, 5 / 8);
+    assert.deepEqual(h.picSemaine, { jour: 5, rangee: 11, v: 2.5 });
+
+    globalThis.document.createElement = fauxElement;
+    const elMoments = fauxElement(), elEchelle = fauxElement(), elResume = fauxElement();
+    DESSINS_VUE.vueMomentsHeures(elMoments, ctx);
+    DESSINS_VUE.vueEchelleHeures(elEchelle, ctx);
+    DESSINS_VUE.vueResumeHeures(elResume, ctx);
+    assert.equal(elMoments.enfants.length, 4);
+    assert.match(texteDe(elMoments.enfants[0]), /—/);
+    assert.match(texteDe(elMoments.enfants[3]), /PIC.*63\s*%/);
+    assert.match(texteDe(elEchelle), /0\s*\$.*2,50\s*\$.*\/\s*2\s*h/);
+    assert.match(elResume.textContent, /samedi, 22 h à 24 h/);
+
+    // Période avec uniquement des réponses sans tarif : pas de faux pic ni d'échelle à 0 $
+    etat.periode = '2026-12-13..2026-12-13';
+    const sansPrix = calculerHeures(ctx);
+    assert.deepEqual([sansPrix.charge, sansPrix.picSemaine, sansPrix.maxSemaine], [null, null, null]);
+    DESSINS_VUE.vueEchelleHeures(elEchelle, ctx);
+    assert.match(texteDe(elEchelle), /inconnu/);
   }, { brutes, periode: '2026-11-30..2026-12-13' });
+
+  // Réponse tarifée à 0 $ (gratuit connu, distinct de null) : pas de point pic, mais l'échelle affiche bien 0 $
+  const gratuites = { ...lesDeux(), heures_antigravity: heures(['2026-12-10', 8, { cout: 0 }]) };
+  await avecVue(() => {
+    const h = calculerHeures(ctx);
+    assert.deepEqual([h.picSemaine, h.maxSemaine], [null, 0]);
+    globalThis.document.createElement = fauxElement;
+    const elEchelle = fauxElement();
+    DESSINS_VUE.vueEchelleHeures(elEchelle, ctx);
+    assert.match(texteDe(elEchelle), /0\s*\$.*0\s*\$/);
+  }, { brutes: gratuites, periode: '2026-12-10..2026-12-10' });
 });
 
-test('heures : une colonne par semaine (lundi à dimanche) au-delà de 120 jours, sans rien perdre', async () => {
-  const brutes = { ...lesDeux(), heures_antigravity: heures(
-    ['2026-08-15', 12, {}], ['2026-08-16', 12, {}], ['2026-08-17', 12, {}], ['2026-12-13', 12, {}],
-  ) };
-  const colonnes = () => calculerHeures(ctx).colonnes;
-  await avecVue(() => {
-    // 121 jours, du samedi 15 août au dimanche 13 décembre
-    assert.equal(etendue(ctx).n, 121);
-    const c = colonnes();
-    assert.equal(c.length, 18);
-    assert.deepEqual([c[0].debut, c[0].fin, c[1].debut, c.at(-1).fin],
-      ['2026-08-15', '2026-08-16', '2026-08-17', '2026-12-13']);
-    assert.deepEqual(c.map(x => x.cases[6].appels).filter(Boolean), [2, 1, 1]);
-    etat.periode = '2026-08-16..2026-12-13';
-    assert.equal(colonnes().length, 120);
-  }, { brutes, periode: '2026-08-15..2026-12-13' });
+test('heures : bascule Jours | Semaines | Mois sur 121 et 600 jours, sans rien perdre', async () => {
+  // 600 jours du vendredi 2 mai 2025 au mardi 22 décembre 2026 (20 mois, 87 semaines calendaires : 3 j + 85×7 j + 2 j)
+  const brutes = {
+    ...lesDeux(),
+    jours_antigravity: ok([ligne({ jour: '2025-05-02' }), ligne({ jour: '2026-12-22' })]),
+    heures_antigravity: heures(
+      ['2025-05-02', 9, { cout: 2 }], ['2025-05-04', 9, { cout: 3 }], ['2026-02-28', 14, { cout: 4 }],
+      ['2026-08-24', 22, { cout: 5 }], ['2026-12-22', 22, { cout: 6 }],
+    ),
+  };
+  const sommeGrille = h => h.colonnes.reduce(
+    (total, c) => total + c.cases.reduce((s, x) => s + (x.v ?? 0), 0), 0,
+  );
+  await avecVue(({ stockage }) => {
+    assert.equal(etendue(ctx).n, 600);
+    // Défaut : Jours — les 600 jours restent tous là, aucun basculement forcé à 120 jours
+    const parJours = calculerHeures(ctx);
+    assert.deepEqual([parJours.grain, parJours.colonnes.length], ['jours', 600]);
+    assert.deepEqual([parJours.colonnes[0].debut, parJours.colonnes.at(-1).fin], ['2025-05-02', '2026-12-22']);
+    assert.equal(sommeGrille(parJours), 20);
+
+    choisirGrainHeures('semaines');
+    assert.equal(stockage.get('cc-grain-heures'), 'semaines');
+    const parSemaines = calculerHeures(ctx);
+    assert.deepEqual([parSemaines.grain, parSemaines.colonnes.length], ['semaines', 87]);
+    assert.deepEqual(
+      [parSemaines.colonnes[0].debut, parSemaines.colonnes[0].fin, parSemaines.colonnes[1].debut,
+        parSemaines.colonnes.at(-1).fin],
+      ['2025-05-02', '2025-05-04', '2025-05-05', '2026-12-22'],
+    );
+    assert.equal(parSemaines.colonnes[0].cases[4].v, 5);
+    assert.equal(sommeGrille(parSemaines), 20);
+    assert.deepEqual(parSemaines.semaine, parJours.semaine);
+
+    choisirGrainHeures('mois');
+    assert.equal(stockage.get('cc-grain-heures'), 'mois');
+    const parMois = calculerHeures(ctx);
+    assert.deepEqual([parMois.grain, parMois.colonnes.length], ['mois', 20]);
+    assert.deepEqual(
+      [parMois.colonnes[0].debut, parMois.colonnes[0].fin, parMois.colonnes[9].fin, parMois.colonnes.at(-1).fin],
+      ['2025-05-02', '2025-05-31', '2026-02-28', '2026-12-22'],
+    );
+    assert.equal(sommeGrille(parMois), 20);
+
+    globalThis.document.createElement = fauxElement;
+    const elTitre = fauxElement();
+    DESSINS_VUE.vueGrainHeures(elTitre, ctx);
+    assert.equal(elTitre.textContent, 'Mois par mois · 20 mois');
+
+    // Cas 121 jours (août → décembre) : reste à 121 colonnes en mode Jours
+    choisirGrainHeures('jours');
+    etat.periode = '2026-08-24..2026-12-22';
+    const centVingtEtUn = calculerHeures(ctx);
+    assert.deepEqual([centVingtEtUn.grain, centVingtEtUn.colonnes.length], ['jours', 121]);
+    DESSINS_VUE.vueGrainHeures(elTitre, ctx);
+    assert.equal(elTitre.textContent, 'Jour par jour · 121 jours');
+  }, { brutes, periode: 'tout' });
 });
 
 test('jetons : compteurs absents « non fournis », réflexion hors du total', async () => {
