@@ -310,10 +310,12 @@ function titreColonneHeures(c, grain, ctx, multi) {
   return LANGUES[ctx.langue].plagePhrase(ctx.jourCourt(c.debut, multi), ctx.jourCourt(c.fin, multi));
 }
 
-// Regroupe un très long historique (ex. 600 jours) en bacs d'au moins 5 px pour garder une mini-frise nette
+// Maillage régulier de fines barres (~5,5 px) : regroupe un long historique (600 j) et subdivise un court (7 ou 20 j)
+// pour garder la même trame serrée que sur ~120 jours.
 function bacsApercu(colonnes, largeurPiste) {
-  const n = colonnes.length, nbBacs = Math.min(n, Math.max(24, Math.floor(largeurPiste / 5)));
+  const n = colonnes.length, nbBacs = Math.max(24, Math.floor(largeurPiste / 5.5));
   const totaux = colonnes.map(c => c.cases.reduce((somme, x) => somme + (x.v ?? 0), 0));
+  if (n <= nbBacs) return Array.from({ length: nbBacs }, (_, b) => totaux[Math.floor(b * n / nbBacs)]);
   return Array.from({ length: nbBacs }, (_, b) => {
     const debut = Math.floor(b * n / nbBacs), fin = Math.max(debut + 1, Math.floor((b + 1) * n / nbBacs));
     let pic = 0;

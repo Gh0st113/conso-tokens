@@ -423,8 +423,8 @@ test('heures : bascule Jours | Semaines | Mois sur 121 et 600 jours, sans rien p
     DESSINS_VUE.vueGrainHeures(elTitre, ctx);
     assert.equal(elTitre.textContent, 'Jour par jour · 121 jours');
 
-    // Cas court (20 jours, sans défilement) : tuiles plafonnées à 16 px et mini-frise gardée en mode Jours
-    const largeursCases = [];
+    // Cas court (20 jours, sans défilement) : tuiles plafonnées à 16 px et mini-frise à trame fine gardée en mode Jours
+    const largeursCases = [], donneesJointes = [];
     let dansCases = false;
     const trace = new Proxy({}, {
       get: (_, nom) => (...args) => {
@@ -432,6 +432,7 @@ test('heures : bascule Jours | Semaines | Mois sur 121 et 600 jours, sans rien p
         if (nom === 'attr' && args[0] === 'width' && dansCases && typeof args[1] === 'number') {
           largeursCases.push(args[1]);
         }
+        if (nom === 'data' && Array.isArray(args[0])) donneesJointes.push(args[0].length);
         return trace;
       },
     });
@@ -451,6 +452,7 @@ test('heures : bascule Jours | Semaines | Mois sur 121 et 600 jours, sans rien p
       });
       DESSINS_VUE.vueHeures(elGrille, ctx);
       assert.equal(largeursCases[0], 16);
+      assert.equal(donneesJointes.at(-1), Math.floor(640 / 5.5));
       assert.deepEqual([elApercu.hidden, elEchelle.hidden], [false, true]);
       assert.doesNotMatch(texteDe(elApercu), /cliquer ou glisser/);
       choisirGrainHeures('semaines');
