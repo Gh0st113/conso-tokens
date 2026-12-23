@@ -208,8 +208,9 @@ filters and CSV exports.
 **Reset types (`resets`)**: in list form (`[{ "when": "YYYY-MM-DDTHH:MMZ", "type": "…", "note": "…" }]`), `"weekly"`
 (or `"hebdo"`) splits the all-models weekly window into segments, whereas `"fable"` splits the **5-hour session window**
 and the **Fable weekly window** without cutting the all-models weekly cap. `"all"` splits all three at once: use it for
-the reset button of *Settings > Usage* when it clears every meter. On the daily chart, declared `"fable"` resets are
-drawn with a separate dashed accent rule, and `"all"` resets with a solid accent rule.
+the reset button of *Settings > Usage* when it clears every meter. On the daily chart, each
+declared reset is a rule in front of the bars: thin for `"weekly"`, dashed for `"fable"`, thick for `"all"`. On the
+weekly chart, a `↺` tops each week with a declared reset; weekly and monthly tooltips give its date and note.
 
 **Usage promotions (`promotions`)**: while a promotion runs, the plan meters fill `multiplier` times slower (`2` =
 twice the usage, from `0.1` to `10`) without a reset. Declare its `start` and `end` in UTC, otherwise a promotion

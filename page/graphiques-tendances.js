@@ -44,15 +44,14 @@ function segments(colonne, y, x, largeur) {
 }
 
 // Traits des resets déclarés à la main, un style et une légende par type (la remise à zéro calculée d'après le cycle
-// reste en pointillé gris)
-const RESET_HEBDO = {
-  legende: 'cc-reset-precis', couleur: 'var(--color-fg)', pointille: null, libelle: () => tr('reset.decl'),
-};
+// reste en pointillé gris). Tous dans la couleur du texte : l'accent se confondait avec les barres d'Opus.
+const COULEUR_RESET = 'var(--color-fg)';
+const RESET_HEBDO = { legende: 'cc-reset-precis', epaisseur: 1.5, pointille: null, libelle: () => tr('reset.decl') };
 const RESET_FABLE = {
-  legende: 'cc-reset-fable', couleur: 'var(--cc-serie-0)', pointille: '6 3', libelle: () => tr('reset.fable.decl'),
+  legende: 'cc-reset-fable', epaisseur: 1.5, pointille: '6 3', libelle: () => tr('reset.fable.decl'),
 };
 const RESET_COMPLET = {
-  legende: 'cc-reset-complet', couleur: 'var(--cc-serie-0)', pointille: null, libelle: () => tr('reset.complet.decl'),
+  legende: 'cc-reset-complet', epaisseur: 3, pointille: null, libelle: () => tr('reset.complet.decl'),
 };
 const STYLES_RESET = [RESET_HEBDO, RESET_FABLE, RESET_COMPLET];
 function styleReset(r) {
@@ -60,26 +59,37 @@ function styleReset(r) {
   return libelles.estResetFable(r) ? RESET_FABLE : RESET_HEBDO;
 }
 
-// Resets des jours affichés : remises à zéro du cycle, et resets déclarés. Heure du fuseau de l'axe : un reset déclaré
-// à 23 h UTC tombe le lendemain à Paris. Vide pour Antigravity, dont le cycle n'est pas connu.
-function resetsDesJours(ctx, colonnes) {
+// Colonne d'un reset déclaré. L'ancienne forme n'a pas d'heure (t null) : seule sa semaine est connue.
+function cleReset({ t, semaine }, grain, ctx) {
+  if (grain === 'semaines') return semaine;
+  if (!t) return null;
+  return grain === 'mois' ? ctx.jourParis(t).slice(0, 7) : ctx.jourParis(t);
+}
+
+// Resets des colonnes affichées : déclarés, et en vue par jour remises à zéro du cycle. Heure du fuseau de l'axe : un
+// reset déclaré à 23 h UTC tombe le lendemain à Paris. Vide pour Antigravity, dont le cycle n'est pas connu.
+function resetsDesColonnes(ctx, grain, colonnes) {
   if (!avecForfait(ctx)) return { remises: new Map(), declares: [] };
-  const remises = new Map(colonnes.map(c => [c.cle, ctx.resetsDuJourParis(c.cle)[0]]).filter(([, t]) => t));
+  const remises = new Map((grain === 'jours' ? colonnes : [])
+    .map(c => [c.cle, ctx.resetsDuJourParis(c.cle)[0]]).filter(([, t]) => t));
   const table = ctx.table('resets'), affiches = new Set(colonnes.map(c => c.cle));
-  const declares = (table.status === 'ok' ? table.data : []).filter(r => r.quand).map(r => {
-    const t = new Date(Date.parse(`${r.quand}:00Z`));
-    return { t, jour: ctx.jourParis(t), style: styleReset(r), note: r.note || '' };
-  }).filter(r => affiches.has(r.jour));
+  const declares = (table.status === 'ok' ? table.data : []).map(r => {
+    const t = r.quand ? new Date(Date.parse(`${r.quand}:00Z`)) : null;
+    return { t, cle: cleReset({ t, semaine: r.semaine }, grain, ctx), style: styleReset(r), note: r.note || '' };
+  }).filter(r => affiches.has(r.cle));
   return { remises, declares };
 }
 
-// Une légende de reset n'apparaît que s'il y a au moins un trait de ce type à expliquer
-function synchroniserLegendesResets({ remises, declares }) {
+// Une légende de reset n'apparaît que s'il y a au moins un trait ou un repère de ce type à expliquer
+function synchroniserLegendesResets({ remises, declares }, grain) {
   const montrer = (classe, visible) => {
     globalThis.document?.querySelectorAll(`#legJours .${classe}`).forEach(el => { el.hidden = !visible; });
   };
   montrer('cc-reset-cycle', remises.size > 0);
-  for (const style of STYLES_RESET) montrer(style.legende, declares.some(r => r.style === style));
+  for (const style of STYLES_RESET) {
+    montrer(style.legende, grain === 'jours' && declares.some(r => r.style === style));
+  }
+  montrer('cc-reset-semaine', grain === 'semaines' && declares.length > 0);
 }
 
 export function estEnCours(cle, grain, ctx) {
@@ -105,10 +115,19 @@ function enteteSemaine(cle, ctx, multi) {
 function enteteJour(cle, { remises, declares }, ctx, multi) {
   const remise = remises.get(cle);
   const cycle = remise ? ` (${tr('remise')} ${tr('mot.a')} ${ctx.heureParis(remise)})` : '';
-  const notes = declares.filter(r => r.jour === cle).map(r => (
+  const notes = declares.filter(r => r.cle === cle).map(r => (
     ` ; ${r.style.libelle()} ${tr('mot.a')} ${ctx.heureTexte(r.t)}${r.note ? ` (${r.note})` : ''}`
   ));
   return ctx.jourLong(cle, multi) + cycle + notes.join('');
+}
+
+// Une semaine ou un mois peut avoir plusieurs resets : une ligne chacun, avec sa date
+function lignesResets(cle, { declares }, ctx, multi) {
+  return declares.filter(r => r.cle === cle).map(({ t, style, note }) => {
+    if (!t) return [null, style.libelle(), note];
+    const date = `${ctx.jourLong(ctx.jourParis(t), multi)} ${tr('mot.a')} ${ctx.heureTexte(t)}`;
+    return [null, style.libelle(), note ? `${date} (${note})` : date];
+  });
 }
 
 // parBarre : largeur minimale d'une colonne avant défilement ; date : place d'une étiquette de l'axe, sans et avec
@@ -131,13 +150,16 @@ export function dessinerTendances(el, ctx) {
   const d3 = globalThis.d3, { grain, colonnes: brutes } = calculerTendances(ctx);
   preparerZone(el);
   synchroniserBoutonCsv('vueJours', brutes.some(c => c.appels));
-  const resets = resetsDesJours(ctx, grain === 'jours' ? brutes : []);
-  synchroniserLegendesResets(resets);
+  const resets = resetsDesColonnes(ctx, grain, brutes);
+  synchroniserLegendesResets(resets, grain);
   if (!brutes.length) return;
   const colonnes = brutes.map(c => ({ ...c, enCours: estEnCours(c.cle, grain, ctx) }));
   const mesures = MESURES[grain], multi = multiAnnees(colonnes.map(c => c.cle));
-  // À droite, la moitié de la dernière date ; en haut, la place des mentions « en cours » et « incomplète »
-  const marges = { t: grain === 'jours' ? 12 : 24, r: multi ? 42 : 22, b: 26, l: 54 }, hauteur = 260;
+  const coupees = new Set(grain === 'semaines' ? resets.declares.map(r => r.cle) : []);
+  // À droite, la moitié de la dernière date ; en haut, la place des mentions « en cours » et « incomplète », et du
+  // repère de reset au-dessus d'elles
+  const haut = coupees.size ? 42 : 24;
+  const marges = { t: grain === 'jours' ? 12 : haut, r: multi ? 42 : 22, b: 26, l: 54 }, hauteur = 260;
   const largeur = largeurGraphe(el, colonnes.length, mesures.parBarre, marges);
   const x = d3.scaleBand(colonnes.map(c => c.cle), [marges.l, largeur - marges.r]);
   const y = d3.scaleLinear([0, d3.max(colonnes, c => c.total) || 1], [hauteur - marges.b, marges.t]).nice(4);
@@ -160,15 +182,14 @@ export function dessinerTendances(el, ctx) {
   );
 
   // Le trait tombe à l'heure exacte dans la bande du jour, pas au début de la bande
-  const tracer = (donnees, couleur, pointille) => svg.append('g').selectAll('line').data(donnees).join('line')
-    .attr('x1', r => x(r.jour) + x.step() * ctx.heureParisDec(r.t) / 24)
-    .attr('x2', r => x(r.jour) + x.step() * ctx.heureParisDec(r.t) / 24)
+  const tracer = (donnees, couleur, { epaisseur, pointille }) => svg.append('g').selectAll('line').data(donnees)
+    .join('line')
+    .attr('x1', r => x(r.cle) + x.step() * ctx.heureParisDec(r.t) / 24)
+    .attr('x2', r => x(r.cle) + x.step() * ctx.heureParisDec(r.t) / 24)
     .attr('y1', marges.t).attr('y2', hauteur - marges.b)
-    .attr('stroke', couleur).attr('stroke-width', 1.5).attr('stroke-dasharray', pointille);
-  tracer([...resets.remises].map(([jour, t]) => ({ jour, t })), 'var(--cds-chart-reference)', '4 3');
-  for (const style of STYLES_RESET) {
-    tracer(resets.declares.filter(r => r.style === style), style.couleur, style.pointille);
-  }
+    .attr('stroke', couleur).attr('stroke-width', epaisseur).attr('stroke-dasharray', pointille);
+  const remises = [...resets.remises].map(([cle, t]) => ({ cle, t }));
+  tracer(remises, 'var(--cds-chart-reference)', { epaisseur: 1.5, pointille: '4 3' });
 
   // Jours sans journaux : bande pleine hauteur, pour qu'une barre basse n'y passe pas pour un jour calme
   svg.append('g').selectAll('rect').data(grain === 'jours' ? colonnes.filter(c => c.manque) : []).join('rect')
@@ -185,6 +206,12 @@ export function dessinerTendances(el, ctx) {
     .attr('class', 'cc-vue-inconnu').attr('fill', 'none').attr('rx', 2)
     .attr('x', c => gauche(c.cle)).attr('width', largeurBarre)
     .attr('y', c => y(c.total ?? 0) - 11).attr('height', 9);
+  // Resets déclarés devant les barres : un jour de forte consommation cacherait le trait
+  if (grain === 'jours') {
+    for (const style of STYLES_RESET) {
+      tracer(resets.declares.filter(r => r.style === style), COULEUR_RESET, style);
+    }
+  }
   // Mention plus large que sa colonne : au-dessus de la plus haute des barres qu'elle recouvre
   const portee = Math.ceil(Math.max(0, 34 / x.step() - 0.5));
   const sommet = i => Math.min(...colonnes.slice(Math.max(0, i - portee), i + portee + 1).map(c => y(c.total ?? 0)));
@@ -195,6 +222,12 @@ export function dessinerTendances(el, ctx) {
     .attr('x', c => milieu(c.cle)).attr('y', c => sommet(colonnes.indexOf(c)) - 14)
     .attr('text-anchor', 'middle').style('font-size', 'var(--cds-font-size-caption)')
     .attr('fill', c => (c.enCours ? 'var(--color-fg-muted)' : 'var(--color-warn)'));
+  // Semaine coupée par un reset : une ligne plus haut si une mention, même voisine, occupe déjà la place
+  const pres = i => colonnes.slice(Math.max(0, i - portee), i + portee + 1).some(c => c.enCours || c.manque);
+  const hauteurRepere = i => (pres(i) ? sommet(i) - 28 : y(colonnes[i].total ?? 0) - 14);
+  svg.append('g').selectAll('text').data(colonnes.filter(c => coupees.has(c.cle))).join('text').text('↺')
+    .attr('x', c => milieu(c.cle)).attr('y', c => hauteurRepere(colonnes.indexOf(c)))
+    .attr('text-anchor', 'middle').style('font-size', '16px').attr('fill', COULEUR_RESET);
 
   const entete = cle => {
     if (grain === 'mois') return ctx.moisLong(cle);
@@ -214,6 +247,7 @@ export function dessinerTendances(el, ctx) {
       ];
       const incomplet = grain === 'semaines' ? tr('tip.incomplete') : tr('tip.incomplet');
       if (c.manque) lignes.push([null, null, `${incomplet}${sep}${c.manque}`]);
+      if (grain !== 'jours') lignes.push(...lignesResets(c.cle, resets, ctx, multi));
       infobulle.show(entete(c.cle), lignes, defil.x(milieu(c.cle)), defil.y(y(c.total ?? 0)));
     })
     .on('pointerleave', () => infobulle.hide());

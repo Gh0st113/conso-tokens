@@ -185,7 +185,8 @@ read and write files, and print. Everything else is in `lib/`; only `config`, `t
   - `graphiques-plafonds.js`: weekly cap charts (all-models and Fable, sharing a common renderer) and UTC scatter plots
     (slopes and 5 h caps, sharing a common renderer).
   - `graphiques-tendances.js`: the single trend chart (days, weeks or months, stacked by model) with its title and
-    legend; for Claude Code, also the reset lines, days without logs and incomplete weeks.
+    legend; for Claude Code, also the declared resets (lines per day, `↺` per week, tooltip per month), days without logs
+    and incomplete weeks.
   - `graphiques-repartition.js`: cache reconstructions.
   - `tableaux.js`: HTML tables of the caps (weekly and Fable), and the tools of the sessions table (search, filters,
     count, CSV button).
