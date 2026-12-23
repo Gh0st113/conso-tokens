@@ -51,14 +51,21 @@ export const PHRASES = {
     reset: note => `reset utilisé (${note})`,
     inconnu: etat => `état inconnu (${etat})`,
     coupee: (premier, depuis) => (
-      ` ; coupée par reset hebdo le ${premier} UTC (segment retenu : depuis le ${depuis})`
+      ` ; coupée par un reset le ${premier} (segment retenu : depuis le ${depuis})`
     ),
     coupeeFable: (premier, depuis) => (
-      ` ; coupée par reset Fable le ${premier} UTC (segment retenu : depuis le ${depuis})`
+      ` ; coupée par reset Fable le ${premier} (segment retenu : depuis le ${depuis})`
     ),
     indicatif: (de, a) => ` ; plafond indicatif : mêle deux forfaits (${de} → ${a})`,
     promo: m => (m == null ? 'plafond indicatif : promo partielle' : `promo ×${m}`),
     ajout: texte => ` ; ${texte}`,
+    plage: (min, max) => `${min} à ${max ?? '?'}`,
+    resetLe: date => `↺ reset le ${date}`,
+    // Pastille d'état du tableau des plafonds hebdo : quelques mots, le détail est dans la ligne dépliée
+    pastille: {
+      atteint: 'atteint', nonMesurable: 'non mesurable', sansReleve: 'sans relevé', enCours: 'en cours', reset: 'reset',
+      a: pct => `à ${pct} %`, fini: pct => `fini à ${pct} %`,
+    },
     date: iso => `${iso.slice(8, 10)}/${iso.slice(5, 7)} ${iso.slice(11, 16)}`,
     cinqAtteint: 'atteint',
     cinqProjete: pct => `projeté (${pct} %)`,
@@ -183,14 +190,20 @@ export const PHRASES = {
     reset: note => `reset used (${note})`,
     inconnu: etat => `unknown state (${etat})`,
     coupee: (premier, depuis) => (
-      `; cut by weekly reset on ${premier} UTC (segment kept: from ${depuis})`
+      `; cut by a reset on ${premier} (segment kept: from ${depuis})`
     ),
     coupeeFable: (premier, depuis) => (
-      `; cut by Fable reset on ${premier} UTC (segment kept: from ${depuis})`
+      `; cut by Fable reset on ${premier} (segment kept: from ${depuis})`
     ),
     indicatif: (de, a) => `; indicative cap: mixes two plans (${de} → ${a})`,
     promo: m => (m == null ? 'indicative cap: partial promo' : `promo ×${m}`),
     ajout: texte => `; ${texte}`,
+    plage: (min, max) => `${min} to ${max ?? '?'}`,
+    resetLe: date => `↺ reset on ${date}`,
+    pastille: {
+      atteint: 'reached', nonMesurable: 'not measurable', sansReleve: 'no reading', enCours: 'in progress',
+      reset: 'reset', a: pct => `at ${pct} %`, fini: pct => `ended at ${pct} %`,
+    },
     date: iso => `${iso.slice(5, 7)}/${iso.slice(8, 10)} ${iso.slice(11, 16)}`,
     cinqAtteint: 'reached',
     cinqProjete: pct => `projected (${pct} %)`,
@@ -327,6 +340,8 @@ function base(r) {
 const promo = r => (vide(r.promo) ? '' : langueCourante().promo(vide(r.multiplicateur) ? null : dec(r.multiplicateur)));
 const ajoutPromo = r => (vide(r.promo) ? '' : langueCourante().ajout(promo(r)));
 
+const dateUtc = iso => `${langueCourante().date(iso)} UTC`;
+
 export const libelles = {
   langue: 'fr',
   formats: undefined, // { decimal, monnaie } de la langue : réglé par la page (table LANGUES)
@@ -343,19 +358,35 @@ export const libelles = {
   cause: v => libDe('causes', v),
   FILS, // même liste que FILS de lib/agregats.mjs (vérifié par un test)
   fil: v => libDe('fils', v),
-  statutHebdo(r) {
+  plage: (min, max) => langueCourante().plage(min, max),
+  resetLe: date => langueCourante().resetLe(date),
+  incertaine: r => vrai(r.fourchetteIncertaine),
+  // ton : classe de couleur de la pastille (page/theme.css)
+  etatHebdo(r) {
+    const p = langueCourante().pastille, enCours = vrai(r.enCours);
+    const pastille = (texte, ton) => ({ texte, ton, enCours });
+    if (r.etat === undefined) return pastille(r.statut ?? '', 'info');
+    if (libelles.atteint(r)) return pastille(p.atteint, 'ko');
+    if (r.etat === 'depasse') return pastille(p.nonMesurable, 'info');
+    if (r.etat === 'reset') return pastille(p.reset, 'info');
+    if (!['projete', 'enCours', 'pasAtteint'].includes(r.etat)) return pastille(base(r), 'info');
+    if (vide(r.pct)) return pastille(r.etat === 'enCours' ? p.enCours : p.sansReleve, 'info');
+    return r.etat === 'pasAtteint' ? pastille(p.fini(r.pct), 'ok') : pastille(p.a(r.pct), 'ok');
+  },
+  // dater : la page passe son fuseau ; sans lui (CSV), l'heure reste celle de l'export et le dit
+  statutHebdo(r, dater = dateUtc) {
     if (r.etat === undefined) return r.statut ?? '';
     const p = langueCourante();
     let texte = base(r);
-    if (!vide(r.coupeeDepuis)) texte += p.coupee(p.date(r.coupeePremier), p.date(r.coupeeDepuis));
+    if (!vide(r.coupeeDepuis)) texte += p.coupee(dater(r.coupeePremier), dater(r.coupeeDepuis));
     if (!vide(r.indicatifA)) texte += p.indicatif(r.indicatifDe, r.indicatifA);
     return texte + ajoutPromo(r);
   },
-  statutFable(r) {
+  statutFable(r, dater = dateUtc) {
     if (r.etat === undefined) return r.statut ?? '';
     const p = langueCourante();
     let texte = base(r);
-    if (!vide(r.coupeeDepuis)) texte += p.coupeeFable(p.date(r.coupeePremier), p.date(r.coupeeDepuis));
+    if (!vide(r.coupeeDepuis)) texte += p.coupeeFable(dater(r.coupeePremier), dater(r.coupeeDepuis));
     return texte + ajoutPromo(r);
   },
   estResetFable: r => r?.type === 'fable',

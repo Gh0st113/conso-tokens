@@ -121,6 +121,8 @@ names); fix it when you touch it, in a change of its own if it is more than form
   types, plan weeks and the day they share, week in progress, plan gauge, and an export older than `details`.
 - `resets-page.test.mjs` (root) draws the trend chart and the weekly cap chart with the real D3 in a minimal DOM
   (`tests-dom.mjs`, shared): declared resets must show in days, weeks and months, and on the caps.
+- `plafond-page.test.mjs` (root) draws the weekly cap table (states, sort, details, link with the chart) and the two
+  scatter plots (axis dates, overview strip).
 - `heures-page.test.mjs` (root) draws the hours grid twice in one frame: the first drawing must not overwrite the dates.
 - `couleurs.test.mjs` (root) reads `page/theme.css` and computes the contrast of the accent and warning texts, and the
   distance between the model colours of each view, also as seen with three kinds of colour blindness.

@@ -59,10 +59,11 @@ node cli.mjs serve
 - **Semaine de forfait en cours, d'un coup d'œil** : une jauge de ce que ce PC a consommé et, dans un second ton, de
   l'usage **hors PC** repéré, face au plafond et à la semaine précédente.
 - **Plafond hebdo, plafond Fable & fenêtres de 5 h** : prix de 100 % du forfait en `$` et en jetons de sortie (atteint,
-  projeté ou en fourchette), historique semaine par semaine, nuages de points à axe Y recadré (`//`) et moustaches
-  quotidiennes min-max/médiane sur petit écran pour voir si le plafond bouge, détection **hors PC** (claude.ai,
-  téléphone, Cowork distant), repères de changement de forfait (`plans`) et carte **Plafond hebdo Fable** automatique
-  dès que les journaux, sonar ou `readings.json` remontent une limite hebdo Fable.
+  projeté ou en fourchette), historique semaine par semaine dans un tableau à trier et à déplier, nuages de points
+  défilants à axe Y recadré (`//`) et moustaches quotidiennes min-max/médiane sur petit écran pour voir si le plafond
+  bouge, détection **hors PC** (claude.ai, téléphone, Cowork distant), repères de changement de forfait (`plans`) et
+  carte **Plafond hebdo Fable** automatique dès que les journaux, sonar ou `readings.json` remontent une limite hebdo
+  Fable.
 - **Tendances & filtres globaux** : coûts ou jetons empilés par modèle par **jour, semaine de forfait ou mois
   calendaire** (`Jours | Semaines | Mois`, jetons *advisor* inclus, selon `timeZone` IANA), et par **heure de la journée
   et jour de la semaine**, pilotés par un filtre de période unique (**7 j / 30 j / 90 j / 1 an / année / tout / plage

@@ -39,7 +39,7 @@ const html = lirePage('index.html');
 const css = lirePage('theme.css');
 const FICHIERS_JS = [
   'theme-init.js', 'dico.js', 'libelles.js', 'donnees.js', 'contexte.js', 'maj.js', 'antigravity.js', 'claude.js',
-  'modeles.js', 'vue-calcul.js', 'vue-outils.js', 'graphiques-vue.js',
+  'modeles.js', 'vue-calcul.js', 'vue-outils.js', 'apercu.js', 'graphiques-vue.js',
   'graphiques-calcul.js', 'graphiques-socle.js', 'graphiques-plafonds.js',
   'graphiques-tendances.js', 'graphiques-repartition.js', 'tableaux.js',
   'graphiques.js', 'app.js',
@@ -106,7 +106,7 @@ const CAS = [
       etat: 'atteint', coupeePremier: '2026-10-20T12:00', coupeeDepuis: '2026-10-22T08:30',
       indicatifDe: 'Pro', indicatifA: 'Max 5x',
     }),
-    'atteint ; coupée par reset hebdo le 20/10 12:00 UTC (segment retenu : depuis le 22/10 08:30) ; '
+    'atteint ; coupée par un reset le 20/10 12:00 UTC (segment retenu : depuis le 22/10 08:30 UTC) ; '
       + 'plafond indicatif : mêle deux forfaits (Pro → Max 5x)',
   ],
   [
@@ -132,7 +132,7 @@ const EN = [
   'not reached (ended at 56 %, 100 % projected)',
   'in progress (20 %, of which 12.5 pts off this PC; cap uncertain: between $150 and ?)',
   'reset used (reset du mardi)',
-  'reached; cut by weekly reset on 10/20 12:00 UTC (segment kept: from 10/22 08:30); '
+  'reached; cut by a reset on 10/20 12:00 UTC (segment kept: from 10/22 08:30 UTC); '
     + 'indicative cap: mixes two plans (Pro → Max 5x)',
   'projected (50 %); indicative cap: mixes two plans (inconnu → Pro)',
 ];
@@ -584,13 +584,13 @@ test('Fable (#6) : statutFable bilingue, estResetFable et masquage par défaut s
   regler('fr');
   assert.equal(
     L.statutFable(coupee),
-    'projeté (40 %) ; coupée par reset Fable le 17/11 12:00 UTC (segment retenu : depuis le 17/11 12:00)',
+    'projeté (40 %) ; coupée par reset Fable le 17/11 12:00 UTC (segment retenu : depuis le 17/11 12:00 UTC)',
   );
   regler('en');
   try {
     assert.equal(
       L.statutFable(coupee),
-      'projected (40 %); cut by Fable reset on 11/17 12:00 UTC (segment kept: from 11/17 12:00)',
+      'projected (40 %); cut by Fable reset on 11/17 12:00 UTC (segment kept: from 11/17 12:00 UTC)',
     );
   } finally {
     regler('fr');
@@ -1248,7 +1248,7 @@ test('#121 : barre sticky compacte, bascule unité globale unique et deux bouton
   assert.match(zoneTopbarCtrl, /class="cc-btn cc-btn-accent cc-maj-compact"[^>]*data-maj[^>]*data-t-aria="maj\.aria"/);
   assert.equal([...corps.matchAll(/\bdata-maj(?![-\w])/g)].length, 2);
   assert.equal(DICO['maj.aria']?.en, 'Refresh');
-  assert.match(zoneContenu, /<th class="cc-num cc-hide-narrow"><span lang="fr">Hors PC \(repéré\)<\/span>/);
+  assert.match(zoneContenu, /class="cc-num cc-hide-narrow"><span lang="fr">Hors PC<\/span>/);
 
   // 3) CSS : --sticky-h, --ctrl-h, flexbox/contents sous 960 px, z-index: 1 sur th, prefers-reduced-motion
   assert.match(css, /--sticky-h:\s*76px;/);
@@ -1356,21 +1356,6 @@ test('#121 : barre sticky compacte, bascule unité globale unique et deux bouton
     assert.equal(btnMajComplet.disabled, false);
     assert.equal(btnMajCompact.dataset.chargement, undefined);
     assert.equal(btnMajComplet.dataset.chargement, undefined);
-
-    // Colonne Hors PC masquée sous 520 px (cc-hide-narrow) dans dessinerTablePlafond
-    const corpsPlafond = creerNoeud();
-    dessinerTablePlafond(corpsPlafond, {
-      periode: 'tout',
-      dernierJour: () => '2026-11-20',
-      table: () => ({
-        status: 'ok',
-        data: [h({ semaine: '2026-11-15', etat: 'atteint', consomme: 100, horsEstime: 5, pctFin: 100, plafond: 100 })],
-      }),
-      usd: v => `$${v}`,
-      compact: v => String(v),
-      dec: s => String(s),
-    });
-    assert.equal(corpsPlafond.enfants[0].enfants[3].className, 'cc-num cc-hide-narrow');
   } finally {
     globalThis.document = docAvant;
     etatApp.langue = langueAvant;
@@ -1938,6 +1923,7 @@ test('#65 : neutralisation injection CSV, encodage RFC 4180, constructeurs CSV c
     setAttribute(k, v) { this.attrs[k] = String(v); },
     replaceChildren(...n) { this.enfants = [...n]; },
     append(...n) { this.enfants.push(...n); },
+    addEventListener() {},
     click() { telechargements.push({ href: this.href, download: this.download }); },
     remove() { this.retire = true; },
   });

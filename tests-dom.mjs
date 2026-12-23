@@ -7,7 +7,13 @@ export class Noeud {
     Object.assign(this, { tagName: balise, enfants: [], attributs: new Map(), ecouteurs: {}, texte: '', dataset: {} });
     this.styles = new Map();
     this.style = { setProperty: (nom, v) => this.styles.set(nom, v), removeProperty: nom => this.styles.delete(nom) };
-    this.classList = { remove() {}, add() {} };
+    this.classList = {
+      remove() {}, add() {},
+      toggle: (nom, actif) => {
+        const autres = this.className.split(' ').filter(c => c && c !== nom);
+        this.className = (actif ? [...autres, nom] : autres).join(' ');
+      },
+    };
     this.clientWidth = this.scrollWidth = 1000;
     this.offsetWidth = this.offsetHeight = this.scrollLeft = 0;
   }
@@ -22,7 +28,10 @@ export class Noeud {
   set className(v) { this.setAttribute('class', v); }
   get textContent() { return this.texte + this.enfants.map(e => e.textContent).join(''); }
   set textContent(v) { this.enfants = []; this.texte = String(v); }
-  setAttribute(nom, v) { this.attributs.set(nom, String(v)); }
+  setAttribute(nom, v) {
+    this.attributs.set(nom, String(v));
+    if (nom.startsWith('data-')) this.dataset[nom.slice(5).replace(/-(.)/g, (_, c) => c.toUpperCase())] = String(v);
+  }
   getAttribute(nom) { return this.attributs.get(nom) ?? null; }
   removeAttribute(nom) { this.attributs.delete(nom); }
   hasAttribute(nom) { return this.attributs.has(nom); }
@@ -38,7 +47,13 @@ export class Noeud {
   }
   appendChild(enfant) { return this.insertBefore(enfant, null); }
   removeChild(enfant) { this.enfants.splice(this.enfants.indexOf(enfant), 1); enfant.parentNode = null; return enfant; }
-  append(...enfants) { enfants.forEach(e => this.appendChild(e)); }
+  append(...enfants) {
+    enfants.forEach(e => this.appendChild(e instanceof Noeud ? e : globalThis.document.createTextNode(String(e))));
+  }
+  closest(classe) {
+    for (let p = this; p; p = p.parentNode) if (p.className === classe.slice(1)) return p;
+    return null;
+  }
   replaceChildren(...enfants) {
     this.enfants.forEach(e => { e.parentNode = null; });
     this.enfants = [];
@@ -46,9 +61,12 @@ export class Noeud {
     this.append(...enfants);
   }
   tous() { return this.enfants.flatMap(e => [e, ...e.tous()]); }
-  // Sélecteurs utilisés par la page et D3 : « balise », « .classe », et leur descendance « .tick line »
+  // Sélecteurs utilisés par la page et D3 : « balise », « .classe », « [data-x] », et leur descendance « .tick line »
   querySelectorAll(selecteur) {
-    const convient = (n, s) => (s[0] === '.' ? n.className.split(' ').includes(s.slice(1)) : n.tagName === s);
+    const convient = (n, s) => {
+      if (s[0] === '[') return n.hasAttribute(s.slice(1, -1));
+      return s[0] === '.' ? n.className.split(' ').includes(s.slice(1)) : n.tagName === s;
+    };
     const [dernier, ...parents] = selecteur.split(' ').reverse();
     return this.tous().filter(n => {
       if (!convient(n, dernier)) return false;

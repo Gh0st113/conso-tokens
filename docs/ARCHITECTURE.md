@@ -12,8 +12,9 @@ reset segments, plan-change weeks.
 
 **`page/`** is a standalone static HTML5 dashboard (`page/index.html`, `theme.css`, `theme-init.js`, `dico.js`,
    `libelles.js`, `donnees.js`, `contexte.js`, `claude.js`, `antigravity.js`, `modeles.js`, `vue-calcul.js`,
-   `vue-outils.js`, `graphiques-vue.js`, `maj.js`, `graphiques.js`, `graphiques-calcul.js`, `graphiques-socle.js`,
-   `graphiques-plafonds.js`, `graphiques-tendances.js`, `graphiques-repartition.js`, `tableaux.js`, `app.js`,
+   `vue-outils.js`, `apercu.js`, `graphiques-vue.js`, `maj.js`, `graphiques.js`, `graphiques-calcul.js`,
+   `graphiques-socle.js`, `graphiques-plafonds.js`, `graphiques-tendances.js`, `graphiques-repartition.js`,
+   `tableaux.js`, `app.js`,
    `vendor/d3.v7.min.js`, plus `page/package.json` with `{"type":"module"}` so Node tests can import its ES modules
    directly). Served locally and 100 % offline by
    `conso-tokens serve` (`lib/serveur.mjs`) with strict CSP (`script-src 'self'; style-src 'self'; style-src-attr
@@ -177,6 +178,8 @@ read and write files, and print. Everything else is in `lib/`; only `config`, `t
     cache rebuilds, folders and data quality. A sum goes through `ajouterConnu`, never `Number()`, so `null` stays
     unknown.
   - `vue-outils.js`: small parts of those drawings (known or unknown value, HTML node, model tile, proportion bar).
+  - `apercu.js`: overview strip of a chart wider than its card (click, drag, arrow keys), shared by the hours grid and
+    the two scatter plots.
   - `graphiques-vue.js`: the drawings of the shared blocks (`DESSINS_VUE`), on top of `graphiques-socle.js`. What a
     tooltip shows is also in a CSV file. In anonymous mode, a folder used in both tools keeps its Claude number.
   - `maj.js`: sidebar Refresh card controller (`POST /api/update`, progress bar, status and controls summary).
@@ -185,12 +188,14 @@ read and write files, and print. Everything else is in `lib/`; only `config`, `t
   - `graphiques-socle.js`: shared SVG/DOM primitives (horizontal scrolling with pinned Y axis, tooltips, axis styling,
     horizontal bars, UTC extent, empty/error markers).
   - `graphiques-plafonds.js`: weekly cap charts (all-models and Fable, sharing a common renderer; `↺` on the
-    all-models weeks with a declared reset) and UTC scatter plots (slopes and 5 h caps, sharing a common renderer).
+    all-models weeks with a declared reset) and UTC scatter plots (slopes and 5 h caps,
+    sharing a common renderer; at least 22 px per day, then they scroll).
   - `graphiques-tendances.js`: the single trend chart (days, weeks or months, stacked by model) with its title and
     legend; for Claude Code, also the declared resets (lines per day, `↺` per week, tooltip per month), days without logs
     and incomplete weeks.
   - `graphiques-repartition.js`: cache reconstructions.
-  - `tableaux.js`: HTML tables of the caps (weekly and Fable), and the tools of the sessions table (search, filters,
+  - `tableaux.js`: HTML tables of the caps (weekly: sortable, one expandable row per week linked to the
+    chart; Fable), and the tools of the sessions table (search, filters,
     count, CSV button).
   - `graphiques.js`: thin barrel re-exporting chart/table renderers and pure helpers (bundled D3 v7 in
     `vendor/d3.v7.min.js`).

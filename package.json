@@ -52,6 +52,7 @@
     "page/claude.js",
     "page/modeles.js",
     "page/vue-outils.js",
+    "page/apercu.js",
     "page/vue-calcul.js",
     "page/graphiques-vue.js",
     "page/graphiques.js",

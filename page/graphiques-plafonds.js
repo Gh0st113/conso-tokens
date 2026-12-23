@@ -1,12 +1,14 @@
 // Graphiques de plafonds et pentes : plafond hebdo, plafond hebdo Fable, nuage des pentes et plafond 5 h.
+import { brancherApercu, viderApercu } from './apercu.js';
 import { libelles } from './libelles.js';
-import { tr, jourSemaine, multiAnnees } from './dico.js';
+import { formaterPlageCourte, jourSemaine, multiAnnees, tr } from './dico.js';
 import { semainesDansPeriode, momentsDansPeriode } from './donnees.js';
 import {
-  domaineYNuage, estSilence, forfaitLigne, grouperNuageParJour, horsPC,
+  JOUR_MS, domaineYNuage, estSilence, forfaitLigne, grouperNuageParJour, horsPC,
   nombreOuNul, suitesEtPontsPlafond,
 } from './graphiques-calcul.js';
-import { creerDefilement, creerInfobulle, etendueUtc, largeurGraphe, stylerAxe } from './graphiques-socle.js';
+import { creerDefilement, creerInfobulle, largeurGraphe, stylerAxe } from './graphiques-socle.js';
+import { phrases } from './vue-outils.js';
 
 function couleurFondPointPlafond(r) {
   if (r.changement) return libelles.atteint(r) ? 'var(--color-fg-muted)' : 'var(--color-panel)';
@@ -18,6 +20,8 @@ function basculerLegende(el, nom, visible) {
   el.closest?.('.cc-card')?.querySelectorAll(`[data-${nom}-legende]`).forEach(node => { node.hidden = !visible; });
 }
 const basculerLegendePromo = (el, visible) => basculerLegende(el, 'promo', visible);
+
+const daterEn = ctx => iso => ctx.dateHeureParis(new Date(`${iso}:00Z`));
 
 // Fond gris des promotions, sous les autres tracés : sans lui, une bosse ×2 passerait plus tard pour une anomalie
 function dessinerBandesPromo(svg, bandes, { haut, bas }) {
@@ -157,6 +161,7 @@ function dessinerGraphePlafond(el, ctx, { rows, hauteur, nbTicksY, avecForfaits,
 
   const infobulle = creerInfobulle(el, ctx);
   svg.append('g').selectAll('rect').data(rows).join('rect')
+    .attr('data-semaine', r => r.cleBande) // le tableau y surligne la semaine survolée
     .attr('x', r => x(r.cleBande))
     .attr('width', x.bandwidth())
     .attr('y', marges.t)
@@ -228,7 +233,7 @@ export function dessinerPlafond(el, ctx) {
     nbTicksY: 5,
     avecForfaits: true,
     contenuInfobulle: (r, multi) => {
-      const lignes = [[null, tr('tip.100'), libelles.statutHebdo(r)]];
+      const lignes = [[null, tr('tip.100'), libelles.statutHebdo(r, daterEn(ctx))]];
       if (r.forfait) lignes.push([null, tr('tip.forfait'), r.forfait]);
       lignes.push([null, enJetons ? tr('tip.consomme.sortie') : tr('tip.consomme'), ctx.fmt(r.consomme)]);
       if (enJetons) lignes.push([null, tr('tip.consomme.usd'), ctx.usd(r.usd)]);
@@ -283,7 +288,7 @@ export function dessinerPlafondFable(el, ctx) {
     nbTicksY: 4,
     avecForfaits: false,
     contenuInfobulle: (r, multi) => {
-      const lignes = [[null, tr('tip.100.fable'), libelles.statutFable(r)]];
+      const lignes = [[null, tr('tip.100.fable'), libelles.statutFable(r, daterEn(ctx))]];
       lignes.push([null, enJetons ? tr('tip.consomme.sortie') : tr('tip.consomme'), ctx.fmt(r.consomme)]);
       if (enJetons) lignes.push([null, tr('tip.consomme.usd'), ctx.usd(r.usd)]);
       const libPlafond = tr('tip.plafond') + (enJetons ? tr('tip.sortie') : '');
@@ -301,22 +306,45 @@ function formaterFourchette(minVal, maxVal, medVal, fmt) {
   return minVal === maxVal || bas === haut ? fmt(medVal) : `${bas} – ${haut} (${fmt(medVal)})`;
 }
 
+// Largeur minimale d'un jour : au-delà, le nuage défile au lieu de serrer ses points
+const LARGEUR_JOUR = 22;
+
+// Dates de l'axe, au milieu de leur jour : un jour sur n, compté depuis la fin pour que le plus récent soit toujours
+// daté. La première est omise si elle déborde sur les montants de l'axe fixe.
+function joursDates(x, place) {
+  const d3 = globalThis.d3, [debut, fin] = x.domain();
+  const jours = d3.utcDay.range(debut, fin), largeurJour = x(d3.utcDay.offset(debut, 1)) - x(debut);
+  const pas = Math.max(1, Math.ceil(place / largeurJour)), gauche = x(debut) + place / 2 - 12;
+  return jours.filter((jour, i) => (jours.length - 1 - i) % pas === 0)
+    .map(jour => new Date(+jour + JOUR_MS / 2)).filter(midi => x(midi) >= gauche);
+}
+
 // Socle commun aux nuages temporels UTC (pentes entre relevés et fenêtres 5 h) : axe Y recadré avec coupure « // »,
 // moustaches journalières sur nuage dense, points pleins toujours au premier plan et cibles de survol prioritaires.
 function dessinerNuageUtc(el, ctx, {
   rows, multi, margeY, formatY, estPlein, estPointille = () => false, grouperParJour = null, contenuInfobulle,
 }) {
   const d3 = globalThis.d3;
-  const largeur = el.clientWidth || 400;
-  const hauteur = 200;
-  const marges = { t: 12, r: 12, b: 26, l: 50 };
+  // Jours entiers : le premier et le dernier ont leur date, même avec des points sur un seul jour
+  const [premier, dernier] = d3.extent(rows, r => r.t);
+  const etendue = [d3.utcDay.floor(premier), d3.utcDay.offset(d3.utcDay.floor(dernier), 1)];
+  const nbJours = Math.max(1, d3.utcDay.count(...etendue));
+  // À droite, la moitié d'une date
+  const hauteur = 240, marges = { t: 12, r: multi ? 42 : 26, b: 26, l: 50 };
+  const largeur = largeurGraphe(el, nbJours, LARGEUR_JOUR, marges);
   const largeurUtile = Math.max(1, largeur - marges.l - marges.r);
-  const x = d3.scaleUtc(etendueUtc(rows), [marges.l, largeur - marges.r]);
+  const x = d3.scaleUtc(etendue, [marges.l, largeur - marges.r]);
   const { domaine, brise } = domaineYNuage(rows.map(r => r.plafond), margeY);
   const y = d3.scaleLinear(domaine, [hauteur - marges.b - (brise ? 10 : 0), marges.t]).nice(4);
   const axeCoupe = y.domain()[0] > 0;
   if (brise && !axeCoupe && typeof y.range === 'function') y.range([hauteur - marges.b, marges.t]);
-  const svg = d3.select(el).append('svg').attr('width', '100%').attr('viewBox', `0 0 ${largeur} ${hauteur}`);
+  const defil = creerDefilement(el, largeur, marges, hauteur);
+  const svg = d3.select(defil.cadre).append('svg')
+    .attr('width', defil.largeur).attr('viewBox', `0 0 ${largeur} ${hauteur}`);
+  // L'axe vertical est le premier groupe : c'est lui que creerDefilement recopie à gauche, avec son repère de coupure
+  const axeY = svg.append('g').attr('transform', `translate(${marges.l},0)`);
+  stylerAxe(axeY, d3.axisLeft(y).ticks(4).tickSize(-(largeur - marges.l - marges.r)).tickFormat(formatY));
+  svg.select('.domain').remove();
   const promos = promosVisibles(ctx, x.domain());
   dessinerBandesPromo(
     svg,
@@ -324,17 +352,11 @@ function dessinerNuageUtc(el, ctx, {
     { haut: marges.t, bas: hauteur - marges.b },
   );
   basculerLegendePromo(el, promos.length > 0);
-
-  stylerAxe(
-    svg.append('g').attr('transform', `translate(${marges.l},0)`),
-    d3.axisLeft(y).ticks(4).tickSize(-(largeur - marges.l - marges.r)).tickFormat(formatY),
-  );
-  svg.select('.domain').remove();
   if (axeCoupe) {
-    // Repère permanent d’axe coupé : décalé de +2 px pour laisser de l’air après le signe « $ » du dernier tick.
-    const brisure = svg.append('g')
+    // Repère permanent d’axe coupé, sous le dernier montant : dans la partie recopiée à gauche, il reste visible
+    const brisure = axeY.append('g')
       .attr('class', 'cc-axe-coupe')
-      .attr('transform', `translate(${marges.l + 2},${hauteur - marges.b - 3})`)
+      .attr('transform', `translate(-6,${hauteur - marges.b - 3})`)
       .attr('aria-hidden', 'true');
     brisure.append('rect')
       .attr('x', -4).attr('y', -4).attr('width', 8).attr('height', 7)
@@ -346,10 +368,9 @@ function dessinerNuageUtc(el, ctx, {
       .attr('stroke-width', 1.5)
       .attr('stroke-linecap', 'round');
   }
-  const largTick = multi ? 115 : 90;
   stylerAxe(
     svg.append('g').attr('transform', `translate(0,${hauteur - marges.b})`),
-    d3.axisBottom(x).ticks(Math.max(2, Math.floor(largeur / largTick))).tickSize(0).tickPadding(8)
+    d3.axisBottom(x).tickValues(joursDates(x, multi ? 100 : 72)).tickSize(0).tickPadding(8)
       .tickFormat(d => ctx.dateCourteUTC(d, multi)),
   );
 
@@ -422,7 +443,6 @@ function dessinerNuageUtc(el, ctx, {
   }
 
   const infobulle = creerInfobulle(el, ctx);
-  const echelle = () => (el.clientWidth || largeur) / largeur;
   // Cibles larges placées dans l’ordre moustaches → creux → pleins pour que les pleins gagnent au survol.
   const calqueCibles = svg.append('g').attr('class', 'cc-nuage-cibles');
   if (moustaches.length && grouperParJour?.contenuInfobulle) {
@@ -433,9 +453,8 @@ function dessinerNuageUtc(el, ctx, {
       .attr('height', m => Math.max(24, y(m.min) - y(m.max) + 16))
       .attr('fill', 'transparent')
       .on('pointermove', (ev, m) => {
-        const k = echelle();
         const { entete, lignes } = grouperParJour.contenuInfobulle(m);
-        infobulle.show(entete, lignes, x(m.t) * k, y(m.max) * k);
+        infobulle.show(entete, lignes, defil.x(x(m.t)), defil.y(y(m.max)));
       })
       .on('pointerleave', () => infobulle.hide());
   }
@@ -448,15 +467,31 @@ function dessinerNuageUtc(el, ctx, {
       .attr('r', 12)
       .attr('fill', 'transparent')
       .on('pointermove', (ev, r) => {
-        // Le SVG est mis à l’échelle de la carte : on convertit les coordonnées du viewBox en pixels affichés.
-        const k = echelle();
         const { entete, lignes } = contenuInfobulle(r);
-        infobulle.show(entete, lignes, x(r.t) * k, y(r.plafond) * k);
+        infobulle.show(entete, lignes, defil.x(x(r.t)), defil.y(y(r.plafond)));
       })
       .on('pointerleave', () => infobulle.hide());
   };
   ajouterCiblesPoints(creuxIndividuels, 'cc-cible-creux');
   ajouterCiblesPoints(pleins, 'cc-cible-plein');
+
+  const elApercu = el.closest?.('.cc-card')?.querySelector('[data-apercu-nuage]');
+  if (largeur <= (el.clientWidth || 600)) { viderApercu(elApercu); return; }
+  const jours = [etendue[0], new Date(etendue[1] - 1)].map(d => d.toISOString().slice(0, 10));
+  const p = phrases(ctx);
+  brancherApercu(elApercu, el, {
+    cadre: defil.cadre, large: true, marge: marges.l, largeur, pas: largeurUtile / nbJours,
+    titre: p.apercuHeures(p.compteColonnesHeures('jours', nbJours, ctx.int(nbJours)),
+      formaterPlageCourte(...jours, ctx.langue, ctx.dernierJour())),
+    // Les mêmes points en tout petit : on voit où il y a des mesures avant d'y aller
+    dessinerFond: (piste, largeurPiste, hauteurPiste) => {
+      const xPiste = d3.scaleUtc(etendue, [0, largeurPiste]);
+      const yPiste = d3.scaleLinear(y.domain(), [hauteurPiste - 1.5, 1.5]);
+      piste.selectAll('circle').data(rows).join('circle')
+        .attr('cx', r => xPiste(r.t)).attr('cy', r => yPiste(r.plafond)).attr('r', 1.2)
+        .attr('fill', 'var(--cc-serie-0)').attr('fill-opacity', 0.6);
+    },
+  });
 }
 
 // Un point par intervalle entre deux relevés ; plein seulement si l’intervalle fait au plus 12 h sans silence,
@@ -468,7 +503,7 @@ export function dessinerPentes(el, ctx) {
   if (tablePentes.status !== 'ok') return;
   el.classList.remove('dash-skeleton');
   const brutes = momentsDansPeriode(tablePentes.data, ctx.periode, 'fin', ctx.dernierJour(), ctx.fuseau?.());
-  if (!brutes.length) return;
+  if (!brutes.length) { viderApercu(el.closest?.('.cc-card')?.querySelector('[data-apercu-nuage]')); return; }
 
   const rows = brutes.map(r => ({
     ...r,
@@ -511,7 +546,7 @@ export function dessinerPlafond5h(el, ctx) {
   if (tablePlafonds5h.status !== 'ok') return;
   el.classList.remove('dash-skeleton');
   const brutes = momentsDansPeriode(tablePlafonds5h.data, ctx.periode, 'moment', ctx.dernierJour(), ctx.fuseau?.());
-  if (!brutes.length) return;
+  if (!brutes.length) { viderApercu(el.closest?.('.cc-card')?.querySelector('[data-apercu-nuage]')); return; }
 
   const rows = brutes.map(r => ({
     ...r,

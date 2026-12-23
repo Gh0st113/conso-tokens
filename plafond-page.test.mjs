@@ -1,0 +1,210 @@
+// Plafonds du forfait sur la page : tableau des semaines (états, tri, détail, lien avec le graphique) et nuages de
+// points (dates de l'axe, défilement et vue d'ensemble), dessinés avec le vrai D3 dans un DOM minimal.
+// Lancer : node --test
+import { test, before, after, beforeEach } from 'node:test';
+import assert from 'node:assert/strict';
+import { ctx as ctxPage, etat } from './page/contexte.js';
+import { LANGUES } from './page/dico.js';
+import { dessinerPentes, dessinerPlafond, dessinerPlafond5h } from './page/graphiques-plafonds.js';
+import { libelles } from './page/libelles.js';
+import { dessinerTablePlafond, trierPlafonds } from './page/tableaux.js';
+import { Noeud, chargerD3, creerDocument } from './tests-dom.mjs';
+
+let avant;
+const regler = code => { etat.langue = libelles.langue = code; libelles.formats = LANGUES[code]; };
+before(() => {
+  avant = {
+    document: globalThis.document, d3: globalThis.d3, requestAnimationFrame: globalThis.requestAnimationFrame,
+  };
+  globalThis.document = creerDocument();
+  globalThis.d3 = chargerD3();
+  globalThis.requestAnimationFrame = f => f();
+});
+beforeEach(() => { regler('fr'); etat.unite = 'usd'; });
+after(() => Object.assign(globalThis, avant));
+
+const ok = data => ({ status: 'ok', data });
+const ligne = (semaine, champs) => ({
+  semaine, etat: 'pasAtteint', pct: null, enCours: false, consomme: 100, consommeSortie: 1000, plafond: null,
+  sortie: null, fourchetteMin: null, fourchetteMax: null, horsEstime: null, pctFin: null, coupeePremier: null,
+  coupeeDepuis: null, borneBasse: null, borneBasseSortie: null, coutCredits: 0, forfait: 'Pro', promo: null, ...champs,
+});
+const LIGNES = [
+  ligne('2026-11-15', { consomme: 227 }),
+  ligne('2026-11-22', { etat: 'depasse', pct: 33, consomme: 90, borneBasse: 90 }),
+  ligne('2026-11-29', { pct: 88, consomme: 327, plafond: 207, sortie: 2_400_000, horsEstime: 9.9, pctFin: 88 }),
+  ligne('2026-12-20', {
+    etat: 'atteint', enCours: true, consomme: 400, plafond: 469, sortie: 5_800_000, fourchetteMin: 457,
+    fourchetteMax: 481, horsEstime: 19.8, pctFin: 100,
+    coupeePremier: '2026-12-23T23:20', coupeeDepuis: '2026-12-20T10:00',
+  }),
+];
+const RESETS = [
+  { quand: '2026-12-23T23:20', type: 'all', note: 'bouton', semaine: '2026-12-20' },
+  { quand: '2026-12-21T12:00', type: 'fable', note: '', semaine: '2026-12-20' },
+];
+const contexte = (tables, champs = {}) => Object.create(ctxPage, Object.getOwnPropertyDescriptors({
+  source: 'claude', periode: 'tout', dernierJour: () => '2026-12-24', triPlafond: { champ: 'semaine', sens: -1 },
+  table: nom => tables[nom] ?? { status: 'error', data: [] }, ...champs,
+}));
+
+function tableau(champs) {
+  const carte = new Noeud('section'), graphe = new Noeud('div'), corps = new Noeud('tbody');
+  carte.className = 'cc-card';
+  carte.append(graphe, corps);
+  const ctx = contexte({
+    plafondsHebdo: ok(LIGNES), resets: ok(RESETS), forfaits: ok([]), promotions: ok([]),
+  }, champs);
+  dessinerPlafond(graphe, ctx);
+  dessinerTablePlafond(corps, ctx);
+  const lignes = corps.enfants.filter(n => n.className === 'cc-plafond-ligne');
+  return { carte, corps, lignes, detail: i => corps.enfants[corps.enfants.indexOf(lignes[i]) + 1] };
+}
+const textes = noeud => noeud.enfants.map(n => n.textContent);
+
+test('tableau : la semaine la plus récente en haut, état en deux mots, reset daté dans le fuseau de la page', () => {
+  const { lignes } = tableau();
+  assert.deepEqual(lignes.map(l => l.dataset.key), ['2026-12-20', '2026-11-29', '2026-11-22', '2026-11-15']);
+  assert.deepEqual(lignes.map(l => l.querySelector('.cc-pastille').textContent),
+    ['atteint', 'fini à 88 %', 'non mesurable', 'sans relevé']);
+  // 23:20 UTC le 23 : le 24 à Paris
+  assert.deepEqual(textes(lignes[0]).map(t => t.replace(/\s/g, ' ')),
+    ['20 déc.en cours', 'atteint↺ reset le 24 déc.', '', '400 $', '469 $457 $ à 481 $', '≈ 19,8 pts']);
+  assert.deepEqual(textes(lignes[3]).slice(3).map(t => t.replace(/\s/g, ' ')), ['227 $', '—', '—']);
+  assert.equal(lignes[0].enfants.at(-1).className, 'cc-num cc-hide-narrow'); // hors PC, masqué sous 520 px
+});
+
+test('tableau : barre et trait du plafond à la même échelle pour toutes les lignes', () => {
+  const { lignes } = tableau();
+  const parts = lignes.map(l => ['conso', 'trait'].map(nom => {
+    const n = l.querySelector(`.cc-plafond-${nom}`);
+    return n && Math.round(Number.parseFloat(nom === 'trait' ? n.style.left : n.style.width));
+  }));
+  // Maximum : le plafond de 469 $
+  assert.deepEqual(parts, [[85, 100], [70, 44], [19, null], [48, null]]);
+});
+
+test('tableau : tri par colonne dans les deux sens, valeurs inconnues toujours en bas', () => {
+  const ctx = contexte({}), ordre = (champ, sens) => trierPlafonds(LIGNES, { champ, sens }, ctx)
+    .map(r => r.semaine.slice(5));
+  assert.deepEqual(ordre('consomme', -1), ['12-20', '11-29', '11-15', '11-22']);
+  assert.deepEqual(ordre('consomme', 1), ['11-22', '11-15', '11-29', '12-20']);
+  assert.deepEqual(ordre('plafond', 1), ['11-29', '12-20', '11-22', '11-15']);
+  assert.deepEqual(ordre('plafond', -1), ['12-20', '11-29', '11-22', '11-15']);
+  assert.deepEqual(ordre('etat', 1), ['11-29', '12-20', '11-22', '11-15']);
+  assert.deepEqual(ordre('horsPC', -1), ['12-20', '11-29', '11-22', '11-15']);
+  assert.deepEqual(ordre('semaine', 1), ['11-15', '11-22', '11-29', '12-20']);
+});
+
+test('tableau : la ligne ouvre son détail, encore ouvert après un nouveau dessin', () => {
+  let { lignes, detail } = tableau();
+  const bouton = lignes[0].querySelector('button');
+  assert.deepEqual([detail(0).hidden, bouton.getAttribute('aria-expanded')], [true, 'false']);
+  assert.equal(bouton.getAttribute('aria-controls'), detail(0).id);
+  lignes[0].ecouteurs.click({ detail: 1 });
+  assert.deepEqual([detail(0).hidden, bouton.getAttribute('aria-expanded')], [false, 'true']);
+  const lu = detail(0).textContent.replace(/\s/g, ' ');
+  assert.match(lu, /reset complet déclaré.*24 décembre à 0 h 20 \(bouton\)/);
+  assert.doesNotMatch(lu, /Fable/);
+  assert.match(lu, /Segment retenu depuis20 déc\., 11:00/);
+  assert.match(lu, /Fourchette du plafond457 \$ à 481 \$/);
+  assert.match(lu, /Plafond en jetons de sortie5,8 M/);
+  assert.match(lu, /≈ 19,8 pts sur 100 %/);
+  ({ lignes, detail } = tableau());
+  assert.equal(detail(0).hidden, false);
+  lignes[0].ecouteurs.click({ detail: 1 });
+  assert.equal(detail(0).hidden, true);
+  assert.match(detail(2).textContent.replace(/\s/g, ' '), /Plafondau moins 90 \$/);
+});
+
+test('tableau : une sélection de texte bloque le clic de souris, pas le clavier', t => {
+  const { lignes, detail } = tableau();
+  globalThis.getSelection = () => 'texte copié';
+  t.after(() => { delete globalThis.getSelection; });
+  lignes[1].ecouteurs.click({ detail: 1 });
+  assert.equal(detail(1).hidden, true);
+  lignes[1].ecouteurs.click({ detail: 0 });
+  assert.equal(detail(1).hidden, false);
+  lignes[1].ecouteurs.click({ detail: 0 });
+});
+
+test('pastille d\'état : chaque état a la sienne, dans les deux langues', () => {
+  const cas = [
+    [{ etat: 'plein' }, 'atteint', 'reached'], [{ etat: 'projete', pct: 40 }, 'à 40 %', 'at 40 %'],
+    [{ etat: 'enCours', pct: null }, 'en cours', 'in progress'], [{ etat: 'enCours', pct: 8 }, 'à 8 %', 'at 8 %'],
+    [{ etat: 'pasAtteint', pct: null }, 'sans relevé', 'no reading'],
+    [{ etat: 'pasAtteint', pct: 56 }, 'fini à 56 %', 'ended at 56 %'],
+    [{ etat: 'depasse', pct: 62 }, 'non mesurable', 'not measurable'], [{ etat: 'reset' }, 'reset', 'reset'],
+    [{ statut: 'atteint (ancien export)' }, 'atteint (ancien export)', 'atteint (ancien export)'],
+  ];
+  for (const [r, fr, en] of cas) {
+    regler('fr');
+    assert.equal(libelles.etatHebdo(r).texte, fr);
+    regler('en');
+    assert.equal(libelles.etatHebdo(r).texte, en);
+  }
+});
+
+test('tableau en jetons : jetons de sortie dans les colonnes, dollars dans le détail', () => {
+  etat.unite = 'jetons';
+  const { lignes, detail } = tableau();
+  assert.deepEqual(textes(lignes[0]).slice(3, 5).map(t => t.replace(/\s/g, ' ')), ['1 k', '5,8 M']);
+  assert.match(detail(0).textContent.replace(/\s/g, ' '), /Plafond en \$469 \$.*Consommé en \$400 \$/);
+});
+
+test('tableau : survoler une ligne surligne la même semaine sur le graphique, et elle seule', () => {
+  const { carte, lignes } = tableau();
+  const surlignees = () => carte.querySelectorAll('[data-semaine]')
+    .filter(n => n.className.includes('cc-semaine-survolee')).map(n => n.dataset.semaine);
+  lignes[1].ecouteurs.pointerenter();
+  assert.deepEqual(surlignees(), ['2026-11-29']);
+  lignes[1].ecouteurs.pointerleave();
+  assert.deepEqual(surlignees(), []);
+});
+
+const jourPlus = (debut, n) => new Date(Date.parse(`${debut}T00:00:00Z`) + n * 864e5).toISOString().slice(0, 10);
+function nuage(dessiner, nbJours, largeur = 1000) {
+  const carte = new Noeud('section'), el = new Noeud('div'), apercu = new Noeud('div');
+  carte.className = 'cc-card';
+  apercu.setAttribute('data-apercu-nuage', '');
+  el.clientWidth = largeur;
+  carte.racine = true; // affichée : la vue d'ensemble ne suit pas un dessin retiré de la page
+  carte.append(el, apercu);
+  const jours = Array.from({ length: nbJours }, (_, i) => jourPlus('2026-08-25', i));
+  dessiner(el, contexte({
+    pentes: ok(jours.map(j => ({
+      debut: `${j}T08:00`, fin: `${j}T14:00`, plafond: 200, heures: 6, ecart: 10, promo: null, silence: false,
+    }))),
+    plafonds5h: ok(jours.map(j => ({ moment: `${j}T14:00`, etat: 'atteint', plafond: 40, sortie: 1000, promo: null }))),
+    promotions: ok([]),
+  }, { dernierJour: () => jours.at(-1) }));
+  const svg = el.querySelector('.cc-defil').enfants[0];
+  const dates = svg.enfants[2].querySelectorAll('.tick').map(n => (
+    { x: Number(/\(([\d.]+)/.exec(n.getAttribute('transform'))[1]), texte: n.textContent }));
+  return { apercu, dates, largeurSvg: Number(svg.getAttribute('viewBox').split(' ')[2]) };
+}
+
+for (const [nom, dessiner] of [['pentes', dessinerPentes], ['fenêtres de 5 h', dessinerPlafond5h]]) {
+  test(`${nom} : dates ni coupées ni collées, la plus récente toujours écrite`, () => {
+    for (const [nbJours, largeur] of [[1, 1000], [7, 1000], [30, 1000], [7, 320], [120, 320], [120, 1000]]) {
+      const { dates, largeurSvg } = nuage(dessiner, nbJours, largeur), cas = `${nbJours} j, ${largeur} px`;
+      assert.ok(dates.length > 0, cas);
+      assert.equal(new Set(dates.map(d => d.texte)).size, dates.length, `${cas} : date répétée`);
+      const dernier = new Date(`${jourPlus('2026-08-25', nbJours - 1)}T00:00:00Z`);
+      assert.equal(dates.at(-1).texte, ctxPage.dateCourteUTC(dernier), cas);
+      assert.ok(dates.at(-1).x + 26 <= largeurSvg, `${cas} : dernière date coupée`);
+      assert.ok(dates[0].x - 26 >= 48, `${cas} : première date sur l'axe`);
+      dates.slice(1).forEach((d, i) => assert.ok(d.x - dates[i].x >= 60, `${cas} : dates collées`));
+    }
+  });
+
+  test(`${nom} : vue d'ensemble seulement si le graphique défile`, () => {
+    assert.equal(nuage(dessiner, 7).apercu.hidden, true);
+    const { apercu, largeurSvg } = nuage(dessiner, 120);
+    assert.equal(apercu.hidden, false);
+    assert.ok(largeurSvg > 2600);
+    assert.match(apercu.textContent, /Vue d’ensemble · 120 jours/);
+    assert.equal(apercu.querySelectorAll('circle').length, 120);
+    assert.ok(Number.parseFloat(apercu.querySelector('.cc-heures-apercu-cadre').style.width) < 40);
+  });
+}

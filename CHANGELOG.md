@@ -11,17 +11,25 @@ All notable changes to `conso-tokens` are listed here. The format follows
 - Claude Code view: after a declared reset, the gauge of the current plan week starts again from that reset, against the
   cap already measured. It used to disappear. Five new columns of `plafondsHebdo` feed it (`depuisReset` and others).
 - Weekly cap chart: a `↺` on each week with a declared reset, whose bar can exceed its dot, with a legend and a note.
+- Weekly cap table: sort by column, and open a week for its resets, cap range, output tokens and off-PC share. Hovering a
+  row highlights the same week on the chart.
+- Slope and 5-hour charts: they scroll sideways, with an overview strip like the hours grid.
 - 5-hour windows chart: the legend explains the minimum, median and maximum bars.
 
 ### Changed
 
 - Both views: the week or month in progress has a dashed outline and full colours. Faded, the latest Opus looked like an
   older version in the dark theme.
+- Weekly cap table: redrawn, most recent week first, with a short state, a bar with the cap mark and short dates. The cap
+  in output tokens moves to the tokens view and to the details; the CSV is unchanged except for the reset wording.
+- Slope and 5-hour charts: full width, one below the other.
 - Cache rebuilds: causes without any case are no longer listed.
 
 ### Fixed
 
 - Both views: switching source then period quickly could leave the dates of the previous chart above the hours grid.
+- Weekly caps: a full reset was called a weekly reset, and its time was shown in UTC instead of the page time zone.
+- Slope and 5-hour charts: dates are no longer cut at the edges or stuck together.
 - Antigravity view: "Where the tokens go" no longer talks about costs it does not show.
 
 ## [0.10.2] - 2026-12-23

@@ -466,14 +466,37 @@ function exporterCsv(cible) {
   telechargerCsv(nomFichier, contenu);
 }
 
+// Même colonne : ordre inverse ; autre colonne : son ordre de départ (attribut data-tri… de l'en-tête)
+function triSuivant(tri, champ, depart) {
+  if (tri.champ === champ) return { champ, sens: -tri.sens };
+  return { champ, sens: depart === 'asc' ? 1 : -1 };
+}
+
+function trierPlafonds(th) {
+  etat.triPlafond = triSuivant(etat.triPlafond, th.dataset.field, th.dataset.triPlafond);
+  document.querySelectorAll('[data-tri-plafond]').forEach(el => {
+    const sens = etat.triPlafond.sens > 0 ? 'ascending' : 'descending';
+    el.setAttribute('aria-sort', el.dataset.field === etat.triPlafond.champ ? sens : 'none');
+  });
+  if (etat.charge) dessinerListe(['tabPlafond']);
+}
+
+function brancherTri(selecteur, trier) {
+  document.querySelectorAll(selecteur).forEach(th => {
+    th.addEventListener('click', () => trier(th));
+    th.addEventListener('keydown', ev => {
+      if (ev.key === 'Enter' || ev.key === ' ') {
+        ev.preventDefault();
+        trier(th);
+      }
+    });
+  });
+}
+
 // Colonne entière (th), ou l'un des boutons de la première : dossier, modèle et début y partagent la même cellule
 function trierSessions(el) {
   const champ = el.dataset.field;
-  if (etat.tri.champ === champ) {
-    etat.tri = { champ, sens: -etat.tri.sens };
-  } else {
-    etat.tri = { champ, sens: el.dataset.tri === 'asc' ? 1 : -1 };
-  }
+  etat.tri = triSuivant(etat.tri, champ, el.dataset.tri);
   synchroniserTri();
   if (etat.charge) dessinerListe(['vueSessions']);
 }
@@ -903,15 +926,8 @@ function demarrer() {
       chargerDonnees({ rechargement: false });
     });
   });
-  document.querySelectorAll('[data-tri]').forEach(th => {
-    th.addEventListener('click', () => trierSessions(th));
-    th.addEventListener('keydown', ev => {
-      if (ev.key === 'Enter' || ev.key === ' ') {
-        ev.preventDefault();
-        trierSessions(th);
-      }
-    });
-  });
+  brancherTri('[data-tri]', trierSessions);
+  brancherTri('[data-tri-plafond]', trierPlafonds);
 
   synchroniserSource();
   synchroniserBoutonTheme();

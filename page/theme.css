@@ -1003,8 +1003,8 @@ html, body {
 .cc tbody tr:hover { background: var(--cc-surface-subtle); }
 .cc .cc-num { text-align: right; }
 
-.cc th[data-tri], .cc th button { cursor: pointer; user-select: none; }
-.cc th[data-tri]:hover, .cc th[data-tri]:focus-visible,
+.cc th[data-field], .cc th button { cursor: pointer; user-select: none; }
+.cc th[data-field]:hover, .cc th[data-field]:focus-visible,
 .cc th button:hover, .cc th button:focus-visible {
   color: var(--color-fg);
   text-decoration: underline;
@@ -1012,14 +1012,74 @@ html, body {
 /* Dossier, modèle et début se partagent une colonne : la flèche est sur leur bouton, pas sur l'en-tête */
 .cc th button { padding: 0; border: 0; background: none; color: inherit; font: inherit; }
 .cc th button + button { margin-left: 14px; }
-.cc th[data-tri][aria-sort="ascending"]::after, .cc th [data-ordre="ascending"]::after {
+.cc th[data-field][aria-sort="ascending"]::after, .cc th [data-ordre="ascending"]::after {
   content: " ▲";
   font-size: 0.75em;
 }
-.cc th[data-tri][aria-sort="descending"]::after, .cc th [data-ordre="descending"]::after {
+.cc th[data-field][aria-sort="descending"]::after, .cc th [data-ordre="descending"]::after {
   content: " ▼";
   font-size: 0.75em;
 }
+
+/* Tableau des plafonds hebdo : une ligne par semaine, son détail en dessous */
+.cc-table-box.cc-plafond-table { max-height: 46rem; }
+.cc-plafond-ligne { cursor: pointer; }
+.cc-plafond-ligne:focus-within { background: var(--cc-surface-subtle); }
+.cc-plafond-ouvrir {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.cc-plafond-ouvrir::before {
+  content: "›";
+  display: inline-block;
+  width: 1em;
+  color: var(--color-fg-muted);
+  transition: transform 140ms ease;
+}
+.cc-plafond-ouvrir[aria-expanded="true"]::before { transform: rotate(90deg); }
+.cc-plafond-ouvrir:focus-visible { outline: 2px solid var(--cc-accent); outline-offset: 3px; border-radius: 3px; }
+.cc-plafond-note {
+  display: block;
+  margin-top: 3px;
+  font-size: 0.75rem;
+  font-weight: 400;
+  color: var(--color-fg-muted);
+  white-space: nowrap;
+}
+.cc-plafond-ouvrir + .cc-plafond-note { margin-left: 1.15em; }
+.cc-plafond-ligne .cc-num { white-space: nowrap; }
+.cc-plafond-large { width: 38%; }
+.cc-plafond-piste { position: relative; height: 8px; border-radius: 4px; background: var(--cc-surface-subtle); }
+.cc-plafond-ligne:hover .cc-plafond-piste { background: var(--color-border-line); }
+.cc-plafond-conso {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: 4px;
+  background: var(--cc-serie-0);
+  opacity: 0.6;
+}
+.cc-plafond-trait, .cc-plafond-cle { width: 3px; border-radius: 2px; background: var(--color-fg); }
+.cc-plafond-trait { position: absolute; top: -4px; height: 16px; margin-left: -1.5px; }
+.cc-plafond-cle { display: inline-block; height: 11px; margin-left: 6px; vertical-align: -1px; }
+.cc-plafond-suite[hidden] { display: none; }
+.cc tbody .cc-plafond-suite, .cc tbody .cc-plafond-suite:hover { background: var(--cc-surface-subtle); }
+.cc-plafond-detail {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(15rem, 100%), 1fr));
+  gap: 10px 20px;
+  margin: 2px 0 4px;
+  padding-left: 1.15em;
+}
+.cc-plafond-detail dt { color: var(--color-fg-muted); font-size: 0.75rem; }
+.cc-plafond-detail dt::first-letter { text-transform: uppercase; }
+.cc-plafond-detail dd { margin: 2px 0 0; overflow-wrap: anywhere; }
+.cc-semaine-survolee { fill: var(--color-fg); fill-opacity: 0.16; }
 
 .cc ul { margin: 0; padding-left: 1.25em; display: grid; gap: 6px; max-width: 78ch; }
 
@@ -1217,8 +1277,9 @@ html, body {
   min-width: 0;
 }
 /* La mini-frise sert de barre de défilement : masquer celle du navigateur évite qu'elle morde sur les dates */
-.cc-heures-bloc .cc-defil { scrollbar-width: none; }
-.cc-heures-bloc .cc-defil::-webkit-scrollbar { display: none; }
+.cc-heures-bloc .cc-defil, #pentes .cc-defil, #plafond5h .cc-defil { scrollbar-width: none; }
+.cc-heures-bloc .cc-defil::-webkit-scrollbar, #pentes .cc-defil::-webkit-scrollbar,
+#plafond5h .cc-defil::-webkit-scrollbar { display: none; }
 /* Débord de 2 px à gauche : couvre l'arrondi sous-pixel à 125 % / 150 % quand les cases défilent dessous */
 .cc-heures-bloc .cc-axe-fixe {
   left: -2px;
@@ -1371,6 +1432,7 @@ html, body {
 }
 
 @media (max-width: 760px) {
+  .cc .cc-plafond-large { display: none; }
   .cc-vue-chaud { grid-template-columns: minmax(0, 1fr); gap: 14px; }
   .cc-heures-tete { min-height: 0; }
 }
@@ -1515,5 +1577,7 @@ html, body {
   .cc-dates-panneau { gap: 6px; padding: 6px 12px; }
   .cc-date-input { padding: 3px 6px; font-size: 0.78rem; }
   .cc .cc-hide-narrow { display: none; }
+  .cc .cc-plafond-table :is(th, td) { padding-inline: 5px; }
+  .cc-plafond-ligne .cc-num .cc-plafond-note { display: none; } /* la fourchette est aussi dans le détail */
   .cc-sessions-compte { margin-left: 0; }
 }

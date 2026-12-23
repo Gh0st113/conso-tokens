@@ -521,9 +521,9 @@
               aria-label="Exporter les plafonds hebdo en CSV"
               disabled><span lang="fr">⬇ CSV</span><span lang="en">⬇ CSV</span></button>
           </div>
-          <p class="cc-muted"><span class="cc-jet"><span lang="fr">En vue jetons : barre et point en jetons de sortie
-            (réponses et réflexion), le tableau garde les deux unités. </span><span lang="en">Tokens view: bar and dot
-            in output tokens (replies and reasoning); the table keeps both units.
+          <p class="cc-muted"><span class="cc-jet"><span lang="fr">En vue jetons : jetons de sortie (réponses et
+            réflexion) ; les dollars sont dans le détail de chaque semaine. </span><span lang="en">Tokens view: output
+            tokens (replies and reasoning); dollars are in the details of each week.
             </span></span><span><span lang="fr">Barre : consommé sur ce PC. Point plein : plafond atteint ; point creux
             : projection depuis le dernier relevé du %, hors PC repéré retiré.</span><span lang="en">Bar: used on this
             PC. Solid dot: cap reached; hollow dot: projection from the last % reading, with spotted off-PC usage
@@ -598,108 +598,118 @@
               déclaré</span><span lang="en">week with a declared reset</span></span></span>
           </div>
           <div class="cc-chart dash-skeleton" data-draw="chPlafond"></div>
-          <div class="cc-table-box">
+          <p class="cc-muted"><span lang="fr">Cliquez sur une semaine pour son détail, sur un titre de colonne pour
+            trier.</span><span lang="en">Click a week for its details, a column title to sort.</span></p>
+          <div class="cc-table-box cc-plafond-table">
             <table>
               <thead><tr>
-                <th><span lang="fr">Semaine dès le</span><span lang="en">Week from</span></th>
-                <th><span lang="fr">100 % hebdo</span><span lang="en">100 % weekly</span></th>
-                <th class="cc-num"><span lang="fr">Consommé en $</span><span lang="en">Used in $</span></th>
-                <th class="cc-num cc-hide-narrow"><span lang="fr">Hors PC (repéré)</span><span lang="en">Off PC
-                  (spotted)</span></th>
-                <th class="cc-num"><span lang="fr">Plafond en $</span><span lang="en">Cap in $</span></th>
-                <th class="cc-num cc-hide-narrow"><span lang="fr">Plafond en jetons de sortie</span><span lang="en">Cap
-                  in output tokens</span></th>
+                <th data-field="semaine" data-tri-plafond="desc" tabindex="0"
+                  aria-sort="descending"><span lang="fr">Semaine</span><span lang="en">Week</span></th>
+                <th data-field="etat" data-tri-plafond="desc" tabindex="0"
+                  aria-sort="none"><span lang="fr">État</span><span lang="en">State</span></th>
+                <th class="cc-plafond-large"><span lang="fr">Consommé, et plafond</span><span lang="en">Used, and
+                  cap</span><i class="cc-plafond-cle" aria-hidden="true"></i></th>
+                <th data-field="consomme" data-tri-plafond="desc" tabindex="0" aria-sort="none"
+                  class="cc-num"><span lang="fr">Consommé</span><span lang="en">Used</span></th>
+                <th data-field="plafond" data-tri-plafond="desc" tabindex="0" aria-sort="none"
+                  class="cc-num"><span lang="fr">Plafond</span><span lang="en">Cap</span></th>
+                <th data-field="horsPC" data-tri-plafond="desc" tabindex="0" aria-sort="none"
+                  class="cc-num cc-hide-narrow"><span lang="fr">Hors PC</span><span lang="en">Off PC</span></th>
               </tr></thead>
               <tbody data-draw="tabPlafond"></tbody>
             </table>
           </div>
         </section>
 
-        <div class="cc-grid" data-pour="claude">
-          <section class="cc-card" id="pentes">
-            <div class="cc-titre">
-              <h2><span lang="fr">Le plafond hebdo baisse-t-il ?</span><span lang="en">Is the weekly cap going
-                down?</span></h2>
-              <span class="cc-muted"><span lang="fr">en dollars seulement</span><span lang="en">in dollars
-                only</span></span>
+        <section class="cc-card" id="pentes" data-pour="claude">
+          <div class="cc-titre">
+            <h2><span lang="fr">Le plafond hebdo baisse-t-il ?</span><span lang="en">Is the weekly cap going
+              down?</span></h2>
+            <span class="cc-muted"><span lang="fr">en dollars seulement</span><span lang="en">in dollars
+              only</span></span>
+          </div>
+          <p class="cc-muted"><span lang="fr">Prix de 100 % hebdo mesuré entre deux relevés du % de la même semaine
+            (coût ÷ écart de %) : mesure la plus fiable, car ce qui précède le premier relevé ne compte
+            pas.</span><span lang="en">Price of 100 % weekly measured between two % readings in the same week (cost ÷
+            % change): the most reliable measure, since usage before the first reading is excluded.</span></p>
+          <details class="cc-aide cc-aide-etroite">
+            <summary><span lang="fr">Types de points et silences des relevés</span><span lang="en">Dot types and
+              reading silences</span></summary>
+            <div class="cc-aide-corps">
+              <ul class="cc-muted">
+                <li>
+                  <b><span lang="fr">Point plein.</span><span lang="en">Solid dot.</span></b>
+                  <span><span lang="fr">12 h ou moins entre les deux relevés : le plus
+                  fiable.</span><span lang="en">12 h or less between the two readings: the most
+                  reliable.</span></span></li>
+                <li>
+                  <b><span lang="fr">Point creux.</span><span lang="en">Hollow dot.</span></b>
+                  <span><span lang="fr">Plus de 12 h : un usage hors PC non repéré peut fausser le
+                  prix.</span><span lang="en">Over 12 h: undetected off-PC usage can skew the
+                  price.</span></span></li>
+                <li>
+                  <b><span lang="fr">Point en pointillé.</span><span lang="en">Dotted circle.</span></b>
+                  <span><span lang="fr">Plus d'1 h sans relevé alors que ce PC dépensait plus de 5 $ (ex. sonar fermé)
+                  : le vrai prix peut être plus haut.</span><span lang="en">Over 1 h without a reading while this PC
+                  spent over $5 (e.g. sonar closed): the real price may be higher.</span></span></li>
+                <li>
+                  <b><span lang="fr">Sans point.</span><span lang="en">No dot.</span></b>
+                  <span><span lang="fr">Écart de moins de 8 points, ou usage hors PC repéré entre les deux
+                  relevés.</span><span lang="en">Gap under 8 points, or off-PC usage detected between the two
+                  readings.</span></span></li>
+                <li>
+                  <b><span lang="fr">Relevés.</span><span lang="en">Readings.</span></b>
+                  <span><span lang="fr">Journal de sonar, événements de limite dans les journaux et saisies
+                  manuelles.</span><span lang="en">Sonar log, limit events in the logs, and manual
+                  entries.</span></span></li>
+              </ul>
             </div>
-            <p class="cc-muted"><span lang="fr">Prix de 100 % hebdo mesuré entre deux relevés du % de la même semaine
-              (coût ÷ écart de %) : mesure la plus fiable, car ce qui précède le premier relevé ne compte
-              pas.</span><span lang="en">Price of 100 % weekly measured between two % readings in the same week (cost ÷
-              % change): the most reliable measure, since usage before the first reading is excluded.</span></p>
-            <details class="cc-aide cc-aide-etroite">
-              <summary><span lang="fr">Types de points et silences des relevés</span><span lang="en">Dot types and
-                reading silences</span></summary>
-              <div class="cc-aide-corps">
-                <ul class="cc-muted">
-                  <li>
-                    <b><span lang="fr">Point plein.</span><span lang="en">Solid dot.</span></b>
-                    <span><span lang="fr">12 h ou moins entre les deux relevés : le plus
-                    fiable.</span><span lang="en">12 h or less between the two readings: the most
-                    reliable.</span></span></li>
-                  <li>
-                    <b><span lang="fr">Point creux.</span><span lang="en">Hollow dot.</span></b>
-                    <span><span lang="fr">Plus de 12 h : un usage hors PC non repéré peut fausser le
-                    prix.</span><span lang="en">Over 12 h: undetected off-PC usage can skew the
-                    price.</span></span></li>
-                  <li>
-                    <b><span lang="fr">Point en pointillé.</span><span lang="en">Dotted circle.</span></b>
-                    <span><span lang="fr">Plus d'1 h sans relevé alors que ce PC dépensait plus de 5 $ (ex. sonar fermé)
-                    : le vrai prix peut être plus haut.</span><span lang="en">Over 1 h without a reading while this PC
-                    spent over $5 (e.g. sonar closed): the real price may be higher.</span></span></li>
-                  <li>
-                    <b><span lang="fr">Sans point.</span><span lang="en">No dot.</span></b>
-                    <span><span lang="fr">Écart de moins de 8 points, ou usage hors PC repéré entre les deux
-                    relevés.</span><span lang="en">Gap under 8 points, or off-PC usage detected between the two
-                    readings.</span></span></li>
-                  <li>
-                    <b><span lang="fr">Relevés.</span><span lang="en">Readings.</span></b>
-                    <span><span lang="fr">Journal de sonar, événements de limite dans les journaux et saisies
-                    manuelles.</span><span lang="en">Sonar log, limit events in the logs, and manual
-                    entries.</span></span></li>
-                </ul>
-              </div>
-            </details>
-            <div class="cc-legend">
-              <span><i class="cc-sw" data-i="0"></i><span><span lang="fr">intervalle ≤ 12
-                h</span><span lang="en">interval ≤ 12 h</span></span></span>
-              <span><i class="cc-hollow"></i><span><span lang="fr">intervalle plus long</span><span lang="en">longer
-                interval</span></span></span>
-              <span><i class="cc-hollow cc-dash"></i><span><span lang="fr">relevés
-                manquants</span><span lang="en">missing readings</span></span></span>
-              <span data-promo-legende hidden><i class="cc-bande-promo"></i><span><span lang="fr">promotion
-                déclarée</span><span lang="en">declared promotion</span></span></span>
-            </div>
-            <div class="cc-chart cc-short dash-skeleton" data-draw="chPentes"></div>
-          </section>
+          </details>
+          <div class="cc-legend">
+            <span><i class="cc-sw" data-i="0"></i><span><span lang="fr">intervalle ≤ 12
+              h</span><span lang="en">interval ≤ 12 h</span></span></span>
+            <span><i class="cc-hollow"></i><span><span lang="fr">intervalle plus long</span><span lang="en">longer
+              interval</span></span></span>
+            <span><i class="cc-hollow cc-dash"></i><span><span lang="fr">relevés
+              manquants</span><span lang="en">missing readings</span></span></span>
+            <span data-promo-legende hidden><i class="cc-bande-promo"></i><span><span lang="fr">promotion
+              déclarée</span><span lang="en">declared promotion</span></span></span>
+          </div>
+          <div class="cc-chart cc-short dash-skeleton" data-draw="chPentes"></div>
+          <div class="cc-heures-apercu" data-apercu-nuage role="group" data-t-aria="vue.apercu.aria"
+            aria-label="Vue d’ensemble de la période ; cliquer ou glisser pour déplacer la fenêtre visible"
+            hidden></div>
+        </section>
 
-          <section class="cc-card" id="plafond5h">
-            <div class="cc-titre">
-              <h2><span lang="fr">Plafond des fenêtres de 5 h</span><span lang="en">Cap of the 5-hour
-                windows</span></h2>
-            </div>
-            <p class="cc-muted"><span class="cc-jet"><span lang="fr">En vue jetons : jetons de sortie au même moment ;
-              l'infobulle garde les dollars. </span><span lang="en">Tokens view: output tokens at the same moment; the
-              tooltip keeps dollars. </span></span><span><span lang="fr">Coût cumulé dans la fenêtre au moment de la
-              limite atteinte (point plein), ou projeté depuis un relevé du % (point creux).</span><span lang="en">Cost
-              accumulated in the window when the session limit is reached (solid dot), or projected from a % reading
-              (hollow dot).</span></span></p>
-            <div class="cc-legend">
-              <span><i class="cc-sw" data-i="0"></i><span><span lang="fr">limite atteinte</span><span lang="en">limit
-                reached</span></span></span>
-              <span><i
-                class="cc-hollow"></i><span><span lang="fr">projeté</span><span lang="en">projected</span></span></span>
-              <span data-moustaches-legende hidden><svg class="cc-moustache-cle" viewBox="0 0 14 16" width="14"
-                height="16" aria-hidden="true"><path d="M7 2V14M4 2h6M4 14h6"/><path
-                d="M2 8h10"/></svg><span><span lang="fr">projetés d'un même jour : minimum,
-                médiane, maximum</span><span lang="en">projected on the same day: minimum, median,
-                maximum</span></span></span>
-              <span data-promo-legende hidden><i class="cc-bande-promo"></i><span><span lang="fr">promotion
-                déclarée</span><span lang="en">declared promotion</span></span></span>
-            </div>
-            <div class="cc-chart cc-short dash-skeleton" data-draw="chPlafond5h"></div>
-          </section>
-        </div>
+        <section class="cc-card" id="plafond5h" data-pour="claude">
+          <div class="cc-titre">
+            <h2><span lang="fr">Plafond des fenêtres de 5 h</span><span lang="en">Cap of the 5-hour
+              windows</span></h2>
+          </div>
+          <p class="cc-muted"><span class="cc-jet"><span lang="fr">En vue jetons : jetons de sortie au même moment ;
+            l'infobulle garde les dollars. </span><span lang="en">Tokens view: output tokens at the same moment; the
+            tooltip keeps dollars. </span></span><span><span lang="fr">Coût cumulé dans la fenêtre au moment de la
+            limite atteinte (point plein), ou projeté depuis un relevé du % (point creux).</span><span lang="en">Cost
+            accumulated in the window when the session limit is reached (solid dot), or projected from a % reading
+            (hollow dot).</span></span></p>
+          <div class="cc-legend">
+            <span><i class="cc-sw" data-i="0"></i><span><span lang="fr">limite atteinte</span><span lang="en">limit
+              reached</span></span></span>
+            <span><i
+              class="cc-hollow"></i><span><span lang="fr">projeté</span><span lang="en">projected</span></span></span>
+            <span data-moustaches-legende hidden><svg class="cc-moustache-cle" viewBox="0 0 14 16" width="14"
+              height="16" aria-hidden="true"><path d="M7 2V14M4 2h6M4 14h6"/><path
+              d="M2 8h10"/></svg><span><span lang="fr">projetés d'un même jour : minimum,
+              médiane, maximum</span><span lang="en">projected on the same day: minimum, median,
+              maximum</span></span></span>
+            <span data-promo-legende hidden><i class="cc-bande-promo"></i><span><span lang="fr">promotion
+              déclarée</span><span lang="en">declared promotion</span></span></span>
+          </div>
+          <div class="cc-chart cc-short dash-skeleton" data-draw="chPlafond5h"></div>
+          <div class="cc-heures-apercu" data-apercu-nuage role="group" data-t-aria="vue.apercu.aria"
+            aria-label="Vue d’ensemble de la période ; cliquer ou glisser pour déplacer la fenêtre visible"
+            hidden></div>
+        </section>
 
         <section class="cc-card" id="plafondFable" hidden data-pour="claude">
           <div class="cc-titre">

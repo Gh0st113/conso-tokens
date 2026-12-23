@@ -46,6 +46,7 @@ export const etat = {
   premierJour: '',
   dernierJour: '',
   tri: { champ: 'cout', sens: -1 },
+  triPlafond: { champ: 'semaine', sens: -1 },
   // Filtres de #sessions non persistés pour ne jamais masquer silencieusement des sessions au rechargement.
   filtreSessions: { texte: '', projet: '', modele: '' },
   // Tables de l'export, toutes sources ; `tables` ne contient que celles de la source affichée
@@ -134,6 +135,7 @@ export const ctx = {
   get grainHeures() { return etat.grainHeures; },
   get anonyme() { return etat.anonyme; },
   get tri() { return etat.tri; },
+  get triPlafond() { return etat.triPlafond; },
   get filtreSessions() { return etat.filtreSessions; },
   choisirProjetSessions: null,
   nomDossier(nom) {
