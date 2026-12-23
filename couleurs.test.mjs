@@ -3,6 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { FAMILLES_CLAUDE, TEINTES_ANTIGRAVITY, TEINTES_CLAUDE } from './page/modeles.js';
 
 const css = readFileSync(new URL('./page/theme.css', import.meta.url), 'utf8').replaceAll('\r\n', '\n');
 
@@ -21,7 +22,6 @@ const VUES = {
   clair: { ...CLAIR, ...variables('\n.cc.cc-source-antigravity') },
   sombre: { ...SOMBRE, ...variables(':root[data-theme="dark"] .cc.cc-source-antigravity') },
 };
-const TEINTES = ['f0', 'f1', 'f2', 'f3', 'f4', 'f5'].map(f => `--cc-vue-${f}`);
 
 const composantes = hexa => [1, 3, 5].map(i => parseInt(hexa.slice(i, i + 2), 16) / 255);
 const versLineaire = c => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
@@ -81,34 +81,55 @@ test('thème clair : textes d\'accent et d\'alerte à 4,5 de contraste, sur leur
 
 const distance = (a, b) => Math.hypot(...a.map((c, i) => c - b[i]));
 
-function verifierTeintes(vue) {
+function verifierTeintes(vue, teintes) {
   for (const [theme, v] of Object.entries(vue)) {
     for (const vision of Object.keys(VISIONS)) {
       // Le gris réunit les modèles sans teinte : seuil plus bas, leur symbole et leur nom les séparent aussi
       const [entreModeles, avecGris] = vision === 'normale' ? [15, 10] : [8, 6];
       const gris = oklab(v['--cc-vue-neutre'], vision);
-      const points = TEINTES.map(t => oklab(v[t], vision));
+      const points = teintes.map(t => oklab(v[t], vision));
       points.forEach((a, i) => {
-        const ici = `${theme}, vision ${vision}, ${TEINTES[i]}`;
+        const ici = `${theme}, vision ${vision}, ${teintes[i]}`;
         const auGris = distance(a, gris);
         assert.ok(auGris >= avecGris, `${ici} et le gris neutre : ${auGris.toFixed(1)}`);
         for (let k = i + 1; k < points.length; k++) {
           const ecart = distance(a, points[k]);
-          assert.ok(ecart >= entreModeles, `${ici} et ${TEINTES[k]} : ${ecart.toFixed(1)}`);
+          assert.ok(ecart >= entreModeles, `${ici} et ${teintes[k]} : ${ecart.toFixed(1)}`);
         }
       });
     }
   }
 }
 test('vue Claude : modèles distincts deux à deux et du gris neutre, aussi pour un daltonien', () => {
-  verifierTeintes(CLAUDE);
+  verifierTeintes(CLAUDE, TEINTES_CLAUDE);
 });
 test('vue Antigravity : modèles distincts deux à deux et du gris neutre, aussi pour un daltonien', () => {
-  verifierTeintes(VUES);
+  verifierTeintes(VUES, TEINTES_ANTIGRAVITY);
 });
 
 test('chaque vue : mêmes couleurs en sombre choisi et en sombre du système', () => {
   const duSysteme = variables(':root:not([data-theme="light"]) .cc.cc-source-antigravity');
   assert.deepEqual(duSysteme, variables(':root[data-theme="dark"] .cc.cc-source-antigravity'));
   assert.deepEqual(variables(':root:not([data-theme="light"])'), SOMBRE);
+});
+
+test('vue Claude : intensité (chroma OKLab) strictement décroissante dans chaque famille dégradée', () => {
+  const chroma = hexa => {
+    const [, a, b] = oklab(hexa, 'normale');
+    return Math.hypot(a, b);
+  };
+  const variableDe = cssVar => /^var\((--[\w-]+)\)$/.exec(cssVar)[1];
+  for (const famille of FAMILLES_CLAUDE.filter(f => f.teintes.length > 1)) {
+    const cles = famille.teintes.map(variableDe);
+    for (const [theme, v] of Object.entries(CLAUDE)) {
+      const chromas = cles.map(cle => chroma(v[cle]));
+      for (let i = 0; i < chromas.length - 1; i++) {
+        assert.ok(
+          chromas[i] > chromas[i + 1],
+          `${famille.nom}, ${theme} : ${cles[i]}=${chromas[i].toFixed(1)}`
+            + ` <= ${cles[i + 1]}=${chromas[i + 1].toFixed(1)}`,
+        );
+      }
+    }
+  }
 });

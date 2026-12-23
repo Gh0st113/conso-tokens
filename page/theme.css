@@ -60,13 +60,15 @@
 
   /* Plafonds et resets */
   --cc-serie-0: #c85a38;
-  /* Modèles de Claude Code : une teinte par version d'Opus, une par autre famille (modeles.js) */
-  --cc-vue-f0: #bc3c20;
-  --cc-vue-f1: #fca48e;
-  --cc-vue-f2: #4d221b;
-  --cc-vue-f3: #a98e00;
-  --cc-vue-f4: #278ba9;
-  --cc-vue-f5: #66438c;
+  /* Modèles de Claude Code : familles sémantiques partagées avec la vue Antigravity (modeles.js) */
+  --cc-opus-0: #c53d22;
+  --cc-opus-1: #7c3218;
+  --cc-opus-2: #3d1b13;
+  --cc-sonnet-0: #00bce0;
+  --cc-sonnet-1: #12788a;
+  --cc-sonnet-2: #104956;
+  --cc-haiku: #a98e00;
+  --cc-fable: #66438c;
   --cc-vue-neutre: #8b8478;
   --cc-vue-vide: #f4f1ea;
 }
@@ -103,13 +105,15 @@
     --cds-chart-status-critical: #f87171;
 
     --cc-serie-0: #e87a58;
-    /* Modèles de Claude Code : une teinte par version d'Opus, une par autre famille (modeles.js) */
-    --cc-vue-f0: #dc735b;
-    --cc-vue-f1: #fed3c8;
-    --cc-vue-f2: #904f32;
-    --cc-vue-f3: #cfb73d;
-    --cc-vue-f4: #3d98b0;
-    --cc-vue-f5: #7754a4;
+    /* Modèles de Claude Code : familles sémantiques partagées avec la vue Antigravity (modeles.js) */
+    --cc-opus-0: #f26a47;
+    --cc-opus-1: #a15a44;
+    --cc-opus-2: #5a3f37;
+    --cc-sonnet-0: #10d8f8;
+    --cc-sonnet-1: #40a0c0;
+    --cc-sonnet-2: #307080;
+    --cc-haiku: #cfb73d;
+    --cc-fable: #845ec2;
     --cc-vue-neutre: #aaa49a;
     --cc-vue-vide: #201f1c;
   }
@@ -146,13 +150,15 @@
   --cds-chart-status-critical: #f87171;
 
   --cc-serie-0: #e87a58;
-  /* Modèles de Claude Code : une teinte par version d'Opus, une par autre famille (modeles.js) */
-  --cc-vue-f0: #dc735b;
-  --cc-vue-f1: #fed3c8;
-  --cc-vue-f2: #904f32;
-  --cc-vue-f3: #cfb73d;
-  --cc-vue-f4: #3d98b0;
-  --cc-vue-f5: #7754a4;
+  /* Modèles de Claude Code : familles sémantiques partagées avec la vue Antigravity (modeles.js) */
+  --cc-opus-0: #f26a47;
+  --cc-opus-1: #a15a44;
+  --cc-opus-2: #5a3f37;
+  --cc-sonnet-0: #10d8f8;
+  --cc-sonnet-1: #40a0c0;
+  --cc-sonnet-2: #307080;
+  --cc-haiku: #cfb73d;
+  --cc-fable: #845ec2;
   --cc-vue-neutre: #aaa49a;
   --cc-vue-vide: #201f1c;
 }
@@ -191,10 +197,9 @@ html, body {
   --cc-accent-fg: #ffffff;
   --cc-vue-f0: #1e2236;
   --cc-vue-f1: #c4943e;
-  --cc-vue-f2: #075960;
-  --cc-vue-f3: #64b2c1;
-  --cc-vue-f4: #b94625;
-  --cc-vue-f5: #815d9a;
+  --cc-vue-f2: #008050;
+  --cc-vue-f3: #0080e8;
+  --cc-vue-f4: #815d9a;
   --cc-vue-neutre: #8b8478;
   --cc-vue-c: var(--cc-vue-neutre); /* couleur du modèle, remplacée sur chaque case */
   --cc-vue-vide: #f4f1ea;
@@ -206,12 +211,11 @@ html, body {
     --cc-accent-hover: #a9c1e5;
     --cc-accent-soft: rgba(147, 176, 220, 0.14);
     --cc-accent-fg: #0f1720;
-    --cc-vue-f0: #e2e7fd;
+    --cc-vue-f0: #e8ecfe;
     --cc-vue-f1: #eaba57;
-    --cc-vue-f2: #047281;
-    --cc-vue-f3: #6ac1c6;
-    --cc-vue-f4: #c6512d;
-    --cc-vue-f5: #ad7ac4;
+    --cc-vue-f2: #00b078;
+    --cc-vue-f3: #0870d8;
+    --cc-vue-f4: #ad7ac4;
     --cc-vue-neutre: #7f796f;
     --cc-vue-vide: #201f1c;
   }
@@ -222,12 +226,11 @@ html, body {
   --cc-accent-hover: #a9c1e5;
   --cc-accent-soft: rgba(147, 176, 220, 0.14);
   --cc-accent-fg: #0f1720;
-  --cc-vue-f0: #e2e7fd;
+  --cc-vue-f0: #e8ecfe;
   --cc-vue-f1: #eaba57;
-  --cc-vue-f2: #047281;
-  --cc-vue-f3: #6ac1c6;
-  --cc-vue-f4: #c6512d;
-  --cc-vue-f5: #ad7ac4;
+  --cc-vue-f2: #00b078;
+  --cc-vue-f3: #0870d8;
+  --cc-vue-f4: #ad7ac4;
   --cc-vue-neutre: #7f796f;
   --cc-vue-vide: #201f1c;
 }

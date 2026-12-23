@@ -7,7 +7,9 @@ import { SANS_DOSSIER as SANS_DOSSIER_EXPORT } from './lib/sources/antigravity-d
 import { LANGUES, jourCourt, jourLong } from './page/dico.js';
 import { libelles } from './page/libelles.js';
 import { SANS_DOSSIER, sourceAffichable, tablesClaude, vueAntigravity } from './page/antigravity.js';
-import { MODELE_INCONNU, comparerModeles, elementModele, legendeModeles, nomModele } from './page/modeles.js';
+import {
+  MODELE_INCONNU, comparerModeles, elementModele, legendeModeles, nomModele, noterModelesConnus,
+} from './page/modeles.js';
 import {
   calculerChiffresCles, calculerDossiers, calculerHeures, calculerModeles, calculerQualite, calculerResume,
   calculerTendances, calculerTypes, construireCsvHeures, construireCsvJours, construireCsvSessions, etendue,
@@ -103,6 +105,7 @@ async function avecPage(brutes, champs, fn) {
     await charger(brutes);
     await fn({ stockage, selecteur, charger });
   } finally {
+    noterModelesConnus(null);
     globalThis.document = docAvant;
     if (stockageAvant) Object.defineProperty(globalThis, 'localStorage', stockageAvant);
     else delete globalThis.localStorage;
@@ -503,33 +506,65 @@ test('libellés : noms de modèles lisibles, repli pour un nom d\'une autre form
   assert.equal(nomModele(null), 'modèle inconnu');
 });
 
-test('modèles : symbole et couleur tirés du nom, jamais du rang ; gris au-delà des six teintes', () => {
+test('modèles : symbole et couleur tirés du nom, jamais du rang ; dégradé dynamique par famille', () => {
   assert.equal(MODELE_INCONNU, '?');
   const attendus = {
-    'gemini-4-carbon': ['C', 'f0'], 'gemini-helium': ['He', 'f1'], 'gemini-4-hydrogen': ['H', 'f2'],
-    'gemini-4-hydrogen-tiered': ['Ht', 'f3'], 'gemini-4-hydrogen-lite': ['H', 'f2'], 'gemini-4-neon': ['Ne', 'f4'],
-    'claude-opus-5-5': ['Op', 'f5'], 'claude-sonnet-4-6': ['So', 'neutre'],
-    'claude-haiku-4-5': ['Ha', 'neutre'], 'claude-fable-5': ['Fa', 'neutre'], 'gpt-oss-120b': ['Gp', 'neutre'],
-    MODEL_PLACEHOLDER_M8: ['Mo', 'neutre'], '?': ['?', 'neutre'], 42: ['?', 'neutre'],
+    'gemini-4-carbon': ['C', '--cc-vue-f0'], 'gemini-helium': ['He', '--cc-vue-f1'],
+    'gemini-4-hydrogen': ['H', '--cc-vue-f2'], 'gemini-4-hydrogen-tiered': ['Ht', '--cc-vue-f3'],
+    'gemini-4-hydrogen-lite': ['H', '--cc-vue-f2'], 'gemini-4-neon': ['Ne', '--cc-vue-f4'],
+    'claude-opus-5-5': ['Op', '--cc-opus-0'], 'claude-sonnet-4-6': ['So', '--cc-sonnet-0'],
+    'claude-haiku-4-5': ['Ha', '--cc-vue-neutre'], 'claude-fable-5': ['Fa', '--cc-vue-neutre'],
+    'gpt-oss-120b': ['Gp', '--cc-vue-neutre'], MODEL_PLACEHOLDER_M8: ['Mo', '--cc-vue-neutre'],
+    '?': ['?', '--cc-vue-neutre'], 42: ['?', '--cc-vue-neutre'],
   };
-  for (const [slug, [symbole, teinte]] of Object.entries(attendus)) {
+  for (const [slug, [symbole, variable]] of Object.entries(attendus)) {
     const element = elementModele(slug);
-    assert.deepEqual([element.symbole, element.couleur], [symbole, `var(--cc-vue-${teinte})`], slug);
+    assert.deepEqual([element.symbole, element.couleur], [symbole, `var(${variable})`], slug);
   }
-  // Claude Code donne des noms affichés : une teinte par version d'Opus, une par autre famille
-  const deClaude = {
-    'Opus 5.6': ['Op', '5.6', 'f0'], 'Opus 5.5': ['Op', '5.5', 'f1'], 'Opus 4.8': ['Op', '4.8', 'f2'],
-    'Opus 4.6': ['Op', '4.6', 'neutre'], 'Sonnet 5.6': ['So', '5.6', 'f3'], 'Sonnet 4.6': ['So', '4.6', 'f3'],
-    'Haiku 5.5': ['Ha', '5.5', 'f4'], 'Fable 5.2': ['Fa', '5.2', 'f5'], 'Mythos 5': ['My', '5', 'neutre'],
-  };
-  for (const [nom, [symbole, version, teinte]] of Object.entries(deClaude)) {
-    const element = elementModele(nom);
-    assert.deepEqual([element.symbole, element.version, element.couleur],
-      [symbole, version, `var(--cc-vue-${teinte})`], nom);
+  assert.deepEqual(
+    legendeModeles(['claude-opus-5-6', 'claude-opus-5-5']).map(e => e.nom),
+    ['Claude Opus'],
+  );
+  // Claude Code : familles déclaratives, dégradé de trois paliers pour Opus et Sonnet
+  try {
+    noterModelesConnus([
+      'Opus 5.6', 'Opus 5.5', 'Opus 4.8', 'Opus 4.6',
+      'Sonnet 6.0', 'Sonnet 5.6', 'Sonnet 5.5', 'Sonnet 4.6',
+    ]);
+    const deClaude = {
+      'Opus 5.6': ['Op', '5.6', '--cc-opus-0'], 'Opus 5.5': ['Op', '5.5', '--cc-opus-1'],
+      'Opus 4.8': ['Op', '4.8', '--cc-opus-2'], 'Opus 4.6': ['Op', '4.6', '--cc-vue-neutre'],
+      'Sonnet 6.0': ['So', '6.0', '--cc-sonnet-0'], 'Sonnet 5.6': ['So', '5.6', '--cc-sonnet-1'],
+      'Sonnet 5.5': ['So', '5.5', '--cc-sonnet-2'], 'Sonnet 4.6': ['So', '4.6', '--cc-vue-neutre'],
+      'Haiku 5.5': ['Ha', '5.5', '--cc-haiku'], 'Fable 5.2': ['Fa', '5.2', '--cc-fable'],
+      'Mythos 5': ['My', '5', '--cc-vue-neutre'],
+    };
+    for (const [nom, [symbole, version, variable]] of Object.entries(deClaude)) {
+      const element = elementModele(nom);
+      assert.deepEqual([element.symbole, element.version, element.couleur],
+        [symbole, version, `var(${variable})`], nom);
+    }
+    assert.deepEqual(
+      legendeModeles([
+        'Opus 5.6', 'Haiku 5.5', 'Haiku 4.5', 'Sonnet 5.6', 'Sonnet 5.5', 'Opus 4.6', 'Opus 4.5',
+      ]).map(e => e.nom),
+      ['Opus 5.6', 'Haiku', 'Sonnet 5.6', 'Sonnet 5.5', 'Opus 4.6', 'Opus 4.5'],
+    );
+    // Zéro maintenance : de nouvelles versions (dont multi-chiffres) décalent automatiquement les teintes et le tri
+    noterModelesConnus(['Opus 4.8', 'Opus 5.6', 'Opus 6.0', 'Opus 5.10', 'Opus 5.5']);
+    const attendusOpus = {
+      'Opus 6.0': '--cc-opus-0', 'Opus 5.10': '--cc-opus-1', 'Opus 5.6': '--cc-opus-2',
+      'Opus 5.5': '--cc-vue-neutre', 'Opus 4.8': '--cc-vue-neutre',
+    };
+    for (const [nom, variable] of Object.entries(attendusOpus)) {
+      assert.equal(elementModele(nom).couleur, `var(${variable})`, nom);
+    }
+    const ordreOpus = ['Opus 6.0', 'Opus 5.10', 'Opus 5.6', 'Opus 5.5', 'Opus 4.8', 'Sonnet 5.6'];
+    assert.deepEqual([...ordreOpus].reverse().sort(comparerModeles), ordreOpus);
+  } finally {
+    noterModelesConnus(null);
   }
   assert.equal(elementModele('claude-haiku-4-5-20251001').version, '4.5');
-  assert.deepEqual(legendeModeles(['Opus 5.6', 'Sonnet 5.6', 'Sonnet 4.6', 'Opus 4.6', 'Opus 4.5']).map(e => e.nom),
-    ['Opus 5.6', 'Sonnet', 'Opus 4.6', 'Opus 4.5']);
   const ordre = [
     'gemini-10-carbon', 'gemini-9-carbon', 'gemini-4-hydrogen', 'gemini-4-hydrogen-tiered', 'claude-opus-5-5',
   ];

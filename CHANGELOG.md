@@ -8,6 +8,9 @@ All notable changes to `conso-tokens` are listed here. The format follows
 
 ### Changed
 
+- Model colours: Claude Opus and Sonnet now dynamically grade their three latest versions across the full history from
+  vivid to patinated (falling back to neutral grey for older ones, with no hardcoded version list), and the Antigravity
+  view reuses the flagship Opus and Sonnet hues; all hues remain checked for colour-blind readers.
 - Both views: redesigned "At what hours" with a top strip of the four 6-hour time blocks (micro-gauges and `PEAK`
   badge), an explicit `Days | Weeks | Months` switch (default `Days`, persisted, keeping daily columns even past 120 or
   600 days), an interactive overview minimap bar when the grid scrolls, a peak-slot marker on the typical week, and a
