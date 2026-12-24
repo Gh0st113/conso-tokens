@@ -144,6 +144,10 @@ export const PHRASES = {
       contexteInconnu: (n, texte) => (
         `${texte} réponse${n > 1 ? 's' : ''} hors de ce compte : contexte non fourni.`
       ),
+      contexteAbsent: (n, texte) => {
+        const reponses = n > 1 ? `ces ${texte} réponses` : 'cette réponse';
+        return `Taille inconnue : Antigravity n'a pas fourni le contexte de ${reponses}.`;
+      },
       typesSansPrix: (n, texte) => (
         `Coût sans ${texte} réponse${n > 1 ? 's' : ''} d'un modèle sans tarif, dont les jetons sont comptés.`
       ),
@@ -287,6 +291,10 @@ export const PHRASES = {
       contexteInconnu: (n, texte) => (
         `${texte} repl${n > 1 ? 'ies' : 'y'} not counted here: context not provided.`
       ),
+      contexteAbsent: (n, texte) => {
+        const reponses = n > 1 ? `these ${texte} replies` : 'this reply';
+        return `Unknown size: Antigravity did not provide the context of ${reponses}.`;
+      },
       typesSansPrix: (n, texte) => (
         `Cost without ${texte} repl${n > 1 ? 'ies' : 'y'} from a model with no price, whose tokens are counted.`
       ),

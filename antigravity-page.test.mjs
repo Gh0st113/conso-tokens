@@ -538,11 +538,28 @@ test('taille du contexte : part au-delà de 150k sur les réponses connues, les 
 });
 
 test('taille du contexte : rien que des réponses inconnues, la carte le dit au lieu de rester vide', async () => {
+  const brutes = avecDetail({ appels: 12, tailles: { sansContexte: 12 } });
+  const seule = avecDetail({ appels: 1, tailles: { sansContexte: 1 } });
   await avecVue(() => {
     assert.deepEqual([calculerContexte(ctx).partGros, calculerContexte(ctx).inconnus], [null, 12]);
     assert.equal(dessiner('vueObjectif'), '');
-    assert.equal(dessiner('vueContexte'), '12 réponses hors de ce compte : contexte non fourni.');
-  }, { brutes: avecDetail({ appels: 12, tailles: { sansContexte: 12 } }) });
+    assert.equal(
+      dessiner('vueContexte'), 'Taille inconnue : Antigravity n\'a pas fourni le contexte de ces 12 réponses.',
+    );
+  }, { brutes });
+  await avecVue(() => {
+    assert.equal(
+      dessiner('vueContexte'), 'Unknown size: Antigravity did not provide the context of these 12 replies.',
+    );
+  }, { brutes, langue: 'en' });
+  await avecVue(() => {
+    assert.equal(
+      dessiner('vueContexte'), 'Taille inconnue : Antigravity n\'a pas fourni le contexte de cette réponse.',
+    );
+  }, { brutes: seule });
+  await avecVue(() => {
+    assert.equal(dessiner('vueContexte'), 'Unknown size: Antigravity did not provide the context of this reply.');
+  }, { brutes: seule, langue: 'en' });
 });
 
 test('export d\'avant le détail : signalé, sauf table vide ou illisible ; la vue reste lisible', async () => {
