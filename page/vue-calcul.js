@@ -310,7 +310,13 @@ export function calculerTypes(ctx, modele = modeleFiltre(ctx)) {
   });
 }
 
-// Réponses par taille du contexte envoyé, et part de celles au-delà de 150k ; null sans réponse ou sans ces compteurs
+// Réponses de la période sans prix connu : leurs jetons sont dans les types, pas leur coût
+export const compterSansPrix = ctx => (
+  sommer(duModele(lignesPeriode(ctx, 'modeles'), modeleFiltre(ctx)), 'appelsSansTarif') ?? 0
+);
+
+// Réponses par taille du contexte envoyé, et part de celles au-delà de 150k ; null sans réponse ou sans ces compteurs.
+// inconnus : réponses sans taille (Antigravity), hors de la part, qui est null s'il n'y a qu'elles
 export function calculerContexte(ctx) {
   const lignes = duModele(lignesPeriode(ctx, 'modeles'), modeleFiltre(ctx));
   const { TRANCHES, GROS } = libelles;
@@ -318,7 +324,8 @@ export function calculerContexte(ctx) {
   const tranches = TRANCHES.map(code => ({ code, gros: GROS.includes(code), appels: sommer(lignes, code) }));
   const total = tranches.reduce((n, t) => n + t.appels, 0);
   const gros = tranches.reduce((n, t) => n + (t.gros ? t.appels : 0), 0);
-  return total ? { tranches, partGros: gros / total } : null;
+  const inconnus = sommer(lignes, 'sansContexte') ?? 0;
+  return total || inconnus ? { tranches, partGros: rapport(gros, total), inconnus } : null;
 }
 
 // Semaine de forfait la plus récente : consommé, plafond et part prise. En jetons, seule la sortie se compare au

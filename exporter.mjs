@@ -70,8 +70,8 @@ function lireAntigravity(dossier, { active }, fuseau) {
   const lu = existsSync(fichier) ? JSON.parse(readFileSync(fichier, 'utf8')) : null;
   let defaut = 'absent';
   if (lu) {
-    // heures : absent des fichiers de la 0.8.0
-    if (!lu.heures) defaut = 'agrégé par une version précédente';
+    // heures : absent des fichiers de la 0.8.0 ; tailles de contexte : absentes jusqu'à la 0.10.3
+    if (!lu.heures || !Object.hasOwn(lu.total, 'sansContexte')) defaut = 'agrégé par une version précédente';
     else if (fuseauIncompatible(lu, fuseau) !== null) defaut = 'agrégé avec un autre fuseau horaire';
     else return lu;
   }

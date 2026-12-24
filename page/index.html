@@ -174,10 +174,15 @@
             data-reessayer><span lang="fr">Réessayer</span><span lang="en">Retry</span></button>
         </div>
 
-        <p class="cc-card cc-muted" data-detail-absent hidden><span lang="fr">Cet export vient d'une version précédente
-          : semaines, heures, types de jetons et contexte par modèle y manquent.
+        <p class="cc-card cc-muted" data-detail-absent data-pour="claude" hidden><span lang="fr">Cet export
+          vient d'une version précédente : semaines, heures, types de jetons et contexte par modèle y manquent.
           Cliquez sur Actualiser ou lancez conso-tokens update.</span><span lang="en">This export comes from
           an earlier version: weeks, hours, token types and context per model are missing. Click Refresh or run
+          conso-tokens update.</span></p>
+        <p class="cc-card cc-muted" data-detail-absent data-pour="antigravity" hidden><span lang="fr">Cet export vient
+          d'une version précédente : la taille du contexte et le coût par type de jetons y manquent.
+          Cliquez sur Actualiser ou lancez conso-tokens update.</span><span lang="en">This export comes from
+          an earlier version: context size and cost per token type are missing. Click Refresh or run
           conso-tokens update.</span></p>
 
         <section class="cc-card cc-forfait" id="forfait" data-pour="claude">
@@ -298,13 +303,15 @@
               moins dans le coût : chaque message renvoie tout le contexte, relu à prix
               réduit.</span><span lang="en">Context read back dominates in volume, but weighs much less in the cost:
               each message sends back the whole context, read again at a reduced price.</span></p>
-            <p class="cc-muted" data-pour="antigravity"><span lang="fr">Le contexte relu domine en volume : chaque
-              message renvoie tout le contexte. Le coût par type n'est pas calculé pour
-              Antigravity.</span><span lang="en">Context read back dominates in volume: each message sends back the
-              whole context. The cost per type is not computed for Antigravity.</span></p>
+            <p class="cc-muted" data-pour="antigravity"><span lang="fr">Le contexte relu domine en volume, mais
+              pèse bien moins dans le coût : chaque message renvoie tout le contexte, relu à prix réduit. Antigravity
+              ne fournit pas l'écriture du cache : elle n'a ici ni jetons ni coût.</span><span lang="en">Context read
+              back dominates in volume, but weighs much less in the cost: each message sends back the whole context,
+              read again at a reduced price. Antigravity does not provide cache writes: they have no tokens and no
+              cost here.</span></p>
             <div class="cc-vue-zone dash-skeleton" data-draw="vueTypes"></div>
           </section>
-          <section class="cc-card" id="contexte" data-pour="claude">
+          <section class="cc-card" id="contexte">
             <div class="cc-vue-titre-rappel"><h2><span lang="fr">Taille du contexte</span><span lang="en">Context
               size</span></h2><span
               class="cc-vue-rappel" data-draw="vueRappel" hidden></span></div>

@@ -6,6 +6,18 @@ All notable changes to `conso-tokens` are listed here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Antigravity view: context size of the replies, and cost share per token type, for the whole archived history (#152).
+  `modeles_antigravity` gets ten columns for it; the number of tables and the Claude Code exports do not change. After
+  the upgrade, run `conso-tokens update` once: until then the page says that the export comes from an earlier version.
+- Both views: the token types card says how many replies have no known price, since their cost is missing from the bars.
+
+### Fixed
+
+- Antigravity sessions: "Max context" ignores the replies whose input or cache read is missing. Their partial sum passed
+  for the whole context; the value is now "not provided" when no reply of the session has both counters.
+
 ## [0.10.3] - 2026-12-23
 
 ### Added
