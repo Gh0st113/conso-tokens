@@ -141,6 +141,12 @@ export const PHRASES = {
         return `${texte}.${reset ? ` Remise à zéro ${reset}.` : ''}`;
       },
       auDela150k: ' des réponses au-delà de 150k ',
+      contexteInconnu: (n, texte) => (
+        `${texte} réponse${n > 1 ? 's' : ''} hors de ce compte : contexte non fourni.`
+      ),
+      typesSansPrix: (n, texte) => (
+        `Coût sans ${texte} réponse${n > 1 ? 's' : ''} d'un modèle sans tarif, dont les jetons sont comptés.`
+      ),
       objectif: (atteint, part) => `objectif (moins de ${part}) ${atteint ? 'atteint' : 'pas atteint'}`,
     },
   },
@@ -278,6 +284,12 @@ export const PHRASES = {
         return `${texte}.${reset ? ` Reset on ${reset}.` : ''}`;
       },
       auDela150k: ' of replies above 150k ',
+      contexteInconnu: (n, texte) => (
+        `${texte} repl${n > 1 ? 'ies' : 'y'} not counted here: context not provided.`
+      ),
+      typesSansPrix: (n, texte) => (
+        `Cost without ${texte} repl${n > 1 ? 'ies' : 'y'} from a model with no price, whose tokens are counted.`
+      ),
       objectif: (atteint, part) => `goal (under ${part}) ${atteint ? 'reached' : 'not reached'}`,
     },
   },

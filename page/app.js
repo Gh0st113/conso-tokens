@@ -10,7 +10,9 @@ import {
 import { etat, ctx, formateurCache, ecrireStockage, lireStockage } from './contexte.js';
 import { marquerAbsence } from './graphiques-socle.js';
 import { monterCarteMaj } from './maj.js';
-import { antigravityPresente, sourceAffichable, sourceLisible, vueAntigravity } from './antigravity.js';
+import {
+  antigravityPresente, detailAbsentAntigravity, sourceAffichable, sourceLisible, vueAntigravity,
+} from './antigravity.js';
 import { detailAbsent, vueClaude } from './claude.js';
 import { noterModelesConnus } from './modeles.js';
 import { construireCsvHeures, construireCsvJours, construireCsvSessions } from './vue-calcul.js';
@@ -628,7 +630,7 @@ function installerTables() {
   etat.annees = anneesDonnees(lues);
   etat.tables = lues;
   document.querySelectorAll('[data-detail-absent]').forEach(el => {
-    el.hidden = antigravity || !detailAbsent(etat.brutes);
+    el.hidden = !(antigravity ? detailAbsentAntigravity : detailAbsent)(etat.brutes);
   });
   // Un dossier, un modèle ou un tri de l'autre source fausserait le tableau des sessions sans raison visible
   if (etat.source !== precedente) {

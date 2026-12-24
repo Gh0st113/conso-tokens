@@ -6,14 +6,16 @@ import { readFileSync } from 'node:fs';
 import { SANS_DOSSIER as SANS_DOSSIER_EXPORT } from './lib/sources/antigravity-dossiers.mjs';
 import { LANGUES, jourCourt, jourLong } from './page/dico.js';
 import { libelles } from './page/libelles.js';
-import { SANS_DOSSIER, sourceAffichable, tablesClaude, vueAntigravity } from './page/antigravity.js';
+import {
+  SANS_DOSSIER, detailAbsentAntigravity, sourceAffichable, tablesClaude, vueAntigravity,
+} from './page/antigravity.js';
 import {
   MODELE_INCONNU, comparerModeles, elementModele, legendeModeles, nomModele, noterModelesConnus,
 } from './page/modeles.js';
 import {
-  calculerChiffresCles, calculerDossiers, calculerHeures, calculerModeles, calculerQualite, calculerResume,
-  calculerTendances, calculerTypes, construireCsvHeures, construireCsvJours, construireCsvSessions, etendue,
-  lireSessions, mentionsSession,
+  calculerChiffresCles, calculerContexte, calculerDossiers, calculerHeures, calculerModeles, calculerQualite,
+  calculerResume, calculerTendances, calculerTypes, construireCsvHeures, construireCsvJours, construireCsvSessions,
+  etendue, lireSessions, mentionsSession,
 } from './page/vue-calcul.js';
 import { filtrerSessions } from './page/graphiques-calcul.js';
 import { DESSINS_VUE } from './page/graphiques-vue.js';
@@ -470,6 +472,88 @@ test('jetons : compteurs absents « non fournis », réflexion hors du total', a
     assert.deepEqual([types.ecritureCache.jetons, types.reflexion.jetons], [null, null]);
     proche(types.lectureCache.part, 0.8);
     assert.deepEqual([types.reflexion.horsTotal, types.reflexion.part], [true, null]);
+  });
+});
+
+// Table « modeles_antigravity » avec le coût par type et les tailles de contexte ; `tailles` : les non nulles
+const detail = ({ tailles = {}, ...champs }) => ligne({
+  jour: '2026-12-10', modele: 'gemini-4-carbon', coutEntree: 0.4, coutEcriture: null, coutLecture: 0.1, coutSortie: 0.5,
+  '0-50k': 0, '50-100k': 0, '100-150k': 0, '150-250k': 0, '250k+': 0, sansContexte: 0, ...tailles, ...champs,
+});
+const avecDetail = (...lignes) => ({ ...lesDeux(), modeles_antigravity: ok(lignes.map(detail)) });
+const DETAILS = avecDetail(
+  { appels: 5, tailles: { '0-50k': 1, '150-250k': 2, '250k+': 1, sansContexte: 1 } },
+  { modele: 'claude-opus-5-5', cout: 3, coutEntree: 1, coutLecture: 1, coutSortie: 1, tailles: { '0-50k': 1 } },
+);
+const dessiner = nom => {
+  globalThis.document.createElement = fauxElement;
+  const el = fauxElement();
+  DESSINS_VUE[nom](el, ctx);
+  return texteDe(el).replace(/\s+/g, ' ').trim();
+};
+
+test('coût par type : part du coût, écriture du cache « non fournie » sans part ni montant', async () => {
+  await avecVue(() => {
+    const types = Object.fromEntries(calculerTypes(ctx).map(x => [x.code, x]));
+    proche(types.lectureCache.cout, 1.1);
+    proche(types.lectureCache.partCout, 1.1 / 4);
+    proche(types.sortie.partCout, 1.5 / 4);
+    assert.deepEqual([types.ecritureCache.cout, types.ecritureCache.partCout], [null, null]);
+    assert.match(dessiner('vueTypes'), /Écriture du cache non fournis? Réflexion/);
+    filtrer('claude-opus-5-5');
+    proche(calculerTypes(ctx).find(x => x.code === 'entree').partCout, 1 / 3);
+  }, { brutes: DETAILS });
+});
+
+test('coût par type : réponses sans tarif dites sur la carte, dans les deux langues', async () => {
+  const sansPrix = {
+    modele: 'gemini-9-inconnu', ...SANS_PRIX, coutEntree: null, coutLecture: null, coutSortie: null,
+    tailles: { '0-50k': 3 },
+  };
+  const brutes = avecDetail({ tailles: { '0-50k': 1 } }, sansPrix);
+  await avecVue(() => {
+    assert.match(dessiner('vueTypes'), /Coût sans 3 réponses d'un modèle sans tarif, dont les jetons sont comptés\.$/);
+    filtrer('gemini-4-carbon');
+    assert.doesNotMatch(dessiner('vueTypes'), /sans tarif/);
+    // Aucun coût affiché : pas de note sur un coût absent
+    filtrer('gemini-9-inconnu');
+    assert.doesNotMatch(dessiner('vueTypes'), /sans tarif/);
+  }, { brutes });
+  await avecVue(() => {
+    assert.match(dessiner('vueTypes'), /Cost without 3 replies from a model with no price/);
+  }, { brutes, langue: 'en' });
+});
+
+test('taille du contexte : part au-delà de 150k sur les réponses connues, les autres sont dites', async () => {
+  await avecVue(() => {
+    const c = calculerContexte(ctx);
+    assert.deepEqual(c.tranches.map(t => t.appels), [2, 0, 0, 2, 1]);
+    assert.deepEqual([c.partGros, c.inconnus], [3 / 5, 1]);
+    assert.match(dessiner('vueObjectif'), /^60 % des réponses au-delà de 150k .*pas atteint$/);
+    assert.match(dessiner('vueContexte'), / 1 1 réponse hors de ce compte : contexte non fourni\.$/);
+    filtrer('claude-opus-5-5');
+    assert.deepEqual([calculerContexte(ctx).partGros, calculerContexte(ctx).inconnus], [0, 0]);
+    assert.doesNotMatch(dessiner('vueContexte'), /fourni/);
+  }, { brutes: DETAILS });
+});
+
+test('taille du contexte : rien que des réponses inconnues, la carte le dit au lieu de rester vide', async () => {
+  await avecVue(() => {
+    assert.deepEqual([calculerContexte(ctx).partGros, calculerContexte(ctx).inconnus], [null, 12]);
+    assert.equal(dessiner('vueObjectif'), '');
+    assert.equal(dessiner('vueContexte'), '12 réponses hors de ce compte : contexte non fourni.');
+  }, { brutes: avecDetail({ appels: 12, tailles: { sansContexte: 12 } }) });
+});
+
+test('export d\'avant le détail : signalé, sauf table vide ou illisible ; la vue reste lisible', async () => {
+  const modeles = table => ({ modeles_antigravity: table });
+  assert.deepEqual(
+    [antigravity(), DETAILS, modeles(ok([])), modeles({ status: 'error', data: [] }), {}].map(detailAbsentAntigravity),
+    [true, false, false, false, false],
+  );
+  await avecVue(() => {
+    assert.equal(calculerContexte(ctx), null);
+    assert.ok(calculerTypes(ctx).every(t => !('cout' in t)));
   });
 });
 

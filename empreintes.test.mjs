@@ -92,7 +92,7 @@ const ATTENDUES_ANTIGRAVITY = {
   'compactages_antigravity.json': 'fc69d94dbbd321a8',
   'heures_antigravity.json': '81d2dba8e1889565',
   'jours_antigravity.json': 'b65732e7aa838aa4',
-  'modeles_antigravity.json': '32b603bba9957a4e',
+  'modeles_antigravity.json': '9fbcd192c90adad5',
   'projets_antigravity.json': '94f2a13148eaefc7',
   'sessions_antigravity.json': '2770d65a7f52585f',
 };

@@ -182,8 +182,8 @@ l'archive reste.
 
 Sur le tableau de bord, un sélecteur **Claude Code | Antigravity** apparaît alors dans la barre latérale (Claude Code
 d'abord ; le choix est mémorisé). Les deux vues ont la même mise en page et les mêmes commandes : chiffres clés, une carte
-par modèle, jours / semaines / mois, heures (une colonne par semaine au-delà de 120 jours), types de jetons, dossiers,
-sessions, qualité des données et export CSV. Les semaines d'Antigravity sont celles du calendrier, car son forfait n'est
+par modèle, jours / semaines / mois, heures (une colonne par semaine au-delà de 120 jours), types de jetons avec leur coût,
+taille du contexte, dossiers, sessions, qualité des données et export CSV. Les semaines d'Antigravity sont celles du calendrier, car son forfait n'est
 pas connu. Cliquer sur un modèle ne garde que lui partout, sauf dans les dossiers, dont la table ne connaît pas le modèle. Le détail
 montré au survol est aussi dans les fichiers CSV. « Qualité des données » dit quelle part du coût est à un prix supposé,
 combien de réponses n'ont pas de tarif ou ont un compteur manquant, et ce qu'Antigravity ne fournit pas. Ses quotas ne

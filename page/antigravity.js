@@ -32,6 +32,13 @@ export function sourceLisible(voulue, brutes) {
     .some(([nom, table]) => nom.endsWith(SUFFIXE) === estAntigravity && table?.status === 'ok');
 }
 
+// Export d'avant le coût par type et les tailles de contexte. Une table vide n'a pas de colonnes : ce n'est pas un
+// export ancien, et Actualiser n'y changerait rien.
+export function detailAbsentAntigravity(brutes) {
+  const table = brutes?.[`modeles${SUFFIXE}`];
+  return table?.status === 'ok' && table.data.length > 0 && !('sansContexte' in table.data[0]);
+}
+
 const avecModele = lignes => lignes.map(r => ({ ...r, modele: r.modele ?? MODELE_INCONNU }));
 
 // Part des sous-agents dans les jetons de la session : 0 sans sous-agent, null si l'un des deux compteurs manque

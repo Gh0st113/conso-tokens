@@ -12,8 +12,8 @@ import { synchroniserBoutonCsv, synchroniserOutilsSessions, synchroniserRecherch
 import { elementModele } from './modeles.js';
 import {
   HEURES_PAR_TRANCHE, calculerChiffresCles, calculerContexte, calculerDossiers, calculerForfait, calculerHeures,
-  calculerModeles, calculerQualite, calculerQualiteClaude, calculerResume, calculerTypes, dateSession, lireSessions,
-  mentionsSession, modeleFiltre, partFamille,
+  calculerModeles, calculerQualite, calculerQualiteClaude, calculerResume, calculerTypes, compterSansPrix, dateSession,
+  lireSessions, mentionsSession, modeleFiltre, partFamille,
 } from './vue-calcul.js';
 import {
   barreProportion, caseElement, cout, jetons, ligneAutre, noeud, phrases, preparerZone, siConnu, valeur,
@@ -476,7 +476,8 @@ const nomType = (code, ctx) => ({
 // Un type que la source ne chiffre pas n'a que sa barre de jetons.
 function dessinerTypes(el, ctx) {
   preparerZone(el);
-  el.append(...calculerTypes(ctx).toSorted((a, b) => (a.jetons === null) - (b.jetons === null)).map(t => {
+  const types = calculerTypes(ctx);
+  el.append(...types.toSorted((a, b) => (a.jetons === null) - (b.jetons === null)).map(t => {
     const montants = [jetons(t.jetons, ctx)];
     if (t.jetons !== null && 'cout' in t) montants.push(cout(t.cout, ctx));
     if (t.jetons !== null && t.horsTotal) montants.push(tr('vue.horsTotal'));
@@ -492,6 +493,9 @@ function dessinerTypes(el, ctx) {
       )),
     );
   }));
+  // Sans aucun coût affiché (modèle sans tarif choisi, export ancien), la note ne se rattacherait à rien
+  const sansPrix = types.some(t => t.cout != null) ? compterSansPrix(ctx) : 0;
+  if (sansPrix) el.append(noeud('p', 'cc-muted', phrases(ctx).typesSansPrix(sansPrix, ctx.int(sansPrix))));
 }
 
 // Les tranches au-delà de 150k sont foncées : ce sont elles que l'objectif veut limiter
@@ -500,15 +504,16 @@ function dessinerContexte(el, ctx) {
   const c = calculerContexte(ctx);
   if (!c) return;
   const max = Math.max(...c.tranches.map(t => t.appels));
-  el.append(...c.tranches.map(t => noeud(
+  if (max) el.append(...c.tranches.map(t => noeud(
     'div', 'cc-vue-tranche', noeud('span', '', libelles.tranche(t.code)),
     barreProportion(t.appels / max, t.gros ? '' : 'cc-vue-clair'), noeud('b', 'cc-num', ctx.int(t.appels)),
   )));
+  if (c.inconnus) el.append(noeud('p', 'cc-muted', phrases(ctx).contexteInconnu(c.inconnus, ctx.int(c.inconnus))));
 }
 
 function dessinerObjectifContexte(el, ctx) {
   const c = calculerContexte(ctx);
-  if (!c) { el.replaceChildren(); return; }
+  if (!c || c.partGros === null) { el.replaceChildren(); return; }
   const objectif = ctx.objectifContexte(), atteint = c.partGros < objectif, p = phrases(ctx);
   el.replaceChildren(
     noeud('b', '', ctx.pct(c.partGros)), p.auDela150k,

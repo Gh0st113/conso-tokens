@@ -110,7 +110,9 @@ read and write files, and print. Everything else is in `lib/`; only `config`, `t
   `null` while no answer provides the counter. The other five tables share the columns `cout`, `appels`, `jetons`,
   `entree`, `ecritureCache`, `lectureCache`, `sortie`, `reflexion`, `coutSuppose` (part of `cout` at an assumed price),
   `appelsSansTarif` and `appelsIncomplets` (answers with a missing counter); `compactages_antigravity` has only the
-  counters. `heures_antigravity` has one row per day, clock hour (`heure`, 0 to 23, same time zone as the days) and
+  counters. `modeles_antigravity` also has the cost per token type (`coutEntree`, `coutEcriture`, `coutLecture`,
+  `coutSortie`) and the replies per context size (same ranges as `details`); `sansContexte` counts the replies whose
+  size is unknown, because the input or the cache read is missing. `heures_antigravity` has one row per day, clock hour (`heure`, 0 to 23, same time zone as the days) and
   model, none for an hour without any answer; when clocks go back, both 2 am hours share a row. Costs are rounded to a
   millionth of a dollar, not a cent; days without any answer have no row. A session is a top conversation with its
   sub-agents. `agreger.mjs` writes the file in the data folder (whatever `--output` says) and deletes it when the source

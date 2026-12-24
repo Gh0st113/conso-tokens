@@ -177,7 +177,8 @@ Turning the key off removes them at the next `update`; the archive stays.
 
 On the dashboard, a **Claude Code | Antigravity** selector then appears in the sidebar (Claude Code first; the choice is
 remembered). Both views share one layout and the same controls: key figures, one card per model, days / weeks / months,
-hours (one column per week beyond 120 days), token types, folders, sessions, data quality and CSV export. Antigravity
+hours (one column per week beyond 120 days), token types with their cost, context size, folders,
+sessions, data quality and CSV export. Antigravity
 weeks are calendar weeks, since its plan is not known. Clicking a model keeps only that one everywhere except in the
 folders, whose table does not know the model. The details shown on hover are also in the CSV files. "Data quality" says
 how much of the cost is at an assumed price, how many replies have no price or a missing counter, and what Antigravity
