@@ -6,6 +6,11 @@ All notable changes to `conso-tokens` are listed here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- Antigravity view: when no selected reply has a known context size, the "Context size" card says so. It used to say "not
+  counted here", although no count was shown.
+
 ## [0.11.0] - 2026-12-25
 
 ### Added

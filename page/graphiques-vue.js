@@ -508,7 +508,10 @@ function dessinerContexte(el, ctx) {
     'div', 'cc-vue-tranche', noeud('span', '', libelles.tranche(t.code)),
     barreProportion(t.appels / max, t.gros ? '' : 'cc-vue-clair'), noeud('b', 'cc-num', ctx.int(t.appels)),
   )));
-  if (c.inconnus) el.append(noeud('p', 'cc-muted', phrases(ctx).contexteInconnu(c.inconnus, ctx.int(c.inconnus))));
+  if (!c.inconnus) return;
+  // Sans aucune barre, « hors de ce compte » ne se rattacherait à rien
+  const note = max ? phrases(ctx).contexteInconnu : phrases(ctx).contexteAbsent;
+  el.append(noeud('p', 'cc-muted', note(c.inconnus, ctx.int(c.inconnus))));
 }
 
 function dessinerObjectifContexte(el, ctx) {
