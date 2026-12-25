@@ -1282,6 +1282,8 @@ html, body {
 .cc-quota-tiers .cc-forfait-corps { margin-top: 12px; color: var(--color-fg); }
 /* L'orange de la barre de la vue Claude : le bleu est celui de Gemini */
 .cc-quota-tiers .cc-forfait-barre i { background: var(--cc-serie-0); }
+/* Rapproché du texte : l'orange pur manque de contraste en petit sur fond clair */
+.cc-quota-tiers summary { color: color-mix(in oklab, var(--cc-serie-0) 80%, var(--color-fg)); }
 
 .cc-partie { display: grid; gap: 4px; margin-top: 14px; }
 .cc-partie h2 { font: 400 1.35rem/1.2 var(--font-anthropic-serif); }
