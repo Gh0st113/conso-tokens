@@ -3,13 +3,18 @@
 // Lancer : node --test
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { agreger } from './lib/agregats.mjs';
+import { CYCLE_DEFAUT } from './lib/semaine.mjs';
+import { construireTables } from './lib/tables.mjs';
 import { detailAbsent, vueClaude } from './page/claude.js';
+import { LANGUES } from './page/dico.js';
 import { dernierJourDonnees, premierJourDonnees } from './page/donnees.js';
 import { estEnCours } from './page/graphiques-tendances.js';
+import { libelles } from './page/libelles.js';
 import { elementModele, noterModelesConnus } from './page/modeles.js';
 import {
   calculerChiffresCles, calculerContexte, calculerForfait, calculerJour, calculerModeles, calculerQualiteClaude,
-  calculerResume, calculerRythme, calculerTendances, calculerTypes, partFamille,
+  calculerResume, calculerRythme, calculerTendances, calculerTypes, construireCsvSessions, partFamille,
 } from './page/vue-calcul.js';
 
 const ok = data => ({ status: 'ok', data });
@@ -150,6 +155,85 @@ test('modèle sans tarif : coût inconnu, jamais 0 $ ; ses jetons et ses répons
   assert.deepEqual(ctx.table('sessions').data.map(r => [r.cout, r.partiel]), [[null, false], [2, true], [2, false]]);
   assert.equal(calculerTypes(creerCtx(brutes, { modele: 'Opus 9.9' })).find(t => t.code === 'sortie').cout, null);
   assert.deepEqual(calculerQualiteClaude(ctx).modelesSansTarif, ['Opus 9.9']);
+});
+
+// De la réponse au CSV : le détail se perdait ENTRE l'export et la page, que les autres tests lisent chacun de son côté
+const SESSIONS = {
+  A: [['Opus 5.5', 2]], B: [['Opus 5.5', 3], ['Futur 9', 2]], B0: [['Haiku 5.5', 3], ['Futur 9', 2]],
+  C: [['Futur 9', 3], ['Opus 5.5', 1]], D: [['Futur 9', 2]], D2: [['Futur 9', 2], ['Futur 10', 1]],
+  E: [['Futur 9', 3], ['Haiku 5.5', 1]], F: [['Haiku 5.5', 1]],
+};
+function exporterSessions() {
+  const appels = Object.entries(SESSIONS).flatMap(([session, modeles]) => modeles.flatMap(([modele, nombre]) => (
+    Array.from({ length: nombre }, (_, i) => ({
+      ts: `2026-11-20T09:0${i}:00Z`, projet: 'p1', session, sousAgent: false, modele, entree: 1, ecritureCache: 20,
+      ecriture1h: 0, ecriture5m: 20, lectureCache: 300, sortie: modele === 'Opus 5.5' ? 50000 : 100, reflexion: 7,
+    })))));
+  const reglages = { cycle: CYCLE_DEFAUT, resets: {}, resetsPrecis: [] };
+  const donnees = agreger({
+    ...reglages, appels, limites: [], releves: [], paliers: {},
+    tarifs: { 'Opus 5.5': [4, 20, 0.2], 'Haiku 5.5': [0.1, 0.5, 0.01] },
+  });
+  const { tables } = construireTables(donnees, {
+    ...reglages, forfaits: [], trous: [], maintenant: Date.parse('2026-11-20T12:00:00Z'),
+  });
+  return Object.fromEntries(Object.entries(tables).map(([nom, lignes]) => [nom, ok(lignes)]));
+}
+function csvSessions(brutes, langue) {
+  Object.assign(libelles, { langue, formats: LANGUES[langue] });
+  try {
+    const ctx = creerCtx(brutes, {
+      langue, tri: { champ: 'session', sens: 1 }, locale: () => LANGUES[langue].locale, nomDossier: d => d,
+      annees: () => ['2026'], dateHeureParis: d => d.toISOString(),
+    });
+    const [entetes, ...lignes] = construireCsvSessions(ctx).contenu.split('\r\n').map(l => l.split(','));
+    return { entetes, parId: Object.fromEntries(lignes.map(l => [l[0], l])) };
+  } finally {
+    Object.assign(libelles, { langue: 'fr', formats: LANGUES.fr });
+  }
+}
+// Export de la 0.14 : ni compteurs par type, ni réponses sans tarif
+function avantDetailSessions(brutes) {
+  const nouvelles = ['entree', 'ecritureCache', 'lectureCache', 'sortie', 'appelsSansTarif'];
+  const anciennes = brutes.sessions.data.map(r => (
+    Object.fromEntries(Object.entries(r).filter(([champ]) => !nouvelles.includes(champ)))));
+  return { ...brutes, sessions: ok(anciennes) };
+}
+
+test('CSV des sessions : jetons par type et coût partiel, de la réponse au fichier', () => {
+  const brutes = exporterSessions();
+  const fr = csvSessions(brutes, 'fr'), en = csvSessions(brutes, 'en');
+  assert.deepEqual(fr.entetes.slice(9), [
+    'Jetons', 'Entrée neuve (jetons)', 'Écriture du cache (jetons)', 'Contexte relu (jetons)', 'Sortie (jetons)',
+  ]);
+  assert.deepEqual(en.entetes.slice(9), [
+    'Tokens', 'Fresh input (tokens)', 'Cache write (tokens)', 'Context read back (tokens)', 'Output (tokens)',
+  ]);
+  assert.deepEqual(fr.parId.A.slice(9), ['100642', '2', '40', '600', '100000']);
+  // [réserve, coût] : une part inconnue n'est jamais tue, et jamais écrite 0 $
+  const lire = ({ parId }) => Object.fromEntries(Object.entries(parId).map(([id, l]) => [id, [l[4], l[8]]]));
+  assert.deepEqual(lire(fr), {
+    A: ['', '2'], B: ['coût partiel', '3'], B0: ['sans tarif', 'inconnu'], C: ['coût partiel', '1'],
+    D: ['sans tarif', 'inconnu'], D2: ['sans tarif', 'inconnu'], E: ['sans tarif', 'inconnu'], F: ['', '0'],
+  });
+  assert.deepEqual(lire(en), {
+    A: ['', '2'], B: ['partial cost', '3'], B0: ['no price', 'unknown'], C: ['partial cost', '1'],
+    D: ['no price', 'unknown'], D2: ['no price', 'unknown'], E: ['no price', 'unknown'], F: ['', '0'],
+  });
+});
+
+test('export d\'avant le détail des sessions : signalé, même CSV qu\'avant', () => {
+  const neuf = exporterSessions(), ancien = avantDetailSessions(neuf);
+  const { sessions: _, ...sansTable } = ancien, illisible = { ...ancien, sessions: { status: 'error', data: [] } };
+  assert.deepEqual(
+    [ancien, { ...ancien, sessions: ok([]) }, sansTable, illisible, neuf].map(detailAbsent),
+    [true, false, false, false, false],
+  );
+  const { entetes, parId } = csvSessions(ancien, 'fr');
+  assert.equal(entetes.length, 10);
+  assert.deepEqual(
+    ['A', 'B', 'C', 'D', 'E'].map(id => parId[id][4]), ['', '', 'coût partiel', 'sans tarif', 'sans tarif'],
+  );
 });
 
 test('types de jetons : part du volume et part du coût ; la réflexion, déjà dans la sortie, n\'a pas de ligne', () => {

@@ -728,7 +728,7 @@ function dessinerSessions(corps, ctx) {
   corps.append(...res.affichees.map(r => {
     const ligne = ligneSession(r, ctx, max);
     ligne.dataset.key = r.session;
-    // Claude Code ne détaille pas les jetons d'une session : tout le reste est déjà dans la ligne
+    // Ancien export de Claude Code, sans détail des jetons : tout le reste est déjà dans la ligne
     if (r.lectureCache === undefined) return ligne;
     ligne.addEventListener('pointermove', ev => {
       const zone = cadre.getBoundingClientRect();

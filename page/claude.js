@@ -13,10 +13,12 @@ function preparerLigne(r) {
   return { ...r, ...couts, coutSuppose: 0, appelsSansTarif: sansTarif ? r.appels : 0, appelsIncomplets: 0 };
 }
 
-// Le modèle principal peut être sans tarif alors que d'autres réponses de la session ont un coût : il est partiel
-const preparerSession = r => ({
-  ...r, cout: estSansTarif(r) && !r.cout ? null : r.cout, appelsSansTarif: estSansTarif(r) ? r.appels : 0,
-});
+// Une session mêle plusieurs modèles : avec des réponses sans tarif, son coût est partiel, ou inconnu s'il vaut 0.
+// Export d'avant (jusqu'à la 0.14) : seul le modèle principal est connu.
+function preparerSession(r) {
+  const appelsSansTarif = r.appelsSansTarif ?? (estSansTarif(r) ? r.appels : 0);
+  return { ...r, cout: appelsSansTarif > 0 && !r.cout ? null : r.cout, appelsSansTarif };
+}
 
 // Compteurs absents d'un export d'avant la 0.10 : non fournis, jamais 0
 const SANS_DETAIL = {
@@ -42,4 +44,9 @@ export function vueClaude(brutes) {
   return resultat;
 }
 
-export const detailAbsent = brutes => Object.hasOwn(brutes ?? {}, 'modeles') && !Object.hasOwn(brutes, 'details');
+// Détail par modèle (absent avant la 0.10) ou par session (absent jusqu'à la 0.14). Une table vide n'a pas de colonnes.
+export function detailAbsent(brutes) {
+  const session = brutes?.sessions?.data?.[0];
+  return Object.hasOwn(brutes ?? {}, 'modeles') && !Object.hasOwn(brutes, 'details')
+    || Boolean(session) && !('lectureCache' in session);
+}

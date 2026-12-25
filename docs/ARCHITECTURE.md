@@ -162,7 +162,8 @@ read and write files, and print. Everything else is in `lib/`; only `config`, `c
 - `tables.mjs` is pure: `donnees.json` → the 19 tables (`construireTables`), with `GROUPES` and `formatAncien`.
   `details` has one row per day, plan week and model (counters, cost per token type, replies per context size), so the
   page can filter every figure by model; the day of the weekly reset has rows in two weeks. `heures` has one row per
-  day, clock hour and model, like `heures_antigravity`. Their costs are rounded to a millionth of a dollar.
+  day, clock hour and model, like `heures_antigravity`. Their costs are rounded to a millionth of a dollar. `sessions`
+  has the tokens per type and `appelsSansTarif`, the replies of any of its models without a price.
 - `controles.mjs` is pure (no disk access, `maintenant` passed in). There are two levels: `anomalie` (a certain bug in
   agreger/exporter) and `aVerifier` (implausible but possibly true). It owns `ETATS_HEBDO` (the list of weekly states,
   same list as `ETATS` in the page), `controlerAntigravity` (each Antigravity table against its own total, no session
@@ -204,7 +205,8 @@ read and write files, and print. Everything else is in `lib/`; only `config`, `c
     be read much later. So is a week that has not started: at 0%, with no reset date or one seven days after the reading.
   - `claude.js`: the Claude Code source. `vueClaude` gives its tables the same shape as those of `vueAntigravity`, from
     `details` and `heures`; the cost of a model without a price, 0 in the export, becomes `null`. With an export from
-    before 0.10, the missing counters are `null`, the hours card says so, and `detailAbsent` shows a note.
+    before 0.10, the missing counters are `null`, the hours card says so, and `detailAbsent` shows a note; it also does
+    when the sessions have no tokens per type (up to 0.14).
   - `modeles.js`: name, symbol, version and colour of a model, for both sources. `nomModele` makes a readable name from
     any slug; `FAMILLES_CLAUDE` declares each Claude family's hues (Opus and Sonnet grade their three latest versions
     across the full history, then fall back to neutral grey), and Antigravity reuses `--cc-opus-0` and `--cc-sonnet-0`
