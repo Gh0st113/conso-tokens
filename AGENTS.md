@@ -17,7 +17,7 @@ Node.js 22+, plain ES modules (`.mjs`), no dependency, no build or lint step. `p
 
 ```
 node agreger.mjs                 # logs → <data>/donnees.json (+ archive-appels.json; Antigravity: + 2 files)
-node exporter.mjs                # donnees.json → <data>/export/*.json (19 tables, or 26), CONTRÔLES, DÉPÔT
+node exporter.mjs                # donnees.json → <data>/export/*.json (19 tables, or 27), CONTRÔLES, DÉPÔT
 node servir.mjs [--port <n>] [--no-open]   # offline server on 127.0.0.1: page, export/, POST /api/update
 node --test                      # all tests (lib/**/*.test.mjs and the root ones)
 node --test lib/semaine.test.mjs # one file
@@ -73,9 +73,9 @@ package breaks. Per-module detail (exports, rules, page files): `docs/ARCHITECTU
 - `sources/` has one module per AI tool, the only code that opens and understands that tool's logs, so the "never
   conversation content" rule lives there (`claude-code.mjs`: `lireJournaux`; `antigravity.mjs`, off unless the
   `antigravity` config key enables it; `antigravity-dossiers.mjs`: its folders and sub-agents, three columns of its
-  database, never the titles). `sources/parcours.mjs` holds what they share and knows no log format. `lecture.mjs` (one
+  database, never the titles; `antigravity-quotas.mjs`: its weekly quotas, from the log of the sonar plugin). `sources/parcours.mjs` holds what they share and knows no log format. `lecture.mjs` (one
   archive per tool, `%` readings) re-exports their functions.
-- `agregats`, `agregats-antigravity`, `tarifs-antigravity`, `hebdo`, `tables` and `controles` are pure (`controles`: no
+- `agregats`, `agregats-antigravity`, `quotas-antigravity`, `tarifs-antigravity`, `hebdo`, `tables` and `controles` are pure (`controles`: no
   disk access, `maintenant` passed in; two levels, `anomalie` = certain bug, `aVerifier` = implausible but possibly
   true).
 - `serveur.mjs`: strict `Host` / `Origin` / `Content-Type` checks, explicit static asset whitelist (never serves
@@ -127,6 +127,8 @@ names); fix it when you touch it, in a change of its own if it is more than form
   redraws every minute, at midnight and at the weekly reset.
 - `forfait-page.test.mjs` (root) covers the plan week card: where the cycle details are, the "default cycle" warning and
   the card without any known week.
+- `quotas-page.test.mjs` (root) covers the weekly quota card of the Antigravity view: gauge, pace, early reset, folded
+  second quota, reading too old or missing.
 - `heures-page.test.mjs` (root) draws the hours grid twice in one frame: the first drawing must not overwrite the dates.
 - `couleurs.test.mjs` (root) reads `page/theme.css` and computes the contrast of the accent and warning texts, and the
   distance between the model colours of each view, also as seen with three kinds of colour blindness.

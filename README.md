@@ -78,8 +78,8 @@ node cli.mjs serve
   injection (weekly cap, Fable cap, days, hours, all filtered sessions), and automatic consistency checks after every
   export (`CHECKS: OK`).
 - **Google Antigravity (optional)**: with the `antigravity` key on, a **Claude Code | Antigravity** selector shows its
-  usage in the same page layout, with its own data: sessions with their subagents, and compactions counted apart. The two
-  sources are never added together.
+  usage in the same page layout, with its own data: weekly quotas (with the sonar plugin), sessions with their subagents,
+  and compactions counted apart. The two sources are never added together.
 
 > **Quota `%` readings**: with the companion mod [**sonar**](https://github.com/Gh0st113/sonar) (`~/.claude/sonar/quota-log.jsonl`), weekly cap estimation is automatic and accurate. Without sonar, the dashboard uses limit events from Claude Code logs (plus optional manual entries in `readings.json`).
 
@@ -89,7 +89,7 @@ node cli.mjs serve
 
 | Command | Purpose |
 |---|---|
-| `conso-tokens update` | Aggregates logs then exports the 19 tables (26 with `antigravity` on) + `_tables.json` and consistency checks (`--full` to re-read all logs) |
+| `conso-tokens update` | Aggregates logs then exports the 19 tables (27 with `antigravity` on) + `_tables.json` and consistency checks (`--full` to re-read all logs) |
 | `conso-tokens serve` | Starts the local server on `127.0.0.1:8421` (`--port <n>`, `--no-open`, `--update-timeout <seconds>`, `--demo`) |
 | `conso-tokens aggregate` | Reads logs → `donnees.json` (`--logs <dir>`, `--output <file>`, `--quota-log <file>`, `--full`) |
 | `conso-tokens export` | Generates `export/*.json` from `donnees.json` + checks |
@@ -169,20 +169,28 @@ previews. This needs Node.js 22.15 or later; otherwise, or if the database canno
 previous runs and from the index kept by the sonar plugin, and a warning says so. All this is saved from now on, even if
 Antigravity deletes a transcript later.
 
-These answers are priced at public API rates (an equivalent, not a bill) in `donnees-antigravity.json` and in seven
+These answers are priced at public API rates (an equivalent, not a bill) in `donnees-antigravity.json` and in eight
 tables of their own in `export/`: `jours_antigravity`, `projets_antigravity`, `modeles_antigravity`,
-`heures_antigravity` (per hour of the day), `sessions_antigravity`, `compactages_antigravity` and
-`reglages_antigravity` (when the transcripts were read). They are never added to Claude Code's figures, which do not
+`heures_antigravity` (per hour of the day), `sessions_antigravity`, `compactages_antigravity`,
+`quotas_antigravity` (weekly quotas) and `reglages_antigravity` (when the transcripts were read). They are never added to Claude Code's figures, which do not
 change. In these tables, `null` means "not provided" or "unknown", not 0. Turning the key off removes them at the next `update`; the archive stays.
 
 On the dashboard, a **Claude Code | Antigravity** selector then appears in the sidebar (Claude Code first; the choice is
 remembered). Both views share one layout and the same controls: key figures, one card per model, days / weeks / months,
 hours (one column per week beyond 120 days), token types with their cost, context size, folders,
 sessions, data quality and CSV export. Antigravity
-weeks are calendar weeks, since its plan is not known. Clicking a model keeps only that one everywhere except in the
+weeks are calendar weeks, since each of its quotas has its own reset. Clicking a model keeps only that one everywhere except in the
 folders, whose table does not know the model. The details shown on hover are also in the CSV files. "Data quality" says
 how much of the cost is at an assumed price, how many replies have no price or a missing counter, and what Antigravity
-does not provide. Antigravity's quotas are not shown yet.
+does not provide.
+
+**Weekly quotas**: at the top of this view, a gauge shows the official percentage of the Gemini quota, and a folded line
+the one of the Claude and GPT models. They come from the log of the [sonar](https://github.com/Gh0st113/sonar) plugin for
+Antigravity (`~/.gemini/sonar/quota-log.jsonl`), never from an estimate, and the card says how old the reading is.
+Without that plugin, the card only says that there is no reading. If Google resets a quota early, the pace starts from
+that moment, as soon as the percentage drops by 5 points or more. An early reset under 5% goes unnoticed: the pace is
+then too optimistic for a while. Under 2%, sonar keeps the old figure until the use goes past it. There is no cap in
+dollars: the price of one point depends too much on the Gemini model.
 
 What these costs cannot tell:
 
@@ -196,7 +204,7 @@ What these costs cannot tell:
 - **Gemini prices** are entered by hand (page read on December 22, 2026): `conso-tokens prices` does not update them.
   A model without a known price keeps its tokens, has no cost, and is reported.
 - **Compactions** carry tokens but no model, so no price: they are kept apart, outside every total.
-- **A quota shared between several people**: use by the others at the same time cannot be seen here.
+- **A quota shared between several people**: use by the others is in the percentage of the quota, but not in the costs.
 
 **Folder names**: Claude Desktop scratch folders (`…-Claude-…-scratch-workspaces-…` under `AppData`,
 `Application Support` or `.config` / `.local/share`, and `…-Temp-claude-…-scratchpad`) are grouped under

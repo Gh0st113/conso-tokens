@@ -95,6 +95,14 @@ read and write files, and print. Everything else is in `lib/`; only `config`, `t
   `sousAgent`, `agent`, `cleProjet` (same form as Claude Code's folder keys, so naming rules are shared) and `projet`.
   It runs on every pass and is never archived: a folder may arrive after a transcript that will not be read again.
   Several folders: the first one counts. No folder: `SANS_DOSSIER`, never `null`, which means Cowork in `agregats.mjs`.
+- `sources/antigravity-quotas.mjs` reads the weekly quota readings of the sonar plugin for Antigravity
+  (`~/.gemini/sonar/quota-log.jsonl`, `lireQuotas`): one `{ quota, t, pct, remise }` per line. `quota` is the `pool` of the
+  log: `gemini`, or `3p` for the Claude and GPT models. `presence` lines (nothing changed for 15 minutes) count as readings.
+- `quotas-antigravity.mjs` is pure: those readings → one row per quota (`quotasHebdo`), the last official percentage and
+  the start of its counter (`debut`): seven days before the reset, or the time of an early reset. A drop of 5 points or
+  more in the same window is one, unless the next reading goes back up. `debut` is `null` when the time of the drop is
+  not known (not near 0, or found after a long gap): the page then shows no pace. No estimate and no cap in dollars: the
+  price of one point varies too much between Gemini models.
 - `fichiers.mjs`: shared atomic writes (`ecrireAtomique`, unique temp file + `renameSync`) and exclusive data-directory
   locking (`acquerirVerrou` / `avecVerrou`, `wx` lock file with PID + timestamp and stale-lock recovery).
 - `agregats.mjs` is pure: answers, limits and readings → the fields of `donnees.json` (`agreger`). It works on copies,
@@ -105,8 +113,9 @@ read and write files, and print. Everything else is in `lib/`; only `config`, `t
   (`coutCredits`, `sortieCredits`), which `hebdo.mjs` subtracts from the week and copies to `plafondsHebdo`. These
   fields exist only with the key set, and `exporter.mjs` refuses to run if the periods differ from the config.
 - `agregats-antigravity.mjs` is pure: attached answers (`rattacher`) → `donnees-antigravity.json` (`agregerAntigravity`:
-  unrounded sums per day, folder, model, hour and session, `total`, `compactages` apart) → the seven `…_antigravity`
-  tables (`construireTablesAntigravity`). Nothing in common with `donnees.json`: no plan week, no cap. A sum stays
+  unrounded sums per day, folder, model, hour and session, `total`, `compactages` apart) → the eight `…_antigravity`
+  tables (`construireTablesAntigravity`). Nothing in common with `donnees.json`: no cap, and `quotas_antigravity` is
+  the output of `quotasHebdo` as is. A sum stays
   `null` while no answer provides the counter. `reglages_antigravity` is one row with `genereLe`, apart
   from `reglages` so that Claude Code's tables stay the same. The five main tables share the columns `cout`, `appels`,
   `jetons`,
@@ -176,7 +185,9 @@ read and write files, and print. Everything else is in `lib/`; only `config`, `t
   - `antigravity.js`: the Antigravity source (#130). `sourceAffichable` picks the source (Antigravity only if its five
     0.8.0 tables are in `_tables.json`, else Claude; without `heures_antigravity`, only the hours card says so);
     `vueAntigravity` prepares its tables for the page (a `null` model becomes `MODELE_INCONNU`, so it can be filtered);
-    its weeks and months are calendar ones, since the plan is unknown.
+    its weeks and months are calendar ones, since each quota has its own reset. Without `quotas_antigravity`, only the
+    quota card says so. Whether a window is over is decided on the page (`calculerQuota`), not in the export, which may
+    be read much later.
   - `claude.js`: the Claude Code source. `vueClaude` gives its tables the same shape as those of `vueAntigravity`, from
     `details` and `heures`; the cost of a model without a price, 0 in the export, becomes `null`. With an export from
     before 0.10, the missing counters are `null`, the hours card says so, and `detailAbsent` shows a note.

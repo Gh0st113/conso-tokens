@@ -1278,6 +1278,11 @@ html, body {
 .cc-forfait-pied summary { max-width: calc(100% - 9rem); }
 .cc-forfait-pied a { justify-self: end; color: var(--cc-accent); font-size: var(--cds-font-size-caption); }
 
+/* Second quota d'Antigravity, dans son volet : même lecture que le premier, sans le gris des notes pliables */
+.cc-quota-tiers .cc-forfait-corps { margin-top: 12px; color: var(--color-fg); }
+/* L'orange de la barre de la vue Claude : le bleu est celui de Gemini */
+.cc-quota-tiers .cc-forfait-barre i { background: var(--cc-serie-0); }
+
 .cc-partie { display: grid; gap: 4px; margin-top: 14px; }
 .cc-partie h2 { font: 400 1.35rem/1.2 var(--font-anthropic-serif); }
 .cc-nav-partie { padding: 12px 10px 2px; font-size: 0.75rem; font-weight: 600; color: var(--color-fg-muted); }

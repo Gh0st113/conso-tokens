@@ -14,7 +14,7 @@ import { synchroniserBoutonCsv, synchroniserOutilsSessions, synchroniserRecherch
 import { elementModele } from './modeles.js';
 import {
   HEURES_PAR_TRANCHE, calculerAge, calculerChiffresCles, calculerContexte, calculerDossiers, calculerForfait,
-  calculerHeures, calculerJour, calculerModeles, calculerQualite, calculerQualiteClaude, calculerResume,
+  calculerHeures, calculerJour, calculerModeles, calculerQualite, calculerQualiteClaude, calculerQuota, calculerResume,
   calculerRythme, calculerTypes, compterSansPrix, dateSession, lireSessions, mentionsSession, modeleFiltre, partFamille,
 } from './vue-calcul.js';
 import {
@@ -219,21 +219,38 @@ function phraseRythme(r, ctx) {
 }
 
 // Sous la jauge : part de la semaine déjà écoulée, temps restant, et prévision
-function ligneRythme(f, r, ctx) {
-  const p = phrases(ctx).rythme, fin = new Date(ctx.resetDu(f.semaine).getTime() + SEMAINE_MS);
+function ligneRythme(fin, r, ctx) {
+  const p = phrases(ctx).rythme;
   const texte = noeud('p', 'cc-muted');
   if (r) {
     const legende = noeud('i', 'cc-forfait-repere');
     legende.setAttribute('aria-hidden', 'true');
     texte.append(legende, `${p.ecoule(ctx.pct(r.ecoule), r.depuisReset, r.decale)} `);
   }
-  texte.append(p.reset(jourEtHeure(fin, ctx)), noeud('b', '', p.duree(fin - Date.now())), '.');
+  texte.append(p.reset(jourEtHeure(new Date(fin), ctx)), noeud('b', '', p.duree(fin - Date.now())), '.');
   const ligne = noeud('div', 'cc-forfait-rythme', texte);
   if (r) {
     const [phrase, alerte] = phraseRythme(r, ctx);
     ligne.append(noeud('span', `cc-pastille ${alerte ? 'cc-ko' : 'cc-ok'}`, phrase));
   }
   return ligne;
+}
+
+// Barre faite de tronçons [classe, part de 0 à 1], repère de la part de semaine écoulée, et total en toutes lettres
+function ligneJauge(troncons, ecoule, total) {
+  const barre = noeud('div', 'cc-forfait-barre', ...troncons.map(([classe, part]) => {
+    const troncon = noeud('i', classe);
+    troncon.style.width = `${part * 100}%`;
+    return troncon;
+  }));
+  const piste = noeud('div', 'cc-forfait-piste', barre);
+  piste.setAttribute('aria-hidden', 'true'); // mêmes chiffres en toutes lettres à côté et dessous
+  if (ecoule !== null) {
+    const repere = noeud('i', 'cc-forfait-repere');
+    repere.style.left = `${ecoule * 100}%`;
+    piste.append(repere);
+  }
+  return noeud('div', 'cc-forfait-ligne', piste, noeud('strong', 'cc-vue-chiffre', total));
 }
 
 // Aucune semaine connue : la carte garde son titre, car elle porte aussi le détail du cycle
@@ -264,20 +281,53 @@ function dessinerForfait(el, ctx) {
   const contenu = [noeud('div', 'cc-forfait-tete', noeud('h2', '', titre), noeud('p', 'cc-muted', texte))];
   if (f.part !== null || f.atteint) {
     const total = f.atteint ? 1 : Math.min(1, f.part + f.horsPC);
-    const ici = noeud('i'), ailleurs = noeud('i', 'cc-forfait-ailleurs');
-    ici.style.width = `${Math.max(0, total - f.horsPC) * 100}%`;
-    ailleurs.style.width = `${Math.min(total, f.horsPC) * 100}%`;
-    const piste = noeud('div', 'cc-forfait-piste', noeud('div', 'cc-forfait-barre', ici, ailleurs));
-    piste.setAttribute('aria-hidden', 'true'); // mêmes chiffres en toutes lettres à côté et dessous
-    if (rythme) {
-      const repere = noeud('i', 'cc-forfait-repere');
-      repere.style.left = `${rythme.ecoule * 100}%`;
-      piste.append(repere);
-    }
-    contenu.push(noeud('div', 'cc-forfait-ligne', piste, noeud('strong', 'cc-vue-chiffre', ctx.pct(total))));
+    const troncons = [['', Math.max(0, total - f.horsPC)], ['cc-forfait-ailleurs', Math.min(total, f.horsPC)]];
+    contenu.push(ligneJauge(troncons, rythme ? rythme.ecoule : null, ctx.pct(total)));
   }
-  if (enCours) contenu.push(ligneRythme(f, rythme, ctx));
+  if (enCours) contenu.push(ligneRythme(ctx.resetDu(f.semaine).getTime() + SEMAINE_MS, rythme, ctx));
   el.replaceChildren(...contenu);
+}
+
+// Quota hebdo d'Antigravity : même carte que la semaine de forfait, mais le % est l'officiel, tel que relevé
+function contenuQuota(q, nom, balise, ctx) {
+  const p = phrases(ctx).quota;
+  const jour = q.ouverture === null || q.fini ? null : ctx.jourLong(ctx.jourParis(new Date(q.ouverture)));
+  const texte = q.fini
+    ? p.fini(jourEtHeure(new Date(q.fin), ctx))
+    : p.releve({
+      age: Date.now() - q.vuLe, atteint: q.part >= 1,
+      reset: q.resetLe === null ? null : momentReset(new Date(q.resetLe).toISOString().slice(0, 16), ctx),
+    });
+  const contenu = [
+    noeud('div', 'cc-forfait-tete', noeud(balise, '', p.titre(nom, jour)), noeud('p', 'cc-muted', texte)),
+    ligneJauge([['', q.part ?? 0]], q.rythme ? q.rythme.ecoule : null, q.part === null ? '—' : ctx.pct(q.part)),
+  ];
+  if (q.fin !== null && !q.fini) contenu.push(ligneRythme(q.fin, q.rythme, ctx));
+  return contenu;
+}
+
+function dessinerQuotaGemini(el, ctx) {
+  const { status } = ctx.table('quotas'), p = phrases(ctx).quota;
+  el.classList.remove('dash-skeleton');
+  if (status === 'loading') { el.replaceChildren(); return; }
+  const q = calculerQuota(ctx, 'gemini');
+  if (q) { el.replaceChildren(...contenuQuota(q, 'Gemini', 'h2', ctx)); return; }
+  let raison = p.aucun;
+  if (status === 'error') raison = tr('etat.erreur');
+  else if (status !== 'ok') raison = p.ancienExport;
+  el.replaceChildren(noeud('h2', '', p.titre('Gemini', null)), noeud('p', 'cc-muted', raison));
+}
+
+// Quota des modèles Claude et GPT d'Antigravity, dans un volet replié. Le volet et son intitulé restent en place d'un
+// dessin à l'autre : ouvert, il ne se referme pas, et le clavier y garde sa place.
+const quotaTiers = ctx => calculerQuota(ctx, '3p');
+function dessinerQuotaTiers(el, ctx) {
+  const q = quotaTiers(ctx);
+  el.replaceChildren(...(q ? contenuQuota(q, phrases(ctx).quota.tiers, 'h3', ctx) : []));
+}
+function resumerQuotaTiers(el, ctx) {
+  const q = quotaTiers(ctx);
+  el.textContent = q ? phrases(ctx).quota.resume(q.part === null ? null : ctx.pct(q.part)) : '';
 }
 
 const nomsMoments = () => [tr('vue.nuit'), tr('vue.matin'), tr('vue.apresMidi'), tr('vue.soir')];
@@ -749,6 +799,10 @@ export const DESSINS_VUE = {
   vueTout: dessinerToutAfficher,
   vueRappel: dessinerRappel,
   vueForfait: dessinerForfait,
+  vueQuotaGemini: dessinerQuotaGemini,
+  vueQuotaTiersVolet: (el, ctx) => { el.hidden = quotaTiers(ctx) === null; },
+  vueQuotaTiersResume: resumerQuotaTiers,
+  vueQuotaTiers: dessinerQuotaTiers,
   vuePartOpus: dessinerPartOpus,
   vueTitreTendances: dessinerTitreTendances,
   vueSousTitreTendances: dessinerSousTitreTendances,

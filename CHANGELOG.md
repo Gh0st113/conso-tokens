@@ -6,6 +6,18 @@ All notable changes to `conso-tokens` are listed here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Antigravity view: a card for the plan week, like the one of Claude Code. The gauge shows the official percentage of
+  the Gemini quota as last read, how old that reading is, the time left before the reset, and the pace of the week. The
+  quota shared by the Claude and GPT models of Antigravity is in a folded line under it, with its percentage. The
+  readings come from the log of the sonar plugin for Antigravity (`~/.gemini/sonar/quota-log.jsonl`), so use by other
+  people or devices on the same quota counts too. A reset that Google makes early, without changing the planned date, is
+  recognised from a drop of 5 points or more: the pace then starts from it. When the planned reset has passed without a
+  new reading, the gauge says so instead of showing the old figure.
+- Exports: new table `quotas_antigravity`, so 27 tables with that source on, still 19 without it. Run `conso-tokens
+  update` once after the upgrade.
+
 ### Fixed
 
 - Claude Code view: the gauge of the plan week card starts from the last official percentage every week, as it already

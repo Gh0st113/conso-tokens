@@ -81,8 +81,8 @@ node cli.mjs serve
   hors ligne protégé contre l'injection de formules (plafond hebdo, plafond Fable, jours, heures, toutes les sessions
   filtrées), et contrôles de cohérence automatiques après chaque export (`CONTRÔLES : OK`).
 - **Google Antigravity (en option)** : avec la clé `antigravity` allumée, un sélecteur **Claude Code | Antigravity** montre
-  son usage dans la même mise en page, avec ses propres données : sessions avec leurs sous-agents, et compactages comptés
-  à part. Les deux sources ne sont jamais additionnées.
+  son usage dans la même mise en page, avec ses propres données : quotas hebdo (avec le plugin sonar), sessions avec leurs
+  sous-agents, et compactages comptés à part. Les deux sources ne sont jamais additionnées.
 
 > **Relevés de `%` de quota** : avec le projet compagnon [**sonar**](https://github.com/Gh0st113/sonar) (`~/.claude/sonar/quota-log.jsonl`), l'estimation du plafond hebdo est automatique et précise. Sans sonar, le tableau exploite les événements de limite des journaux Claude Code (plus d'éventuels relevés saisis dans `readings.json`).
 
@@ -92,7 +92,7 @@ node cli.mjs serve
 
 | Commande | Rôle |
 |---|---|
-| `conso-tokens update` | Agrège les journaux puis exporte les 19 tables (26 avec `antigravity` allumée) + `_tables.json` et `CONTRÔLES` (`--full` pour tout relire) |
+| `conso-tokens update` | Agrège les journaux puis exporte les 19 tables (27 avec `antigravity` allumée) + `_tables.json` et `CONTRÔLES` (`--full` pour tout relire) |
 | `conso-tokens serve` | Lance le serveur local sur `127.0.0.1:8421` (`--port <n>`, `--no-open`, `--update-timeout <secondes>`, `--demo`) |
 | `conso-tokens aggregate` | Lit les journaux → `donnees.json` (`--logs <dir>`, `--output <file>`, `--quota-log <file>`, `--full`) |
 | `conso-tokens export` | Génère `export/*.json` depuis `donnees.json` + contrôles |
@@ -174,20 +174,27 @@ peut pas être lue, les dossiers viennent des passages précédents et de l'inde
 avertissement le dit. Tout cela est conservé dès maintenant, même si Antigravity supprime un transcript plus tard.
 
 Ces réponses sont chiffrées aux tarifs publics de l'API (un équivalent, pas une facture) dans `donnees-antigravity.json`
-et dans sept tables à part de `export/` : `jours_antigravity`, `projets_antigravity`, `modeles_antigravity`,
-`heures_antigravity` (par heure de la journée), `sessions_antigravity`, `compactages_antigravity` et
-`reglages_antigravity` (heure de lecture des transcripts). Elles ne sont jamais ajoutées aux chiffres de Claude Code,
+et dans huit tables à part de `export/` : `jours_antigravity`, `projets_antigravity`, `modeles_antigravity`,
+`heures_antigravity` (par heure de la journée), `sessions_antigravity`, `compactages_antigravity`,
+`quotas_antigravity` (quotas hebdo) et `reglages_antigravity` (heure de lecture des transcripts). Elles ne sont jamais ajoutées aux chiffres de Claude Code,
 qui ne changent pas. Dans ces tables, `null` veut dire « non fourni » ou « inconnu », pas 0. Éteindre la clé les
 retire à l'`update` suivant ; l'archive reste.
 
 Sur le tableau de bord, un sélecteur **Claude Code | Antigravity** apparaît alors dans la barre latérale (Claude Code
 d'abord ; le choix est mémorisé). Les deux vues ont la même mise en page et les mêmes commandes : chiffres clés, une carte
 par modèle, jours / semaines / mois, heures (une colonne par semaine au-delà de 120 jours), types de jetons avec leur coût,
-taille du contexte, dossiers, sessions, qualité des données et export CSV. Les semaines d'Antigravity sont celles du calendrier, car son forfait n'est
-pas connu. Cliquer sur un modèle ne garde que lui partout, sauf dans les dossiers, dont la table ne connaît pas le modèle. Le détail
+taille du contexte, dossiers, sessions, qualité des données et export CSV. Les semaines d'Antigravity sont celles du calendrier, car chacun de
+ses quotas a sa propre remise à zéro. Cliquer sur un modèle ne garde que lui partout, sauf dans les dossiers, dont la table ne connaît pas le modèle. Le détail
 montré au survol est aussi dans les fichiers CSV. « Qualité des données » dit quelle part du coût est à un prix supposé,
-combien de réponses n'ont pas de tarif ou ont un compteur manquant, et ce qu'Antigravity ne fournit pas. Ses quotas ne
-sont pas encore affichés.
+combien de réponses n'ont pas de tarif ou ont un compteur manquant, et ce qu'Antigravity ne fournit pas.
+
+**Quotas hebdo** : en haut de cette vue, une jauge montre le pourcentage officiel du quota Gemini, et une ligne repliée
+celui des modèles Claude et GPT. Ils viennent du journal du plugin [sonar](https://github.com/Gh0st113/sonar) pour
+Antigravity (`~/.gemini/sonar/quota-log.jsonl`), jamais d'une estimation, et la carte dit de quand date le relevé. Sans
+ce plugin, la carte dit seulement qu'il n'y a aucun relevé. Si Google remet un quota à zéro en avance, le rythme repart
+de ce moment, dès que le pourcentage baisse d'au moins 5 points. Une remise à zéro anticipée sous 5 % passe inaperçue :
+le rythme est alors trop optimiste pendant un temps. Sous 2 %, sonar garde l'ancien chiffre jusqu'à ce que l'usage le
+dépasse. Pas de plafond en dollars : le prix d'un point dépend trop du modèle Gemini.
 
 Ce que ces coûts ne disent pas :
 
@@ -202,7 +209,7 @@ Ce que ces coûts ne disent pas :
   modèle sans prix connu garde ses jetons, n'a pas de coût et est signalé.
 - **Compactages** : ils ont des jetons mais pas de modèle, donc pas de prix ; ils sont gardés à part, hors de tout
   total.
-- **Quota partagé entre plusieurs personnes** : l'usage simultané des autres ne se voit pas ici.
+- **Quota partagé entre plusieurs personnes** : l'usage des autres est dans le pourcentage du quota, pas dans les coûts.
 
 **Noms de dossiers** : les dossiers temporaires de Claude Desktop (`…-Claude-…-scratch-workspaces-…` sous `AppData`,
 `Application Support` ou `.config` / `.local/share`, et `…-Temp-claude-…-scratchpad`) sont regroupés par défaut sous
