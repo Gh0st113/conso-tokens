@@ -8,7 +8,7 @@ estimation du **plafond hebdo** en dollars.
 
 Il ne lit que les compteurs de jetons et horodatages de `~/.claude/projects` (et, sous Windows, l'historique Cowork local si présent ; en option, les transcripts et dossiers de conversation d'Antigravity, éteints par défaut), **jamais le contenu de vos conversations** (sauf le bandeau de limite `<synthetic>` pour dater les limites atteintes). Aucune dépendance npm, aucun compte cloud, interface bilingue **FR / EN** en thème **sombre ou clair**.
 
-![Tableau de bord conso-tokens en mode sombre : barre latérale, jauge de la semaine de forfait, chiffres clés et une carte par modèle](docs/apercu-cockpit-fr.png)
+![Tableau de bord conso-tokens en mode sombre : barre latérale, jauge de la semaine de forfait avec son rythme, chiffres clés et une carte par modèle](docs/apercu-cockpit-fr.png)
 
 <sub>Captures générées avec des **données simulées** (`demo/generer-demo.mjs`), pas un usage réel.</sub>
 
