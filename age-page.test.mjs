@@ -57,7 +57,7 @@ test('âge : à l\'instant, en minutes, en heures, puis la date au-delà d\'un j
     [12 * MINUTE + 5e3, 'Données à jour il y a 12 min', 'Data updated 12 min ago', false],
     [59 * MINUTE + 59e3, 'Données à jour il y a 59 min', 'Data updated 59 min ago', false],
     [HEURE, 'Données à jour il y a 1 h', 'Data updated 1 h ago', false],
-    [24 * HEURE, 'Données à jour il y a 24 h', 'Data updated 24 h ago', false],
+    [24 * HEURE + 59e3, 'Données à jour il y a 24 h', 'Data updated 24 h ago', false],
     [24 * HEURE + MINUTE, 'Données du 22 déc. à 14:05 : cliquez sur Actualiser',
       'Data from Dec 22 at 2:05 PM: click Refresh', true],
     // Horloge en retard sur l'export : jamais d'âge négatif
@@ -81,6 +81,18 @@ test('données anciennes : année si elle a changé, fuseau réglé, pas de bout
   assert.match(afficher({ reglages: reglages(LU_CLAUDE, 'Pacific/Auckland') }, 48 * HEURE).texte, /du 23 déc\. à 2:05/);
   serveurLocal = false;
   assert.equal(afficher(tables, 48 * HEURE).texte, 'Données du 22 déc. à 14:05');
+});
+
+test('après Actualiser : l\'alerte s\'éteint, et la ligne se vide pour un export sans heure', () => {
+  const el = new Noeud('p');
+  const lire = (genereLe, apres) => {
+    etat.tables = { reglages: reglages(genereLe) };
+    dessinerAge(el, ctx, Date.parse(LU_CLAUDE) + apres);
+    return [el.hidden, el.className.includes('cc-age-ancien'), el.textContent];
+  };
+  assert.equal(lire(LU_CLAUDE, 48 * HEURE)[1], true);
+  assert.deepEqual(lire(LU_CLAUDE, 5 * MINUTE), [false, false, 'Données à jour il y a 5 min']);
+  assert.deepEqual(lire(null, 0), [true, false, '']);
 });
 
 test('heure absente ou illisible : rien d\'affiché, jamais un âge inventé', () => {

@@ -73,8 +73,8 @@ const MINUTE_MS = 6e4;
 export function calculerAge(ctx, maintenant = Date.now()) {
   const genereLe = ctx.genereLe();
   if (genereLe === null) return null;
-  const age = Math.max(0, maintenant - genereLe);
-  return { genereLe, minutes: Math.floor(age / MINUTE_MS), ancien: age > JOUR_MS };
+  const minutes = Math.floor(Math.max(0, maintenant - genereLe) / MINUTE_MS);
+  return { genereLe, minutes, ancien: minutes > JOUR_MS / MINUTE_MS };
 }
 
 // Coût rapporté aux seules réponses et aux seuls jetons dont le prix est connu : sinon la moyenne serait trop basse
