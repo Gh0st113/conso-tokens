@@ -19,7 +19,7 @@ All notable changes to `conso-tokens` are listed here. The format follows
   click on Refresh, and lost it on reload.
 - Exports: `genereLe` (when the logs were read) in the `reglages` table, and a new `reglages_antigravity` table with the
   same field for Antigravity: 26 tables with that source on, still 19 without it. After the upgrade, run
-  `conso-tokens update` once: until then, neither the age nor the pace of the week (below) is shown.
+  `conso-tokens update` once: until then, the age is not shown and the plan week card (below) only gives the time left.
 - A page left open follows the clock: at midnight and at the weekly reset, it redraws what depends on the date.
 - Both views: in the trends by day, the current day has a dashed outline and says "in progress", as the current week
   and month already do, because its total is not final.
@@ -28,8 +28,8 @@ All notable changes to `conso-tokens` are listed here. The format follows
   incomplete, when both amounts read the same, or above +999%.
 - Claude Code view: the plan week card shows the pace of the week. A mark on the gauge gives the share of the week
   already gone, and a line under it gives the time left before the reset. A label says where the plan will be at the
-  reset, or when the cap will be reached if that comes first. No forecast in the first 24 hours, nor on data over
-  24 hours old.
+  reset, or when the cap will be reached if that comes first. In the first 24 hours, on data over 24 hours old, or
+  without a known cap, only the time left is shown.
 
 ### Changed
 
