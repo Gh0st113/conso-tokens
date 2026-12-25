@@ -224,7 +224,8 @@ ajoute ce qui a été dépensé après ce relevé.
 
 **Promotions d'usage (`promotions`)** : pendant une promotion, les compteurs du forfait se remplissent `multiplier`
 fois moins vite (`2` = deux fois plus d'usage, de `0.1` à `10`), sans reset. Déclarez son début (`start`) et sa fin
-(`end`) en UTC, sinon une promotion ressemble à de l'usage hors PC ou à un plafond qui change. `"fable": false` laisse
+(`end`) en UTC, sinon une promotion ressemble à de l'usage hors PC ou à un plafond qui change. La jauge de la semaine en
+cours n'en dépend pas : elle part du dernier pourcentage officiel. `"fable": false` laisse
 les réponses Fable et le plafond hebdo Fable au tarif normal (défaut `true`) ; `note` est limitée à 40 caractères. Les
 périodes ne doivent pas se chevaucher. Les coûts restent en dollars réels ; les plafonds estimés sont ce que vous
 pouvez vraiment dépenser dans chaque fenêtre. Une fenêtre en partie seulement sous promotion est marquée indicative, et

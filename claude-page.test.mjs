@@ -258,6 +258,19 @@ test('semaine de forfait : plafond mesuré, repris d\'une semaine passée, attei
   assert.equal(lireDepuis({ pctDepuis: 100, horsDepuis: null }).depuis.atteint, true);
   assert.equal(lireDepuis({ pctDepuis: 99.9, horsDepuis: null }).depuis.atteint, false);
   assert.equal(lireDepuis({ pctDepuis: null, horsDepuis: null, plafondDepuis: null }).part, null);
+  // Sans reset, le % officiel l'emporte aussi. Plafond pas encore mesuré : celui du compteur, pas celui d'une semaine
+  // passée, qui ignorerait une promotion
+  const lireSemaine = (champs, options) => calculerForfait(creerCtx({
+    plafondsHebdo: ok([ligne({ semaine: '2026-11-08' }), ligne({ pctDepuis: 12, plafondDepuis: 410, ...champs })]),
+  }, options), Date.parse('2026-11-18T12:00:00Z'));
+  const officielle = lireSemaine({ pctDepuis: 50, horsEstime: 25 });
+  assert.deepEqual([officielle.part, officielle.horsPC, officielle.prise], [0.25, 0.25, 0.5]);
+  assert.equal(officielle.plafond, 200, 'plafond mesuré : inchangé');
+  const debut = lireSemaine({ ...sans, promo: 'pure', plafondDepuisSortie: 9000 });
+  assert.deepEqual([debut.part, debut.plafond, debut.reference], [0.12, 410, null]);
+  assert.equal(lireSemaine({ ...sans, plafondDepuisSortie: 9000 }, { unite: 'jetons' }).plafond, 9000);
+  const seule = lireSemaine({ ...sans, plafondDepuis: null });
+  assert.deepEqual([seule.part, seule.plafond, seule.reference], [0.12, null, null], '% sans plafond connu');
   // Page rouverte la semaine suivante sans nouvel export : ce compteur est fini
   const finie = calculerForfait(ctxReset, Date.parse('2026-11-24T12:00:00Z'));
   assert.deepEqual([finie.enCours, finie.depuis, finie.part], [false, null, null]);
@@ -312,6 +325,10 @@ test('rythme : prévision à la remise à zéro, et heure du plafond si elle tom
   // 29 % ici et 10 % ailleurs
   assert.deepEqual(lire({ consomme: 58, horsEstime: 10 }), [0.5, 0.78, null]);
   assert.deepEqual(lire({}, { unite: 'jetons' }), [0.5, 0.5, null], '1 000 jetons sur 4 000');
+  // Le % officiel l'emporte sur 100 $ ÷ 200 $. Promotion finie en cours de semaine : le % a changé d'allure en route,
+  // pas la dépense, qui prévoit donc mieux
+  assert.deepEqual(lire({ pctDepuis: 40, plafondDepuis: 250 }), [0.5, 0.8, null]);
+  assert.deepEqual(lire({ pctDepuis: 30, plafondDepuis: 200, promo: 'mixte', consomme: 80 }), [0.5, 0.8, null]);
 });
 
 test('rythme : mesuré à l\'heure des données, l\'horloge ne change que ce qui est déjà passé', () => {

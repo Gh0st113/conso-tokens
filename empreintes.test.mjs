@@ -36,7 +36,7 @@ const ATTENDUES = {
   '_tables.json': '4099042d6cf0c74f',
   'contexte.json': '96acff3ee1a8be1f',
   'details.json': '0cddfba0314a3286',
-  'donnees.json': 'c2ed6c0719a9f5aa',
+  'donnees.json': 'f301e18c74a0974a',
   'forfaits.json': '4f53cda18c2baa0c',
   'heures.json': '3071b74f6eb8ed02',
   'jours.json': 'e9943158f39f9f4e',
@@ -45,7 +45,7 @@ const ATTENDUES = {
   'pentes.json': '4e6ddc3fa5a7b04a',
   'plafonds5h.json': 'b0ea4b9f779e29a4',
   'plafondsFable.json': '4f53cda18c2baa0c',
-  'plafondsHebdo.json': 'a233f08cb8d8bb36',
+  'plafondsHebdo.json': '18348d025e620dd8',
   'projets.json': 'ab21f1578fdf6559',
   'promotions.json': '4f53cda18c2baa0c',
   'reconstructions.json': 'f72fde82567834b1',
@@ -78,11 +78,11 @@ const RELEVES_FABLE = [
 // Seuls ces fichiers changent avec les réglages : les tables de consommation doivent rester celles d'au-dessus
 const ATTENDUES_REGLEES = {
   ...ATTENDUES,
-  'donnees.json': 'e3e045a89f0dd565',
+  'donnees.json': '23e3242ad8e353a5',
   'forfaits.json': 'b570f5c8a3a351d2',
   'pentes.json': 'b7dc655b9b7d75d8',
   'plafondsFable.json': '27c074da7f41390e',
-  'plafondsHebdo.json': 'de4a13dabc61bb6c',
+  'plafondsHebdo.json': '0bc8234e6324f175',
   'promotions.json': '8ffa99bf3d0a4891',
   'resets.json': 'c8ea92e7f7887473',
 };
