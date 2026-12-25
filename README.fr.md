@@ -256,8 +256,9 @@ fournit pas.
 **Quotas hebdo** : en haut de cette vue, une jauge montre le pourcentage officiel du quota Gemini, et une ligne repliée
 celui des modèles Claude et GPT. Ils viennent du journal du plugin [sonar](https://github.com/Gh0st113/sonar) pour
 Antigravity (`~/.gemini/sonar/quota-log.jsonl`), jamais d'une estimation, et la carte dit de quand date le relevé. Sans
-ce plugin, la carte dit seulement qu'il n'y a aucun relevé. Si Google remet un quota à zéro en avance, le rythme repart
-de ce moment, dès que le pourcentage baisse d'au moins 5 points. Une remise à zéro anticipée sous 5 % passe inaperçue :
+ce plugin, la carte dit seulement qu'il n'y a aucun relevé. Les sept jours de chaque quota démarrent à sa première
+utilisation, pas à une heure fixe : d'ici là, la carte dit que la semaine n'a pas commencé. Si Google remet un quota à
+zéro en avance, le rythme repart de ce moment, dès que le pourcentage baisse d'au moins 5 points. Une remise à zéro anticipée sous 5 % passe inaperçue :
 le rythme est alors trop optimiste pendant un temps. Sous 2 %, sonar garde l'ancien chiffre jusqu'à ce que l'usage le
 dépasse. Pas de plafond en dollars : le prix d'un point dépend trop du modèle Gemini.
 

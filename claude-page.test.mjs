@@ -350,13 +350,15 @@ test('rythme : semaine coupée, tout part du dernier reset', () => {
   const avant = { ...coupee, etat: 'atteint', coupeeDepuis: '2026-11-15T10:00' };
   assert.equal(lireRythme(avant, { lu }).prevision, 0.5, 'plafond atteint avant le reset');
   assert.equal(lireRythme({ ...coupee, etat: 'atteint' }, { lu }), null, 'atteint depuis le reset');
-  assert.equal(lireRythme(coupee, { lu: '2026-11-18T09:00:00Z' }), null, 'reset de moins de 24 h');
+  // 12 h sur 120 : le temps écoulé est connu, la prévision attend
+  const recent = lireRythme(coupee, { lu: '2026-11-17T22:00:00Z' });
+  assert.deepEqual([recent.ecoule, recent.prevision, recent.plafondLe, recent.depuisReset], [0.1, null, null, true]);
+  assert.equal(lireRythme(coupee, { lu: '2026-11-17T09:00:00Z' }), null, 'données lues avant le reset');
   assert.equal(lireRythme({ ...coupee, plafondDepuis: null }, { lu }), null, 'plafond inconnu');
 });
 
-test('rythme : rien quand il est trop tôt, trop tard, ou sans plafond', () => {
+test('rythme : rien quand il est trop tard ou sans plafond, aucune prévision le premier jour', () => {
   const cas = {
-    'moins de 24 h écoulées': [{}, { lu: '2026-11-16T09:59:00Z' }],
     'données de plus de 24 h': [{}, { maintenant: '2026-11-19T22:01:00Z' }],
     'plafond inconnu': [{ plafond: null, sortie: null }],
     'plafond atteint': [{ etat: 'atteint' }],
@@ -366,7 +368,10 @@ test('rythme : rien quand il est trop tôt, trop tard, ou sans plafond', () => {
     'export sans heure': [{}, { lu: null }],
   };
   for (const [nom, args] of Object.entries(cas)) assert.equal(lireRythme(...args), null, nom);
-  assert.ok(lireRythme({}, { lu: '2026-11-16T10:00:00Z' }), '24 h écoulées');
+  // Même à une cadence qui atteindrait le plafond : rien n'est prévu avant 24 h pleines
+  const presque = lireRythme({ consomme: 190 }, { lu: '2026-11-16T09:59:00Z' });
+  assert.deepEqual([presque.prevision, presque.plafondLe, presque.depasse], [null, null, false]);
+  assert.ok(lireRythme({ consomme: 190 }, { lu: '2026-11-16T10:00:00Z' }).plafondLe, '24 h écoulées');
   assert.ok(lireRythme({}, { maintenant: '2026-11-19T22:00:00Z' }), 'données de 24 h');
 });
 

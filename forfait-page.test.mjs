@@ -42,9 +42,11 @@ test('page : plus de carte dans le menu ; tout est dans la carte du forfait, pro
   const carte = html.slice(debut, html.indexOf('</section>', debut));
   const detail = carte.slice(carte.indexOf('<details'), carte.indexOf('</details>'));
   for (const attendu of ['data-draw="prochain"', 'data-draw="cycleJour"', 'data-draw="heureReset"', 'data-fuseau',
-    '<code>/usage</code>', '<code>weeklyReset</code>', 'Ce PC seulement']) {
+    '<code>/usage</code>', '<code>weeklyReset</code>', 'ce PC seulement', 'this PC only', 'La jauge ajoute']) {
     assert.ok(detail.includes(attendu), attendu);
   }
+  assert.match(detail, /The gauge adds the\s+usage detected elsewhere/);
+  assert.doesNotMatch(detail, /Ce PC seulement :|This PC only:/);
   // Hors du bloc redessiné (il se refermerait à chaque dessin), et l'alerte se lit sans rien déplier
   assert.match(carte, /data-draw="vueForfait"><\/div>/);
   const alerte = carte.indexOf('data-draw="cycleRepli"');
@@ -182,8 +184,15 @@ test('rythme : après un reset déclaré, et bouton Actualiser du serveur local'
   const coupee = lireCarte(t, reset);
   assert.match(coupee.texte, /^Depuis le reset, 30 % du temps est passé\. /);
   assert.deepEqual([coupee.pastille, coupee.repere], ['Au rythme actuel : environ 50 % à la remise à zéro', '30%']);
+  // La barre part du reset, donc le titre aussi ; le début de la semaine reste dit à côté de son total
+  assert.equal(coupee.tete.replace(/\s/g, ' '),
+    'Semaine de forfait en cours, depuis le reset du vendredi 18 décembre à 9:30'
+    + '30 $ depuis le reset, sur environ 200 $ projetés. Semaine entière (depuis le mercredi 16 décembre) : 100 $.');
   const anglais = lireCarte(t, { ...reset, langue: 'en' });
   assert.match(anglais.texte, /^Since the reset, 30% of the time is gone\. /);
+  assert.equal(anglais.tete.replace(/\s/g, ' '),
+    'Current plan week, since the reset on Friday, December 18 at 9:30 AM'
+    + '$30 since the reset, out of about $200 projected. Whole week (since Wednesday, December 16): $100.');
   // Export actuel : le % officiel avancé du coût, les points pris ailleurs en second ton et dans la phrase
   const mesuree = { ...reset, pctDepuis: 45, horsDepuis: 15, plafondDepuis: 85 };
   const carte = lireCarte(t, mesuree), sansEspaces = s => s.replace(/\s/g, ' ');
@@ -211,10 +220,13 @@ test('rythme : données lues il y a plus d\'une heure, plafond passé, ou prévi
   const sans = lireCarte(t, { consomme: 78, plafond: null, sortie: null });
   assert.deepEqual([sans.texte, sans.barre, sans.pastille],
     ['Remise à zéro mercredi 23 décembre à 9:30, dans 3 j 12 h.', false, undefined]);
-  // Plafond connu, mais données trop vieilles, lues trop tôt, ou plafond déjà atteint : la jauge seule
+  // Premier jour, 23 h 30 sur 168 : le trait et sa phrase, sans prévision
+  const debut = lireCarte(t, { consomme: 78, lu: '2026-12-17T08:00:00Z', maintenant: '2026-12-17T08:00:00Z' });
+  assert.match(debut.texte, /^14 % de la semaine écoulée\. Remise .+, dans 6 j\.$/);
+  assert.deepEqual([Math.round(parseFloat(debut.repere)), debut.pastille], [14, undefined]);
+  // Plafond connu, mais données trop vieilles, ou plafond déjà atteint : la jauge seule
   for (const [cas, attendu] of [
     [{ consomme: 78, maintenant: '2026-12-23T08:10:00Z' }, '20 min'],
-    [{ consomme: 78, lu: '2026-12-17T08:00:00Z', maintenant: '2026-12-17T08:00:00Z' }, '6 j'],
     [{ consomme: 200, etat: 'atteint' }, '3 j 12 h'],
   ]) {
     const carte = lireCarte(t, cas);

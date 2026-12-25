@@ -437,7 +437,7 @@ export function calculerForfait(ctx, maintenant = Date.now()) {
 
 // Au rythme tenu depuis le début du compteur (remise à zéro, ou dernier reset déclaré), où en sera le forfait à la
 // prochaine remise à zéro ? Mesuré à l'heure des données : à celle de l'horloge, la prévision baisserait toute seule
-// tant que la page n'est pas actualisée. null : trop tôt, trop vieux, ou rien à prévoir.
+// tant que la page n'est pas actualisée. null : trop vieux, ou rien à prévoir.
 export function calculerRythme(ctx, forfait, maintenant = Date.now()) {
   if (!forfait?.enCours) return null;
   const { depuis, prise } = forfait;
@@ -450,32 +450,44 @@ export function calculerRythme(ctx, forfait, maintenant = Date.now()) {
   }, maintenant);
 }
 
-// Compteur parti de 0 à debut, à prise (de 0 à 1) quand il a été lu (vuLe), et remis à zéro à fin
+// Compteur parti de 0 à debut, à prise (de 0 à 1) quand il a été lu (vuLe), et remis à zéro à fin. Le premier jour, le
+// temps écoulé est déjà un fait, mais il est trop court pour prévoir : prevision null.
 function rythmeCompteur({ prise, debut, fin, vuLe, depuisReset }, maintenant) {
   if (prise === null || prise >= 1 || debut === null || fin === null) return null;
-  if (vuLe === null || maintenant - vuLe > JOUR_MS || vuLe - debut < JOUR_MS || vuLe >= fin) return null;
-  const ecoule = (vuLe - debut) / (fin - debut), prevision = prise / ecoule;
-  const plafondLe = prevision >= 1 ? debut + (vuLe - debut) / prise : null;
+  if (vuLe === null || maintenant - vuLe > JOUR_MS || vuLe < debut || vuLe >= fin) return null;
+  const ecoule = (vuLe - debut) / (fin - debut), prevision = vuLe - debut < JOUR_MS ? null : prise / ecoule;
+  const plafondLe = prevision !== null && prevision >= 1 ? debut + (vuLe - debut) / prise : null;
   return {
     ecoule, prevision, plafondLe, fin, depuisReset,
     depasse: plafondLe !== null && plafondLe <= maintenant, decale: maintenant - vuLe > HEURE_MS,
   };
 }
 
+// Un quota d'Antigravity n'ouvre sa semaine qu'à la première utilisation. D'ici là, sa date de remise à zéro manque ou
+// recule à chaque relevé : toujours 7 jours après lui, à la marge près (horloges différentes).
+const MARGE_ATTENTE_MS = 5 * MINUTE_MS;
+
 // Quota hebdo d'Antigravity : le dernier % officiel tel que relevé. null : jamais relevé. fini : la remise à zéro est
-// passée depuis, donc part inconnue (null) jusqu'au prochain relevé.
+// passée depuis, donc part inconnue (null) jusqu'au prochain relevé. depuisReset sans resetLe : heure inconnue.
 export function calculerQuota(ctx, quota, maintenant = Date.now()) {
   const table = ctx.table('quotas');
   const ligne = table.status === 'ok' ? table.data.find(r => r.quota === quota) : null;
   if (!ligne) return null;
   const instant = v => (v == null ? null : Date.parse(v));
   const fin = instant(ligne.remise), debut = instant(ligne.debut), vuLe = instant(ligne.vuLe);
+  const lu = nombreOuNul(ligne.pct);
+  if (lu === 0 && vuLe !== null && (fin === null || fin - vuLe > SEMAINE_MS - MARGE_ATTENTE_MS)) {
+    return {
+      part: 0, fin: null, fini: false, vuLe, ouverture: null, pasCommencee: true, depuisReset: false, resetLe: null,
+      rythme: null,
+    };
+  }
   const ouverture = fin === null ? null : fin - SEMAINE_MS, fini = fin !== null && fin <= maintenant;
-  const pct = fini ? null : nombreOuNul(ligne.pct), part = pct === null ? null : pct / 100;
+  const pct = fini ? null : lu, part = pct === null ? null : pct / 100;
   // debut inconnu ou bien après l'ouverture : le compteur est reparti de 0 avant la date prévue
-  const depuisReset = ouverture !== null && (debut === null || debut - ouverture > HEURE_MS);
+  const depuisReset = !fini && ouverture !== null && (debut === null || debut - ouverture > HEURE_MS);
   return {
-    part, fin, fini, vuLe, ouverture, resetLe: depuisReset ? debut : null,
+    part, fin, fini, vuLe, ouverture, pasCommencee: false, depuisReset, resetLe: depuisReset ? debut : null,
     rythme: rythmeCompteur({ prise: part, debut, fin, vuLe, depuisReset }, maintenant),
   };
 }

@@ -6,6 +6,25 @@ All notable changes to `conso-tokens` are listed here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Antigravity view: a quota whose week has not started yet says so. Antigravity opens the week of each quota on its first
+  use, not at a fixed time: until then the card used to show a temporary reset date as if the week was running.
+
+### Changed
+
+- Weekly card, both views: the time marker and the share of the week gone now show from the start of the week, and right
+  after an early reset. They used to wait for 24 hours. The forecast still does.
+- Weekly card, both views: after an early reset, the title gives the reset, since the gauge, the marker and the pace all
+  start from it. It used to give the start of the week, which now stands next to the total of the whole week. For
+  Antigravity, the title gives the time of the reading that saw the reset, or says that the time is unknown.
+
+### Fixed
+
+- Antigravity view: the help said that the quotas of Antigravity were not shown yet.
+- Claude Code view: the help of the plan week card said that it covers this PC only. That is true of the dollars and the
+  tokens, but the gauge also counts usage detected elsewhere by the readings.
+
 ## [0.14.0] - 2026-12-25
 
 ### Upgrading from an earlier version

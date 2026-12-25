@@ -253,8 +253,9 @@ replies have no price or a missing counter, and what Antigravity does not provid
 **Weekly quotas**: at the top of this view, a gauge shows the official percentage of the Gemini quota, and a folded line
 the one of the Claude and GPT models. They come from the log of the [sonar](https://github.com/Gh0st113/sonar) plugin
 for Antigravity (`~/.gemini/sonar/quota-log.jsonl`), never from an estimate, and the card says how old the reading is.
-Without that plugin, the card only says that there is no reading. If Google resets a quota early, the pace starts from
-that moment, as soon as the percentage drops by 5 points or more. An early reset under 5% goes unnoticed: the pace is
+Without that plugin, the card only says that there is no reading. The seven days of each quota start on its first use,
+not at a fixed time: until then, the card says that the week has not started. If Google resets a quota early, the pace
+starts from that moment, as soon as the percentage drops by 5 points or more. An early reset under 5% goes unnoticed: the pace is
 then too optimistic for a while. Under 2%, sonar keeps the old figure until the use goes past it. There is no cap in
 dollars: the price of one point depends too much on the Gemini model.
 
