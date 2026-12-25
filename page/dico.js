@@ -66,7 +66,6 @@ export const DICO = {
   'date.fin.aria': { en: 'End date' },
   'annee.aria': { en: 'Calendar year' },
   'grain.aria': { en: 'Time granularity' },
-  'reset.aria': { en: 'Weekly reset of the plan' },
   'tiles.aria': { en: 'Key figures' },
   'maj.aria': { en: 'Refresh' },
   'csv.vueJours.aria': { en: 'Export replies per day and per model as CSV' },

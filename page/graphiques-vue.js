@@ -180,12 +180,20 @@ const momentReset = (iso, ctx) => {
   return `${ctx.jourCourt(ctx.jourParis(instant))} ${tr('mot.a')} ${ctx.heureParis(instant)}`;
 };
 
+// Aucune semaine connue : la carte garde son titre, car elle porte aussi le détail du cycle
+function dessinerSansForfait(el, ctx) {
+  const { status } = ctx.table('plafondsHebdo');
+  if (status === 'loading') { el.replaceChildren(); return; }
+  const raison = status === 'error' ? tr('etat.erreur') : tr('etat.absent');
+  el.replaceChildren(noeud('h2', '', phrases(ctx).titreSansForfait), noeud('p', 'cc-muted', raison));
+}
+
 // Semaine de forfait en cours. Deux tons : ce PC, puis ce que les relevés ont repéré ailleurs. Leur somme est
 // comparable au pourcentage de /usage ; ce PC seul paraîtrait en dessous.
 function dessinerForfait(el, ctx) {
   const f = calculerForfait(ctx), p = phrases(ctx);
   el.classList.remove('dash-skeleton');
-  if (!f) { el.replaceChildren(); return; }
+  if (!f) { dessinerSansForfait(el, ctx); return; }
   const { enCours } = f, reset = ctx.prochainReset();
   const texte = p.forfait({
     conso: ctx.fmt(f.conso), plafond: f.plafond === null ? null : ctx.fmt(f.plafond), enJetons: ctx.enJetons(),

@@ -125,6 +125,8 @@ names); fix it when you touch it, in a change of its own if it is more than form
   scatter plots (axis dates, overview strip).
 - `age-page.test.mjs` (root) covers the age of the data: wording, one age per source, older exports, and what the page
   redraws every minute, at midnight and at the weekly reset.
+- `forfait-page.test.mjs` (root) covers the plan week card: where the cycle details are, the "default cycle" warning and
+  the card without any known week.
 - `heures-page.test.mjs` (root) draws the hours grid twice in one frame: the first drawing must not overwrite the dates.
 - `couleurs.test.mjs` (root) reads `page/theme.css` and computes the contrast of the accent and warning texts, and the
   distance between the model colours of each view, also as seen with three kinds of colour blindness.
