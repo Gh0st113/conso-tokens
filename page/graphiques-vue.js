@@ -207,12 +207,13 @@ function phraseRythme(r, ctx) {
     const borne = Math.min(0.99, Math.max(0.01, Math.round(r.prevision * 100) / 100));
     return [p.prevision(ctx.pct(r.prevision === 0 ? 0 : borne)), false];
   }
+  // À moins de dix minutes près, l'arrondi annoncerait une avance qui n'existe pas
+  if (r.fin - r.plafondLe < DIX_MINUTES_MS) return [p.prevision(ctx.pct(1)), true];
   // Une heure ronde suffit de loin ; près de la remise à zéro, elle pourrait tomber après
   const pas = r.fin - r.plafondLe > 3 * HEURE_MS ? HEURE_MS : DIX_MINUTES_MS;
   let vers = pas === HEURE_MS ? Math.round(r.plafondLe / pas) * pas : Math.floor(r.plafondLe / pas) * pas;
   // Plafond imminent : arrondi vers le bas, il s'écrirait avec une heure déjà passée
   if (vers < Date.now()) vers = Math.ceil(r.plafondLe / DIX_MINUTES_MS) * DIX_MINUTES_MS;
-  if (vers >= r.fin) return [p.prevision(ctx.pct(1)), true];
   const instant = new Date(vers);
   return [p.plafond(ctx.jourLong(ctx.jourParis(instant)), ctx.heureParis(instant), p.duree(r.fin - vers)), true];
 }
