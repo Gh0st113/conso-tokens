@@ -4,6 +4,9 @@
 // Ajouter une langue : une entrée dans PHRASES (mêmes clés que fr), une dans LANGUES et chaque clé dans DICO.
 // Repli : une table ancienne (champ statut, libellés français) s’affiche telle quelle.
 
+// Fin de la phrase « contre … », la même dans les deux langues : le signe et le « % » sont déjà écrits
+const finEvolution = evolution => [evolution ? ` (${evolution}).` : '.'];
+
 export const PHRASES = {
   fr: {
     types: {
@@ -76,7 +79,7 @@ export const PHRASES = {
         [debut, true], ...(unJour ? [] : [[' au '], [fin, true]]), [' : '], [total, true],
         ...(avant === null ? [['.']] : [
           [', contre '], [avant, true], [unJour ? ' la veille' : ` les ${n} jours d'avant`],
-          [evolution ? ` (${evolution}).` : '.'],
+          finEvolution(evolution),
         ]),
       ],
       age: minutes => {
@@ -230,7 +233,7 @@ export const PHRASES = {
         [debut, true], ...(unJour ? [] : [[' to '], [fin, true]]), [': '], [total, true],
         ...(avant === null ? [['.']] : [
           [', against '], [avant, true], [unJour ? ' the day before' : ` over the previous ${n} days`],
-          [evolution ? ` (${evolution}).` : '.'],
+          finEvolution(evolution),
         ]),
       ],
       age: minutes => {

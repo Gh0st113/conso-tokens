@@ -802,7 +802,7 @@ test('dépense du jour et évolution : grande tuile et phrase du haut, avec les 
   });
   const parJour = (...lignes) => ok(lignes.map(([jour, cout, champs]) => (
     ligne({ jour, cout, modele: 'gemini-4-carbon', ...champs }))));
-  const phrase = async (avant, total, champs) => {
+  const phrase = async (avant, total, champs, langue = 'fr') => {
     let lue;
     await avecVue(() => {
       globalThis.document.createElement = fauxElement;
@@ -810,7 +810,7 @@ test('dépense du jour et évolution : grande tuile et phrase du haut, avec les 
       etat.tables = { ...etat.tables, modeles };
       etat.periode = '2026-12-07..2026-12-10';
       lue = lire('vueResume');
-    });
+    }, { langue });
     return lue;
   };
   assert.match(await phrase(61, 166), /: 166 \$, contre 61 \$ les 4 jours d'avant \(\+172 %\)\.$/);
@@ -818,6 +818,14 @@ test('dépense du jour et évolution : grande tuile et phrase du haut, avec les 
   assert.match(await phrase(61, 166, { appelsIncomplets: 1 }), /contre 61 \$ les 4 jours d'avant\.$/);
   // 50,6 et 51,4 s'écrivent tous deux 51 $
   assert.match(await phrase(50.6, 51.4), /: 51 \$, contre 51 \$ les 4 jours d'avant\.$/);
+  assert.match(await phrase(61, 166, {}, 'en'), /: \$166, against \$61 over the previous 4 days \(\+172%\)\.$/);
+  await avecVue(() => {
+    globalThis.document.createElement = fauxElement;
+    filtrer('claude-opus-5-5');
+    assert.match(lire('vueCles'), /Last active day, Dec 10: \$0\.10/);
+    t.mock.timers.setTime(Date.parse('2026-12-13T12:00:00Z'));
+    assert.match(lire('vueCles'), /Today so far: \$0$/);
+  }, { langue: 'en' });
 });
 
 test('sessions : infobulle cachée quand le tableau se vide sous la souris', async () => {

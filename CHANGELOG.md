@@ -20,8 +20,9 @@ All notable changes to `conso-tokens` are listed here. The format follows
 - A page left open follows the clock: at midnight and at the weekly reset, it redraws what depends on the date.
 - Both views: in the trends by day, the current day has a dashed outline and says "in progress", as the current week
   and month already do, because its total is not final.
-- Both views: the main figure also shows the spend of the current day, or of the last active day when the data is older.
-  The sentence at the top adds the change in % from the previous period. No percentage when a figure is incomplete.
+- Both views: the main figure also shows the total of the current day, or of the last active day when the data is older,
+  in the chosen unit. The sentence at the top adds the change in % from the previous period, except when a figure is
+  incomplete, when both amounts read the same, or above +999%.
 
 ### Fixed
 

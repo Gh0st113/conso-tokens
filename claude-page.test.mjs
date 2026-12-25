@@ -77,7 +77,7 @@ const deuxSemaines = (...lignes) => ({
 test('évolution : en % entier de la période d\'avant, seulement entre deux totaux complets', () => {
   const lire = (lignes, champs) => (
     calculerResume(creerCtx(deuxSemaines(...lignes), { periode: '7', ...champs })).evolution);
-  const sansPrix = { cout: 0, sansTarif: true, modele: 'Inconnu 1', jetons: 0 };
+  const sansPrix = { cout: 0, sansTarif: true, modele: 'Inconnu 1', jetons: 340 };
   const cas = [
     ['hausse : 166 / 61 = 2,721', [['2026-11-10', 61], ['2026-11-20', 166]], 172],
     ['baisse : 61 / 166 = 0,367', [['2026-11-10', 166], ['2026-11-20', 61]], -63],
@@ -88,11 +88,13 @@ test('évolution : en % entier de la période d\'avant, seulement entre deux tot
     ['+ 999 %', [['2026-11-10', 100], ['2026-11-20', 1099]], 999],
     ['+ 1 000 %', [['2026-11-10', 100], ['2026-11-20', 1100]], null],
     ['sans prix avant', [['2026-11-10', 61], ['2026-11-11', 0, sansPrix], ['2026-11-20', 166]], null],
+    // Coût connu en partie seulement : la ligne a un montant, trop bas
+    ['prix partiel ensuite', [['2026-11-10', 61], ['2026-11-20', 166, { sansTarif: true }]], null],
     ['sans prix ensuite', [['2026-11-10', 61], ['2026-11-20', 166], ['2026-11-20', 0, sansPrix]], null],
   ];
   for (const [nom, lignes, attendu] of cas) assert.equal(lire(lignes), attendu, nom);
-  // En jetons, l'absence de prix ne manque pas
-  assert.equal(lire([['2026-11-10', 61], ['2026-11-20', 166], ['2026-11-20', 0, sansPrix]], { unite: 'jetons' }), 172);
+  // En jetons, une réponse sans prix compte : (1660 + 340) / 610 = 3,279
+  assert.equal(lire([['2026-11-10', 61], ['2026-11-20', 166], ['2026-11-20', 0, sansPrix]], { unite: 'jetons' }), 228);
   // Période d'avant non couverte par les données
   assert.equal(calculerResume(creerCtx(deuxSemaines(['2026-11-20', 166]), { periode: '30' })).evolution, null);
 });

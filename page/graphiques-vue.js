@@ -71,9 +71,9 @@ export function dessinerAge(el, ctx, maintenant = Date.now()) {
 
 // Bas de la grande tuile : aujourd'hui, ou le dernier jour actif quand les données sont plus anciennes
 function ligneJour(ctx) {
-  const j = calculerJour(ctx);
+  const maintenant = Date.now(), j = calculerJour(ctx, maintenant);
   if (!j) return [];
-  const annees = multiAnnees([j.jour, ctx.jourParis(new Date())]);
+  const annees = multiAnnees([j.jour, ctx.jourParis(new Date(maintenant))]);
   const texte = j.enCours ? tr('vue.aujourdhui') : phrases(ctx).dernierJour(ctx.jourCourt(j.jour, annees));
   return [noeud('span', 'cc-vue-jour', texte, noeud('b', '', valeur(j.valeur, ctx)))];
 }
