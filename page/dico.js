@@ -60,6 +60,7 @@ export const DICO = {
   'anonyme.aria': { en: 'Folder names' },
   'outils.aria': { en: 'Tools shown' },
   'ouverture.aria': { en: 'When the page opens' },
+  'lecture.aria': { en: 'Read Antigravity' },
   'outils.monter': { fr: 'monter', en: 'move up' },
   'outils.descendre': { fr: 'descendre', en: 'move down' },
   'csv.plafond.aria': { en: 'Export weekly caps as CSV' },

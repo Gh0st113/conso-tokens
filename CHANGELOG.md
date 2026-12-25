@@ -11,7 +11,16 @@ All notable changes to `conso-tokens` are listed here. The format follows
 - Settings menu: "Tools shown". Tick the tools you want in the selector, and move them up or down. With a single tool
   ticked, its view opens directly and the selector goes away. "When the page opens" says which tool comes first: the
   last one viewed, as before, or always the one at the top of the list. These choices stay in the browser and only hide
-  a view: whether Antigravity is read still depends on the `antigravity` key of `config.local.json`.
+  a view.
+- Settings menu: "Read Antigravity". Turns the reading of the Antigravity logs on or off for this computer, without
+  editing a file. The choice is kept in `page-settings.json`, in the data folder; `config.local.json` is never
+  written. Turning it off asks first, and never erases the history already read: it comes back when you turn it on
+  again.
+
+  **Upgrade note**: if `antigravity` is already set in `config.local.json`, nothing changes: that key still wins, and
+  the switch is locked. To use the switch instead, remove the key, reload the page, then turn the switch on. Do not
+  click Refresh in between: the Antigravity view would go away until the switch is on (the history already read is
+  kept).
 
 ### Changed
 

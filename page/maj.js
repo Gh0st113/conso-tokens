@@ -105,8 +105,10 @@ export function monterCarteMaj({
   bloc.hidden = false;
   for (const b of boutons) b.hidden = false;
 
-  const lancer = async () => {
+  const lancer = async choix => {
     if (estMajEnCours()) return;
+    // État de la lecture d'Antigravity donné par le serveur, undefined s'il n'a pas répondu
+    let antigravity;
     // Invalide tout chargement encore en vol (ex. démarrage) avant de lancer /api/update.
     const seqMaj = surDebutMaj();
     bloc.dataset.majActif = '1';
@@ -123,7 +125,8 @@ export function monterCarteMaj({
     }, 1000);
 
     try {
-      const reponse = await lancerMajFn();
+      const reponse = await lancerMajFn(undefined, choix);
+      ({ antigravity } = reponse.corps);
       if (reponse.ok) {
         await chargerDonnees({ rechargement: true, chargerLotFn });
         dernierResultat = {
@@ -160,7 +163,7 @@ export function monterCarteMaj({
       clearInterval(chronoId);
       reglerEtatBoutons(false);
       if (progression) progression.hidden = true;
-      surFinMaj(seqMaj);
+      surFinMaj(seqMaj, antigravity);
     }
     // Si Actualiser a invalidé le chargement initial avant d'échouer, relancer un chargement pour sortir du squelette.
     if (!etat.charge) {
@@ -168,7 +171,8 @@ export function monterCarteMaj({
     }
   };
 
-  for (const b of boutons) b.addEventListener('click', lancer);
+  // Sans argument : `lancer` recevrait sinon l'événement du clic comme un réglage à enregistrer
+  for (const b of boutons) b.addEventListener('click', () => lancer());
 
-  return afficherDetail;
+  return { afficherDetail, lancer };
 }

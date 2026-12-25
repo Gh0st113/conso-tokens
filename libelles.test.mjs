@@ -41,6 +41,7 @@ const FICHIERS_JS = [
   'theme-init.js', 'dico.js', 'libelles.js', 'donnees.js', 'contexte.js', 'maj.js', 'reglages-page.js',
   'antigravity.js', 'claude.js',
   'modeles.js', 'vue-calcul.js', 'vue-outils.js', 'apercu.js', 'graphiques-vue.js',
+  'lecture-antigravity.js',
   'graphiques-calcul.js', 'graphiques-socle.js', 'graphiques-plafonds.js',
   'graphiques-tendances.js', 'graphiques-repartition.js', 'tableaux.js',
   'graphiques.js', 'app.js',

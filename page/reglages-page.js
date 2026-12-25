@@ -181,6 +181,8 @@ export function brancherReglages() {
   };
   for (const zone of [bouton, panneau]) zone.addEventListener('focusout', fermerEnSortant);
   window.addEventListener('resize', placer, { passive: true });
+  // Une ligne ou une confirmation de plus change sa hauteur : sans cela, son haut pourrait sortir de l'écran
+  if (typeof ResizeObserver === 'function') new ResizeObserver(placer).observe(panneau);
   // En capture : le défilement du menu de gauche ne remonte pas jusqu'à la fenêtre
   window.addEventListener('scroll', placer, { passive: true, capture: true });
 }

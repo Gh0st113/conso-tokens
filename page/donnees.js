@@ -364,11 +364,12 @@ export function momentsDansPeriode(rows, periode, champ, dernierJour, fuseau = F
   });
 }
 
-export async function lancerMaj(fetchFn = fetch) {
+// `choix` : réglage à enregistrer avant la mise à jour (interrupteur « Lire Antigravity »)
+export async function lancerMaj(fetchFn = fetch, choix = {}) {
   const reponse = await fetchFn('api/update', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: '{}',
+    body: JSON.stringify(choix),
     cache: 'no-store',
   });
   let corps = {};

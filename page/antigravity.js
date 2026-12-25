@@ -65,7 +65,7 @@ export function sourceAOuvrir({ outils, ouverture, derniere }) {
 const estTableDe = (id, nom) => nom.endsWith(SUFFIXE) === (id === 'antigravity');
 
 // Une table en erreur compte : ouvrir l'autre outil cacherait la bannière d'erreur
-const aMontrer = (id, brutes) => Object.entries(brutes ?? {}).some(([nom, table]) => (
+export const aMontrer = (id, brutes) => Object.entries(brutes ?? {}).some(([nom, table]) => (
   estTableDe(id, nom) && (table?.status === 'error' || (nom.startsWith('jours') && table?.data?.length > 0))
 ));
 

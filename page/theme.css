@@ -444,6 +444,17 @@ html, body {
 .cc-outils li button:hover { color: var(--color-fg); background: var(--cc-surface-subtle); }
 .cc-outils li button[aria-disabled="true"] { opacity: 0.35; background: transparent; cursor: default; }
 .cc-ouverture { display: grid; gap: 4px; }
+
+.cc-lecture { padding-top: 6px; border-top: 1px solid var(--color-border-line); }
+/* width: 0 : le texte passe à la ligne au lieu d'élargir le panneau */
+.cc-lecture p { width: 0; min-width: 100%; margin: 4px 0 0; color: var(--color-fg-muted); font-size: 0.72rem; }
+.cc-lecture p[data-lecture-texte="confirmer"] { color: var(--color-fg); }
+.cc-lecture .cc-reglages-note { padding-top: 0; border-top: 0; }
+.cc-lecture button[aria-disabled="true"] { opacity: 0.55; cursor: not-allowed; }
+.cc-lecture-choix { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.cc-lecture-choix .cc-btn { font-size: inherit; }
+/* La version n'est dite qu'une fois, sur la dernière ligne */
+.cc-reglages-note:has(+ .cc-lecture:not([hidden])) [data-version] { display: none; }
 .cc-ouverture .cc-seg button { flex: 1; white-space: nowrap; }
 
 .cc-reglages-note {

@@ -48,6 +48,7 @@ async function main(argv) {
   let delaiMs;
   let demo = null;
   let executerMaj;
+  let reglages; // absent en démo : pas d'interrupteur « Lire Antigravity »
   const signaux = process.platform === 'win32' ? ['SIGINT', 'SIGTERM', 'SIGBREAK'] : ['SIGINT', 'SIGTERM'];
   if (opts.demo) {
     // Mode démo : ne jamais importer lib/config.mjs pour ignorer config.local.json et le vrai dataDir
@@ -79,12 +80,15 @@ async function main(argv) {
     dossierDonnees = cfg.DONNEES;
     delaiMs = (opts.delaiMajS ?? cfg.DELAI_MAJ_S) * 1000;
     executerMaj = optsMaj => executerMajParDefaut(ici, { ...optsMaj, delaiMs });
+    const { ecrireChoixPage } = await import('./lib/choix-page.mjs');
+    reglages = { lire: cfg.relireAntigravity, ecrire: active => ecrireChoixPage(cfg.DONNEES, active) };
   }
 
   const { demarrer, arreter } = creerServeur({
     dossierPage: join(ici, 'page'),
     dossierDonnees,
     executerMaj,
+    reglages,
     port: opts.port,
   });
 

@@ -48,17 +48,14 @@ lu est perdu pour le tableau de bord. Mieux vaut allonger ce délai tout de suit
 
 Ce que conso-tokens a déjà lu reste dans sa propre archive, même une fois les journaux effacés.
 
-### Antigravity : une clé à ajouter
+### Antigravity : un interrupteur à allumer
 
-Dans le dossier `~/.conso-tokens`, créez le fichier `config.local.json` avec cette clé (ou ajoutez-la s'il existe
-déjà) :
+Ouvrez **Réglages** en bas à gauche et mettez **Lire Antigravity** sur **Oui**, puis choisissez **Antigravity** en haut
+à gauche. Cela marche aussi sans Claude Code : la vue Claude Code reste alors vide.
 
-```json
-{ "antigravity": { "enabled": true } }
-```
-
-Cliquez sur **Actualiser**, puis choisissez **Antigravity** en haut à gauche. Cela marche aussi sans Claude Code : la
-vue Claude Code reste alors vide.
+Vous pouvez aussi le décider dans un fichier : la clé `antigravity` de `config.local.json` (voir « Configuration »)
+l'emporte sur l'interrupteur et le verrouille. Si vous utilisez déjà cette clé et préférez l'interrupteur, retirez-la,
+rechargez la page, puis allumez l'interrupteur.
 
 ### Conseillé : sonar
 
@@ -212,7 +209,7 @@ seulement les clés utiles : [`config.exemple.json`](config.exemple.json) en mon
 | `cache` | Reconstructions du cache pour `main` et `subagents` : `{ "main": { "ttl": "auto", "minWrite": 20000 }, "subagents": { "ttl": "auto", "minWrite": 10000 } }` (`ttl` : `auto`, `5m` ou `1h`) |
 | `contextGoal` | Objectif max d'appels > 150k : `{ "maxShare": 0.4 }` (défaut `0.5`, entre `0.01` et `1`) |
 | `updateTimeoutSeconds` | Délai maximal par étape (`aggregate`, puis `export`) du bouton Actualiser (`POST /api/update`) : entier `5`–`3600` s (défaut `120` ; surchargé par `--update-timeout`) |
-| `antigravity` | Google Antigravity comme seconde source : `{ "enabled": true }` (défaut : éteinte, `~/.gemini` n'est pas ouvert), voir le bloc « Antigravity » |
+| `antigravity` | Google Antigravity comme seconde source : `{ "enabled": true }` (défaut : l'interrupteur **Lire Antigravity** de la page, éteint au départ : `~/.gemini` n'est pas ouvert). L'emporte sur l'interrupteur et le verrouille, voir le bloc « Antigravity » |
 
 Chaque clé s'écrit en anglais **ou** sous son ancien nom français, pas les deux.
 
@@ -229,23 +226,26 @@ graphiques, le tableau des sessions, les filtres et les exports CSV.
 <details>
 <summary><strong>Antigravity : ce qui est lu, quotas et limites</strong></summary>
 
-**Affiché ou lu** : décocher Antigravity dans le menu Réglages cache seulement sa vue, dans ce navigateur. Sa lecture ne
-dépend que de la clé `antigravity` : son historique reste donc complet.
+**Affiché ou lu** : décocher Antigravity dans le menu Réglages cache seulement sa vue, dans ce navigateur : son
+historique reste complet. **Lire Antigravity** décide, pour ce PC, si ses journaux sont lus. Son choix est gardé dans
+`page-settings.json`, dans le dossier des données ; `config.local.json` n'est jamais écrit. L'éteindre n'efface jamais
+l'historique déjà lu, qui revient quand vous rallumez ; seule une conversation supprimée entre-temps par Antigravity y
+manquerait. L'interrupteur ne peut pas être éteint si Claude Code n'a aucune donnée : le tableau de bord serait vide.
 
-**Ce qui est lu** : une fois la clé `antigravity` activée, `update` lit aussi les compteurs de jetons, le modèle et
-l'heure de chaque réponse dans les transcripts locaux d'Antigravity (`~/.gemini`, où rien n'est jamais écrit), **jamais
-le contenu des conversations**, et les garde dans `archive-antigravity.json`, à part de ceux de Claude Code. Le dossier
-et le parent de chaque conversation (sous-agents) viennent de la base d'Antigravity, dont seules les colonnes
-identifiant, parent et dossier sont lues, jamais les titres ni les aperçus. Il faut Node.js 22.15 ou plus ; sinon, ou si
-la base ne peut pas être lue, les dossiers viennent des passages précédents et de l'index tenu par le plugin sonar, et
-un avertissement le dit. Tout cela est conservé dès maintenant, même si Antigravity supprime un transcript plus tard.
+**Ce qui est lu** : une fois cette lecture allumée, `update` lit aussi les compteurs de jetons, le modèle et l'heure de
+chaque réponse dans les transcripts locaux d'Antigravity (`~/.gemini`, où rien n'est jamais écrit), **jamais le contenu
+des conversations**, et les garde dans `archive-antigravity.json`, à part de ceux de Claude Code. Le dossier et le
+parent de chaque conversation (sous-agents) viennent de la base d'Antigravity, dont seules les colonnes identifiant,
+parent et dossier sont lues, jamais les titres ni les aperçus. Il faut Node.js 22.15 ou plus ; sinon, ou si la base ne
+peut pas être lue, les dossiers viennent des passages précédents et de l'index tenu par le plugin sonar, et un
+avertissement le dit. Tout cela est conservé dès maintenant, même si Antigravity supprime un transcript plus tard.
 
 **Coût** : ces réponses sont chiffrées aux tarifs publics de l'API (un équivalent, pas une facture) dans
 `donnees-antigravity.json` et dans huit tables à part de `export/` : `jours_antigravity`, `projets_antigravity`,
 `modeles_antigravity`, `heures_antigravity` (par heure de la journée), `sessions_antigravity`,
 `compactages_antigravity`, `quotas_antigravity` (quotas hebdo) et `reglages_antigravity` (heure de lecture des
 transcripts). Elles ne sont jamais ajoutées aux chiffres de Claude Code, qui ne changent pas. Dans ces tables, `null`
-veut dire « non fourni » ou « inconnu », pas 0. Éteindre la clé les retire à l'`update` suivant ; l'archive reste.
+veut dire « non fourni » ou « inconnu », pas 0. L'éteindre les retire à l'`update` suivant ; l'archive reste.
 
 **La vue** : la page s'ouvre sur Claude Code la première fois, puis retient votre choix. Les semaines d'Antigravity sont
 celles du calendrier, car chacun de ses quotas a sa propre remise à zéro. Cliquer sur un modèle ne garde que lui
@@ -359,7 +359,7 @@ clone). Sans le serveur Node local, la carte **Actualiser** reste masquée autom
   `./export/_tables.json`).
 - **Exposition minimale** : exposez **uniquement** `export/`, **jamais** le dossier parent (`data/` ou
   `~/.conso-tokens/`) qui contient `donnees.json`, `archive-appels.json`, `donnees-antigravity.json`,
-  `archive-antigravity.json`, `readings.json` et `config.local.json`.
+  `archive-antigravity.json`, `readings.json`, `page-settings.json` et `config.local.json`.
 - **Durcissement recommandé** : désactivez le listing (`autoindex off` sous nginx, sans `browse` sous Caddy), gardez
   l'accès privé (LAN ou authentification), et envoyez :
   - `Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; style-src-attr 'unsafe-inline';
