@@ -127,6 +127,7 @@ export const PHRASES = {
       partFamille: (famille, part, enJetons) => (
         `${famille}, toutes versions : ${part} ${enJetons ? 'des jetons' : 'du coût'}`
       ),
+      titreSansForfait: 'Semaine de forfait',
       titreForfait: (enCours, jour) => (
         enCours ? `Semaine de forfait en cours, depuis le ${jour}` : `Dernière semaine de forfait connue, du ${jour}`
       ),
@@ -281,6 +282,7 @@ export const PHRASES = {
       partFamille: (famille, part, enJetons) => (
         `${famille}, all versions: ${part} ${enJetons ? 'of the tokens' : 'of the cost'}`
       ),
+      titreSansForfait: 'Plan week',
       titreForfait: (enCours, jour) => (
         enCours ? `Current plan week, since ${jour}` : `Last known plan week, from ${jour}`
       ),

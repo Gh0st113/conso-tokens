@@ -44,11 +44,8 @@ const DESSINS_CLAUDE = {
   },
   cycleJour: el => { el.textContent = ctx.jourNom(); },
   heureReset: el => { el.textContent = ctx.heureUTCTexte(); },
-  cycleRepli: () => {
-    const tableReglages = ctx.table('reglages');
-    const manque = tableReglages.status === 'ok' ? !tableReglages.data.length : tableReglages.status !== 'loading';
-    document.querySelectorAll('[data-repli]').forEach(p => { p.hidden = !manque; });
-  },
+  // Table absente, vide, en erreur ou au contenu invalide ; pendant le chargement, rien n'est encore à signaler
+  cycleRepli: el => { el.hidden = ctx.table('reglages').status === 'loading' || !ctx.cycle().repli; },
   recPart: el => { el.textContent = formaterPartReconstructions(ctx); },
   chReconstr: el => dessinerReconstructions(el, ctx),
   chPlafond: el => dessinerPlafond(el, ctx),

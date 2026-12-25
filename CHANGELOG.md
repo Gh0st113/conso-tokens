@@ -24,6 +24,15 @@ All notable changes to `conso-tokens` are listed here. The format follows
   in the chosen unit. The sentence at the top adds the change in % from the previous period, except when a figure is
   incomplete, when both amounts read the same, or above +999%.
 
+### Changed
+
+- The "Weekly reset" card of the sidebar is gone. The next reset and the details of the cycle are in the plan week card,
+  under "Cycle details". The "default cycle" warning is there too, and now also shows when the setting is unreadable or
+  invalid (a reset at "25:00").
+- The five foldable notes read from top to bottom: names on the left, explanations on the right, or below when the
+  panel is narrow. Most of them used to run in two columns, and two were not in a logical order. On a touch screen,
+  their titles are easier to tap.
+
 ### Fixed
 
 - Antigravity view: when no selected reply has a known context size, the "Context size" card says so. It used to say "not

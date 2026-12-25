@@ -260,7 +260,8 @@ export const ctx = {
     const reglages = tableReglages.status === 'ok' && tableReglages.data.length ? tableReglages.data[0] : null;
     if (reglages && reglages.jourNum !== '' && reglages.jourNum != null) {
       const jourNum = Number(reglages.jourNum);
-      const heureOk = typeof reglages.heureUTC === 'string' && /^[0-9]{1,2}:[0-9]{2}$/.test(reglages.heureUTC);
+      // Même règle que lireCycle (lib/reglages.mjs) : « 25:00 » donnerait des dates invalides, sans alerte
+      const heureOk = typeof reglages.heureUTC === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(reglages.heureUTC);
       if (Number.isInteger(jourNum) && jourNum >= 0 && jourNum <= 6 && heureOk) {
         return { jourNum, heureUTC: reglages.heureUTC, repli: false };
       }

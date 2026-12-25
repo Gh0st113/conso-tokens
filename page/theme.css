@@ -34,6 +34,7 @@
   --color-fg: #1d1b18;
   --color-fg-muted: #6b655c;
   --color-border-line: #e5e0d6;
+  --cc-filet-fiche: var(--color-border-line);
 
   /* Accent terracotta et statuts : assez foncés pour rester lisibles (4,5) sur leur propre fond pâle. Les graphiques
      prennent --cc-serie-0, plus clair. */
@@ -83,6 +84,7 @@
     --color-fg: #edeae4;
     --color-fg-muted: #9b958b;
     --color-border-line: #2d2a26;
+    --cc-filet-fiche: color-mix(in oklab, var(--color-border-line) 55%, transparent);
 
     --cc-accent: #e87a58;
     --cc-accent-hover: #f08e6f;
@@ -128,6 +130,7 @@
   --color-fg: #edeae4;
   --color-fg-muted: #9b958b;
   --color-border-line: #2d2a26;
+  --cc-filet-fiche: color-mix(in oklab, var(--color-border-line) 55%, transparent);
 
   --cc-accent: #e87a58;
   --cc-accent-hover: #f08e6f;
@@ -261,7 +264,7 @@ html, body {
 
 .cc p { margin: 0; max-width: 72ch; }
 .cc .cc-muted { color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); }
-.cc .cc-lead b, .cc .cc-reset b { font-weight: 600; color: var(--color-fg); }
+.cc .cc-lead b { font-weight: 600; color: var(--color-fg); }
 
 .cc code {
   font-family: var(--font-mono);
@@ -405,30 +408,6 @@ html, body {
   margin-top: 0;
   display: grid;
   gap: 10px;
-}
-
-.cc-reset {
-  display: grid;
-  gap: 6px;
-  padding: 12px;
-  background: var(--color-panel);
-  border: 1px solid var(--color-border-line);
-  border-left: 3px solid var(--cc-accent);
-  border-radius: var(--cds-radius-sm);
-  font-size: var(--cds-font-size-caption);
-}
-
-.cc-reset-titre {
-  font-weight: 600;
-  color: var(--color-fg);
-  font-size: 0.8125rem;
-  margin: 0;
-}
-
-.cc-reset-ligne {
-  color: var(--color-fg-muted);
-  font-size: 0.78rem;
-  line-height: 1.4;
 }
 
 /* Carte de mise à jour locale dans la barre latérale (masquée en mode statique) */
@@ -834,29 +813,52 @@ html, body {
   display: grid;
   gap: 8px;
   margin-top: 8px;
-  padding: 12px 16px;
+  padding: 5px 16px;
   background: var(--cc-surface-subtle);
   border: 1px solid var(--color-border-line);
   border-radius: var(--cds-radius-sm);
   line-height: 1.55;
+  container-type: inline-size;
 }
 
-.cc .cc-aide-corps ul {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px 36px;
-  max-width: none;
+/* Une fiche : intitulés sur un bord, explications sur l'autre, une seule lecture de haut en bas. La première colonne
+   suit l'intitulé le plus long du panneau, dans la langue affichée. */
+.cc-aide-corps dl {
+  display: grid;
+  grid-template-columns: fit-content(12rem) minmax(0, 1fr);
+  column-gap: 24px;
+  margin: 0;
+}
+.cc-aide-corps dl > div {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: baseline;
+  padding: 6px 0;
+}
+.cc-aide-corps dl > div + div { border-top: 1px solid var(--cc-filet-fiche); }
+.cc-aide-corps dt { color: var(--color-fg); font-weight: 600; }
+.cc-aide-corps dd { margin: 0; max-width: 130ch; text-wrap: pretty; }
+
+/* Selon la largeur du panneau, pas de l'écran : l'intitulé passe au-dessus de son explication */
+@container (max-width: 30rem) {
+  .cc-aide-corps dl { grid-template-columns: minmax(0, 1fr); }
 }
 
-/* Carte à demi-largeur et barre latérale : deux colonnes y seraient illisibles */
-.cc .cc-aide-etroite .cc-aide-corps ul { grid-template-columns: minmax(0, 1fr); }
-
-/* Dans la barre latérale, chaque pixel compte : ni puces ni retrait */
-.cc .cc-reset .cc-aide-corps { padding: 10px; }
-.cc .cc-reset .cc-aide-corps ul { list-style: none; padding: 0; }
-
-.cc-aide-corps li b {
-  color: var(--color-fg);
-  font-weight: 600;
+/* Au doigt : 44 px de haut à toucher, bordure transparente comprise, sans grossir le texte. La pastille répond à
+   l'appui ; elle remplace le voile gris du navigateur. */
+@media (pointer: coarse) {
+  .cc-aide summary, .cc-forfait-pied a {
+    padding: 7px 12px;
+    border-block: 6px solid transparent;
+    border-radius: 14px;
+    background: var(--cc-surface-subtle) padding-box;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .cc-aide summary:active, .cc-forfait-pied a:active { background-color: var(--cc-accent-soft); }
+  /* Après un toucher, le survol reste actif : le titre garderait son soulignement */
+  .cc-aide summary:hover, .cc-forfait-pied a { text-decoration: none; }
+  .cc-aide-corps { margin-top: 0; }
 }
 
 /* Pastilles d’état et de modèles */
@@ -1235,7 +1237,12 @@ html, body {
 }
 .cc-forfait-barre i { background: var(--cc-accent); }
 .cc-forfait-barre .cc-forfait-ailleurs { opacity: 0.45; }
-.cc-forfait > a { width: fit-content; color: var(--cc-accent); font-size: var(--cds-font-size-caption); }
+.cc-forfait-repli { color: var(--color-warn); font-size: var(--cds-font-size-caption); }
+/* Même case : le lien à droite, sur la ligne de « Détails du cycle », et le panneau ouvert sur toute la largeur */
+.cc-forfait-pied { display: grid; align-items: start; }
+.cc-forfait-pied > * { grid-area: 1 / 1; }
+.cc-forfait-pied summary { max-width: calc(100% - 9rem); }
+.cc-forfait-pied a { justify-self: end; color: var(--cc-accent); font-size: var(--cds-font-size-caption); }
 
 .cc-partie { display: grid; gap: 4px; margin-top: 14px; }
 .cc-partie h2 { font: 400 1.35rem/1.2 var(--font-anthropic-serif); }
@@ -1526,18 +1533,12 @@ html, body {
     max-width: calc(100% - 32px);
   }
 
-  .cc-sidebar-pied {
-    order: 2;
-    margin-top: 0;
-    padding: 12px 16px 0;
-    display: grid;
-    gap: 10px;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
-  }
+  .cc-sidebar-pied { order: 2; }
 
   /* Le bouton compact de .cc-topbar-ctrl remplace le gros bouton ; la carte .cc-maj ne montre que le suivi */
   .cc-maj .cc-maj-btn { display: none; }
   .cc-maj:not([data-maj-actif]) { display: none; }
+  .cc-maj { margin: 12px 16px 0; }
 
   .cc-topbar-resume {
     order: 3;
@@ -1608,7 +1609,7 @@ html, body {
   .cc-nav a.cc-nav-actif { border-left-color: transparent; border-bottom-color: var(--cc-accent); }
 
   .cc-contenu { order: 6; padding: 16px 16px 44px; }
-  .cc-grid, .cc-vue-deux, .cc .cc-aide-corps ul { grid-template-columns: minmax(0, 1fr); }
+  .cc-grid, .cc-vue-deux { grid-template-columns: minmax(0, 1fr); }
   .cc-vue-cles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .cc-vue-cle.cc-vue-grand { grid-column: 1 / -1; grid-row: auto; }
   .cc-forfait-tete { grid-template-columns: minmax(0, 1fr); }
