@@ -49,7 +49,7 @@ test('page : plus de carte dans le menu ; tout est dans la carte du forfait, pro
   assert.ok(carte.indexOf('data-draw="cycleRepli"') < carte.indexOf('<details'));
 });
 
-test('cycle par défaut : signalé si « reglages » manque, est vide, en erreur ou invalide, pas pendant le chargement', () => {
+test('cycle par défaut : signalé si « reglages » manque, est vide, en erreur ou invalide, pas au chargement', () => {
   const visible = (reglages, options) => !dessiner('cycleRepli', reglages ? { reglages } : {}, options).hidden;
   assert.equal(visible(ok([REGLAGES])), false);
   assert.equal(visible(undefined, { charge: false }), false, 'chargement');
