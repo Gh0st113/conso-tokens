@@ -86,7 +86,7 @@ test('remise à zéro anticipée : rythme mesuré depuis elle, jusqu\'à la date
   const q = calculer({ pct: 15, debut: '2026-12-15T16:00:00.000Z' });
   assert.deepEqual([q.rythme.ecoule, q.rythme.prevision, q.rythme.depuisReset], [0.3, 0.5, true]);
   const lu = texte('vueQuotaGemini', ok([{ ...GEMINI, pct: 15, debut: '2026-12-15T16:00:00.000Z' }]));
-  assert.match(lu, /Remis à zéro en avance le .+ à 17:00\./);
+  assert.match(lu, /Remise à zéro anticipée, vue le .+ à 17:00\./);
   assert.match(lu, /Depuis le reset, 30 % du temps est passé/);
   // Heure inconnue, ou moins d'un jour : la barre reste, sans repère ni prévision
   for (const debut of [null, '2026-12-16T16:00:00.000Z']) {
@@ -99,6 +99,14 @@ test('date de remise à zéro passée : inconnu, jamais 0 ni l\'ancien chiffre',
   assert.deepEqual([q.part, q.fini, q.rythme], [null, true, null]);
   const lu = texte('vueQuotaGemini', ok([{ ...GEMINI, remise: '2026-12-17T03:00:00.000Z' }]));
   assert.match(lu, /Remis à zéro .+ Pas de nouveau relevé depuis\.—$/);
+});
+
+test('% absent de l\'export : inconnu, pas 0', () => {
+  for (const pct of [null, undefined]) {
+    const { part, rythme } = calculer({ pct });
+    assert.deepEqual([part, rythme], [null, null]);
+  }
+  assert.equal(texte('vueQuotaTiersResume', ok([{ ...TIERS, pct: null }])), 'Claude et GPT : inconnu');
 });
 
 test('date inconnue : la barre seule ; relevé de plus d\'un jour : plus de prévision', () => {

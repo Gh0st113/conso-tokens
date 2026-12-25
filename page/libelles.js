@@ -178,7 +178,7 @@ export const PHRASES = {
         tiers: 'Claude et GPT',
         titre: (nom, jour) => (jour ? `Semaine ${nom} en cours, depuis le ${jour}` : `Semaine ${nom}`),
         releve: ({ age, atteint, reset }) => (
-          `${atteint ? 'Quota atteint. ' : ''}${reset ? `Remis à zéro en avance le ${reset}. ` : ''}`
+          `${atteint ? 'Quota atteint. ' : ''}${reset ? `Remise à zéro anticipée, vue le ${reset}. ` : ''}`
           + `Pourcentage officiel, relevé il y a ${ecrireDuree(age, 'j')}.`
         ),
         fini: date => `Remis à zéro ${date}. Pas de nouveau relevé depuis.`,
@@ -357,7 +357,7 @@ export const PHRASES = {
         tiers: 'Claude and GPT',
         titre: (nom, jour) => (jour ? `Current ${nom} week, since ${jour}` : `${nom} week`),
         releve: ({ age, atteint, reset }) => (
-          `${atteint ? 'Quota reached. ' : ''}${reset ? `Reset early on ${reset}. ` : ''}`
+          `${atteint ? 'Quota reached. ' : ''}${reset ? `Early reset, seen on ${reset}. ` : ''}`
           + `Official percentage, read ${ecrireDuree(age, 'd')} ago.`
         ),
         fini: date => `Reset on ${date}. No new reading since.`,

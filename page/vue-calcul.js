@@ -471,7 +471,7 @@ export function calculerQuota(ctx, quota, maintenant = Date.now()) {
   const instant = v => (v == null ? null : Date.parse(v));
   const fin = instant(ligne.remise), debut = instant(ligne.debut), vuLe = instant(ligne.vuLe);
   const ouverture = fin === null ? null : fin - SEMAINE_MS, fini = fin !== null && fin <= maintenant;
-  const part = fini ? null : Number(ligne.pct) / 100;
+  const pct = fini ? null : nombreOuNul(ligne.pct), part = pct === null ? null : pct / 100;
   // debut inconnu ou bien après l'ouverture : le compteur est reparti de 0 avant la date prévue
   const depuisReset = ouverture !== null && (debut === null || debut - ouverture > HEURE_MS);
   return {
