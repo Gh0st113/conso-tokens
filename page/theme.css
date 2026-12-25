@@ -34,6 +34,7 @@
   --color-fg: #1d1b18;
   --color-fg-muted: #6b655c;
   --color-border-line: #e5e0d6;
+  --cc-filet-fiche: var(--color-border-line);
 
   /* Accent terracotta et statuts : assez foncés pour rester lisibles (4,5) sur leur propre fond pâle. Les graphiques
      prennent --cc-serie-0, plus clair. */
@@ -83,6 +84,7 @@
     --color-fg: #edeae4;
     --color-fg-muted: #9b958b;
     --color-border-line: #2d2a26;
+    --cc-filet-fiche: color-mix(in oklab, var(--color-border-line) 55%, transparent);
 
     --cc-accent: #e87a58;
     --cc-accent-hover: #f08e6f;
@@ -128,6 +130,7 @@
   --color-fg: #edeae4;
   --color-fg-muted: #9b958b;
   --color-border-line: #2d2a26;
+  --cc-filet-fiche: color-mix(in oklab, var(--color-border-line) 55%, transparent);
 
   --cc-accent: #e87a58;
   --cc-accent-hover: #f08e6f;
@@ -833,13 +836,19 @@ html, body {
   align-items: baseline;
   padding: 6px 0;
 }
-.cc-aide-corps dl > div + div { border-top: 1px solid var(--color-border-line); }
+.cc-aide-corps dl > div + div { border-top: 1px solid var(--cc-filet-fiche); }
 .cc-aide-corps dt { color: var(--color-fg); font-weight: 600; }
 .cc-aide-corps dd { margin: 0; max-width: 130ch; text-wrap: pretty; }
 
 /* Selon la largeur du panneau, pas de l'écran : l'intitulé passe au-dessus de son explication */
 @container (max-width: 30rem) {
   .cc-aide-corps dl { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* Au doigt : 44 px de haut à toucher, sans grossir le texte */
+@media (pointer: coarse) {
+  .cc-aide summary, .cc-forfait-pied a { padding-block: 13px; }
+  .cc-aide-corps { margin-top: 0; }
 }
 
 /* Pastilles d’état et de modèles */
