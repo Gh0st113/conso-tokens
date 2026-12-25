@@ -373,6 +373,20 @@ html, body {
   stroke-linecap: round;
 }
 
+/* Discret, mais aussi facile à viser que le bouton voisin */
+.cc-github {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 34px;
+  height: 34px;
+  border-radius: var(--cds-radius-sm);
+  color: var(--color-fg-muted);
+}
+.cc-github:hover { color: var(--color-fg); background: var(--cc-surface-subtle); }
+.cc-github:focus-visible { outline: 2px solid var(--cc-accent); outline-offset: 2px; }
+.cc-github svg { width: 17px; height: 17px; fill: currentColor; }
+
 .cc-reglages {
   position: fixed;
   left: 14px;
@@ -1618,6 +1632,11 @@ html, body {
 
 @media (max-width: 520px) {
   .cc-brand .cc-badge { display: none; }
+  /* Nom, source, Réglages et GitHub sur une seule ligne à 390 px */
+  .cc-sidebar-entete { column-gap: 8px; }
+  .cc-sources button { padding-inline: 8px; }
+  .cc-prefs { gap: 2px; }
+  .cc-github { width: 28px; }
   .cc-sidebar-entete h1 { font-size: 1.05rem; }
   .cc-topbar-ctrl { gap: 8px; }
   .cc-topbar-ctrl [data-t-aria="unite.aria"] { margin-left: 8px; }

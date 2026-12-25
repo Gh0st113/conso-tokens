@@ -2,10 +2,13 @@
 // Lancer : node --test
 import { test, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { choisirAnonyme } from './page/app.js';
 import { etat } from './page/contexte.js';
 import { brancherReglages, choisirTheme, themeChoisi } from './page/reglages-page.js';
 import { Noeud, creerDocument } from './tests-dom.mjs';
+
+const html = readFileSync(new URL('./page/index.html', import.meta.url), 'utf8');
 
 const GLOBALES = ['document', 'window', 'localStorage'];
 let avant, page;
@@ -166,5 +169,14 @@ test('noms des dossiers : le bouton enfoncé suit le choix, qui est mémorisé',
     }
   } finally {
     Object.assign(etat, anonymeAvant);
+  }
+});
+
+test('icône GitHub : seule adresse extérieure de la page, un lien nommé, dans un nouvel onglet', () => {
+  const externes = html.match(/<[a-z]+\s[^>]*https?:[^>]*>/g).filter(balise => !balise.includes('data:image/svg+xml'));
+  assert.equal(externes.length, 1);
+  for (const attribut of ['<a ', 'href="https://github.com/Gh0st113/conso-tokens"', 'target="_blank"',
+    'rel="noopener noreferrer"', 'data-t-aria="github.aria"', 'aria-label="Code source sur GitHub (nouvel onglet)"']) {
+    assert.ok(externes[0].includes(attribut), attribut);
   }
 });
