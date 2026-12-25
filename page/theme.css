@@ -277,6 +277,8 @@ html, body {
 
 .cc p { margin: 0; max-width: 72ch; }
 .cc .cc-muted { color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); }
+/* Toute la place du bandeau : une seconde ligne le ferait grandir en passant en jetons */
+.cc .cc-lead { max-width: none; }
 .cc .cc-lead b { font-weight: 600; color: var(--color-fg); }
 
 .cc code {

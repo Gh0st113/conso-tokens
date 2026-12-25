@@ -194,6 +194,7 @@ export function formaterPartReconstructions(ctx) {
   const champ = ctx.champ();
   const sep = LANGUES[ctx.langue].sep;
   const pertes = causesPertes();
+  const enJetons = champ === 'jetons', { jetons, jetonsPerdus } = libelles.PHRASES[ctx.langue];
   // Pertes = toutes les causes hors compactage (dont l’écriture du résumé reste inévitable).
   return libelles.FILS.map(fil => {
     const sommesFil = somme.get(fil);
@@ -201,8 +202,10 @@ export function formaterPartReconstructions(ctx) {
     const perdu = pertes.reduce((n, c) => n + sommesFil.get(c)[champ], 0);
     const compact = sommesFil.get('compactage')[champ];
     if (!total) return `${libelles.fil(fil)}${sep}—`;
-    const partPerdue = `${ctx.fmt(perdu)} ${tr('rec.perdus')} (${ctx.pct(perdu / total)} ${tr('rec.part')})`;
-    const partCompact = compact ? ` + ${ctx.fmt(compact)} ${tr('rec.compact')}` : '';
+    const motsPerdus = enJetons ? jetonsPerdus(perdu) : tr('rec.perdus');
+    const montantCompact = ctx.fmt(compact) + (enJetons ? ` ${jetons(compact)}` : '');
+    const partPerdue = `${ctx.fmt(perdu)} ${motsPerdus} (${ctx.pct(perdu / total)} ${tr('rec.part')})`;
+    const partCompact = compact ? ` + ${montantCompact} ${tr('rec.compact')}` : '';
     return `${libelles.fil(fil)}${sep}${partPerdue}${partCompact}`;
   }).join(' · ');
 }

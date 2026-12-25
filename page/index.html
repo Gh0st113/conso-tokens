@@ -170,12 +170,6 @@
         <div class="cc-topbar-resume">
           <p class="cc-lead" data-draw="vueResume">—</p>
           <p class="cc-age cc-muted" data-draw="vueAge" hidden></p>
-          <p class="cc-jet cc-muted" data-pour="claude"><span lang="fr">Jetons = entrée + écriture et lecture du cache
-            + sortie ; la
-            relecture du cache en fait plus de 90 %, la courbe suit donc surtout la longueur des sessions. Les
-            plafonds passent en jetons de sortie ; les pentes restent en dollars.</span><span lang="en">Tokens = input +
-            cache write and read + output; cache reads make up over 90 %, so the curve mostly follows session length.
-            The caps switch to output tokens; the slopes stay in dollars.</span></p>
         </div>
 
         <div class="cc-topbar-ctrl">
@@ -555,10 +549,11 @@
                 </div>
                 <div>
                   <dt><span lang="fr">Vue jetons</span><span lang="en">Tokens view</span></dt>
-                  <dd><span><span lang="fr">Somme de l'entrée, du cache (écrit et relu) et de la sortie. Reflète surtout
-                  le contexte relu ; le forfait suit plutôt un coût proche des dollars.</span><span lang="en">Sum of
-                  input, cache (written and read) and output. Mainly reflects re-read context, while the plan follows a
-                  cost closer to dollars.</span></span></dd>
+                  <dd><span><span lang="fr">Somme de l'entrée, du cache (écrit et relu) et de la sortie. La relecture du
+                  cache en fait plus de 90 % : la courbe suit surtout la longueur des sessions. Le forfait suit plutôt
+                  un coût proche des dollars.</span><span lang="en">Sum of input, cache (written and read) and output.
+                  Cache reads make up over 90 %, so the curve mostly follows session length. The plan follows a cost
+                  closer to dollars.</span></span></dd>
                 </div>
                 <div>
                   <dt><span lang="fr">Mise à jour</span><span lang="en">Updating</span></dt>
@@ -579,6 +574,13 @@
                   </span></span><code>~/.gemini</code><span><span lang="fr">, jamais modifié). Seuls modèle, heure et
                   compteurs sont lus ; dossier et parent viennent de sa base.</span><span lang="en">, never written to).
                   Only model, time and counters are read; folder and parent come from its database.</span></span></dd>
+                </div>
+                <div>
+                  <dt><span lang="fr">Hors périmètre</span><span lang="en">Out of scope</span></dt>
+                  <dd><span><span lang="fr">L'usage d'Antigravity sur un autre PC, ou par une autre personne sur le même
+                  quota : il compte dans le pourcentage du quota, pas dans les jetons ni les coûts affichés
+                  ici.</span><span lang="en">Antigravity usage on another PC, or by someone else on the same quota: it
+                  counts toward the quota percentage, not toward the tokens or costs shown here.</span></span></dd>
                 </div>
                 <div>
                   <dt><span lang="fr">Chiffres séparés</span><span lang="en">Separate figures</span></dt>
@@ -629,6 +631,15 @@
                   conversation and its subagents; the local archive keeps every counted reply if a transcript is
                   deleted.</span></span></dd>
                 </div>
+                <div>
+                  <dt><span lang="fr">Mise à jour</span><span lang="en">Updating</span></dt>
+                  <dd><span><span lang="fr">Bouton Actualiser sur le serveur local (</span><span lang="en">Refresh
+                  button on the local server (</span></span><code>conso-tokens serve</code><span><span lang="fr">) ou
+                  </span><span lang="en">) or </span></span><code>conso-tokens update</code><span><span lang="fr"> pour
+                  régénérer </span><span lang="en"> to
+                  regenerate </span></span><code>export/</code><span><span lang="fr"> (100 % hors
+                  ligne).</span><span lang="en"> (100 % offline).</span></span></dd>
+                </div>
               </dl>
             </div>
           </details>
@@ -676,9 +687,11 @@
                 </div>
                 <div>
                   <dt><span lang="fr">Point creux</span><span lang="en">Hollow dot</span></dt>
-                  <dd><span><span lang="fr">Projection : coût ÷ % du dernier relevé, part hors PC
-                  retirée.</span><span lang="en">Projection: cost ÷ % of the last reading, off-PC share
-                  removed.</span></span></dd>
+                  <dd><span><span class="cc-usd" lang="fr">Projection : coût ÷ % du dernier relevé, part hors PC
+                  retirée.</span><span class="cc-usd" lang="en">Projection: cost ÷ % of the last reading, off-PC share
+                  removed.</span><span class="cc-jet" lang="fr">Projection : jetons de sortie ÷ % du dernier relevé,
+                  part hors PC retirée.</span><span class="cc-jet" lang="en">Projection: output tokens ÷ % of the last
+                  reading, off-PC share removed.</span></span></dd>
                 </div>
                 <div>
                   <dt><span lang="fr">Sans point</span><span lang="en">No dot</span></dt>
@@ -829,12 +842,13 @@
             <h2><span lang="fr">Plafond des fenêtres de 5 h</span><span lang="en">Cap of the 5-hour
               windows</span></h2>
           </div>
-          <p class="cc-muted"><span class="cc-jet"><span lang="fr">En vue jetons : jetons de sortie au même moment ;
-            l'infobulle garde les dollars. </span><span lang="en">Tokens view: output tokens at the same moment; the
-            tooltip keeps dollars. </span></span><span><span lang="fr">Coût cumulé dans la fenêtre au moment de la
-            limite atteinte (point plein), ou projeté depuis un relevé du % (point creux).</span><span lang="en">Cost
+          <p class="cc-muted"><span class="cc-usd" lang="fr">Coût cumulé dans la fenêtre au moment de la limite atteinte
+            (point plein), ou projeté depuis un relevé du % (point creux).</span><span class="cc-usd" lang="en">Cost
             accumulated in the window when the session limit is reached (solid dot), or projected from a % reading
-            (hollow dot).</span></span></p>
+            (hollow dot).</span><span class="cc-jet" lang="fr">Jetons de sortie cumulés dans la fenêtre au moment de la
+            limite atteinte (point plein), ou projetés depuis un relevé du % (point creux). L'infobulle garde les
+            dollars.</span><span class="cc-jet" lang="en">Output tokens accumulated in the window when the session limit
+            is reached (solid dot), or projected from a % reading (hollow dot). The tooltip keeps dollars.</span></p>
           <div class="cc-legend">
             <span><i class="cc-sw" data-i="0"></i><span><span lang="fr">limite atteinte</span><span lang="en">limit
               reached</span></span></span>
@@ -862,12 +876,12 @@
               disabled><span lang="fr">⬇ CSV</span><span lang="en">⬇ CSV</span></button>
           </div>
           <p class="cc-muted"><span class="cc-jet"><span lang="fr">En vue jetons : barre et point en jetons de sortie
-            Fable, le tableau garde les deux unités. </span><span lang="en">Tokens view: bar and dot in Fable output
-            tokens; the table keeps both units. </span></span><span><span lang="fr">Barre : appels Fable consommés sur
-            ce PC (réponses principales et conseiller). Point plein : limite hebdo Fable atteinte ; point creux :
-            projection depuis le dernier relevé du % hebdo Fable.</span><span lang="en">Bar: Fable calls used on this
-            PC (main replies and advisor). Solid dot: Fable weekly limit reached; hollow dot: projection from the last
-            Fable weekly % reading.</span></span></p>
+            Fable ; dans le tableau, le consommé reste en dollars. </span><span lang="en">Tokens view: bar and dot in
+            Fable output tokens; in the table, usage stays in dollars. </span></span><span><span lang="fr">Barre :
+            consommé Fable sur ce PC (réponses principales et conseiller). Point plein : limite hebdo Fable
+            atteinte ; point creux : projection depuis le dernier relevé du % hebdo Fable.</span><span lang="en">Bar:
+            Fable usage on this PC (main replies and advisor). Solid dot: Fable weekly limit reached; hollow dot:
+            projection from the last Fable weekly % reading.</span></span></p>
           <div class="cc-legend">
             <span><i class="cc-sw-doux"></i><span><span lang="fr">consommé Fable (ce PC)</span><span lang="en">Fable
               used (this PC)</span></span></span>

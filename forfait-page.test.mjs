@@ -64,12 +64,22 @@ test('notes pliables : une ligne par intitulé, avec son explication, dans un or
   const lignes = fiches.flat().map(fiche => (
     fiche.split('<div>').slice(1).map(ligne => ligne.replace(/\s+/g, ' ').match(
       /^ <dt><span lang="fr">([^<]+)<\/span><span lang="en">([^<]+)<\/span><\/dt> <dd>.+<\/dd> <\/div>/))));
-  assert.deepEqual(lignes.map(l => l.length), [5, 8, 8, 9, 5, 6]);
+  assert.deepEqual(lignes.map(l => l.length), [5, 8, 10, 9, 5, 6]);
   for (const ligne of lignes.flat()) {
     assert.ok(ligne, 'une ligne = un intitulé en deux langues et une explication');
     assert.doesNotMatch(ligne[1] + ligne[2], /\./);
   }
   const intitules = i => lignes[i].map(l => l[1]);
+  // Les deux fiches des données disent ce qui manque aux chiffres et comment les mettre à jour
+  for (const i of [1, 2]) {
+    for (const nom of ['Hors périmètre', 'Vue jetons', 'Mise à jour']) assert.ok(intitules(i).includes(nom), nom);
+  }
+  const contenu = (i, nom) => lignes[i].find(l => l[1] === nom)[0].replace(/<[^>]+>/g, '');
+  assert.match(contenu(1, 'Vue jetons'), /plus de 90 % : la courbe suit surtout la longueur des sessions\./);
+  assert.match(contenu(1, 'Vue jetons'), /over 90 %, so the curve mostly follows session length\./);
+  assert.match(contenu(2, 'Hors périmètre'), /sur le même quota : .* pas dans les jetons ni les coûts affichés ici\./);
+  assert.match(contenu(2, 'Hors périmètre'), /on the same quota: .* not toward the tokens or costs shown here\./);
+  assert.equal(contenu(2, 'Mise à jour'), contenu(1, 'Mise à jour'));
   assert.deepEqual(intitules(3), ['Barre', 'Point plein', 'Point creux', 'Sans point', 'Semaine avec reset (↺)',
     'Hors PC', 'Repérage', 'Fourchette', 'Limites']);
   assert.deepEqual(intitules(5).slice(0, 4), ['Ordre', 'Compactage', 'Pause', 'Consignes ou outils']);
