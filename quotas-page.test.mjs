@@ -86,12 +86,64 @@ test('remise à zéro anticipée : rythme mesuré depuis elle, jusqu\'à la date
   const q = calculer({ pct: 15, debut: '2026-12-15T16:00:00.000Z' });
   assert.deepEqual([q.rythme.ecoule, q.rythme.prevision, q.rythme.depuisReset], [0.3, 0.5, true]);
   const lu = texte('vueQuotaGemini', ok([{ ...GEMINI, pct: 15, debut: '2026-12-15T16:00:00.000Z' }]));
-  assert.match(lu, /Remise à zéro anticipée, vue le .+ à 17:00\./);
+  // « vu le » : l'heure est celle du relevé, pas celle du reset ; dite une seule fois
+  assert.match(lu, /^Semaine Gemini en cours, depuis le reset vu le mardi 15 décembre à 17:00Pourcentage officiel/);
   assert.match(lu, /Depuis le reset, 30 % du temps est passé/);
-  // Heure inconnue, ou moins d'un jour : la barre reste, sans repère ni prévision
-  for (const debut of [null, '2026-12-16T16:00:00.000Z']) {
-    assert.deepEqual([calculer({ debut }).part, calculer({ debut }).rythme], [0.3, null]);
+  // Moins d'un jour : le temps écoulé, sans prévision. 12 h sur 96
+  const recent = calculer({ debut: '2026-12-16T16:00:00.000Z' });
+  assert.deepEqual([recent.part, recent.rythme.ecoule, recent.rythme.prevision], [0.3, 0.125, null]);
+  assert.match(texte('vueQuotaGemini', ok([{ ...GEMINI, debut: '2026-12-16T16:00:00.000Z' }])),
+    /Depuis le reset, 1[23] % du temps est passé\. Remise à zéro dimanche 20 décembre à 17:00, dans 3 j 12 h\.$/);
+  // Vu par le dernier relevé : aucun temps écoulé, et surtout aucune division par 0
+  for (const pct of [0, 3]) {
+    const { rythme, pasCommencee } = calculer({ pct, debut: GEMINI.vuLe });
+    assert.deepEqual([rythme.ecoule, rythme.prevision, rythme.plafondLe, pasCommencee], [0, null, null, false]);
   }
+});
+
+test('reset à l\'heure inconnue : dit dans le titre, la barre sans repère ; semaine finie : plus « en cours »', () => {
+  const q = calculer({ debut: null });
+  assert.deepEqual([q.part, q.rythme, q.depuisReset, q.resetLe], [0.3, null, true, null]);
+  const ligne = { ...GEMINI, debut: null };
+  assert.match(texte('vueQuotaGemini', ok([ligne])), /^Semaine Gemini en cours, depuis un reset à l'heure inconnue/);
+  assert.match(texte('vueQuotaGemini', ok([ligne]), 'en'), /^Current Gemini week, since a reset at an unknown time/);
+  assert.match(texte('vueQuotaGemini', ok([{ ...GEMINI, debut: '2026-12-15T16:00:00.000Z' }]), 'en'),
+    /^Current Gemini week, since the reset seen on Tuesday, December 15 at 5:00 PMOfficial percentage/);
+  for (const debut of [null, '2026-12-15T16:00:00.000Z']) {
+    const finie = texte('vueQuotaGemini', ok([{ ...GEMINI, debut, remise: '2026-12-17T03:00:00.000Z' }]));
+    assert.match(finie, /^Semaine GeminiRemis à zéro /);
+  }
+});
+
+test('semaine pas commencée : dite telle quelle, sans repère ni date provisoire', () => {
+  // En attente, la date est absente ou à 7 jours du relevé (ici à 11 s près, comme vu en vrai)
+  const attente = { ...GEMINI, pct: 0, remise: '2026-12-24T03:59:49.000Z', debut: '2026-12-17T03:59:49.000Z' };
+  for (const ligne of [attente, { ...attente, remise: null, debut: null }]) {
+    const el = dessiner('vueQuotaGemini', ok([ligne]));
+    assert.equal(el.textContent.replace(/\s/g, ' '), 'Semaine Gemini pas encore commencée'
+      + 'Elle démarrera à la première utilisation. Pourcentage officiel, relevé il y a 1 min.0 %');
+    assert.equal(el.querySelectorAll('.cc-forfait-repere').length, 0);
+    assert.match(texte('vueQuotaGemini', ok([ligne]), 'en'),
+      /^Gemini week not started yetIt will start on first use\. Official percentage, read .+ ago\.0%$/);
+  }
+  assert.match(texte('vueQuotaTiers', ok([{ ...attente, quota: '3p' }])),
+    /^Semaine Claude et GPT pas encore commencée/);
+  assert.equal(texte('vueQuotaTiersResume', ok([{ ...attente, quota: '3p' }])), 'Claude et GPT : 0 %');
+  // Date provisoire dépassée : rien n'a été remis à zéro
+  const tard = calculer(attente, MAINTENANT + 8 * 864e5);
+  assert.deepEqual([tard.pasCommencee, tard.fini, tard.part], [true, false, 0]);
+  // Marge de 5 minutes
+  assert.equal(calculer({ ...attente, remise: '2026-12-24T03:55:01.000Z' }).pasCommencee, true);
+  assert.equal(calculer({ ...attente, remise: '2026-12-24T03:55:00.000Z' }).pasCommencee, false);
+  // Commencée : déjà utilisée, ou à 0 % bien après l'ouverture
+  assert.equal(calculer({ ...attente, pct: 0.01 }).pasCommencee, false);
+  assert.equal(calculer({ pct: 0 }).pasCommencee, false);
+});
+
+test('aide : elle renvoie à la carte des quotas, dans les deux langues', () => {
+  assert.doesNotMatch(html, /pas encore affichés|not shown\s+yet/);
+  assert.match(html, /Les quotas d'Antigravity ont leur carte/);
+  assert.match(html, /Antigravity's quotas have their card/);
 });
 
 test('date de remise à zéro passée : inconnu, jamais 0 ni l\'ancien chiffre', () => {

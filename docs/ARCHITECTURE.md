@@ -201,7 +201,7 @@ read and write files, and print. Everything else is in `lib/`; only `config`, `c
     `vueAntigravity` prepares its tables for the page (a `null` model becomes `MODELE_INCONNU`, so it can be filtered);
     its weeks and months are calendar ones, since each quota has its own reset. Without `quotas_antigravity`, only the
     quota card says so. Whether a window is over is decided on the page (`calculerQuota`), not in the export, which may
-    be read much later.
+    be read much later. So is a week that has not started: at 0%, with no reset date or one seven days after the reading.
   - `claude.js`: the Claude Code source. `vueClaude` gives its tables the same shape as those of `vueAntigravity`, from
     `details` and `heures`; the cost of a model without a price, 0 in the export, becomes `null`. With an export from
     before 0.10, the missing counters are `null`, the hours card says so, and `detailAbsent` shows a note.

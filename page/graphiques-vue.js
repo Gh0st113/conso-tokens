@@ -188,11 +188,6 @@ function dessinerPartOpus(el, ctx) {
   el.textContent = part === null ? '' : phrases(ctx).partFamille('Opus', ctx.pctFin(part), ctx.enJetons());
 }
 
-const momentReset = (iso, ctx) => {
-  const instant = new Date(`${iso}:00Z`);
-  return `${ctx.jourCourt(ctx.jourParis(instant))} ${tr('mot.a')} ${ctx.heureParis(instant)}`;
-};
-
 const HEURE_MS = 36e5, DIX_MINUTES_MS = 6e5;
 const jourEtHeure = (instant, ctx) => (
   `${ctx.jourLong(ctx.jourParis(instant))} ${tr('mot.a')} ${ctx.heureParis(instant)}`
@@ -218,7 +213,7 @@ function phraseRythme(r, ctx) {
   return [p.plafond(ctx.jourLong(ctx.jourParis(instant)), ctx.heureParis(instant), p.duree(r.fin - vers)), true];
 }
 
-// Sous la jauge : part de la semaine déjà écoulée, temps restant, et prévision
+// Sous la jauge : part de la semaine déjà écoulée, temps restant, et prévision (pas le premier jour)
 function ligneRythme(fin, r, ctx) {
   const p = phrases(ctx).rythme;
   const texte = noeud('p', 'cc-muted');
@@ -229,7 +224,7 @@ function ligneRythme(fin, r, ctx) {
   }
   texte.append(p.reset(jourEtHeure(new Date(fin), ctx)), noeud('b', '', p.duree(fin - Date.now())), '.');
   const ligne = noeud('div', 'cc-forfait-rythme', texte);
-  if (r) {
+  if (r && r.prevision !== null) {
     const [phrase, alerte] = phraseRythme(r, ctx);
     ligne.append(noeud('span', `cc-pastille ${alerte ? 'cc-ko' : 'cc-ok'}`, phrase));
   }
@@ -268,16 +263,18 @@ function dessinerForfait(el, ctx) {
   el.classList.remove('dash-skeleton');
   if (!f) { dessinerSansForfait(el, ctx); return; }
   const { enCours } = f, rythme = calculerRythme(ctx, f);
+  const debutSemaine = ctx.jourLong(ctx.jourParis(ctx.resetDu(f.semaine)));
   const texte = p.forfait({
     conso: ctx.fmt(f.conso), plafond: f.plafond === null ? null : ctx.fmt(f.plafond), enJetons: ctx.enJetons(),
     reference: f.reference && ctx.jourCourt(f.reference), atteint: f.atteint, coupee: f.coupee,
     depuis: f.depuis && {
       conso: ctx.fmt(f.depuis.conso), plafond: f.depuis.plafond === null ? null : ctx.fmt(f.depuis.plafond),
-      date: momentReset(f.depuis.instant, ctx), mesureAvant: f.depuis.mesureAvant, atteint: f.depuis.atteint,
+      debutSemaine, mesureAvant: f.depuis.mesureAvant, atteint: f.depuis.atteint,
     },
     horsPC: f.horsPC ? ctx.pct(f.horsPC) : null, avant: f.avant === null ? null : ctx.fmt(f.avant),
   });
-  const titre = p.titreForfait(enCours, ctx.jourLong(ctx.jourParis(ctx.resetDu(f.semaine))));
+  const resetLe = f.depuis && jourEtHeure(new Date(`${f.depuis.instant}:00Z`), ctx);
+  const titre = p.titreForfait(enCours, debutSemaine, resetLe);
   const contenu = [noeud('div', 'cc-forfait-tete', noeud('h2', '', titre), noeud('p', 'cc-muted', texte))];
   if (f.part !== null || f.atteint) {
     const total = f.atteint ? 1 : Math.min(1, f.part + f.horsPC);
@@ -294,12 +291,13 @@ function contenuQuota(q, nom, balise, ctx) {
   const jour = q.ouverture === null || q.fini ? null : ctx.jourLong(ctx.jourParis(new Date(q.ouverture)));
   const texte = q.fini
     ? p.fini(jourEtHeure(new Date(q.fin), ctx))
-    : p.releve({
-      age: Date.now() - q.vuLe, atteint: q.part >= 1,
-      reset: q.resetLe === null ? null : momentReset(new Date(q.resetLe).toISOString().slice(0, 16), ctx),
-    });
+    : p.releve({ age: Date.now() - q.vuLe, atteint: q.part >= 1, pasCommencee: q.pasCommencee });
+  const titre = p.titre(nom, {
+    jour, pasCommencee: q.pasCommencee, depuisReset: q.depuisReset,
+    resetVuLe: q.resetLe === null ? null : jourEtHeure(new Date(q.resetLe), ctx),
+  });
   const contenu = [
-    noeud('div', 'cc-forfait-tete', noeud(balise, '', p.titre(nom, jour)), noeud('p', 'cc-muted', texte)),
+    noeud('div', 'cc-forfait-tete', noeud(balise, '', titre), noeud('p', 'cc-muted', texte)),
     ligneJauge([['', q.part ?? 0]], q.rythme ? q.rythme.ecoule : null, q.part === null ? '—' : ctx.pct(q.part)),
   ];
   if (q.fin !== null && !q.fini) contenu.push(ligneRythme(q.fin, q.rythme, ctx));
@@ -315,7 +313,7 @@ function dessinerQuotaGemini(el, ctx) {
   let raison = p.aucun;
   if (status === 'error') raison = tr('etat.erreur');
   else if (status !== 'ok') raison = p.ancienExport;
-  el.replaceChildren(noeud('h2', '', p.titre('Gemini', null)), noeud('p', 'cc-muted', raison));
+  el.replaceChildren(noeud('h2', '', p.titre('Gemini')), noeud('p', 'cc-muted', raison));
 }
 
 // Quota des modèles Claude et GPT d'Antigravity, dans un volet replié. Le volet et son intitulé restent en place d'un

@@ -136,9 +136,10 @@ export const PHRASES = {
         `${famille}, toutes versions : ${part} ${enJetons ? 'des jetons' : 'du coût'}`
       ),
       titreSansForfait: 'Semaine de forfait',
-      titreForfait: (enCours, jour) => (
-        enCours ? `Semaine de forfait en cours, depuis le ${jour}` : `Dernière semaine de forfait connue, du ${jour}`
-      ),
+      titreForfait: (enCours, jour, resetLe) => {
+        if (!enCours) return `Dernière semaine de forfait connue, du ${jour}`;
+        return `Semaine de forfait en cours, depuis le ${resetLe ? `reset du ${resetLe}` : jour}`;
+      },
       forfait: ({ conso, plafond, enJetons, reference, atteint, coupee, horsPC, avant, depuis }) => {
         const unite = enJetons ? ' jetons de sortie' : '';
         if (depuis) {
@@ -147,7 +148,8 @@ export const PHRASES = {
           let sur = depuis.plafond ? `, sur environ ${depuis.plafond}${origine}` : ', plafond pas encore estimé';
           if (depuis.atteint && !depuis.mesureAvant) sur = ', plafond atteint';
           if (horsPC) sur += `, plus ${horsPC} du forfait pris hors de ce PC`;
-          return `${depuis.conso}${unite} depuis le reset du ${depuis.date}${sur}. Semaine entière : ${conso}.`;
+          return `${depuis.conso}${unite} depuis le reset${sur}. `
+            + `Semaine entière (depuis le ${depuis.debutSemaine}) : ${conso}.`;
         }
         let texte = conso + unite;
         if (atteint) texte += ', plafond atteint';
@@ -176,9 +178,15 @@ export const PHRASES = {
       },
       quota: {
         tiers: 'Claude et GPT',
-        titre: (nom, jour) => (jour ? `Semaine ${nom} en cours, depuis le ${jour}` : `Semaine ${nom}`),
-        releve: ({ age, atteint, reset }) => (
-          `${atteint ? 'Quota atteint. ' : ''}${reset ? `Remise à zéro anticipée, vue le ${reset}. ` : ''}`
+        // Reset vu par un relevé : son heure exacte n'est pas connue, d'où « vu le »
+        titre: (nom, { jour, pasCommencee, depuisReset, resetVuLe } = {}) => {
+          if (pasCommencee) return `Semaine ${nom} pas encore commencée`;
+          if (resetVuLe) return `Semaine ${nom} en cours, depuis le reset vu le ${resetVuLe}`;
+          if (depuisReset) return `Semaine ${nom} en cours, depuis un reset à l'heure inconnue`;
+          return jour ? `Semaine ${nom} en cours, depuis le ${jour}` : `Semaine ${nom}`;
+        },
+        releve: ({ age, atteint, pasCommencee }) => (
+          `${atteint ? 'Quota atteint. ' : ''}${pasCommencee ? 'Elle démarrera à la première utilisation. ' : ''}`
           + `Pourcentage officiel, relevé il y a ${ecrireDuree(age, 'j')}.`
         ),
         fini: date => `Remis à zéro ${date}. Pas de nouveau relevé depuis.`,
@@ -319,9 +327,10 @@ export const PHRASES = {
         `${famille}, all versions: ${part} ${enJetons ? 'of the tokens' : 'of the cost'}`
       ),
       titreSansForfait: 'Plan week',
-      titreForfait: (enCours, jour) => (
-        enCours ? `Current plan week, since ${jour}` : `Last known plan week, from ${jour}`
-      ),
+      titreForfait: (enCours, jour, resetLe) => {
+        if (!enCours) return `Last known plan week, from ${jour}`;
+        return `Current plan week, since ${resetLe ? `the reset on ${resetLe}` : jour}`;
+      },
       forfait: ({ conso, plafond, enJetons, reference, atteint, coupee, horsPC, avant, depuis }) => {
         const unite = enJetons ? ' output tokens' : '';
         if (depuis) {
@@ -330,7 +339,8 @@ export const PHRASES = {
           let sur = depuis.plafond ? `, out of about ${depuis.plafond}${origine}` : ', cap not estimated yet';
           if (depuis.atteint && !depuis.mesureAvant) sur = ', cap reached';
           if (horsPC) sur += `, plus ${horsPC} of the plan used off this PC`;
-          return `${depuis.conso}${unite} since the reset on ${depuis.date}${sur}. Whole week: ${conso}.`;
+          return `${depuis.conso}${unite} since the reset${sur}. `
+            + `Whole week (since ${depuis.debutSemaine}): ${conso}.`;
         }
         let texte = conso + unite;
         if (atteint) texte += ', cap reached';
@@ -355,9 +365,14 @@ export const PHRASES = {
       },
       quota: {
         tiers: 'Claude and GPT',
-        titre: (nom, jour) => (jour ? `Current ${nom} week, since ${jour}` : `${nom} week`),
-        releve: ({ age, atteint, reset }) => (
-          `${atteint ? 'Quota reached. ' : ''}${reset ? `Early reset, seen on ${reset}. ` : ''}`
+        titre: (nom, { jour, pasCommencee, depuisReset, resetVuLe } = {}) => {
+          if (pasCommencee) return `${nom} week not started yet`;
+          if (resetVuLe) return `Current ${nom} week, since the reset seen on ${resetVuLe}`;
+          if (depuisReset) return `Current ${nom} week, since a reset at an unknown time`;
+          return jour ? `Current ${nom} week, since ${jour}` : `${nom} week`;
+        },
+        releve: ({ age, atteint, pasCommencee }) => (
+          `${atteint ? 'Quota reached. ' : ''}${pasCommencee ? 'It will start on first use. ' : ''}`
           + `Official percentage, read ${ecrireDuree(age, 'd')} ago.`
         ),
         fini: date => `Reset on ${date}. No new reading since.`,
