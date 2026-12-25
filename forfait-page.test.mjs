@@ -207,7 +207,7 @@ test('jauge sans % officiel : même dessin en dollars et en jetons, et un plafon
     /^900 output tokens out of about 1\.5K projected \(from the week of Dec 9\)/);
   // Rien à convertir : ni « environ 0 », ni semaine de référence sans plafond écrit
   for (const vide of [{ consomme: 0, consommeSortie: 0 }, { consomme: 60, consommeSortie: 0 }]) {
-    assert.match(lire(vide, 'jetons').phrase, /^0 jetons? de sortie, plafond pas encore estimé, contre /);
+    assert.match(lire(vide, 'jetons').phrase, /^0 jeton de sortie, plafond pas encore estimé, contre /);
     assert.match(lire(vide, 'jetons', 'en').phrase, /^0 output tokens, cap not estimated yet, against /);
   }
   // Après un reset, chaque montant a son unité : le second ouvre une autre phrase
@@ -223,6 +223,58 @@ test('jauge sans % officiel : même dessin en dollars et en jetons, et un plafon
   const perimetre = html.replace(/\s+/g, ' ').match(/>Périmètre<.*?<\/dd>/)[0];
   assert.match(perimetre, /<span lang="fr">[^<]*Le pourcentage de la jauge est le même en dollars et en jetons : /);
   assert.match(perimetre, /<span lang="en">[^<]*The gauge percentage is the same in dollars and in tokens: /);
+});
+
+// Phrase de la carte, sans son titre
+const phraseCarte = (t, champs) => lireCarte(t, champs).tete.replace(/\s/g, ' ')
+  .replace(/^.*?(décembre|December 16)/, '');
+
+test('jetons de sortie : accordés à 0, 1, 2 et 1 500, avant et après un reset', t => {
+  t.mock.timers.enable({ apis: ['Date'] });
+  const reset = {
+    coupeeDepuis: '2026-12-18T08:30', depuisReset: '2026-12-18T08:30', consommeDepuis: 1, plafondDepuis: 200,
+  };
+  const attendus = {
+    fr: ['0 jeton de sortie', '1 jeton de sortie', '2 jetons de sortie', '1,5 k jetons de sortie'],
+    en: ['0 output tokens', '1 output token', '2 output tokens', '1.5K output tokens'],
+  };
+  for (const [langue, textes] of Object.entries(attendus)) {
+    for (const [i, n] of [0, 1, 2, 1500].entries()) {
+      const champs = { consomme: 10, consommeSortie: n, unite: 'jetons', langue };
+      assert.match(phraseCarte(t, champs), new RegExp(`^${textes[i]}(,| sur | out )`), `${langue} ${n}`);
+      const coupee = lireCarte(t, { ...champs, ...reset, sortieDepuis: n }).tete.replace(/\s/g, ' ');
+      assert.equal(coupee.split(textes[i]).length, 3, `après un reset, ${langue} ${n}`);
+    }
+  }
+});
+
+test('crédits Fable : hors du montant écrit, dits à part, à côté du total de la semaine', t => {
+  t.mock.timers.enable({ apis: ['Date'] });
+  const credits = { consomme: 100, consommeSortie: 2000, sortie: 5000, coutCredits: 40, sortieCredits: 500 };
+  const passee = { semaine: '2026-12-09', consomme: 90, consommeSortie: 900, coutCredits: 20, sortieCredits: 100 };
+  const lire = champs => phraseCarte(t, { ...credits, ...champs });
+  assert.equal(lire({ passee }),
+    '60 $ sur environ 200 $ projetés, hors Fable sur crédits (40 $), contre 70 $ la semaine précédente.');
+  assert.equal(lire({ passee, unite: 'jetons' }), '1,5 k jetons de sortie sur environ 5 k projetés, '
+    + 'hors Fable sur crédits (500 jetons de sortie), contre 800 la semaine précédente.');
+  assert.equal(lire({ horsEstime: 5, langue: 'en' }), '$60 out of about $200 projected, '
+    + 'plus 5% of the plan used off this PC, not counting Fable on credits ($40).');
+  // Plus de crédits que de dépense la semaine d'avant : jamais un montant négatif
+  assert.match(lire({ passee: { ...passee, coutCredits: 91 } }), /contre 0 \$ la semaine précédente/);
+  // Crédits d'avant le reset : à côté du total de la semaine, pas du montant depuis le reset
+  const reset = {
+    coupeeDepuis: '2026-12-18T08:30', depuisReset: '2026-12-18T08:30', consommeDepuis: 20, sortieDepuis: 400,
+    plafondDepuis: 200,
+  };
+  const depuis = champs => lireCarte(t, { ...credits, ...reset, ...champs }).tete.replace(/\s/g, ' ');
+  assert.match(depuis({}), new RegExp('20 \\$ depuis le reset, sur environ 200 \\$ projetés\\. '
+    + 'Semaine entière \\(depuis le mercredi 16 décembre\\) : 60 \\$, hors Fable sur crédits \\(40 \\$\\)\\.$'));
+  assert.match(depuis({ langue: 'en' }), /Whole week \(since .*\): \$60, not counting Fable on credits \(\$40\)\.$/);
+  // Page rouverte après la fin de cette semaine coupée : plus de compteur, les crédits restent dits
+  assert.equal(phraseCarte(t, { ...credits, ...reset, maintenant: '2026-12-24T08:30:00Z' }),
+    '60 $, semaine coupée par un reset, hors Fable sur crédits (40 $).');
+  // Sans crédits : la phrase d'avant
+  assert.equal(phraseCarte(t, { consomme: 60 }), '60 $ sur environ 200 $ projetés.');
 });
 
 test('rythme : après un reset déclaré, et bouton Actualiser du serveur local', t => {

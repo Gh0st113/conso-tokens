@@ -307,8 +307,9 @@ crédits d'usage et non par les limites du forfait : il ne doit donc pas compter
 période en UTC (`end` exclu, sans chevauchement) ; sans `end`, elle est toujours en cours et doit donc être la dernière.
 Pendant ces périodes, les réponses Fable sortent des plafonds
 hebdo, 5 h et Fable, des pentes et de la détection hors PC. Elles restent dans tous les totaux et graphiques de coût,
-et l'infobulle du plafond hebdo montre leur part ; seule la carte du plafond Fable les laisse de côté, car elle montre
-ce que le forfait a compté. Rien n'est déduit de `plans` : Anthropic a
+et l'infobulle du plafond hebdo montre leur part. La carte de la semaine de forfait les donne à part, à côté du reste
+de la semaine, pour s'accorder à sa jauge ; seule la carte du plafond Fable les laisse de côté, car elle montre ce que le
+forfait a compté. Rien n'est déduit de `plans` : Anthropic a
 [inclus Fable dans les limites Pro](https://support.claude.com/en/articles/17506494-claude-fable-5-2-launch-offers) du 9
 au 16 novembre 2026 (23:59 PT), donc en Pro la période actuelle est `[{ "start": "2026-11-17T08:00Z" }]`. Sans cette
 clé, toute réponse Fable compte, comme en Max. Après l'avoir modifiée, lancez `conso-tokens update`.

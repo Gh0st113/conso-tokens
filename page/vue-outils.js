@@ -6,6 +6,7 @@ import { elementModele } from './modeles.js';
 export const siConnu = (v, formater, repli) => (v === null ? repli : formater(v));
 export const cout = (v, ctx) => siConnu(v, ctx.usd, tr('valeur.inconnue'));
 export const jetons = (v, ctx) => siConnu(v, ctx.compact, tr('valeur.nonFournie'));
+export const sortieEcrite = (v, ctx) => `${ctx.compact(v)} ${libelles.PHRASES[ctx.langue].jetonsSortie(v)}`;
 export const valeur = (v, ctx) => (ctx.enJetons() ? jetons(v, ctx) : cout(v, ctx));
 // Seconde unité des infobulles, sous celle du bouton dollars / jetons
 export const ligneAutre = (v, ctx) => (ctx.enJetons()

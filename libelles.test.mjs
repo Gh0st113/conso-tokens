@@ -1871,7 +1871,7 @@ test('#65 : neutralisation injection CSV, encodage RFC 4180, constructeurs CSV c
     },
     {
       semaine: '2026-11-15', forfait: 'Max 5x', etat: 'projete', pct: 50, consomme: 120.25,
-      horsEstime: 4.5, pctFin: 55, plafond: 240, sortie: 500000,
+      horsEstime: 4.5, pctFin: 55, plafond: 240, sortie: 500000, consommeSortie: 250000,
     },
   ];
   const plafondsFable = [
@@ -1892,8 +1892,9 @@ test('#65 : neutralisation injection CSV, encodage RFC 4180, constructeurs CSV c
   assert.equal(csvPlafFr.nomFichier, 'conso-tokens-plafond.csv');
   assert.equal(csvPlafFr.nbLignes, 1);
   assert.deepEqual(csvPlafFr.contenu.split('\r\n'), [
-    'Semaine,Forfait,100 % hebdo,Consommé ($),Hors PC (pts),% fin,Plafond ($),Plafond sortie (jetons)',
-    '2026-11-15,Max 5x,"projeté (50 %, dont 4,5 pts hors de ce PC)",120.25,4.5,55,240,500000',
+    'Semaine,Forfait,100 % hebdo,Consommé ($),Hors PC (pts),% fin,Plafond ($),Plafond sortie (jetons),'
+      + 'Consommé sortie (jetons)',
+    '2026-11-15,Max 5x,"projeté (50 %, dont 4,5 pts hors de ce PC)",120.25,4.5,55,240,500000,250000',
   ]);
 
   const csvPlafEn = construireCsvPlafond(faireCtx('en', 'tout'));
@@ -1901,8 +1902,9 @@ test('#65 : neutralisation injection CSV, encodage RFC 4180, constructeurs CSV c
   assert.equal(csvPlafEn.nbLignes, 2);
   assert.equal(
     csvPlafEn.contenu.split('\r\n')[0],
-    'Week,Plan,100 % weekly,Used ($),Off PC (pts),End %,Cap ($),Output cap (tokens)',
+    'Week,Plan,100 % weekly,Used ($),Off PC (pts),End %,Cap ($),Output cap (tokens),Output used (tokens)',
   );
+  assert.match(csvPlafEn.contenu.split('\r\n')[1], /,95\.5,200000,$/, 'consommé absent : case vide, jamais 0');
 
   const csvFableFr = construireCsvPlafondFable(faireCtx('fr', '7'));
   assert.equal(csvFableFr.nomFichier, 'conso-tokens-plafond-fable.csv');

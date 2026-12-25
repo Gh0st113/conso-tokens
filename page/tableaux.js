@@ -4,7 +4,7 @@ import { multiAnnees, tr } from './dico.js';
 import { semainesDansPeriode } from './donnees.js';
 import { formaterCompteSessions, horsPC, nombreOuNul } from './graphiques-calcul.js';
 import { lignesResetsSemaine } from './graphiques-tendances.js';
-import { noeud } from './vue-outils.js';
+import { noeud, sortieEcrite } from './vue-outils.js';
 
 function remplirLigne(ligne, cellules) {
   for (const [val, cls] of cellules) {
@@ -64,6 +64,8 @@ function detailsPlafond(r, ctx, multi) {
   const borne = nombreOuNul(enJetons ? r.borneBasseSortie : r.borneBasse);
   const consommeSortie = nombreOuNul(r.consommeSortie), credits = nombreOuNul(r.coutCredits);
   const siVu = (v, formater) => (v === null ? '' : formater(v));
+  // Crédits dans les deux unités : le consommé juste au-dessus est tantôt en dollars, tantôt en jetons
+  const creditsSortie = siVu(nombreOuNul(r.sortieCredits), v => ` (${sortieEcrite(v, ctx)})`);
   const details = lignesResetsSemaine(r.semaine, ctx, multi).map(([, nom, valeur]) => [nom, valeur]);
   if (!libelles.vide(r.coupeeDepuis)) {
     details.push([tr('detail.segment'), ctx.dateHeureParis(instantUtc(r.coupeeDepuis), multi)]);
@@ -78,7 +80,7 @@ function detailsPlafond(r, ctx, multi) {
       : [tr('detail.plafondSortie'), siVu(sortie, ctx.compact)],
     enJetons ? [tr('tip.consomme.usd'), ctx.usd(Number(r.consomme))]
       : [tr('tip.consomme.sortie'), siVu(consommeSortie, ctx.compact)],
-    [tr('tip.credits'), credits > 0 ? ctx.usd(credits) : ''],
+    [tr('tip.credits'), credits > 0 ? ctx.usd(credits) + creditsSortie : ''],
     [tr('tip.horsPC'), horsPC(r, ctx)],
     [tr('tip.forfait'), libelles.vide(r.forfait) ? '' : r.forfait],
     [tr('tip.promo'), libelles.promo(r)],

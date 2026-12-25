@@ -237,8 +237,9 @@ export function dessinerPlafond(el, ctx) {
       const lignes = [[null, tr('tip.100'), libelles.statutHebdo(r, daterEn(ctx, multi))]];
       if (r.forfait) lignes.push([null, tr('tip.forfait'), r.forfait]);
       lignes.push([null, enJetons ? tr('tip.consomme.sortie') : tr('tip.consomme'), ctx.fmt(r.consomme)]);
-      if (enJetons) lignes.push([null, tr('tip.consomme.usd'), ctx.usd(r.usd)]);
+      // « dont » : juste sous le consommé de la même unité
       if (r.credits > 0) lignes.push([null, tr('tip.credits'), ctx.fmt(r.credits)]);
+      if (enJetons) lignes.push([null, tr('tip.consomme.usd'), ctx.usd(r.usd)]);
       const hors = horsPC(r, ctx);
       if (hors) lignes.push([null, tr('tip.horsPC'), hors]);
       const libPlafond = (r.changement ? tr('tip.plafond.indicatif') : tr('tip.plafond'))

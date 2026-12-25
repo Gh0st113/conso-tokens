@@ -2,7 +2,7 @@
 // Ses chiffres ne sont jamais additionnés avec ceux de Claude Code : une seule source est dans `etat.tables` à la fois.
 // Module sans DOM à l'import, testable directement sous Node.
 import { MODELE_INCONNU } from './modeles.js';
-import { ajouterJoursISO, dernierJourDonnees, premierJourDonnees } from './donnees.js';
+import { ajouterJoursISO, dernierJourDonnees, fuseauDonnees, jourParisMoment, premierJourDonnees } from './donnees.js';
 
 // Dans l'ordre d'origine du sélecteur
 export const NOMS_SOURCES = Object.freeze({ claude: 'Claude Code', antigravity: 'Antigravity' });
@@ -118,12 +118,15 @@ export const preparerSessions = lignes => avecModele(lignes).map(r => ({
 // graphiques sont donc celles du calendrier.
 const lundiDe = jour => ajouterJoursISO(jour, -((new Date(jour + 'T12:00:00Z').getUTCDay() + 6) % 7));
 
-// Semaines et mois du premier au dernier jour, vides compris : ceux de Claude Code viennent de son export
+// Semaines et mois du premier au dernier jour, vides compris : ceux de Claude Code viennent de son export. Comme lui,
+// les semaines vont jusqu'à celle de la lecture ('' : inconnue).
 function semainesEtMois(tables) {
   const premier = premierJourDonnees(tables), dernier = dernierJourDonnees(tables);
   if (!premier) return { semaines: [], mois: [] };
   const semaines = [], mois = new Set();
-  for (let debut = lundiDe(premier); debut <= dernier; debut = ajouterJoursISO(debut, 7)) semaines.push({ debut });
+  const lecture = jourParisMoment(tables.reglages.data[0]?.genereLe, fuseauDonnees(tables));
+  const fin = lecture > dernier ? lecture : dernier;
+  for (let debut = lundiDe(premier); debut <= fin; debut = ajouterJoursISO(debut, 7)) semaines.push({ debut });
   for (let jour = premier; jour <= dernier; jour = ajouterJoursISO(jour, 1)) mois.add(jour.slice(0, 7));
   return { semaines, mois: [...mois].map(m => ({ mois: m })) };
 }

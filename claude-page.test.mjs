@@ -373,7 +373,9 @@ test('jauge du forfait : même part et même rythme en dollars et en jetons, pla
   const mi = Date.parse('2026-11-18T22:00:00Z'), apres = Date.parse('2026-11-24T12:00:00Z');
   const lire = (lignes, unite, instant) => {
     const ctx = creerCtx({ plafondsHebdo: ok(lignes) }, { unite, genereLe: () => instant });
-    const { part, prise, horsPC, reference, plafond, depuis } = calculerForfait(ctx, instant);
+    const { part, prise, horsPC, reference, plafond, depuis, conso, credits } = calculerForfait(ctx, instant);
+    // Montant écrit ÷ plafond écrit = jauge, quand elle vient de lui
+    if (credits && conso && plafond) proche(Math.round(conso / plafond * 100) / 100, part);
     const rythme = calculerRythme(ctx, calculerForfait(ctx, instant), instant);
     return { commun: { part, prise, horsPC, reference, rythme }, plafond: depuis ? depuis.plafond : plafond };
   };
@@ -390,6 +392,12 @@ test('jauge du forfait : même part et même rythme en dollars et en jetons, pla
       0.6, 150, 1167, apres],
     // Crédits Fable : hors du forfait dans les deux unités
     ['crédits', [passee(), ligne({ coutCredits: 30, sortieCredits: 600 })], 0.3, 100, 1000],
+    ['crédits et usage hors de ce PC', [passee(), ligne({ coutCredits: 30, sortieCredits: 600, horsEstime: 20 })],
+      0.3, 100, 1000],
+    ['crédits et % officiel', [ligne({
+      coutCredits: 30, sortieCredits: 600, pctDepuis: 30, plafondDepuis: 100, plafondDepuisSortie: 1000,
+    })], 0.3, 100, 1000],
+    ['soustraction qui ne tombe pas juste', [passee(), ligne({ consomme: 36.08, coutCredits: 6.08 })], 0.3, 100, 3000],
     ['tout en crédits', [passee(), ligne({ coutCredits: 60, sortieCredits: 900 })], 0, 100, null],
     ['plus de crédits que de dépense', [passee(), ligne({ coutCredits: 61, sortieCredits: 900 })], 0, 100, null],
     ['rien consommé', [passee(), ligne({ consomme: 0, consommeSortie: 0 })], 0, 100, null],

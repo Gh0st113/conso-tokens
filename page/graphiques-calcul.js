@@ -397,6 +397,7 @@ export function construireCsvPlafond(ctx) {
       tr('csv.col.pctFin'),
       tr('csv.col.plafond'),
       tr('csv.col.plafondSortie'),
+      tr('csv.col.consommeSortie'), // en dernier : les autres colonnes gardent leur place dans un tableur déjà fait
     ];
     const table = ctx.table?.('plafondsHebdo');
     const brutes = table?.status === 'ok'
@@ -411,6 +412,7 @@ export function construireCsvPlafond(ctx) {
       nombreCsv(r.pctFin),
       nombreCsv(r.plafond),
       nombreCsv(r.sortie),
+      nombreCsv(r.consommeSortie),
     ]);
     return { nomFichier, contenu: encoderCsv(entetes, lignes), nbLignes: lignes.length };
   });
