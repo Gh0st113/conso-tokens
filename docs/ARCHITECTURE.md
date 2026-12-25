@@ -164,7 +164,10 @@ read and write files, and print. Everything else is in `lib/`; only `config`, `c
   `details` has one row per day, plan week and model (counters, cost per token type, replies per context size), so the
   page can filter every figure by model; the day of the weekly reset has rows in two weeks. `heures` has one row per
   day, clock hour and model, like `heures_antigravity`. Their costs are rounded to a millionth of a dollar. `sessions`
-  has the tokens per type and `appelsSansTarif`, the replies of any of its models without a price.
+  has the tokens per type and `appelsSansTarif`, the replies of any of its models without a price. `projets` has
+  `appelsSansTarif` too, counted by `agregats.mjs` in `jourProjet`. Both keep such replies at $0: the page turns that into
+  an unknown cost (`preparerSession` in `claude.js`) or marks it partial (`preparerSessions` in `antigravity.js`); for
+  folders, `calculerDossiers` in `vue-calcul.js` does both, on the whole period.
 - `controles.mjs` is pure (no disk access, `maintenant` passed in). There are two levels: `anomalie` (a certain bug in
   agreger/exporter) and `aVerifier` (implausible but possibly true). It owns `ETATS_HEBDO` (the list of weekly states,
   same list as `ETATS` in the page), `controlerAntigravity` (each Antigravity table against its own total, no session

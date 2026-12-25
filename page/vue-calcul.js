@@ -508,11 +508,18 @@ export function calculerQuota(ctx, quota, maintenant = Date.now()) {
   };
 }
 
-// Tous modèles confondus : la table des dossiers ne connaît pas le modèle
+// Tous modèles confondus : la table des dossiers ne connaît pas le modèle. Une réponse sans tarif y est comptée à 0 $
+// (Claude Code) : un total de 0 $ n'est sûr que si tout a un prix, sur la période entière et non jour par jour.
 export function calculerDossiers(ctx) {
   const parProjet = Map.groupBy(lignesPeriode(ctx, 'projets'), r => r.projet);
-  return [...parProjet].map(([projet, lignes]) => ({ projet, v: sommer(lignes, ctx.champ()) }))
-    .sort((a, b) => (b.v ?? -1) - (a.v ?? -1));
+  return [...parProjet].map(([projet, lignes]) => {
+    const total = sommer(lignes, ctx.champ());
+    if (ctx.enJetons()) return { projet, v: total, mentions: [] };
+    const appelsSansTarif = sommer(lignes, 'appelsSansTarif'); // null : export d'avant cette colonne
+    const incomplet = appelsSansTarif > 0 || sommer(lignes, 'appelsIncomplets') > 0;
+    const v = total || (appelsSansTarif === 0 && !incomplet) ? total : null;
+    return { projet, v, mentions: mentionsSession({ cout: v, appelsSansTarif, partiel: v !== null && incomplet }) };
+  }).sort((a, b) => (b.v ?? -1) - (a.v ?? -1));
 }
 
 // Claude Code : ce que les journaux ou les relevés ne disent pas, tous modèles confondus
@@ -569,7 +576,7 @@ export function lireSessions(ctx) {
   });
 }
 
-// Ce qui rend le coût d'une session incertain : [texte, grave]
+// Ce qui rend le coût d'une session ou d'un dossier incertain : [texte, grave]
 export function mentionsSession(r) {
   const mentions = [];
   if (r.cout === null && r.appelsSansTarif > 0) mentions.push([tr('modele.sansTarif'), true]);

@@ -44,9 +44,10 @@ export function vueClaude(brutes) {
   return resultat;
 }
 
-// Détail par modèle (absent avant la 0.10) ou par session (absent jusqu'à la 0.14). Une table vide n'a pas de colonnes.
+// Table (avant la 0.10) ou colonnes (jusqu'à la 0.14) absentes d'un ancien export. Une table vide n'a pas de colonnes.
 export function detailAbsent(brutes) {
-  const session = brutes?.sessions?.data?.[0];
+  const session = brutes?.sessions?.data?.[0], dossier = brutes?.projets?.data?.[0];
   return Object.hasOwn(brutes ?? {}, 'modeles') && !Object.hasOwn(brutes, 'details')
-    || Boolean(session) && !('lectureCache' in session);
+    || Boolean(session) && !('lectureCache' in session)
+    || Boolean(dossier) && !('appelsSansTarif' in dossier);
 }

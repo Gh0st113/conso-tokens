@@ -40,6 +40,10 @@ All notable changes to `conso-tokens` are listed here. The format follows
   update the sessions already exported; until then, a note at the top of the page says so.
 - Claude Code view, sessions: a session where some replies come from a model without a price is now marked "partial
   cost", even when that model is not the main one. If the known part rounds to $0, the cost is "unknown".
+- Work folders, in dollars: a folder where every reply comes from a model without a price showed $0 in the Claude Code
+  view. Its cost is now "unknown", with a "no price" mark. In both views, a folder where only some replies have no
+  price, or lack a counter (Antigravity), is marked "partial cost". Click Refresh once to update the folders already
+  exported; until then, a folder at $0 reads "unknown".
 - Plan week card, with `fableCredits`: the amount included Fable on credits, while the gauge left it out. The card now
   gives the credits apart, so the amount, the cap and the gauge match.
 - Weekly cap, with `fableCredits`: "incl. Fable on credits" was in tokens below an amount in dollars, or the reverse.

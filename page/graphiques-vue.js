@@ -672,7 +672,8 @@ function dessinerDossiers(el, ctx) {
   const choisi = ctx.filtreSessions.projet;
   remplirBoutons(el, dossiers.map(d => {
     const bouton = noeud('button', choisi && choisi !== d.projet ? 'cc-vue-efface' : '',
-      noeud('span', '', ctx.nomDossier(d.projet)), noeud('b', '', valeur(d.v, ctx)), barreProportion((d.v ?? 0) / max));
+      noeud('span', '', ctx.nomDossier(d.projet), ...d.mentions.map(pastille)), noeud('b', '', valeur(d.v, ctx)),
+      barreProportion((d.v ?? 0) / max));
     bouton.setAttribute('type', 'button');
     // Clé opaque en mode anonyme : le vrai nom n'est jamais écrit dans la page
     bouton.dataset.cle = ctx.cleDossier(d.projet);

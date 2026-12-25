@@ -13,8 +13,9 @@ import { estEnCours } from './page/graphiques-tendances.js';
 import { libelles } from './page/libelles.js';
 import { elementModele, noterModelesConnus } from './page/modeles.js';
 import {
-  calculerChiffresCles, calculerContexte, calculerForfait, calculerJour, calculerModeles, calculerQualiteClaude,
-  calculerResume, calculerRythme, calculerTendances, calculerTypes, construireCsvSessions, partFamille,
+  calculerChiffresCles, calculerContexte, calculerDossiers, calculerForfait, calculerJour, calculerModeles,
+  calculerQualiteClaude, calculerResume, calculerRythme, calculerTendances, calculerTypes, construireCsvSessions,
+  partFamille,
 } from './page/vue-calcul.js';
 
 const ok = data => ({ status: 'ok', data });
@@ -163,12 +164,15 @@ const SESSIONS = {
   C: [['Futur 9', 3], ['Opus 5.5', 1]], D: [['Futur 9', 2]], D2: [['Futur 9', 2], ['Futur 10', 1]],
   E: [['Futur 9', 3], ['Haiku 5.5', 1]], F: [['Haiku 5.5', 1]],
 };
-function exporterSessions() {
-  const appels = Object.entries(SESSIONS).flatMap(([session, modeles]) => modeles.flatMap(([modele, nombre]) => (
-    Array.from({ length: nombre }, (_, i) => ({
-      ts: `2026-11-20T09:0${i}:00Z`, projet: 'p1', session, sousAgent: false, modele, entree: 1, ecritureCache: 20,
-      ecriture1h: 0, ecriture5m: 20, lectureCache: 300, sortie: modele === 'Opus 5.5' ? 50000 : 100, reflexion: 7,
-    })))));
+const exporterSessions = () => exporterReponses(
+  Object.entries(SESSIONS).flatMap(([session, modeles]) => modeles.flatMap(([modele, nombre]) => (
+    Array.from({ length: nombre }, (_, i) => ({ ts: `2026-11-20T09:0${i}:00Z`, projet: 'p1', session, modele }))))),
+);
+function exporterReponses(reponses) {
+  const appels = reponses.map(r => ({
+    sousAgent: false, entree: 1, ecritureCache: 20, ecriture1h: 0, ecriture5m: 20, lectureCache: 300,
+    sortie: r.modele === 'Opus 5.5' ? 50000 : 100, reflexion: 7, ...r,
+  }));
   const reglages = { cycle: CYCLE_DEFAUT, resets: {}, resetsPrecis: [] };
   const donnees = agreger({
     ...reglages, appels, limites: [], releves: [], paliers: {},
@@ -234,6 +238,47 @@ test('export d\'avant le détail des sessions : signalé, même CSV qu\'avant', 
   assert.deepEqual(
     ['A', 'B', 'C', 'D', 'E'].map(id => parId[id][4]), ['', '', 'coût partiel', 'sans tarif', 'sans tarif'],
   );
+});
+
+test('dossiers : un modèle sans tarif rend le coût inconnu ou partiel, de la réponse à la carte', () => {
+  const [avant, apres] = ['2026-11-19', '2026-11-20'], cher = 'Opus 5.5', petit = 'Haiku 5.5', futur = 'Futur 9';
+  const brutes = exporterReponses([
+    ['connu', apres, cher], ['connu', apres, cher], ['connu', apres, cher], ['inconnu', apres, futur],
+    ['un-jour', apres, cher], ['un-jour', apres, cher], ['un-jour', apres, futur],
+    ['deux-jours', avant, cher], ['deux-jours', apres, futur],
+    ['petit', avant, petit], ['petit', apres, futur],
+  ].map(([projet, jour, modele]) => ({ ts: `${jour}T09:00:00Z`, projet, session: projet, modele })));
+  const lire = (champs, tables = brutes) => Object.fromEntries(calculerDossiers(creerCtx(tables, champs))
+    .map(d => [d.projet, [d.v, d.mentions.map(([texte]) => texte).join()]]));
+  const inconnu = [null, 'sans tarif'];
+  assert.deepEqual(lire(), {
+    connu: [3, ''], 'un-jour': [2, 'coût partiel'], 'deux-jours': [1, 'coût partiel'], inconnu, petit: inconnu,
+  });
+  // « inconnu » passe après tous les montants
+  assert.deepEqual(calculerDossiers(creerCtx(brutes)).map(d => d.v), [3, 2, 1, null, null]);
+  // La période ne garde que le jour connu, ou que l'autre
+  assert.deepEqual(lire({ periode: `${avant}..${avant}` }), { 'deux-jours': [1, ''], petit: [0, ''] });
+  assert.deepEqual(lire({ periode: `${apres}..${apres}` })['deux-jours'], inconnu);
+  // Les jetons de toutes les réponses sont connus : 50 321 par réponse Opus, 421 par autre réponse
+  assert.deepEqual(lire({ unite: 'jetons' }), {
+    connu: [150963, ''], 'un-jour': [101063, ''], 'deux-jours': [50742, ''], petit: [842, ''],
+    inconnu: [421, ''],
+  });
+});
+
+test('export d\'avant le compteur des dossiers : signalé, 0 $ y devient inconnu, le reste ne change pas', () => {
+  const neuf = exporterReponses([
+    { ts: '2026-11-20T09:00:00Z', projet: 'connu', session: 'a', modele: 'Opus 5.5' },
+    { ts: '2026-11-20T09:00:00Z', projet: 'inconnu', session: 'b', modele: 'Futur 9' },
+  ]);
+  const ancien = { ...neuf, projets: ok(neuf.projets.data.map(({ appelsSansTarif, ...r }) => r)) };
+  assert.deepEqual(
+    [neuf, ancien, { ...ancien, projets: ok([]) }, { ...ancien, projets: { status: 'error', data: [] } }]
+      .map(detailAbsent), [false, true, false, false],
+  );
+  assert.deepEqual(calculerDossiers(creerCtx(ancien)), [
+    { projet: 'connu', v: 1, mentions: [] }, { projet: 'inconnu', v: null, mentions: [] },
+  ]);
 });
 
 test('types de jetons : part du volume et part du coût ; la réflexion, déjà dans la sortie, n\'a pas de ligne', () => {
