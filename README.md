@@ -48,16 +48,14 @@ not exist; otherwise add the key to the others):
 
 What conso-tokens has already read stays in its own archive, even once the logs are deleted.
 
-### Antigravity: one key to add
+### Antigravity: one switch to turn on
 
-In the `~/.conso-tokens` folder, create the file `config.local.json` with this key (or add it if the file exists):
+Open **Settings** at the bottom left and set **Read Antigravity** to **Yes**, then choose **Antigravity** at the top
+left. It also works without Claude Code: the Claude Code view then stays empty.
 
-```json
-{ "antigravity": { "enabled": true } }
-```
-
-Click **Refresh**, then choose **Antigravity** at the top left. It also works without Claude Code: the Claude Code view
-then stays empty.
+You can also decide it in a file: the `antigravity` key of `config.local.json` (see "Configuration") wins over the
+switch and locks it. If you already use that key and prefer the switch, remove the key, reload the page, then turn the
+switch on.
 
 ### Recommended: sonar
 
@@ -209,7 +207,7 @@ only the keys you need: [`config.exemple.json`](config.exemple.json) shows an ex
 | `cache` | Cache rebuild rules for `main` and `subagents`: `{ "main": { "ttl": "auto", "minWrite": 20000 }, "subagents": { "ttl": "auto", "minWrite": 10000 } }` (`ttl`: `auto`, `5m` or `1h`) |
 | `contextGoal` | Target max share of calls > 150k: `{ "maxShare": 0.4 }` (default `0.5`, between `0.01` and `1`) |
 | `updateTimeoutSeconds` | Max duration per step (`aggregate`, then `export`) for the Refresh button (`POST /api/update`): integer `5`–`3600` s (default `120`; overridden by `--update-timeout`) |
-| `antigravity` | Google Antigravity as a second source: `{ "enabled": true }` (default: off, `~/.gemini` is not opened), see the "Antigravity" block |
+| `antigravity` | Google Antigravity as a second source: `{ "enabled": true }` (default: the **Read Antigravity** switch of the page, off at first: `~/.gemini` is not opened). Wins over the switch and locks it, see the "Antigravity" block |
 
 Use either the English key **or** its legacy French alias, never both.
 
@@ -226,22 +224,25 @@ table, filters and CSV exports.
 <details>
 <summary><strong>Antigravity: what is read, quotas and limits</strong></summary>
 
-**Shown or read**: unticking Antigravity in the Settings menu only hides its view, in that browser. Reading it depends on
-the `antigravity` key alone, so its history stays complete.
+**Shown or read**: unticking Antigravity in the Settings menu only hides its view, in that browser: its
+history stays complete. **Read Antigravity** decides, for this computer, whether its logs are read. Its choice is kept in
+`page-settings.json`, in the data folder; `config.local.json` is never written. Turning it off never erases the
+history already read, which comes back when you turn it on again; only a conversation that Antigravity deleted in the
+meantime would be missing. The switch cannot be turned off when Claude Code has no data: the dashboard would be empty.
 
-**What is read**: once the `antigravity` key is on, `update` also reads the token counters, model and time of each
-answer in the local Antigravity transcripts (`~/.gemini`, never written to), **never the conversation content**, and
-keeps them in `archive-antigravity.json`, apart from Claude Code's. The folder and parent of each conversation
-(sub-agents) come from Antigravity's own database, of which only the conversation id, parent and folder columns are
-read, never the titles or previews. This needs Node.js 22.15 or later; otherwise, or if the database cannot be read, the
-folders come from the previous runs and from the index kept by the sonar plugin, and a warning says so. All this is
-saved from now on, even if Antigravity deletes a transcript later.
+**What is read**: once that reading is on, `update` also reads the token counters, model and time of each answer in the
+local Antigravity transcripts (`~/.gemini`, never written to), **never the conversation content**, and keeps them in
+`archive-antigravity.json`, apart from Claude Code's. The folder and parent of each conversation (sub-agents) come from
+Antigravity's own database, of which only the conversation id, parent and folder columns are read, never the titles or
+previews. This needs Node.js 22.15 or later; otherwise, or if the database cannot be read, the folders come from the
+previous runs and from the index kept by the sonar plugin, and a warning says so. All this is saved from now on, even if
+Antigravity deletes a transcript later.
 
 **Cost**: these answers are priced at public API rates (an equivalent, not a bill) in `donnees-antigravity.json` and in
 eight tables of their own in `export/`: `jours_antigravity`, `projets_antigravity`, `modeles_antigravity`,
 `heures_antigravity` (per hour of the day), `sessions_antigravity`, `compactages_antigravity`, `quotas_antigravity`
 (weekly quotas) and `reglages_antigravity` (when the transcripts were read). They are never added to Claude Code's
-figures, which do not change. In these tables, `null` means "not provided" or "unknown", not 0. Turning the key off
+figures, which do not change. In these tables, `null` means "not provided" or "unknown", not 0. Turning it off
 removes them at the next `update`; the archive stays.
 
 **The view**: the page opens on Claude Code the first time, then remembers your choice. Antigravity weeks are calendar
@@ -350,7 +351,7 @@ server, the **Refresh** card stays hidden automatically.
   resolves inside the sub-path).
 - **Minimal exposure**: expose **only** `export/`, **never** the parent folder (`data/` or `~/.conso-tokens/`)
   containing `donnees.json`, `archive-appels.json`, `donnees-antigravity.json`, `archive-antigravity.json`,
-  `readings.json` and `config.local.json`.
+  `readings.json`, `page-settings.json` and `config.local.json`.
 - **Recommended hardening**: disable directory listing (`autoindex off` in nginx, no `browse` in Caddy), keep access
   private (LAN or authentication), and send:
   - `Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; style-src-attr 'unsafe-inline';

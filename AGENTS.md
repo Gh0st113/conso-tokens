@@ -46,10 +46,10 @@ Simulated data, isolated from your real logs and `config.local.json`: `demo/gene
    (`~/.claude/sonar/quota-log.jsonl`), `rate_limit_event` lines, and manual `readings.json` (or `releves.json`). Costs
    use `tarifs.json` (built-in `INTEGRES` / `PALIERS_INTEGRES` are only a fallback). Options and file names are checked
    before anything is written. An unreadable archive stops the run: it must never be overwritten with less; it is
-   written to a temp file and then renamed. With `"antigravity": { "enabled": true }` (off by default), it also stores
-   the counters of the Antigravity transcripts (`~/.gemini`, never written to), and the folders and parent of each
-   conversation, in `archive-antigravity.json`, then prices them in `donnees-antigravity.json`: never mixed with Claude
-   Code's answers, never used by `donnees.json` or the 19 tables (#130).
+   written to a temp file and then renamed. With Antigravity on (config key, else switch of the page; off by default),
+   it also stores the counters of the Antigravity transcripts (`~/.gemini`, never written to), and the folders and
+   parent of each conversation, in `archive-antigravity.json`, then prices them in `donnees-antigravity.json`: never
+   mixed with Claude Code's answers, never used by `donnees.json` or the 19 tables (#130).
 2. **`exporter.mjs`** turns `donnees.json` into the dashboard tables (what it computes: `docs/ARCHITECTURE.md`). Tables
    hold **codes and numbers, never sentences** (e.g. `etat: 'projete'`, `type: 'cacheRead'`). It uses one `maintenant`
    for the whole run. With Antigravity on, it adds the `…_antigravity` tables; off, it deletes leftover ones. At the end
@@ -63,18 +63,22 @@ Simulated data, isolated from your real logs and `config.local.json`: `demo/gene
 ## Module boundaries
 
 The scripts at the root (`agreger`, `exporter`, `maj-tarifs`, `servir`, `comparer-ccusage`, `cli`) only parse options,
-read and write files, and print. Everything else is in `lib/`; only `config`, `tarifs`, `lecture`, `sources/*`, `depot`
-and `serveur` touch the disk or run a process. A new module must also be added to `files` in `package.json`, or the npm
-package breaks. Per-module detail (exports, rules, page files): `docs/ARCHITECTURE.md`.
+read and write files, and print. Everything else is in `lib/`; only `config`, `choix-page`, `tarifs`, `lecture`,
+`sources/*`, `depot` and `serveur` touch the disk or run a process. A new module must also be added to `files` in
+`package.json`, or the npm package breaks. Per-module detail (exports, rules, page files): `docs/ARCHITECTURE.md`.
 
 - `config.mjs` is the only reader of `config.local.json`; `reglages.mjs` holds the pure validators (canonical API).
+- `choix-page.mjs` is the only reader and writer of `page-settings.json` (data folder), the choice made with the "Read
+  Antigravity" switch. The `antigravity` key of `config.local.json` wins and locks the switch; no code ever writes
+  `config.local.json`. Turning the reading off must never erase `archive-antigravity.json`.
 - `semaine.mjs` is the only module that computes plan-week dates (weekly cycle in UTC, default Sunday 10:00; calendar
   days always Europe/Paris). Use `temps.mjs` for durations and Paris dates, never `864e5` or a new date formatter.
 - `sources/` has one module per AI tool, the only code that opens and understands that tool's logs, so the "never
   conversation content" rule lives there (`claude-code.mjs`: `lireJournaux`; `antigravity.mjs`, off unless the
-  `antigravity` config key enables it; `antigravity-dossiers.mjs`: its folders and sub-agents, three columns of its
-  database, never the titles; `antigravity-quotas.mjs`: its weekly quotas, from the log of the sonar plugin). `sources/parcours.mjs` holds what they share and knows no log format. `lecture.mjs` (one
-  archive per tool, `%` readings) re-exports their functions.
+  `antigravity` config key or the switch of the page enables it; `antigravity-dossiers.mjs`: its folders and sub-agents,
+  three columns of its database, never the titles; `antigravity-quotas.mjs`: its weekly quotas, from the log of the
+  sonar plugin). `sources/parcours.mjs` holds what they share and knows no log format. `lecture.mjs` (one archive per
+  tool, `%` readings) re-exports their functions.
 - `agregats`, `agregats-antigravity`, `quotas-antigravity`, `tarifs-antigravity`, `hebdo`, `tables` and `controles` are pure (`controles`: no
   disk access, `maintenant` passed in; two levels, `anomalie` = certain bug, `aVerifier` = implausible but possibly
   true).
@@ -129,6 +133,9 @@ names); fix it when you touch it, in a change of its own if it is more than form
   the card without any known week.
 - `quotas-page.test.mjs` (root) covers the weekly quota card of the Antigravity view: gauge, pace, early reset, folded
   second quota, reading too old or missing.
+- `lecture-antigravity-page.test.mjs` (root) covers the "Read Antigravity" switch, from the real HTML: states,
+  confirmation, keyboard focus, lock, only tool with data, update in progress. Its files are in
+  `lib/choix-page.test.mjs` (history kept when off) and its requests in `lib/serveur-lecture.test.mjs`.
 - `heures-page.test.mjs` (root) draws the hours grid twice in one frame: the first drawing must not overwrite the dates.
 - `couleurs.test.mjs` (root) reads `page/theme.css` and computes the contrast of the accent and warning texts, and the
   distance between the model colours of each view, also as seen with three kinds of colour blindness. The colours of the

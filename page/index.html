@@ -71,6 +71,44 @@
             <p class="cc-reglages-note"><span><span lang="fr">Gardés dans ce
               navigateur</span><span lang="en">Kept in this browser</span></span><span data-version
               hidden></span></p>
+            <div class="cc-lecture" data-lecture hidden>
+              <div class="cc-reglage">
+                <span><span lang="fr">Lire Antigravity</span><span lang="en">Read Antigravity</span></span>
+                <span class="cc-seg" role="group" data-t-aria="lecture.aria" aria-label="Lire Antigravity"><button
+                  type="button" data-lire="0" aria-describedby="lecture-textes"
+                  aria-pressed="false"><span lang="fr">Non</span><span lang="en">No</span></button><button
+                  type="button" data-lire="1" aria-describedby="lecture-textes"
+                  aria-pressed="false"><span lang="fr">Oui</span><span lang="en">Yes</span></button></span>
+              </div>
+              <div id="lecture-textes">
+                <p data-lecture-texte="aide"><span lang="fr">Compte ses jetons à partir de ses journaux, jamais le
+                  contenu des conversations.</span><span lang="en">Counts its tokens from its logs, never the content of
+                  conversations.</span></p>
+                <p data-lecture-texte="verrou" hidden><span lang="fr">Fixé par « config.local.json ». Pour choisir ici,
+                  retirez-y la clé « antigravity », rechargez la page, puis choisissez Oui ou Non avant
+                  d'actualiser.</span><span lang="en">Set by “config.local.json”. To choose here, remove its
+                  “antigravity” key, reload the page, then choose Yes or No before refreshing.</span></p>
+                <p data-lecture-texte="illisible" hidden><span lang="fr">« config.local.json » est illisible :
+                  corrigez-le, puis rechargez la page.</span><span lang="en">“config.local.json” cannot be read: fix it,
+                  then reload the page.</span></p>
+                <p data-lecture-texte="seul" hidden><span lang="fr">Claude Code n'a aucune donnée ici : arrêter
+                  laisserait le tableau de bord vide.</span><span lang="en">Claude Code has no data here: stopping would
+                  leave the dashboard empty.</span></p>
+                <p data-lecture-texte="confirmer" hidden><span lang="fr">Arrêter de lire Antigravity ? Sa vue disparaît
+                  du tableau de bord. L'historique déjà lu est gardé et revient si vous rallumez. Une
+                  conversation supprimée entre-temps y manquerait.</span><span lang="en">Stop reading Antigravity? Its
+                  view goes away. The history already read is kept and comes back if you turn it on again. A
+                  conversation deleted in the meantime would be missing.</span></p>
+              </div>
+              <div class="cc-lecture-choix" data-lecture-texte="confirmer" hidden><button type="button"
+                class="cc-btn cc-btn-accent" data-lecture-arreter
+                aria-describedby="lecture-textes"><span lang="fr">Arrêter la lecture</span><span lang="en">Stop
+                reading</span></button><button type="button" class="cc-btn" data-lecture-annuler
+                aria-describedby="lecture-textes"><span lang="fr">Annuler</span><span lang="en">Cancel</span></button>
+              </div>
+              <p class="cc-reglages-note"><span><span lang="fr">Gardé sur ce PC</span><span lang="en">Kept on this
+                PC</span></span><span data-version hidden></span></p>
+            </div>
           </div>
           <a class="cc-github" href="https://github.com/Gh0st113/conso-tokens" target="_blank" rel="noopener noreferrer"
             data-t-aria="github.aria" aria-label="Code source sur GitHub (nouvel onglet)">

@@ -12,11 +12,10 @@ reset segments, plan-change weeks.
 
 **`page/`** is a standalone static HTML5 dashboard (`page/index.html`, `theme.css`, `theme-init.js`, `dico.js`,
    `libelles.js`, `donnees.js`, `contexte.js`, `claude.js`, `antigravity.js`, `modeles.js`, `vue-calcul.js`,
-   `vue-outils.js`, `apercu.js`, `graphiques-vue.js`, `maj.js`, `reglages-page.js`, `graphiques.js`,
-   `graphiques-calcul.js`, `graphiques-socle.js`, `graphiques-plafonds.js`, `graphiques-tendances.js`, `graphiques-repartition.js`,
-   `tableaux.js`, `app.js`,
-   `vendor/d3.v7.min.js`, plus `page/package.json` with `{"type":"module"}` so Node tests can import its ES modules
-   directly). Served locally and 100 % offline by
+   `vue-outils.js`, `apercu.js`, `graphiques-vue.js`, `maj.js`, `reglages-page.js`, `lecture-antigravity.js`,
+   `graphiques.js`, `graphiques-calcul.js`, `graphiques-socle.js`, `graphiques-plafonds.js`, `graphiques-tendances.js`,
+   `graphiques-repartition.js`, `tableaux.js`, `app.js`, `vendor/d3.v7.min.js`, plus `page/package.json` with
+   `{"type":"module"}` so Node tests can import its ES modules directly). Served locally and 100 % offline by
    `conso-tokens serve` (`lib/serveur.mjs`) with strict CSP (`script-src 'self'; style-src 'self'; style-src-attr
    'unsafe-inline'`, no inline `<script>` or `<style>`) and `<meta name="conso-local-api" content="1">` injected before
    `</head>` so the sidebar Refresh button is enabled only on the local server (hidden by construction in static
@@ -29,14 +28,20 @@ reset segments, plan-change weeks.
 ## Module boundaries
 
 The scripts at the root (`agreger`, `exporter`, `maj-tarifs`, `servir`, `comparer-ccusage`, `cli`) only parse options,
-read and write files, and print. Everything else is in `lib/`; only `config`, `tarifs`, `lecture`, `sources/*`,
-`fichiers`, `depot` and `serveur` touch the disk or run a process. A new module must also be added to `files` in
-`package.json`, or the npm package breaks.
+read and write files, and print. Everything else is in `lib/`; only `config`, `choix-page`, `tarifs`, `lecture`,
+`sources/*`, `fichiers`, `depot` and `serveur` touch the disk or run a process. A new module must also be added to
+`files` in `package.json`, or the npm package breaks.
 
 - `config.mjs` is the only reader of `config.local.json`. It maps English keys to the old names (`nomsAnciens`), adds
   the `config.local.json : …` prefix to errors and exports `DONNEES`, `REMISE_A_ZERO`, `RESETS`, `RESETS_PRECIS`,
   `PROMOTIONS`, `CREDITS_FABLE`, `FORFAITS`, `TROUS`, `FUSEAU`, `nomProjet`, plus `ici` (the package root, not
   `lib/`), `MODE` (`clone` or `paquet`), `BASE` and the two `tarifs.json` paths.
+  `ANTIGRAVITY.active` is a getter: a damaged `page-settings.json` must stop `agreger` and `exporter`, not the
+  server, since the page is what repairs it. `relireAntigravity` reads both files again at each call, for the server.
+- `choix-page.mjs` is the only module that reads and writes `page-settings.json`, in the data folder: the choice made
+  with the "Read Antigravity" switch, `{ "antigravity": { "enabled": true } }`. No program ever writes
+  `config.local.json`. The rule is `choisirAntigravity` (`reglages.mjs`): the config key wins and locks the switch,
+  else the choice of the page, else off.
 - `reglages.mjs` holds the pure validators (`lireCycle`, `lireResets`, `lirePromotions`, `lireCreditsFable`,
   `lireForfaits`, `lireFuseau`, `choisirBase`, `choisirDossierDonnees`, `nomsAnciens`): it imports nothing and reads
   no file. This is the canonical API; `semaine.mjs` re-exports `lireCycle` / `CYCLE_DEFAUT` for older imports.
@@ -73,16 +78,17 @@ read and write files, and print. Everything else is in `lib/`; only `config`, `t
   `parcourir` reports `modifiee` so `agreger.mjs` skips rewriting the archive when unchanged, and `--full` forces a
   complete re-read and rewrite.
 - `sources/antigravity.mjs` reads the Google Antigravity transcripts (desktop app, IDE, `agy` CLI) when the
-  `antigravity` config key enables them: `~/.gemini/<app>/brain/<conversation>/.system_generated/logs/transcript.jsonl`,
-  never `transcript_full.jsonl` or `chunks/`, which repeat the same answers. It exports `antigravity`, the contract of a
-  source: `id`, `costKind`, `lister(home)`, `lireFichier(entry, tables)` for `parcourir`, and `champsAbsents(answers)`,
-  the counters no answer carries. `etapeDeLaLigne` (pure) turns one line into a step: `PLANNER_RESPONSE` → `reponses`,
-  `CHECKPOINT` (compaction: tokens but no model) → `compactages`, never in the answer totals. A missing counter is
-  `null` ("not provided"), never 0; the model slug is kept as written; tokens on an unknown step type, or a line without
-  a usable number or time, count as unreadable. Key: `<conversation>:<step_index>:<created_at>`, because Antigravity
-  sometimes reuses a step number for another answer. Same number and second with different counters: only the largest
-  output is kept, marked `ambigue` and reported on every run. `archive-antigravity.json` holds `reponses`,
-  `compactages`, `conversations` (next item) and its own `fichiers` index; an answer only stores its conversation id.
+  `antigravity` config key or the switch of the page enables them:
+  `~/.gemini/<app>/brain/<conversation>/.system_generated/logs/transcript.jsonl`, never `transcript_full.jsonl` or
+  `chunks/`, which repeat the same answers. It exports `antigravity`, the contract of a source: `id`, `costKind`,
+  `lister(home)`, `lireFichier(entry, tables)` for `parcourir`, and `champsAbsents(answers)`, the counters no answer
+  carries. `etapeDeLaLigne` (pure) turns one line into a step: `PLANNER_RESPONSE` → `reponses`, `CHECKPOINT`
+  (compaction: tokens but no model) → `compactages`, never in the answer totals. A missing counter is `null` ("not
+  provided"), never 0; the model slug is kept as written; tokens on an unknown step type, or a line without a usable
+  number or time, count as unreadable. Key: `<conversation>:<step_index>:<created_at>`, because Antigravity sometimes
+  reuses a step number for another answer. Same number and second with different counters: only the largest output is
+  kept, marked `ambigue` and reported on every run. `archive-antigravity.json` holds `reponses`, `compactages`,
+  `conversations` (next item) and its own `fichiers` index; an answer only stores its conversation id.
 - `sources/antigravity-dossiers.mjs` finds the folders and the parent of each Antigravity conversation.
   `actualiserConversations(conversations, home)` completes the archive table `conversations` (`{ <id>: { dossiers:
   [path…], parent: id | null } }`, absent from older archives) from, in order, the `conversation_summaries.db` of each
@@ -167,7 +173,11 @@ read and write files, and print. Everything else is in `lib/`; only `config`, `t
   checks, `POST /api/update` RW lock + `X-Conso-Gen` generation header, strict CSP (`script-src 'self'`), explicit
   static asset whitelist (never serves `page/package.json` or `page/vendor/d3.LICENSE`), and `injecterApiLocale`
   inserting `<meta name="conso-local-api" content="1">` before `</head>` for static-mode safety, plus
-  `<meta name="conso-version">` with the package version for the Settings menu.
+  `<meta name="conso-version">` with the package version for the Settings menu and `<meta name="conso-antigravity">`
+  (`on`, `off` or, if `config.local.json` cannot be read, `unknown`; then `locked` if the page cannot choose), read
+  again at each page load; no such tag in demo mode. The body of `POST /api/update` may carry
+  `{ "antigravity": { "enabled": … } }`: refused (403) if the config key decides or if that file cannot be read, else
+  written under the update lock, before `agreger`. Every reply gives the real state back.
 - `page/` is a standalone modular ES frontend, bilingual (FR / EN) and 100 % offline. Claude Code and Antigravity share
   one layout (#152): same blocks, same drawings, separate data. `etat.brutes` keeps every table and `etat.tables` only
   those of the source shown (`installerTables` in `app.js`), so nothing can add the two up. In `index.html`,
@@ -217,6 +227,9 @@ read and write files, and print. Everything else is in `lib/`; only `config`, `t
     moved while it has the focus) and Settings menu (open, close, position, and its place in the DOM, which changes at 960 px so that
     Tab follows the screen), theme (`auto` = no `cc-theme` key, so the system decides) and version, read from the `conso-version` meta that the local server injects. Browser choices only: it never
     writes `config.local.json`.
+  - `lecture-antigravity.js`: "Read Antigravity" switch of the Settings menu, sent through the `lancer` of `maj.js`.
+    Its state is always the one given by the server (meta, then each reply). It asks before turning off, with the focus on
+    Cancel, is blocked during any update, and cannot be turned off when only Antigravity has data.
   - `graphiques-calcul.js`: pure helpers without DOM or D3 (off-PC formatting, cap segments/bridges, reconstruction
     totals, folder anonymity, session filters, CSV encoding and the CSV files of the caps).
   - `graphiques-socle.js`: shared SVG/DOM primitives (horizontal scrolling with pinned Y axis, tooltips, axis styling,

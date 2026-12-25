@@ -17,6 +17,7 @@ import {
 import { detailAbsent, vueClaude } from './claude.js';
 import { noterModelesConnus } from './modeles.js';
 import { brancherReglages, synchroniserOutils } from './reglages-page.js';
+import { bloquerLecture, brancherLecture, synchroniserLecture } from './lecture-antigravity.js';
 import { construireCsvHeures, construireCsvJours, construireCsvSessions } from './vue-calcul.js';
 import { DESSINS_VUE } from './graphiques-vue.js';
 import {
@@ -615,6 +616,7 @@ function viderDonnees() {
 function synchroniserSource() {
   document.querySelector('.cc')?.classList.toggle('cc-source-antigravity', etat.source === 'antigravity');
   synchroniserOutils({ choisirSource, choisirOutils });
+  synchroniserLecture();
 }
 
 // Met dans `etat` les tables de la source affichée et ses dates : chaque source a ses jours et ses années.
@@ -726,7 +728,7 @@ async function chargerDonnees({ rechargement = false, chargerLotFn = chargerLot 
 }
 
 function brancherBoutonMaj({ lancerMajFn = lancerMaj, chargerLotFn = chargerLot } = {}) {
-  const rafraichir = monterCarteMaj({
+  const carte = monterCarteMaj({
     etat,
     ctx,
     formateurCache,
@@ -734,10 +736,12 @@ function brancherBoutonMaj({ lancerMajFn = lancerMaj, chargerLotFn = chargerLot 
     synchroniserBoutonReessayer,
     surDebutMaj: () => {
       majEnCours = true;
+      bloquerLecture(true);
       return ++seqChargement;
     },
-    surFinMaj: seqMaj => {
+    surFinMaj: (seqMaj, antigravity) => {
       majEnCours = false;
+      bloquerLecture(false, antigravity);
       if (seqMaj === seqChargement) etatSourcesDOM(null);
       synchroniserBoutonReessayer(false);
     },
@@ -745,7 +749,9 @@ function brancherBoutonMaj({ lancerMajFn = lancerMaj, chargerLotFn = chargerLot 
     lancerMajFn,
     chargerLotFn,
   });
-  if (rafraichir) rafraichirDetailsMaj = rafraichir;
+  if (!carte) return;
+  rafraichirDetailsMaj = carte.afficherDetail;
+  brancherLecture(carte.lancer);
 }
 
 // Un redimensionnement envoie des dizaines d’événements : on attend 150 ms de calme pour ne redessiner qu’une
