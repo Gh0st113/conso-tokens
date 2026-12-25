@@ -12,8 +12,8 @@ reset segments, plan-change weeks.
 
 **`page/`** is a standalone static HTML5 dashboard (`page/index.html`, `theme.css`, `theme-init.js`, `dico.js`,
    `libelles.js`, `donnees.js`, `contexte.js`, `claude.js`, `antigravity.js`, `modeles.js`, `vue-calcul.js`,
-   `vue-outils.js`, `apercu.js`, `graphiques-vue.js`, `maj.js`, `reglages-page.js`, `graphiques.js`, `graphiques-calcul.js`,
-   `graphiques-socle.js`, `graphiques-plafonds.js`, `graphiques-tendances.js`, `graphiques-repartition.js`,
+   `vue-outils.js`, `apercu.js`, `graphiques-vue.js`, `maj.js`, `reglages-page.js`, `graphiques.js`,
+   `graphiques-calcul.js`, `graphiques-socle.js`, `graphiques-plafonds.js`, `graphiques-tendances.js`, `graphiques-repartition.js`,
    `tableaux.js`, `app.js`,
    `vendor/d3.v7.min.js`, plus `page/package.json` with `{"type":"module"}` so Node tests can import its ES modules
    directly). Served locally and 100 % offline by
@@ -21,7 +21,7 @@ reset segments, plan-change weeks.
    'unsafe-inline'`, no inline `<script>` or `<style>`) and `<meta name="conso-local-api" content="1">` injected before
    `</head>` so the sidebar Refresh button is enabled only on the local server (hidden by construction in static
    hosting). Each table in `<data>/export/` is fetched over relative paths (`./export/<name>.json`). `page/libelles.js`
-   turns codes into sentences in French or English (FR / EN buttons; to add a language, see "Adding a language" in
+   turns codes into sentences in French or English (Settings menu; to add a language, see "Adding a language" in
    `README.md`).
 
 ## Module boundaries
@@ -147,7 +147,8 @@ read and write files, and print. Everything else is in `lib/`; only `config`, `t
 - `serveur.mjs`: local `node:http` server (`creerServeur`, `127.0.0.1` only), strict `Host`/`Origin`/`Content-Type`
   checks, `POST /api/update` RW lock + `X-Conso-Gen` generation header, strict CSP (`script-src 'self'`), explicit
   static asset whitelist (never serves `page/package.json` or `page/vendor/d3.LICENSE`), and `injecterApiLocale`
-  inserting `<meta name="conso-local-api" content="1">` before `</head>` for static-mode safety.
+  inserting `<meta name="conso-local-api" content="1">` before `</head>` for static-mode safety, plus
+  `<meta name="conso-version">` with the package version for the Settings menu.
 - `page/` is a standalone modular ES frontend, bilingual (FR / EN) and 100 % offline. Claude Code and Antigravity share
   one layout (#152): same blocks, same drawings, separate data. `etat.brutes` keeps every table and `etat.tables` only
   those of the source shown (`installerTables` in `app.js`), so nothing can add the two up. In `index.html`,
@@ -204,7 +205,7 @@ read and write files, and print. Everything else is in `lib/`; only `config`, `t
     count, CSV button).
   - `graphiques.js`: thin barrel re-exporting chart/table renderers and pure helpers (bundled D3 v7 in
     `vendor/d3.v7.min.js`).
-  - `app.js`: UI orchestration, data loading, filters, language/unit/theme switches, observers and redraws.
+  - `app.js`: UI orchestration, data loading, filters, language, unit and folder-name switches, observers and redraws.
   - `package.json` (`{"type":"module"}`): allows `node --test` to import `page/*.js` as ES modules; never served by
     `lib/serveur.mjs`.
 

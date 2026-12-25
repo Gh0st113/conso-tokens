@@ -34,7 +34,7 @@ function afficherVersion() {
   const version = document.head?.querySelector('meta[name="conso-version"]')?.getAttribute('content');
   document.querySelectorAll('[data-version]').forEach(el => {
     el.hidden = !version;
-    el.textContent = version ? `conso-tokens ${version}` : '';
+    el.textContent = version ? `v${version}` : '';
   });
 }
 
@@ -66,14 +66,16 @@ export function brancherReglages() {
     if (rendreFocus) bouton.focus();
   };
   bouton.addEventListener('click', () => basculer(panneau.hidden));
-  panneau.querySelector('[data-reglages-fermer]')?.addEventListener('click', () => {
-    basculer(false, { rendreFocus: true });
-  });
   document.addEventListener('keydown', ev => {
     if (ev.key === 'Escape' && !panneau.hidden) basculer(false, { rendreFocus: true });
   });
   document.addEventListener('click', ev => {
     if (!panneau.hidden && !panneau.contains(ev.target) && !bouton.contains(ev.target)) basculer(false);
+  });
+  // Sortie au clavier : le panneau couvrirait le lien du menu qui reçoit le focus
+  panneau.addEventListener('focusout', ev => {
+    const vers = ev.relatedTarget;
+    if (vers && !panneau.contains(vers) && !bouton.contains(vers)) basculer(false);
   });
   window.addEventListener('resize', placer, { passive: true });
   // En capture : le défilement du menu de gauche ne remonte pas jusqu'à la fenêtre

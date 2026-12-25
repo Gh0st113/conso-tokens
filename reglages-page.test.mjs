@@ -20,28 +20,35 @@ function creerPage({ version = null, hauteur = 900 } = {}) {
     parent.append(n);
     return n;
   };
-  const racine = new Noeud('body'), ecouteurs = {}, fenetre = {};
+  const racine = new Noeud('body'), ecouteurs = {}, fenetre = {}, balise = new Noeud('meta');
+  balise.setAttribute('content', version);
   globalThis.document = {
     ...creerDocument(s => racine.querySelectorAll(s)),
     querySelector: s => racine.querySelector(s),
-    head: { querySelector: () => (version ? { getAttribute: () => version } : null) },
+    head: { querySelector: s => (version && s === 'meta[name="conso-version"]' ? balise : null) },
     addEventListener: (type, f) => { ecouteurs[type] = f; },
   };
   const bouton = creer(racine, { 'data-reglages-bouton': '' });
+  bouton.append(new Noeud('span'));
   bouton.getBoundingClientRect = () => ({ top: 700 });
   const panneau = creer(racine, { 'data-reglages': '' });
   Object.assign(panneau, { hidden: true, offsetHeight: 200 });
-  const fermer = creer(panneau, { 'data-reglages-fermer': '' });
   const themes = ['auto', 'light', 'dark'].map(choix => creer(panneau, { 'data-theme-choix': choix }));
   const dossiers = ['0', '1'].map(v => creer(panneau, { 'data-anonyme': v }));
   const ligneVersion = creer(panneau, { 'data-version': '' });
   const ailleurs = creer(racine, {});
   globalThis.window = { innerHeight: hauteur, addEventListener: (type, f) => { fenetre[type] = f; } };
-  page = { bouton, panneau, fermer, themes, dossiers, ligneVersion, ailleurs, ecouteurs, fenetre, focus: null };
+  page = { bouton, panneau, themes, dossiers, ligneVersion, ailleurs, ecouteurs, fenetre, focus: null };
+  for (const b of [...themes, ...dossiers]) b.append(new Noeud('span'));
   return page;
 }
 const enfonces = boutons => boutons.map(b => b.getAttribute('aria-pressed') === 'true');
-const cliquer = n => { n.ecouteurs.click?.({ target: n }); page.ecouteurs.click({ target: n }); };
+// Comme dans la page : le clic tombe sur le texte ou l'icône du bouton, pas sur le bouton lui-même
+const cliquer = n => {
+  const target = n.enfants[0] ?? n;
+  n.ecouteurs.click?.({ target });
+  page.ecouteurs.click({ target });
+};
 
 function installerStockage(bloque = false) {
   const valeurs = new Map();
@@ -91,9 +98,9 @@ test('thème : stockage bloqué, le choix vaut quand même et le bon bouton est 
   assert.deepEqual(enfonces(themes), [true, false, false]);
 });
 
-test('panneau : bouton, croix, Échap et clic à côté ; un choix dedans le laisse ouvert', () => {
+test('panneau : bouton, Échap et clic à côté ; un choix dedans le laisse ouvert', () => {
   installerStockage();
-  const { bouton, panneau, fermer, themes, ailleurs, ecouteurs } = creerPage();
+  const { bouton, panneau, themes, ailleurs, ecouteurs } = creerPage();
   brancherReglages();
   const etatPanneau = () => [!panneau.hidden, bouton.getAttribute('aria-expanded')];
   const ouvrir = () => { page.focus = null; cliquer(bouton); assert.deepEqual(etatPanneau(), [true, 'true']); };
@@ -103,15 +110,18 @@ test('panneau : bouton, croix, Échap et clic à côté ; un choix dedans le lai
   cliquer(bouton);
   assert.deepEqual(etatPanneau(), [false, 'false']);
   ouvrir();
-  cliquer(fermer);
-  assert.deepEqual([...etatPanneau(), page.focus], [false, 'false', bouton]);
-  ouvrir();
   ecouteurs.keydown({ key: 'Escape' });
   assert.deepEqual([...etatPanneau(), page.focus], [false, 'false', bouton]);
   // Le focus reste où l'on vient de cliquer
   ouvrir();
   cliquer(ailleurs);
   assert.deepEqual([...etatPanneau(), page.focus], [false, 'false', null]);
+  // Au clavier : de bouton en bouton il reste ouvert, il se ferme quand le focus en sort
+  ouvrir();
+  for (const [relatedTarget, ouvert] of [[themes[2], true], [bouton, true], [null, true], [ailleurs, false]]) {
+    panneau.ecouteurs.focusout({ relatedTarget });
+    assert.equal(!panneau.hidden, ouvert);
+  }
   // Fermé : Échap sert à autre chose dans la page, le focus ne bouge pas
   ecouteurs.keydown({ key: 'Escape' });
   assert.equal(page.focus, null);
@@ -138,7 +148,7 @@ test('version : dite par le serveur local, ligne cachée sans lui', () => {
   installerStockage();
   const servie = creerPage({ version: '1.2.3' }).ligneVersion;
   brancherReglages();
-  assert.deepEqual([servie.hidden, servie.textContent], [false, 'conso-tokens 1.2.3']);
+  assert.deepEqual([servie.hidden, servie.textContent], [false, 'v1.2.3']);
   const statique = creerPage().ligneVersion;
   brancherReglages();
   assert.deepEqual([statique.hidden, statique.textContent], [true, '']);

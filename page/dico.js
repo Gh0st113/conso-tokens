@@ -55,7 +55,6 @@ export const DICO = {
   'source.aria': { en: 'Data source' },
   'unite.aria': { en: 'Display unit' },
   'reglages.aria': { en: 'Settings' },
-  'reglages.fermer.aria': { en: 'Close settings' },
   'theme.aria': { en: 'Theme' },
   'anonyme.aria': { en: 'Folder names' },
   'csv.plafond.aria': { en: 'Export weekly caps as CSV' },

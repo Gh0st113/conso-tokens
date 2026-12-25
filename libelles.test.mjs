@@ -162,7 +162,7 @@ function manquants(langues, phrases, dico) {
     const p = phrases[code];
     if (!p) { probs.push(`${code} : aucune phrase dans PHRASES`); continue; }
     const fmt = langues[code];
-    for (const f of ['locale', 'decimal', 'sep']) {
+    for (const f of ['nom', 'locale', 'decimal', 'sep']) {
       if (typeof fmt[f] !== 'string') probs.push(`${code} : ${f} absent de LANGUES`);
     }
     for (const f of ['monnaie', 'heureInfo', 'heureUTC', 'plagePhrase']) {
@@ -1242,6 +1242,7 @@ test('#121 : barre sticky compacte, bascule unité globale unique et deux bouton
   assert.match(zoneSidebar, /<div class="cc-prefs">/);
   assert.ok(zoneSidebar.includes('id="langues"'));
   assert.equal([...zoneSidebar.matchAll(/data-theme-choix="/g)].length, 3);
+  assert.doesNotMatch(corps, /data-(theme|anonyme)-toggle/, 'un seul endroit pour ces réglages');
   assert.doesNotMatch(zoneSidebar, /data-unite="/);
   assert.equal([...zoneTopbarCtrl.matchAll(/data-unite="/g)].length, 2);
   assert.ok(!zoneTopbarCtrl.includes('id="langues"'));

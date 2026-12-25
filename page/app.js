@@ -1,5 +1,5 @@
 // Orchestrateur principal de la page conso-tokens : rendu des tuiles/graphiques/tableaux,
-// chargement des données, contrôles (langue, unité, période, thème, tri), ResizeObserver et scrollspy.
+// chargement des données, contrôles (langue, unité, période, dossiers, tri), ResizeObserver et scrollspy.
 import { libelles } from './libelles.js';
 import { LANGUES, DICO, tr, formaterPlageCourte, formaterPlagePhrase } from './dico.js';
 import {
