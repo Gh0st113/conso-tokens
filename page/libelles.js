@@ -80,6 +80,9 @@ export const PHRASES = {
     date: iso => `${iso.slice(8, 10)}/${iso.slice(5, 7)} ${iso.slice(11, 16)}`,
     cinqAtteint: 'atteint',
     cinqProjete: pct => `projeté (${pct} %)`,
+    // En français, le pluriel commence à 2 : « 0 jeton »
+    jetons: n => (n < 2 ? 'jeton' : 'jetons'),
+    jetonsPerdus: n => (n < 2 ? 'jeton perdu' : 'jetons perdus'),
     // Page commune (#130, #152). resume : morceaux [texte, en gras] ; moment : 0 = nuit, 6 h chacun ; pluriels sur n
     vue: {
       resume: ({ debut, fin, unJour, n, total, avant, evolution, modele }) => [
@@ -272,6 +275,8 @@ export const PHRASES = {
     date: iso => `${iso.slice(5, 7)}/${iso.slice(8, 10)} ${iso.slice(11, 16)}`,
     cinqAtteint: 'reached',
     cinqProjete: pct => `projected (${pct} %)`,
+    jetons: n => (n === 1 ? 'token' : 'tokens'),
+    jetonsPerdus: n => (n === 1 ? 'token lost' : 'tokens lost'),
     vue: {
       resume: ({ debut, fin, unJour, n, total, avant, evolution, modele }) => [
         ...(modele ? [[modele, true], [unJour ? ', on ' : ', from ']] : [[unJour ? 'On ' : 'From ']]),

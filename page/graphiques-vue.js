@@ -41,9 +41,12 @@ function dessinerResume(el, ctx) {
   if (!r || r.total === undefined) { el.textContent = '—'; return; }
   const multi = multiAnnees([r.debut, r.fin]);
   const total = valeur(r.total, ctx), avant = r.avant === null ? null : valeur(r.avant, ctx);
+  // Le $ est déjà dans un montant ; « jetons » suit le premier montant connu, une fois les deux comparés
+  const unite = v => (ctx.enJetons() && v !== null ? ` ${libelles.PHRASES[ctx.langue].jetons(v)}` : '');
   const morceaux = phrases(ctx).resume({
     debut: ctx.jourCourt(r.debut, multi), fin: ctx.jourCourt(r.fin, multi), unJour: r.n === 1, n: ctx.int(r.n),
-    total, avant, modele: r.modele ? ctx.nomModele(r.modele) : null,
+    total: total + unite(r.total), avant: r.total === null && avant !== null ? avant + unite(r.avant) : avant,
+    modele: r.modele ? ctx.nomModele(r.modele) : null,
     // Deux montants écrits pareil : un pourcentage à côté paraîtrait faux
     evolution: r.evolution === null || total === avant ? '' : ctx.evolution(r.evolution),
   });

@@ -967,6 +967,56 @@ test('dépense du jour et évolution : grande tuile et phrase du haut, avec les 
   }, { langue: 'en' });
 });
 
+test('phrase du haut en jetons (#191) : le mot suit le premier montant connu, dans les deux vues', async () => {
+  // Jetons de la période d'avant (5 décembre) et de la période choisie (10 décembre)
+  const phrase = async (avant, total, options = {}) => {
+    const { langue = 'fr', periode = '2026-12-07..2026-12-10', modele, ...champs } = options;
+    const jours = [['2026-12-01', 0], ['2026-12-05', avant], ['2026-12-10', total]];
+    const lignes = ok(jours.map(([jour, jetons]) => ligne({ jour, jetons, modele: 'claude-opus-5-5' })));
+    // L'autre source a d'autres jetons : la lire par erreur changerait la phrase
+    const autres = ok(jours.map(([jour]) => ligne({ jour, jetons: 777, modele: 'claude-opus-5-5' })));
+    const lues = [];
+    for (const sourceVoulue of ['claude', 'antigravity']) {
+      const [deClaude, dAntigravity] = sourceVoulue === 'claude' ? [lignes, autres] : [autres, lignes];
+      const brutes = {
+        ...lesDeux(), jours: deClaude, modeles: deClaude,
+        jours_antigravity: dAntigravity, modeles_antigravity: dAntigravity,
+      };
+      await avecPage(brutes, { unite: 'jetons', ...champs, langue, sourceVoulue }, () => {
+        globalThis.document.createElement = fauxElement;
+        assert.equal(ctx.source, sourceVoulue);
+        etat.periode = periode;
+        if (modele) filtrer(modele);
+        const el = fauxElement();
+        DESSINS_VUE.vueResume(el, ctx);
+        lues.push(el.enfants.map(n => (typeof n === 'string' ? n : n.enfants.join(''))).join('').replace(/\s/g, ' '));
+      });
+    }
+    assert.equal(lues[0], lues[1], 'même phrase dans les deux vues');
+    return lues[0];
+  };
+  assert.match(await phrase(1.5e9, 1.8e9), / : 1,8 Md jetons, contre 1,5 Md les 4 jours d'avant \(\+20 %\)\.$/);
+  assert.match(
+    await phrase(1.5e9, 1.8e9, { langue: 'en' }), /: 1\.8B tokens, against 1\.5B over the previous 4 days \(\+20%\)\.$/,
+  );
+  // 1,76 et 1,84 milliard s'écrivent tous deux 1,8 Md : pas de « +5 % » à côté
+  assert.match(await phrase(1.76e9, 1.84e9), / : 1,8 Md jetons, contre 1,8 Md les 4 jours d'avant\.$/);
+  // Total inconnu : la comparaison porte l'unité, sinon aucun mot ne la donnerait
+  assert.match(await phrase(1.5e9, null), / : non fourni, contre 1,5 Md jetons les 4 jours d'avant\.$/);
+  assert.match(await phrase(1.5e9, null, { langue: 'en' }), /: not provided, against 1\.5B tokens over/);
+  assert.match(await phrase(null, null), / : non fourni\.$/);
+  assert.match(await phrase(null, 1.8e9), / : 1,8 Md jetons\.$/);
+  const unJour = { periode: '2026-12-10..2026-12-10' };
+  assert.match(await phrase(5, 2, unJour), /^Le 10 déc\. : 2 jetons, contre 0 la veille\.$/);
+  assert.match(await phrase(5, 1, unJour), / : 1 jeton, /);
+  assert.match(await phrase(5, 0, unJour), / : 0 jeton, /);
+  assert.match(await phrase(5, 0, { ...unJour, langue: 'en' }), /: 0 tokens, /);
+  assert.match(await phrase(5, 1, { ...unJour, langue: 'en' }), /: 1 token, /);
+  assert.match(await phrase(5, 9, { modele: 'claude-opus-5-5' }), /Opus 5\.5, du .* : 9 jetons, contre 5 les/);
+  // En dollars, le $ suffit
+  assert.doesNotMatch(await phrase(5, 9, { unite: 'usd' }), /jeton/);
+});
+
 test('sessions : infobulle cachée quand le tableau se vide sous la souris', async () => {
   const vider = {
     'aucun résultat': () => { etat.filtreSessions = { texte: 'introuvable', projet: '', modele: '' }; },

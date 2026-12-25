@@ -18,9 +18,15 @@ All notable changes to `conso-tokens` are listed here. The format follows
 - Weekly card, both views: after an early reset, the title gives the reset, since the gauge, the marker and the pace all
   start from it. It used to give the start of the week, which now stands next to the total of the whole week. For
   Antigravity, the title gives the time of the reading that saw the reset, or says that the time is unknown.
+- Claude Code view, in tokens: the note about tokens left the top bar, which it made almost twice as tall. What it said
+  is now in the help of the "Data quality" card (#191).
+- Tokens view: the summary at the top and the cache rebuilds now write the word "tokens" next to their amounts.
+- Antigravity view: the help of the "Data quality" card also says what is out of scope and how to update the data.
 
 ### Fixed
 
+- Tokens view, weekly cap help and 5-hour windows: the text spoke of a cost while the chart shows output tokens.
+- Tokens view, Fable weekly cap: the text said that the table keeps both units; what was used is in dollars only.
 - Antigravity view: the help said that the quotas of Antigravity were not shown yet.
 - Claude Code view: the help of the plan week card said that it covers this PC only. That is true of the dollars and the
   tokens, but the gauge also counts usage detected elsewhere by the readings.

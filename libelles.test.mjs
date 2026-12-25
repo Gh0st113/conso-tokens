@@ -511,6 +511,64 @@ test('reconstructions : chaque cause de lib/agregats.mjs a son libellé dans cha
       + '+ 2 $ de compactages (inévitables) · sous-agents : —',
   );
   assert.deepEqual([DICO['rec.perdus'].fr, DICO['rec.compact'].en], ['perdus', 'of compactions (unavoidable)']);
+
+  // En jetons, le montant n'a pas de signe comme le $ : le mot est écrit et accordé
+  const enJetons = (langue, perdu, compact) => {
+    regler(langue);
+    const ligne = (cause, jetons) => ({ jour: '2026-11-20', fil: 'principal', cause, cout: 1, jetons, nombre: 1 });
+    const data = [ligne('total', 1000), ligne('pause', perdu), ligne('compactage', compact)];
+    const texte = formaterPartReconstructions({
+      ...ctxRec, langue, champ: () => 'jetons', fmt: String, table: () => ({ status: 'ok', data }),
+    });
+    regler('fr');
+    return texte.split(' · ')[0];
+  };
+  assert.equal(enJetons('fr', 0, 0), 'conversation principale : 0 jeton perdu (0 % de l’écriture en cache)');
+  assert.match(enJetons('fr', 1, 1), / : 1 jeton perdu .* \+ 1 jeton de compactages \(inévitables\)$/);
+  assert.match(enJetons('fr', 300, 200), / : 300 jetons perdus .* \+ 200 jetons de compactages \(inévitables\)$/);
+  assert.match(enJetons('en', 0, 0), /: 0 tokens lost \(0 % of cache writes\)$/);
+  assert.match(enJetons('en', 1, 1), /: 1 token lost .* \+ 1 token of compactions \(unavoidable\)$/);
+  assert.match(enJetons('en', 300, 200), /: 300 tokens lost .* \+ 200 tokens of compactions \(unavoidable\)$/);
+});
+
+test('unité (#191) : rien dans le bandeau fixe, et des textes vrais en dollars comme en jetons', () => {
+  const plat = html.replace(/\s+/g, ' ');
+  // Texte affiché dans une langue et une unité, entre deux repères du HTML
+  const lire = (debut, fin, langue, variante) => {
+    const i = plat.indexOf(debut);
+    assert.ok(i >= 0, debut);
+    const spans = [...plat.slice(i, plat.indexOf(fin, i)).matchAll(UN)];
+    return spans.filter(s => s[2] === langue && (!s[1] || s[1] === variante)).map(s => s[3]).join('');
+  };
+  // Le bandeau reste à l'écran : un texte propre à une unité le ferait changer de hauteur
+  const [, bandeau] = plat.match(/<div class="cc-topbar-resume">(.*?)<div class="cc-topbar-ctrl">/);
+  assert.match(bandeau, /data-draw="vueResume"/);
+  assert.doesNotMatch(bandeau, /cc-jet|cc-usd/);
+
+  const cas = [
+    ['id="plafond5h"', '</p>', {
+      fr: [/Coût cumulé .* ou projeté depuis/, /Jetons de sortie cumulés .* projetés depuis .* garde les dollars\.$/],
+      en: [/Cost accumulated/, /Output tokens accumulated .* keeps dollars\.$/],
+    }],
+    ['<span class="cc-usd" lang="fr">Projection', '</dd>', {
+      fr: [/^Projection : coût ÷ %/, /^Projection : jetons de sortie ÷ %/],
+      en: [/^Projection: cost ÷ %/, /^Projection: output tokens ÷ %/],
+    }],
+  ];
+  for (const [debut, fin, attendus] of cas) {
+    for (const [langue, [usd, jet]] of Object.entries(attendus)) {
+      assert.match(lire(debut, fin, langue, 'usd'), usd);
+      assert.doesNotMatch(lire(debut, fin, langue, 'usd'), /[Jj]etons|tokens/);
+      assert.match(lire(debut, fin, langue, 'jet'), jet);
+      assert.doesNotMatch(lire(debut, fin, langue, 'jet'), /[Cc]oût|[Cc]ost/);
+    }
+  }
+  // Le tableau Fable n'a le consommé qu'en dollars
+  const fable = plat.slice(plat.indexOf('id="plafondFable"')).match(/<p class="cc-muted">(.*?)<\/p>/)[1];
+  const [, enJetons, commun] = fable.match(/^<span class="cc-jet">(.*?<\/span>) ?<\/span>(.*)$/);
+  assert.match(enJetons, /dans le tableau, le consommé reste en dollars\. .*in the table, usage stays in dollars\. /);
+  assert.match(commun, /Barre : consommé Fable sur ce PC .*Bar: Fable usage on this PC /);
+  assert.doesNotMatch(plat, /garde les deux unités|keeps both units/);
 });
 
 test('reconstructions : « 1 time » au singulier en anglais, « fois » invariable en français', () => {
