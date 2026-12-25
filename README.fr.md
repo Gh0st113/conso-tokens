@@ -219,7 +219,8 @@ utiliser pour le bouton de reset de *Settings > Usage* quand il vide tous les co
 chaque reset déclaré est un trait devant les barres : fin pour `"weekly"`, pointillé pour `"fable"`, épais pour
 `"all"`. Sur le graphe par semaine et celui du plafond hebdo, un `↺` surmonte chaque semaine avec un reset
 déclaré ; les infobulles des semaines et des mois, dans les tendances, donnent sa date et sa note. La jauge de la
-semaine en cours repart du dernier reset `"weekly"` ou `"all"`, face au plafond déjà mesuré.
+semaine en cours repart du dernier reset `"weekly"` ou `"all"` : elle prend le dernier % officiel relevé depuis et y
+ajoute ce qui a été dépensé après ce relevé.
 
 **Promotions d'usage (`promotions`)** : pendant une promotion, les compteurs du forfait se remplissent `multiplier`
 fois moins vite (`2` = deux fois plus d'usage, de `0.1` à `10`), sans reset. Déclarez son début (`start`) et sa fin

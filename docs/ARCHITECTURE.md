@@ -126,9 +126,14 @@ read and write files, and print. Everything else is in `lib/`; only `config`, `t
   before the first declared plan, so the page never recomputes it). Without a cap, `borneBasse` / `borneBasseSortie`
   (« at least X ») carry the costliest segment of the week: each segment restarts at 0 % and fits within 100 %, so the
   cap is at least that one, never their sum (`null` for a reset declared without its time). For the current week cut by
-  a reset, `depuisReset`, `consommeDepuis`, `sortieDepuis`, `plafondDepuis` and `plafondDepuisSortie` describe the
-  segment since the last reset (cap measured on the retained segment, at the rate of this one; `null` when unknown): the
-  page's gauge uses them. It never modifies `donnees`.
+  a reset, `depuisReset`, `consommeDepuis`, `sortieDepuis`, `pctDepuis`, `horsDepuis`, `plafondDepuis` and
+  `plafondDepuisSortie` describe the segment since the last reset: the page's gauge uses them. `pctDepuis` is the last
+  official % read in this segment (0 at the reset), which already includes all off-PC usage, plus the cost since that
+  reading ÷ the price of a point. That price is the cost-weighted median of the 40 latest slopes of the same plan: a
+  slope made mostly off this PC cost almost nothing here, so it hardly counts. Without any slope, it is the cap of the
+  retained segment ÷ 100. `pctDepuis` is 100 only when the cap is known to be reached: an estimate stops at 99.9.
+  `plafondDepuis` is the cost so far plus the points left at that price. All `null` when no price is known or when the
+  week mixes two plans. It never modifies `donnees`.
 - `promotions.mjs` is pure: temporary usage promotions (`multiplicateurA`, `promoFenetre`, `plafondReel`). A weighted
   cost (each answer ÷ the multiplier at its time) moves like the plan meter, so weighted cost ÷ % is the base cap, even
   when a window straddles a promotion boundary; every comparison (off-PC, slopes, checks) uses it. The displayed cap is
