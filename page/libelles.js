@@ -7,6 +7,14 @@
 // Fin de la phrase « contre … », la même dans les deux langues : le signe et le « % » sont déjà écrits
 const finEvolution = evolution => [evolution ? ` (${evolution}).` : '.'];
 
+// « 2 j 11 h » au-delà d'un jour, « 5 h » en dessous, « 20 min » sous une heure
+function ecrireDuree(ms, jour) {
+  const minutes = Math.max(1, Math.floor(ms / 6e4)), heures = Math.floor(minutes / 60);
+  if (heures === 0) return `${minutes} min`;
+  if (heures < 24) return `${heures} h`;
+  return `${Math.floor(heures / 24)} ${jour}${heures % 24 ? ` ${heures % 24} h` : ''}`;
+}
+
 export const PHRASES = {
   fr: {
     types: {
@@ -131,15 +139,14 @@ export const PHRASES = {
       titreForfait: (enCours, jour) => (
         enCours ? `Semaine de forfait en cours, depuis le ${jour}` : `Dernière semaine de forfait connue, du ${jour}`
       ),
-      forfait: ({ conso, plafond, enJetons, reference, atteint, coupee, horsPC, avant, reset, depuis }) => {
+      forfait: ({ conso, plafond, enJetons, reference, atteint, coupee, horsPC, avant, depuis }) => {
         const unite = enJetons ? ' jetons de sortie' : '';
         if (depuis) {
           const avantReset = ` (plafond ${depuis.atteint ? 'mesuré' : 'projeté'} avant le reset)`;
           const origine = depuis.mesureAvant ? avantReset : ' projetés';
           let sur = depuis.plafond ? `, sur environ ${depuis.plafond}${origine}` : ', plafond pas encore estimé';
           if (depuis.atteint && !depuis.mesureAvant) sur = ', plafond atteint';
-          return `${depuis.conso}${unite} depuis le reset du ${depuis.date}${sur}. Semaine entière : ${conso}.`
-            + (reset ? ` Remise à zéro ${reset}.` : '');
+          return `${depuis.conso}${unite} depuis le reset du ${depuis.date}${sur}. Semaine entière : ${conso}.`;
         }
         let texte = conso + unite;
         if (atteint) texte += ', plafond atteint';
@@ -149,7 +156,22 @@ export const PHRASES = {
         if (coupee) texte += ', semaine coupée par un reset';
         if (horsPC) texte += `, plus ${horsPC} du forfait pris hors de ce PC`;
         if (avant) texte += `, contre ${avant} la semaine précédente`;
-        return `${texte}.${reset ? ` Remise à zéro ${reset}.` : ''}`;
+        return `${texte}.`;
+      },
+      rythme: {
+        duree: ms => ecrireDuree(ms, 'j'),
+        ecoule: (pct, depuisReset, decale) => (
+          (depuisReset ? `Depuis le reset, ${pct} du temps est passé` : `${pct} de la semaine écoulée`)
+          + `${decale ? ', à l\'heure des données' : ''}.`
+        ),
+        reset: date => `Remise à zéro ${date}, dans `,
+        prevision: pct => `Au rythme actuel : environ ${pct} à la remise à zéro`,
+        plafond: (jour, heure, avance) => (
+          `Au rythme actuel : plafond atteint ${jour} vers ${heure.replace(':00', ' h')}, ${avance} trop tôt`
+        ),
+        depasse: bouton => (
+          `Au rythme actuel : plafond sans doute déjà atteint${bouton ? ', cliquez sur Actualiser' : ''}`
+        ),
       },
       auDela150k: ' des réponses au-delà de 150k ',
       contexteInconnu: (n, texte) => (
@@ -286,15 +308,14 @@ export const PHRASES = {
       titreForfait: (enCours, jour) => (
         enCours ? `Current plan week, since ${jour}` : `Last known plan week, from ${jour}`
       ),
-      forfait: ({ conso, plafond, enJetons, reference, atteint, coupee, horsPC, avant, reset, depuis }) => {
+      forfait: ({ conso, plafond, enJetons, reference, atteint, coupee, horsPC, avant, depuis }) => {
         const unite = enJetons ? ' output tokens' : '';
         if (depuis) {
           const avantReset = ` (cap ${depuis.atteint ? 'measured' : 'projected'} before the reset)`;
           const origine = depuis.mesureAvant ? avantReset : ' projected';
           let sur = depuis.plafond ? `, out of about ${depuis.plafond}${origine}` : ', cap not estimated yet';
           if (depuis.atteint && !depuis.mesureAvant) sur = ', cap reached';
-          return `${depuis.conso}${unite} since the reset on ${depuis.date}${sur}. Whole week: ${conso}.`
-            + (reset ? ` Reset on ${reset}.` : '');
+          return `${depuis.conso}${unite} since the reset on ${depuis.date}${sur}. Whole week: ${conso}.`;
         }
         let texte = conso + unite;
         if (atteint) texte += ', cap reached';
@@ -304,7 +325,18 @@ export const PHRASES = {
         if (coupee) texte += ', week cut by a reset';
         if (horsPC) texte += `, plus ${horsPC} of the plan used off this PC`;
         if (avant) texte += `, against ${avant} the previous week`;
-        return `${texte}.${reset ? ` Reset on ${reset}.` : ''}`;
+        return `${texte}.`;
+      },
+      rythme: {
+        duree: ms => ecrireDuree(ms, 'd'),
+        ecoule: (pct, depuisReset, decale) => (
+          (depuisReset ? `Since the reset, ${pct} of the time is gone` : `${pct} of the week gone`)
+          + `${decale ? ', when the data was read' : ''}.`
+        ),
+        reset: date => `Reset on ${date}, in `,
+        prevision: pct => `At this pace: about ${pct} at the reset`,
+        plafond: (jour, heure, avance) => `At this pace: cap reached on ${jour} around ${heure}, ${avance} too early`,
+        depasse: bouton => `At this pace: cap probably already reached${bouton ? ', click Refresh' : ''}`,
       },
       auDela150k: ' of replies above 150k ',
       contexteInconnu: (n, texte) => (

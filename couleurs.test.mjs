@@ -133,3 +133,10 @@ test('vue Claude : intensité (chroma OKLab) strictement décroissante dans chaq
     }
   }
 });
+
+test('pastille verte : texte à 4,5 de contraste sur une carte, dans les deux thèmes', () => {
+  for (const [theme, v] of Object.entries(CLAUDE)) {
+    const mesure = contraste(composantes(v['--color-ok']), poser(v['--color-ok-soft'], v['--color-panel']));
+    assert.ok(mesure >= 4.5, `${theme} : ${mesure.toFixed(2)}`);
+  }
+});

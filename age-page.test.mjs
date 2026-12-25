@@ -131,7 +131,7 @@ test('l\'heure de lecture seule ne rend pas la source Antigravity lisible', () =
   assert.equal(sourceLisible('antigravity', lesDeux()), true);
 });
 
-test('page laissée ouverte : l\'âge seul à chaque minute, tout au changement de jour ou de semaine', t => {
+test('page laissée ouverte : âge et forfait à chaque minute, tout au changement de jour ou de semaine', t => {
   t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-22T14:00:00Z') });
   const dessins = [], origine = { ...DESSINS_VUE };
   for (const nom of Object.keys(DESSINS_VUE)) DESSINS_VUE[nom] = () => dessins.push(nom);
@@ -147,14 +147,14 @@ test('page laissée ouverte : l\'âge seul à chaque minute, tout au changement 
   try {
     assert.equal(apres('2026-12-22T14:00:00Z', false), '', 'rien avant le premier chargement');
     assert.equal(apres('2026-12-22T14:00:00Z'), 'tout', 'premier repère');
-    assert.equal(apres('2026-12-22T14:01:00Z'), 'vueAge');
+    assert.equal(apres('2026-12-22T14:01:00Z'), 'vueAge,vueForfait');
     // 23:00 UTC : minuit à Paris
-    assert.equal(apres('2026-12-22T22:59:00Z'), 'vueAge');
+    assert.equal(apres('2026-12-22T22:59:00Z'), 'vueAge,vueForfait');
     assert.equal(apres('2026-12-22T23:00:00Z'), 'tout');
-    assert.equal(apres('2026-12-22T23:01:00Z'), 'vueAge');
+    assert.equal(apres('2026-12-22T23:01:00Z'), 'vueAge,vueForfait');
     assert.equal(apres('2026-12-27T09:59:00Z'), 'tout');
     assert.equal(apres('2026-12-27T10:00:00Z'), 'tout', 'remise à zéro du dimanche, 10 h UTC');
-    assert.equal(apres('2026-12-27T10:01:00Z'), 'vueAge');
+    assert.equal(apres('2026-12-27T10:01:00Z'), 'vueAge,vueForfait');
   } finally {
     Object.assign(DESSINS_VUE, origine);
   }

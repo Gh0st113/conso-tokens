@@ -4,6 +4,7 @@
 import { brancherApercu, viderApercu } from './apercu.js';
 import { libelles } from './libelles.js';
 import { LANGUES, tr, multiAnnees, formaterPlageCourte } from './dico.js';
+import { SEMAINE_MS } from './graphiques-calcul.js';
 import { creerDefilement, creerInfobulle } from './graphiques-socle.js';
 import {
   dessinerLegendeTendances, dessinerSousTitreTendances, dessinerTendances, dessinerTitreTendances,
@@ -13,8 +14,8 @@ import { synchroniserBoutonCsv, synchroniserOutilsSessions, synchroniserRecherch
 import { elementModele } from './modeles.js';
 import {
   HEURES_PAR_TRANCHE, calculerAge, calculerChiffresCles, calculerContexte, calculerDossiers, calculerForfait,
-  calculerHeures, calculerJour, calculerModeles, calculerQualite, calculerQualiteClaude, calculerResume, calculerTypes,
-  compterSansPrix, dateSession, lireSessions, mentionsSession, modeleFiltre, partFamille,
+  calculerHeures, calculerJour, calculerModeles, calculerQualite, calculerQualiteClaude, calculerResume,
+  calculerRythme, calculerTypes, compterSansPrix, dateSession, lireSessions, mentionsSession, modeleFiltre, partFamille,
 } from './vue-calcul.js';
 import {
   barreProportion, caseElement, cout, jetons, ligneAutre, noeud, phrases, preparerZone, siConnu, valeur,
@@ -192,6 +193,49 @@ const momentReset = (iso, ctx) => {
   return `${ctx.jourCourt(ctx.jourParis(instant))} ${tr('mot.a')} ${ctx.heureParis(instant)}`;
 };
 
+const HEURE_MS = 36e5, DIX_MINUTES_MS = 6e5;
+const jourEtHeure = (instant, ctx) => (
+  `${ctx.jourLong(ctx.jourParis(instant))} ${tr('mot.a')} ${ctx.heureParis(instant)}`
+);
+
+// Prévision de la pastille : [phrase, alerte]
+function phraseRythme(r, ctx) {
+  const p = phrases(ctx).rythme;
+  if (r.depasse) return [p.depasse(surServeurLocal()), true];
+  if (r.plafondLe === null) {
+    // De 1 à 99 % : « environ 100 % » en vert dirait le contraire de la couleur, et 0 % est réservé à rien du tout
+    const borne = Math.min(0.99, Math.max(0.01, Math.round(r.prevision * 100) / 100));
+    return [p.prevision(ctx.pct(r.prevision === 0 ? 0 : borne)), false];
+  }
+  // À moins de dix minutes près, l'arrondi annoncerait une avance qui n'existe pas
+  if (r.fin - r.plafondLe < DIX_MINUTES_MS) return [p.prevision(ctx.pct(1)), true];
+  // Une heure ronde suffit de loin ; près de la remise à zéro, elle pourrait tomber après
+  const pas = r.fin - r.plafondLe > 3 * HEURE_MS ? HEURE_MS : DIX_MINUTES_MS;
+  let vers = pas === HEURE_MS ? Math.round(r.plafondLe / pas) * pas : Math.floor(r.plafondLe / pas) * pas;
+  // Plafond imminent : arrondi vers le bas, il s'écrirait avec une heure déjà passée
+  if (vers < Date.now()) vers = Math.ceil(r.plafondLe / DIX_MINUTES_MS) * DIX_MINUTES_MS;
+  const instant = new Date(vers);
+  return [p.plafond(ctx.jourLong(ctx.jourParis(instant)), ctx.heureParis(instant), p.duree(r.fin - vers)), true];
+}
+
+// Sous la jauge : part de la semaine déjà écoulée, temps restant, et prévision
+function ligneRythme(f, r, ctx) {
+  const p = phrases(ctx).rythme, fin = new Date(ctx.resetDu(f.semaine).getTime() + SEMAINE_MS);
+  const texte = noeud('p', 'cc-muted');
+  if (r) {
+    const legende = noeud('i', 'cc-forfait-repere');
+    legende.setAttribute('aria-hidden', 'true');
+    texte.append(legende, `${p.ecoule(ctx.pct(r.ecoule), r.depuisReset, r.decale)} `);
+  }
+  texte.append(p.reset(jourEtHeure(fin, ctx)), noeud('b', '', p.duree(fin - Date.now())), '.');
+  const ligne = noeud('div', 'cc-forfait-rythme', texte);
+  if (r) {
+    const [phrase, alerte] = phraseRythme(r, ctx);
+    ligne.append(noeud('span', `cc-pastille ${alerte ? 'cc-ko' : 'cc-ok'}`, phrase));
+  }
+  return ligne;
+}
+
 // Aucune semaine connue : la carte garde son titre, car elle porte aussi le détail du cycle
 function dessinerSansForfait(el, ctx) {
   const { status } = ctx.table('plafondsHebdo');
@@ -206,7 +250,7 @@ function dessinerForfait(el, ctx) {
   const f = calculerForfait(ctx), p = phrases(ctx);
   el.classList.remove('dash-skeleton');
   if (!f) { dessinerSansForfait(el, ctx); return; }
-  const { enCours } = f, reset = ctx.prochainReset();
+  const { enCours } = f, rythme = calculerRythme(ctx, f);
   const texte = p.forfait({
     conso: ctx.fmt(f.conso), plafond: f.plafond === null ? null : ctx.fmt(f.plafond), enJetons: ctx.enJetons(),
     reference: f.reference && ctx.jourCourt(f.reference), atteint: f.atteint, coupee: f.coupee,
@@ -215,8 +259,6 @@ function dessinerForfait(el, ctx) {
       date: momentReset(f.depuis.instant, ctx), mesureAvant: f.depuis.mesureAvant, atteint: f.depuis.atteint,
     },
     horsPC: f.horsPC ? ctx.pct(f.horsPC) : null, avant: f.avant === null ? null : ctx.fmt(f.avant),
-    reset: enCours && reset
-      ? `${ctx.jourLong(ctx.jourParis(reset))} ${tr('mot.a')} ${ctx.heureParis(reset)}` : null,
   });
   const titre = p.titreForfait(enCours, ctx.jourLong(ctx.jourParis(ctx.resetDu(f.semaine))));
   const contenu = [noeud('div', 'cc-forfait-tete', noeud('h2', '', titre), noeud('p', 'cc-muted', texte))];
@@ -225,10 +267,16 @@ function dessinerForfait(el, ctx) {
     const ici = noeud('i'), ailleurs = noeud('i', 'cc-forfait-ailleurs');
     ici.style.width = `${Math.max(0, total - f.horsPC) * 100}%`;
     ailleurs.style.width = `${Math.min(total, f.horsPC) * 100}%`;
-    const barre = noeud('div', 'cc-forfait-barre', ici, ailleurs);
-    barre.setAttribute('aria-hidden', 'true'); // même chiffre en toutes lettres à côté
-    contenu.push(noeud('div', 'cc-forfait-ligne', barre, noeud('strong', 'cc-vue-chiffre', ctx.pct(total))));
+    const piste = noeud('div', 'cc-forfait-piste', noeud('div', 'cc-forfait-barre', ici, ailleurs));
+    piste.setAttribute('aria-hidden', 'true'); // mêmes chiffres en toutes lettres à côté et dessous
+    if (rythme) {
+      const repere = noeud('i', 'cc-forfait-repere');
+      repere.style.left = `${rythme.ecoule * 100}%`;
+      piste.append(repere);
+    }
+    contenu.push(noeud('div', 'cc-forfait-ligne', piste, noeud('strong', 'cc-vue-chiffre', ctx.pct(total))));
   }
+  if (enCours) contenu.push(ligneRythme(f, rythme, ctx));
   el.replaceChildren(...contenu);
 }
 

@@ -7,7 +7,7 @@ folder, model and session, cache rebuilds, context size, and an estimate of your
 
 It reads only token counters and timestamps from `~/.claude/projects` (and, on Windows, local Cowork history if present; optionally Antigravity transcripts and conversation folders, off by default), **never your conversation content** (except `<synthetic>` limit banners to date hit limits). Zero npm dependencies, no cloud account, bilingual **EN / FR** UI with **dark and light** themes.
 
-![conso-tokens dashboard in dark mode: sidebar, plan week gauge, key figures and one card per model](docs/apercu-cockpit-en.png)
+![conso-tokens dashboard in dark mode: sidebar, plan week gauge with its pace, key figures and one card per model](docs/apercu-cockpit-en.png)
 
 <sub>Screenshots generated from **simulated data** (`demo/generer-demo.mjs`), not real usage.</sub>
 
