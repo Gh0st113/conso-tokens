@@ -6,6 +6,8 @@ All notable changes to `conso-tokens` are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-12-25
+
 ### Added
 
 - A "Settings" menu at the bottom of the sidebar (at the top on a phone): language, theme, folder names, and the version
@@ -384,7 +386,8 @@ All notable changes to `conso-tokens` are listed here. The format follows
 0.1.0 to 0.3.2 (2026-11-17 to 2026-11-24): first npm releases (installable `conso-tokens` command, English names,
 advisor tokens counted from 0.3.1). See the git history for details.
 
-[Unreleased]: https://github.com/Gh0st113/conso-tokens/compare/v0.11.0...HEAD
+[Unreleased]: https://github.com/Gh0st113/conso-tokens/compare/v0.12.0...HEAD
+[0.12.0]: https://github.com/Gh0st113/conso-tokens/compare/v0.11.0...v0.12.0
 [0.11.0]: https://github.com/Gh0st113/conso-tokens/compare/v0.10.3...v0.11.0
 [0.10.3]: https://github.com/Gh0st113/conso-tokens/compare/v0.10.2...v0.10.3
 [0.10.2]: https://github.com/Gh0st113/conso-tokens/compare/v0.10.1...v0.10.2
