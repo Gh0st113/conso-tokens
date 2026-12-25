@@ -201,6 +201,12 @@ export const ctx = {
     }));
     return v > 0 && v < 0.005 ? `< ${format.format(0.01)}` : format.format(v);
   },
+  // Évolution en % entier, signe toujours écrit
+  evolution: v => formateurCache(`evolution:${etat.langue}`, () => new Intl.NumberFormat(ctx.locale(), {
+    style: 'percent',
+    maximumFractionDigits: 0,
+    signDisplay: 'always',
+  })).format(v / 100).replace('-', '−'),
   // Une part de 0,4 % ou un coût de 0,074 $ par réponse disparaîtraient à l'arrondi
   pctFin(v) {
     const format = formateurCache(`pct1:${etat.langue}:${v < 0.0995}`, () => new Intl.NumberFormat(ctx.locale(), {

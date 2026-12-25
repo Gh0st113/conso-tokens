@@ -781,6 +781,45 @@ test('chiffres clés : « total partiel » suit l\'équivalent API, en dollars c
   }
 });
 
+test('dépense du jour et évolution : grande tuile et phrase du haut, avec les données d\'Antigravity', async t => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-13T12:00:00Z') });
+  const lire = nom => {
+    const el = fauxElement();
+    DESSINS_VUE[nom](el, ctx);
+    const accoler = n => (typeof n === 'string' ? n : n.enfants.map(accoler).join(''));
+    return accoler(nom === 'vueCles' ? el.enfants[0] : el).replace(/\s/g, ' ');
+  };
+  await avecVue(() => {
+    globalThis.document.createElement = fauxElement;
+    // Le 13 : trois réponses sans prix
+    assert.match(lire('vueCles'), /Aujourd'hui, journée en cours : inconnu/);
+    t.mock.timers.setTime(Date.parse('2026-12-20T12:00:00Z'));
+    assert.match(lire('vueCles'), /Dernier jour actif, 13 déc\. : inconnu/);
+    filtrer('claude-opus-5-5');
+    assert.match(lire('vueCles'), /Dernier jour actif, 10 déc\. : 0,10 \$/);
+    etat.periode = '2026-12-12..2026-12-13';
+    assert.doesNotMatch(lire('vueCles'), /Dernier jour actif/);
+  });
+  const parJour = (...lignes) => ok(lignes.map(([jour, cout, champs]) => (
+    ligne({ jour, cout, modele: 'gemini-4-carbon', ...champs }))));
+  const phrase = async (avant, total, champs) => {
+    let lue;
+    await avecVue(() => {
+      globalThis.document.createElement = fauxElement;
+      const modeles = parJour(['2026-12-01', 0], ['2026-12-05', avant], ['2026-12-10', total, champs]);
+      etat.tables = { ...etat.tables, modeles };
+      etat.periode = '2026-12-07..2026-12-10';
+      lue = lire('vueResume');
+    });
+    return lue;
+  };
+  assert.match(await phrase(61, 166), /: 166 \$, contre 61 \$ les 4 jours d'avant \(\+172 %\)\.$/);
+  assert.match(await phrase(166, 61), /d'avant \(−63 %\)\.$/);
+  assert.match(await phrase(61, 166, { appelsIncomplets: 1 }), /contre 61 \$ les 4 jours d'avant\.$/);
+  // 50,6 et 51,4 s'écrivent tous deux 51 $
+  assert.match(await phrase(50.6, 51.4), /: 51 \$, contre 51 \$ les 4 jours d'avant\.$/);
+});
+
 test('sessions : infobulle cachée quand le tableau se vide sous la souris', async () => {
   const vider = {
     'aucun résultat': () => { etat.filtreSessions = { texte: 'introuvable', projet: '', modele: '' }; },

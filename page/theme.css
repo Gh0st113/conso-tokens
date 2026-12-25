@@ -1139,6 +1139,8 @@ html, body {
 .cc-vue-cle .cc-vue-chiffre { font-size: 1.6rem; line-height: 1.15; }
 .cc-vue-cle.cc-vue-grand { grid-row: span 2; }
 .cc-vue-grand .cc-vue-chiffre { font-size: clamp(2.8rem, 5vw, 3.9rem); line-height: 1; }
+.cc-vue-cle .cc-vue-jour { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--color-border-line); }
+.cc .cc-vue-jour b { font-weight: 600; color: var(--color-fg); }
 
 /* Modèles en cases de tableau périodique ; --cc-vue-c : couleur du modèle, posée par graphiques-vue.js */
 .cc-vue-elements { display: grid; grid-template-columns: repeat(auto-fill, minmax(165px, 1fr)); gap: 12px; }

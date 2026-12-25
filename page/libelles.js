@@ -71,11 +71,12 @@ export const PHRASES = {
     cinqProjete: pct => `projeté (${pct} %)`,
     // Page commune (#130, #152). resume : morceaux [texte, en gras] ; moment : 0 = nuit, 6 h chacun ; pluriels sur n
     vue: {
-      resume: ({ debut, fin, unJour, n, total, avant, modele }) => [
+      resume: ({ debut, fin, unJour, n, total, avant, evolution, modele }) => [
         ...(modele ? [[modele, true], [unJour ? ', le ' : ', du ']] : [[unJour ? 'Le ' : 'Du ']]),
         [debut, true], ...(unJour ? [] : [[' au '], [fin, true]]), [' : '], [total, true],
         ...(avant === null ? [['.']] : [
-          [', contre '], [avant, true], [unJour ? ' la veille.' : ` les ${n} jours d'avant.`],
+          [', contre '], [avant, true], [unJour ? ' la veille' : ` les ${n} jours d'avant`],
+          [evolution ? ` (${evolution}).` : '.'],
         ]),
       ],
       age: minutes => {
@@ -83,6 +84,7 @@ export const PHRASES = {
         return `Données à jour il y a ${minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h`}`;
       },
       ageAncien: (date, bouton) => `Données du ${date}${bouton ? ' : cliquez sur Actualiser' : ''}`,
+      dernierJour: date => `Dernier jour actif, ${date} : `,
       parMillion: montant => `${montant} par million`,
       parSession: montant => `${montant} par session`,
       tousModeles: montant => `tous modèles : ${montant}`,
@@ -223,11 +225,12 @@ export const PHRASES = {
     cinqAtteint: 'reached',
     cinqProjete: pct => `projected (${pct} %)`,
     vue: {
-      resume: ({ debut, fin, unJour, n, total, avant, modele }) => [
+      resume: ({ debut, fin, unJour, n, total, avant, evolution, modele }) => [
         ...(modele ? [[modele, true], [unJour ? ', on ' : ', from ']] : [[unJour ? 'On ' : 'From ']]),
         [debut, true], ...(unJour ? [] : [[' to '], [fin, true]]), [': '], [total, true],
         ...(avant === null ? [['.']] : [
-          [', against '], [avant, true], [unJour ? ' the day before.' : ` over the previous ${n} days.`],
+          [', against '], [avant, true], [unJour ? ' the day before' : ` over the previous ${n} days`],
+          [evolution ? ` (${evolution}).` : '.'],
         ]),
       ],
       age: minutes => {
@@ -235,6 +238,7 @@ export const PHRASES = {
         return `Data updated ${minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h`} ago`;
       },
       ageAncien: (date, bouton) => `Data from ${date}${bouton ? ': click Refresh' : ''}`,
+      dernierJour: date => `Last active day, ${date}: `,
       parMillion: montant => `${montant} per million`,
       parSession: montant => `${montant} per session`,
       tousModeles: montant => `all models: ${montant}`,

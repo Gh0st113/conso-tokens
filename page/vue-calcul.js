@@ -50,20 +50,47 @@ function sessionsPeriode(ctx) {
 // L'unité que le bouton dollars / jetons n'affiche pas : montrée en second dans les infobulles
 const autreChamp = ctx => (ctx.enJetons() ? 'cout' : 'jetons');
 
+const EVOLUTION_MAX = 999; // en % ; au-delà, les deux montants parlent mieux
+// Évolution en % entier entre deux périodes ; null si l'un des totaux est inconnu, nul au départ ou incomplet
+function evolution(lignesAvant, lignes, champ) {
+  const avant = sommer(lignesAvant, champ), total = sommer(lignes, champ);
+  // En jetons, une réponse sans prix compte ; une valeur manquante rend le total trop bas dans les deux unités
+  const incomplet = r => r[champ] === null || r.appelsIncomplets > 0 || (champ === 'cout' && r.appelsSansTarif > 0);
+  if (!avant || total === null || [...lignesAvant, ...lignes].some(incomplet)) return null;
+  const pct = Math.round((total / avant - 1) * 100);
+  if (pct === 0 || pct > EVOLUTION_MAX) return null;
+  return total > 0 ? Math.max(-99, pct) : pct; // -100 % : plus rien du tout
+}
+
 // « Du … au … », et la même durée juste avant, seulement si les données la couvrent en entier
 export function calculerResume(ctx) {
   const e = etendue(ctx);
   if (!e || ctx.table('modeles').status !== 'ok') return null;
   const modele = modeleFiltre(ctx);
-  const debutAvant = jourPlus(e.debut, -e.n);
-  const totalEntre = (debut, fin) => sommer(
-    duModele(ctx.table('modeles').data, modele).filter(r => r.jour >= debut && r.jour <= fin), ctx.champ(),
+  const debutAvant = jourPlus(e.debut, -e.n), champ = ctx.champ();
+  const lignesEntre = (debut, fin) => (
+    duModele(ctx.table('modeles').data, modele).filter(r => r.jour >= debut && r.jour <= fin)
   );
-  const comparable = e.entiere && debutAvant >= ctx.premierJour();
-  return {
-    ...e, modele, total: totalEntre(e.debut, e.fin),
-    avant: comparable ? totalEntre(debutAvant, jourPlus(e.debut, -1)) : null,
-  };
+  const lignes = lignesEntre(e.debut, e.fin), resume = { ...e, modele, total: sommer(lignes, champ) };
+  if (!e.entiere || debutAvant < ctx.premierJour()) return { ...resume, avant: null, evolution: null };
+  const lignesAvant = lignesEntre(debutAvant, jourPlus(e.debut, -1));
+  return { ...resume, avant: sommer(lignesAvant, champ), evolution: evolution(lignesAvant, lignes, champ) };
+}
+
+// Dépense d'aujourd'hui si les données en sont, sinon celle du dernier jour où le modèle choisi a répondu. null : ce
+// jour n'est pas dans la période demandée, ou il n'y en a aucun.
+export function calculerJour(ctx, maintenant = Date.now()) {
+  const table = ctx.table('modeles');
+  if (table.status !== 'ok') return null;
+  const lignes = duModele(table.data, modeleFiltre(ctx)), dernier = ctx.dernierJour(), genereLe = ctx.genereLe();
+  const aujourdhui = ctx.jourParis(new Date(maintenant));
+  const enCours = dernier === aujourdhui || (genereLe !== null && ctx.jourParis(new Date(genereLe)) === aujourdhui);
+  const jour = enCours ? aujourdhui
+    : lignes.reduce((max, r) => (r.appels > 0 && r.jour > max ? r.jour : max), '');
+  // « 7 j » se compte depuis aujourd'hui quand les données en sont, même sans réponse encore
+  const bornes = bornesPeriode(ctx.periode, enCours ? aujourdhui : dernier);
+  if (!jour || (bornes && (jour < bornes[0] || jour > bornes[1]))) return null;
+  return { jour, enCours, valeur: sommer(lignes.filter(r => r.jour === jour), ctx.champ()) };
 }
 
 const MINUTE_MS = 6e4;
