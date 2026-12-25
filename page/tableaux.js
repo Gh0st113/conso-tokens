@@ -2,7 +2,7 @@
 import { libelles } from './libelles.js';
 import { multiAnnees, tr } from './dico.js';
 import { semainesDansPeriode } from './donnees.js';
-import { formaterCompteSessions, horsPC, nombreOuNul } from './graphiques-calcul.js';
+import { compteursDe, formaterCompteSessions, horsPC, nomPartie, nombreOuNul } from './graphiques-calcul.js';
 import { lignesResetsSemaine } from './graphiques-tendances.js';
 import { noeud, sortieEcrite } from './vue-outils.js';
 
@@ -35,9 +35,14 @@ function pctEtat(r) {
 }
 const consommePlafond = (r, ctx) => nombreOuNul(ctx.enJetons() ? r.consommeSortie : r.consomme);
 const valeurDuPlafond = (r, ctx) => nombreOuNul(ctx.enJetons() ? r.sortie : r.plafond);
+// Semaine coupée par un reset : la plus haute valeur écrite dans ses lignes
+const plusHaut = lire => (r, ctx) => {
+  const connues = compteursDe(r).map(c => lire(c, ctx)).filter(v => v !== null);
+  return connues.length ? Math.max(...connues) : null;
+};
 const VALEURS_TRI_PLAFOND = {
-  semaine: r => r.semaine, etat: pctEtat, consomme: consommePlafond, plafond: valeurDuPlafond,
-  horsPC: r => nombreOuNul(r.horsEstime),
+  semaine: r => r.semaine, etat: plusHaut(pctEtat), consomme: consommePlafond, plafond: plusHaut(valeurDuPlafond),
+  horsPC: plusHaut(r => nombreOuNul(r.horsEstime)),
 };
 
 // Une valeur inconnue reste en bas dans les deux sens ; à égalité, la semaine la plus récente d'abord
@@ -58,7 +63,8 @@ const fourchettePlafond = (r, ecrire) => (libelles.vide(r.fourchetteMin) ? '' : 
   ecrire(Number(r.fourchetteMin)), libelles.vide(r.fourchetteMax) ? null : ecrire(Number(r.fourchetteMax)),
 ));
 
-// Ce que la ligne ne montre pas : [nom, valeur], sans les champs vides
+// Ce que la ligne ne montre pas : [nom, valeur, portée], sans les champs vides. Semaine coupée par un reset : ce qui
+// vaut pour la semaine et ce qui est propre à chaque compteur (une partie a un debutPartie) sont séparés.
 function detailsPlafond(r, ctx, multi) {
   const enJetons = ctx.enJetons(), sortie = nombreOuNul(r.sortie), plafond = nombreOuNul(r.plafond);
   const borne = nombreOuNul(enJetons ? r.borneBasseSortie : r.borneBasse);
@@ -66,27 +72,31 @@ function detailsPlafond(r, ctx, multi) {
   const siVu = (v, formater) => (v === null ? '' : formater(v));
   // Crédits dans les deux unités : le consommé juste au-dessus est tantôt en dollars, tantôt en jetons
   const creditsSortie = siVu(nombreOuNul(r.sortieCredits), v => ` (${sortieEcrite(v, ctx)})`);
-  const details = lignesResetsSemaine(r.semaine, ctx, multi).map(([, nom, valeur]) => [nom, valeur]);
-  if (!libelles.vide(r.coupeeDepuis)) {
-    details.push([tr('detail.segment'), ctx.dateHeureParis(instantUtc(r.coupeeDepuis), multi)]);
+  const details = lignesResetsSemaine(r.semaine, ctx, multi).map(([, nom, valeur]) => [nom, valeur, 'semaine']);
+  if (!libelles.vide(r.coupeeDepuis)) { // export d'avant les parties
+    details.push([tr('detail.segment'), ctx.dateHeureParis(instantUtc(r.coupeeDepuis), multi), 'compteur']);
   }
   const fourchette = fourchettePlafond(r, ctx.usd);
   details.push(
     // La pastille abrège : ici, pourquoi « non mesurable » et le % lu. Un reset sans heure est déjà dit plus haut.
-    [tr('tip.100'), r.etat === 'reset' ? '' : libelles.etatSeul(r)],
-    [tr('detail.fourchette'), libelles.incertaine(r) ? `${fourchette} (${tr('detail.incertaine')})` : fourchette],
-    [tr('tip.plafond'), plafond === null && borne !== null ? `${tr('tip.au.moins')} ${ctx.fmt(borne)}` : ''],
-    enJetons ? [tr('detail.plafondUsd'), siVu(plafond, ctx.usd)]
-      : [tr('detail.plafondSortie'), siVu(sortie, ctx.compact)],
+    [tr('tip.100'), r.etat === 'reset' ? '' : libelles.etatSeul(r), 'compteur'],
+    [tr('detail.fourchette'), fourchette && libelles.incertaine(r) ? `${fourchette} (${tr('detail.incertaine')})`
+      : fourchette, 'compteur'],
+    [tr('tip.plafond'), plafond === null && borne !== null ? `${tr('tip.au.moins')} ${ctx.fmt(borne)}` : '',
+      'compteur'],
+    enJetons ? [tr('detail.plafondUsd'), siVu(plafond, ctx.usd), 'compteur']
+      : [tr('detail.plafondSortie'), siVu(sortie, ctx.compact), 'compteur'],
     enJetons ? [tr('tip.consomme.usd'), ctx.usd(Number(r.consomme))]
       : [tr('tip.consomme.sortie'), siVu(consommeSortie, ctx.compact)],
-    [tr('tip.credits'), credits > 0 ? ctx.usd(credits) + creditsSortie : ''],
-    [tr('tip.horsPC'), horsPC(r, ctx)],
-    [tr('tip.forfait'), libelles.vide(r.forfait) ? '' : r.forfait],
-    [tr('tip.promo'), libelles.promo(r)],
-    [tr('detail.indicatif'), libelles.vide(r.indicatifA) ? '' : `${r.indicatifDe} → ${r.indicatifA}`],
+    [tr('tip.credits'), credits > 0 ? ctx.usd(credits) + creditsSortie : '', 'semaine'],
+    [tr('tip.horsPC'), horsPC(r, ctx), 'compteur'],
+    [tr('tip.forfait'), libelles.vide(r.forfait) ? '' : r.forfait, 'semaine'],
+    [tr('tip.promo'), libelles.promo(r), 'compteur'],
+    [tr('detail.indicatif'), libelles.vide(r.indicatifA) ? '' : `${r.indicatifDe} → ${r.indicatifA}`, 'compteur'],
   );
-  return details.filter(([, valeur]) => valeur);
+  let voulue = r.parties?.length ? 'semaine' : null;
+  if (r.debutPartie) voulue = 'compteur';
+  return details.filter(([, valeur, portee]) => valeur && (!voulue || !portee || portee === voulue));
 }
 
 // Consommé (barre) et plafond (trait), à la même échelle pour toutes les lignes affichées
@@ -106,32 +116,60 @@ function barrePlafond(consomme, plafond, max) {
 const cellule = (classe, ...enfants) => noeud('td', classe, ...enfants);
 const petit = texte => noeud('small', 'cc-plafond-note', texte);
 
-function lignesPlafond(r, ctx, { max, multi, surligner }) {
+// État, jauge, consommé, plafond et hors PC d'un compteur : une semaine, ou une partie de semaine coupée par un reset
+function cellulesCompteur(r, ctx, max, notes = []) {
   const etat = libelles.etatHebdo(r), consomme = consommePlafond(r, ctx), plafond = valeurDuPlafond(r, ctx);
-  const bouton = noeud('button', 'cc-plafond-ouvrir', ctx.jourCourt(r.semaine, multi));
-  const id = `detail-plafond-${r.semaine}`;
-  bouton.setAttribute('type', 'button');
-  bouton.setAttribute('aria-controls', id);
-  const reset = libelles.vide(r.coupeePremier) ? []
-    : [petit(libelles.resetLe(ctx.jourCourt(ctx.jourParis(instantUtc(r.coupeePremier)), multi)))];
   // Connue en dollars seulement : en jetons, même conversion que le plafond, qui vient de la même mesure
   const convertir = v => (ctx.enJetons() ? Math.round(v * plafond / Number(r.plafond)) : v);
   const ecrite = plafond && Number(r.plafond) ? fourchettePlafond(r, v => ctx.fmt(convertir(v))) : '';
   // Deux bornes écrites comme le plafond ne diraient rien de plus que lui
   const fourchette = ecrite === libelles.plage(ctx.fmt(plafond), ctx.fmt(plafond)) ? '' : ecrite;
   const hors = nombreOuNul(r.horsEstime);
-  const ligne = noeud('tr', 'cc-plafond-ligne',
-    cellule('', bouton, ...(etat.enCours ? [petit(tr('en.cours'))] : [])),
-    cellule('', noeud('span', `cc-pastille cc-${etat.ton}`, etat.texte), ...reset),
+  return [
+    cellule('', noeud('span', `cc-pastille cc-${etat.ton}`, etat.texte), ...notes),
     cellule('cc-plafond-large', barrePlafond(consomme, plafond, max)),
     cellule('cc-num', consomme === null ? SANS_VALEUR : ctx.fmt(consomme)),
     cellule('cc-num', noeud('b', '', plafond === null ? SANS_VALEUR : ctx.fmt(plafond)),
       ...(fourchette ? [petit(fourchette)] : [])),
-    cellule('cc-num cc-hide-narrow', hors === null ? SANS_VALEUR : `≈ ${ctx.dec(hors)} ${tr('tip.pts')}`));
-  ligne.dataset.key = r.semaine;
+    cellule('cc-num cc-hide-narrow', hors === null ? SANS_VALEUR : `≈ ${ctx.dec(hors)} ${tr('tip.pts')}`),
+  ];
+}
 
-  const contenu = noeud('td', '', noeud('dl', 'cc-plafond-detail', ...detailsPlafond(r, ctx, multi)
-    .map(([nom, valeur]) => noeud('div', '', noeud('dt', '', nom), noeud('dd', '', valeur)))));
+// Tête d'une semaine coupée : son total, sans jauge ni plafond, qui n'existent que par compteur. Les crédits Fable y
+// sont, alors que les compteurs ne les comptent pas.
+function cellulesTotal(r, ctx) {
+  const consomme = consommePlafond(r, ctx), credits = nombreOuNul(ctx.enJetons() ? r.sortieCredits : r.coutCredits);
+  return [
+    cellule('', petit(libelles.compteurs(r.parties.length))), cellule('cc-plafond-large'),
+    cellule('cc-num', consomme === null ? SANS_VALEUR : ctx.fmt(consomme), petit(tr('plafond.auTotal')),
+      ...(credits > 0 ? [petit(`${tr('tip.credits')} ${ctx.fmt(credits)}`)] : [])),
+    cellule(''), cellule('cc-hide-narrow'),
+  ];
+}
+
+const listeDetails = details => noeud('dl', 'cc-plafond-detail', ...details
+  .map(([nom, valeur]) => noeud('div', '', noeud('dt', '', nom), noeud('dd', '', valeur))));
+
+function lignesPlafond(r, ctx, { max, multi, surligner }) {
+  const parties = r.parties ?? [];
+  const bouton = noeud('button', 'cc-plafond-ouvrir', ctx.jourCourt(r.semaine, multi));
+  const id = `detail-plafond-${r.semaine}`;
+  bouton.setAttribute('type', 'button');
+  bouton.setAttribute('aria-controls', id);
+  const reset = libelles.vide(r.coupeePremier) ? []
+    : [petit(libelles.resetLe(ctx.jourCourt(ctx.jourParis(instantUtc(r.coupeePremier)), multi)))];
+  const ligne = noeud('tr', `cc-plafond-ligne${parties.length ? ' cc-plafond-total cc-plafond-groupe' : ''}`,
+    cellule('', bouton, ...(libelles.etatHebdo(r).enCours ? [petit(tr('en.cours'))] : [])),
+    ...(parties.length ? cellulesTotal(r, ctx) : cellulesCompteur(r, ctx, max, reset)));
+  ligne.dataset.key = r.semaine;
+  const noms = parties.map((_, i) => nomPartie(parties, i, ctx, multi));
+  const suites = parties.map((p, i) => noeud(
+    'tr', `cc-plafond-ligne cc-plafond-partie${i < parties.length - 1 ? ' cc-plafond-groupe' : ''}`,
+    cellule('', petit(noms[i])), ...cellulesCompteur(p, ctx, max),
+  ));
+
+  const contenu = noeud('td', '', listeDetails(detailsPlafond(r, ctx, multi)),
+    ...parties.flatMap((p, i) => [petit(noms[i]), listeDetails(detailsPlafond(p, ctx, multi))]));
   contenu.colSpan = 6;
   const detail = noeud('tr', 'cc-plafond-suite', contenu);
   detail.id = id;
@@ -141,17 +179,20 @@ function lignesPlafond(r, ctx, { max, multi, surligner }) {
     bouton.setAttribute('aria-expanded', String(ouvert));
   };
   montrer(semainesOuvertes.has(r.semaine));
-  // Le clic du bouton (souris, Entrée, Espace) remonte jusqu'ici : un seul écouteur pour toute la ligne
-  ligne.addEventListener('click', ev => {
+  // Le clic du bouton (souris, Entrée, Espace) remonte jusqu'ici : un seul écouteur par ligne
+  const cliquer = ev => {
     // Texte sélectionné à la souris pour le copier : ce n'est pas un clic. detail vaut 0 au clavier, où une sélection
     // faite ailleurs dans la page ne doit rien bloquer.
     if (ev.detail && String(globalThis.getSelection?.() ?? '')) return;
     if (!semainesOuvertes.delete(r.semaine)) semainesOuvertes.add(r.semaine);
     montrer(semainesOuvertes.has(r.semaine));
-  });
-  for (const type of ['pointerenter', 'focusin']) ligne.addEventListener(type, () => surligner(r.semaine, true));
-  for (const type of ['pointerleave', 'focusout']) ligne.addEventListener(type, () => surligner(r.semaine, false));
-  return [ligne, detail];
+  };
+  for (const rangee of [ligne, ...suites]) {
+    rangee.addEventListener('click', cliquer);
+    for (const type of ['pointerenter', 'focusin']) rangee.addEventListener(type, () => surligner(r.semaine, true));
+    for (const type of ['pointerleave', 'focusout']) rangee.addEventListener(type, () => surligner(r.semaine, false));
+  }
+  return [ligne, ...suites, detail];
 }
 
 export function dessinerTablePlafond(corpsTableau, ctx) {
@@ -163,7 +204,8 @@ export function dessinerTablePlafond(corpsTableau, ctx) {
   }
   const lignes = semainesDansPeriode(tablePlafonds.data, ctx.periode, 'semaine', ctx.dernierJour());
   synchroniserBoutonCsv('plafond', lignes.length > 0);
-  const max = Math.max(...lignes.flatMap(r => [consommePlafond(r, ctx) ?? 0, valeurDuPlafond(r, ctx) ?? 0])) || 1;
+  const max = Math.max(...lignes.flatMap(compteursDe)
+    .flatMap(r => [consommePlafond(r, ctx) ?? 0, valeurDuPlafond(r, ctx) ?? 0])) || 1;
   const multi = multiAnnees(lignes.map(r => r.semaine));
   // Même semaine sur le graphique au-dessus ; cherchée au survol, car il peut avoir été redessiné entre-temps
   const surligner = (semaine, actif) => {

@@ -1156,6 +1156,10 @@ html, body {
 .cc-plafond-ouvrir + .cc-plafond-note { margin-left: 1.15em; }
 .cc-plafond-ligne .cc-num { white-space: nowrap; }
 .cc-plafond-large { width: 38%; }
+/* Semaine coupée par un reset : total et compteurs, sans trait entre eux */
+.cc tbody .cc-plafond-groupe > td { border-bottom: 0; padding-bottom: 2px; }
+.cc .cc-plafond-partie > td:first-child { padding-left: 2.2em; }
+.cc-plafond-suite .cc-plafond-note { margin: 10px 0 2px; font-weight: 600; }
 .cc-plafond-piste { position: relative; height: 8px; border-radius: 4px; background: var(--cc-surface-subtle); }
 .cc-plafond-ligne:hover .cc-plafond-piste { background: var(--color-border-line); }
 .cc-plafond-conso {
@@ -1723,6 +1727,9 @@ html, body {
   .cc-date-input { padding: 3px 6px; font-size: 0.78rem; }
   .cc .cc-hide-narrow { display: none; }
   .cc .cc-plafond-table :is(th, td) { padding-inline: 5px; }
-  .cc-plafond-ligne .cc-num .cc-plafond-note { display: none; } /* la fourchette est aussi dans le détail */
+  .cc .cc-plafond-partie > td:first-child { padding-left: 14px; }
+  /* La fourchette est aussi dans le détail ; « au total » reste */
+  .cc-plafond-ligne:not(.cc-plafond-total) .cc-num .cc-plafond-note { display: none; }
+  .cc-plafond-ligne :is(td:first-child, .cc-num) .cc-plafond-note { white-space: normal; }
   .cc-sessions-compte { margin-left: 0; }
 }

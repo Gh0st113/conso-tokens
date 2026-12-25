@@ -32,6 +32,10 @@ All notable changes to `conso-tokens` are listed here. The format follows
   both units, it is left out when both ends read the same; the details of the week still give it in dollars.
 - "Where the tokens go", in dollars, both views: the cost and its bar come first, and the token count says "tokens".
 - Hours grid by week, both views: the title says that a week runs from Monday to Sunday.
+- Weekly cap, week cut by a declared reset: the table now shows one gauge per counter, before and after the reset, each
+  with its own use, cap and state, and the chart one bar and one cap per counter. The page used to compare the use of the
+  whole week with the cap of one part, so the cap looked exceeded. Click Refresh once to get it. The CSV keeps one row
+  per week.
 
 ### Fixed
 

@@ -26,6 +26,25 @@ export function horsPC(r, ctx) {
   return `≈ ${ctx.dec(r.horsEstime)} ${tr('tip.pts')} ${tr('tip.sur')} ${r.pctFin} %`;
 }
 
+// Compteurs d'une semaine : un par partie si un reset la coupe, sinon la semaine elle-même (aussi pour un export
+// d'avant les parties)
+export const compteursDe = r => (r.parties?.length ? r.parties : [r]);
+
+// Nom d'une partie, par les resets qui la bornent. L'heure à partir de trois parties : deux resets peuvent tomber le
+// même jour. L'année si la semaine en touche deux.
+export function nomPartie(parties, i, ctx, multi) {
+  const debutDe = p => new Date(`${p.debutPartie}:00Z`);
+  // Année du fuseau de la page, comme la date écrite : le 31 décembre à 23 h 30 UTC est déjà le 1er janvier à Paris
+  const annee = p => ctx.jourParis(debutDe(p)).slice(0, 4);
+  const avecAnnee = multi || annee(parties[0]) !== annee(parties.at(-1));
+  const dater = p => {
+    if (!p) return null;
+    const quand = debutDe(p);
+    return parties.length > 2 ? ctx.dateHeureParis(quand, avecAnnee) : ctx.jourCourt(ctx.jourParis(quand), avecAnnee);
+  };
+  return libelles.partie(i ? dater(parties[i]) : null, dater(parties[i + 1]), parties[i].enCours);
+}
+
 // Découpe la courbe du plafond en suites pleines (même forfait, comparaison sans casse) et ponts pointillés
 // lors d’un changement de forfait.
 export function suitesEtPontsPlafond(rows) {

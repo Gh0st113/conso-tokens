@@ -30,12 +30,12 @@ const ligne = (semaine, champs) => ({
   coupeeDepuis: null, borneBasse: null, borneBasseSortie: null, coutCredits: 0, forfait: 'Pro', promo: null, ...champs,
 });
 const LIGNES = [
-  ligne('2026-11-15', { consomme: 227 }),
-  ligne('2026-11-22', { etat: 'depasse', pct: 33, consomme: 90, borneBasse: 90 }),
-  ligne('2026-11-29', { pct: 88, consomme: 327, plafond: 207, sortie: 2_400_000, horsEstime: 9.9, pctFin: 88 }),
+  ligne('2026-11-15', { consomme: 220 }),
+  ligne('2026-11-22', { etat: 'depasse', pct: 40, consomme: 100, borneBasse: 100 }),
+  ligne('2026-11-29', { pct: 80, consomme: 320, plafond: 250, sortie: 3_000_000, horsEstime: 8.5, pctFin: 80 }),
   ligne('2026-12-20', {
-    etat: 'atteint', enCours: true, consomme: 400, plafond: 469, sortie: 5_800_000, fourchetteMin: 457,
-    fourchetteMax: 481, horsEstime: 19.8, pctFin: 100,
+    etat: 'atteint', enCours: true, consomme: 450, plafond: 500, sortie: 6_000_000, fourchetteMin: 480,
+    fourchetteMax: 520, horsEstime: 15.5, pctFin: 100,
     coupeePremier: '2026-12-23T23:20', coupeeDepuis: '2026-12-20T10:00',
   }),
 ];
@@ -66,11 +66,11 @@ test('tableau : la semaine la plus récente en haut, état en deux mots, reset d
   const { lignes } = tableau();
   assert.deepEqual(lignes.map(l => l.dataset.key), ['2026-12-20', '2026-11-29', '2026-11-22', '2026-11-15']);
   assert.deepEqual(lignes.map(l => l.querySelector('.cc-pastille').textContent),
-    ['atteint', 'fini à 88 %', 'non mesurable', 'sans relevé']);
+    ['atteint', 'fini à 80 %', 'non mesurable', 'sans relevé']);
   // 23:20 UTC le 23 : le 24 à Paris
   assert.deepEqual(textes(lignes[0]).map(t => t.replace(/\s/g, ' ')),
-    ['20 déc.en cours', 'atteint↺ reset le 24 déc.', '', '400 $', '469 $457 $ à 481 $', '≈ 19,8 pts']);
-  assert.deepEqual(textes(lignes[3]).slice(3).map(t => t.replace(/\s/g, ' ')), ['227 $', '—', '—']);
+    ['20 déc.en cours', 'atteint↺ reset le 24 déc.', '', '450 $', '500 $480 $ à 520 $', '≈ 15,5 pts']);
+  assert.deepEqual(textes(lignes[3]).slice(3).map(t => t.replace(/\s/g, ' ')), ['220 $', '—', '—']);
   assert.equal(lignes[0].enfants.at(-1).className, 'cc-num cc-hide-narrow'); // hors PC, masqué sous 520 px
 });
 
@@ -80,8 +80,8 @@ test('tableau : barre et trait du plafond à la même échelle pour toutes les l
     const n = l.querySelector(`.cc-plafond-${nom}`);
     return n && Math.round(Number.parseFloat(nom === 'trait' ? n.style.left : n.style.width));
   }));
-  // Maximum : le plafond de 469 $
-  assert.deepEqual(parts, [[85, 100], [70, 44], [19, null], [48, null]]);
+  // Maximum : le plafond de 500 $
+  assert.deepEqual(parts, [[90, 100], [64, 50], [20, null], [44, null]]);
 });
 
 test('tableau : tri par colonne dans les deux sens, valeurs inconnues toujours en bas', () => {
@@ -107,15 +107,15 @@ test('tableau : la ligne ouvre son détail, encore ouvert après un nouveau dess
   assert.match(lu, /reset complet déclaré.*24 décembre à 0 h 20 \(bouton\)/);
   assert.doesNotMatch(lu, /Fable/);
   assert.match(lu, /Segment retenu depuis20 déc\., 11:00/);
-  assert.match(lu, /Fourchette du plafond457 \$ à 481 \$/);
-  assert.match(lu, /Plafond en jetons de sortie5,8 M/);
-  assert.match(lu, /≈ 19,8 pts sur 100 %/);
+  assert.match(lu, /Fourchette du plafond480 \$ à 520 \$/);
+  assert.match(lu, /Plafond en jetons de sortie6 M/);
+  assert.match(lu, /≈ 15,5 pts sur 100 %/);
   ({ lignes, detail } = tableau());
   assert.equal(detail(0).hidden, false);
   lignes[0].ecouteurs.click({ detail: 1 });
   assert.equal(detail(0).hidden, true);
   assert.match(detail(2).textContent.replace(/\s/g, ' '),
-    /100 % hebdopas atteint \(projection à 33 % dépassée\).*Plafondau moins 90 \$/);
+    /100 % hebdopas atteint \(projection à 40 % dépassée\).*Plafondau moins 100 \$/);
 });
 
 test('tableau : une sélection de texte bloque le clic de souris, pas le clavier', t => {
@@ -150,8 +150,8 @@ test('tableau en jetons : jetons de sortie dans les colonnes, dollars dans le d�
   etat.unite = 'jetons';
   const { lignes, detail } = tableau();
   assert.deepEqual(textes(lignes[0]).slice(3, 5).map(t => t.replace(/\s/g, ' ')),
-    ['1 k', '5,8 M5,7 M à 5,9 M']); // semaine coupée par un reset : 457 et 481 × 5,8 M ÷ 469
-  assert.match(detail(0).textContent.replace(/\s/g, ' '), /Plafond en \$469 \$.*Consommé en \$400 \$/);
+    ['1 k', '6 M5,8 M à 6,2 M']); // semaine coupée par un reset : 480 et 520 × 6 M ÷ 500
+  assert.match(detail(0).textContent.replace(/\s/g, ' '), /Plafond en \$500 \$.*Consommé en \$450 \$/);
 });
 
 test('fourchette sous le plafond : convertie en jetons comme lui, absente si elle ne dit rien de plus', () => {
@@ -188,6 +188,128 @@ test('fourchette sous le plafond : convertie en jetons comme lui, absente si ell
   assert.equal(lire(base, 'jetons', 'en')[0], '1M950K to 1.1M');
   // Le détail garde les dollars, même quand la ligne se tait
   assert.match(lire({ ...base, ...cas[3][1] }, 'jetons')[1], /Fourchette du plafond199 \$ à 201 \$/);
+});
+
+// Semaine du 20 décembre coupée le 23 à 16 h 10, heure de Paris : 90 $ sur 120 $ atteints, puis 60 $ sur 200 $
+const partie = (debutPartie, champs) => ligne('2026-12-20', { debutPartie, etat: 'pasAtteint', ...champs });
+const PARTIES = [
+  partie('2026-12-20T10:00', {
+    etat: 'atteint', consomme: 90, consommeSortie: 900_000, plafond: 120, sortie: 1_200_000, horsEstime: 25,
+    pctFin: 100, fourchetteMin: 118, fourchetteMax: 122, promo: 'mixte',
+  }),
+  partie('2026-12-23T15:10', {
+    etat: 'projete', enCours: true, pct: 30, consomme: 60, consommeSortie: 600_000, plafond: 200, sortie: 2_000_000,
+    promo: 'pure', multiplicateur: 2,
+  }),
+];
+const COUPEE = ligne('2026-12-20', {
+  etat: 'atteint', enCours: true, consomme: 150, consommeSortie: 1_500_000, plafond: 120, sortie: 1_200_000,
+  horsEstime: 25, pctFin: 100, coupeePremier: '2026-12-23T15:10', coupeeDepuis: '2026-12-20T10:00', parties: PARTIES,
+});
+const RESETS_COUPEE = [{ ...RESETS[0], quand: '2026-12-23T15:10' }];
+const propre = t => t.replace(/\s/g, ' ');
+function lireCoupee(r = COUPEE, autres = [], champs = {}) {
+  const corps = new Noeud('tbody');
+  dessinerTablePlafond(corps, contexte({ plafondsHebdo: ok([...autres, r]), resets: ok(RESETS_COUPEE) }, champs));
+  return corps.enfants;
+}
+
+test('semaine coupée : total en tête, puis une jauge par compteur, dans les deux unités et les deux langues', () => {
+  const lire = () => lireCoupee().slice(0, 3).map(l => textes(l).map(propre));
+  assert.deepEqual(lire(), [
+    ['20 déc.en cours', '2 compteurs', '', '150 $au total', '', ''],
+    ['avant le reset du 23 déc.', 'atteint', '', '90 $', '120 $118 $ à 122 $', '≈ 25 pts'],
+    ['depuis le reset du 23 déc.', 'à 30 %', '', '60 $', '200 $', '—'],
+  ]);
+  // Échelle : le plus haut plafond, 200 $, pas le total ; la tête n'a pas de jauge
+  const rangees = lireCoupee(), jauge = l => l.querySelector('.cc-plafond-conso')?.style.width;
+  assert.deepEqual(rangees.slice(0, 3).map(jauge), [undefined, '45%', '30%']);
+  etat.unite = 'jetons';
+  regler('en');
+  assert.deepEqual(lire().map(l => [l[0], l[1], l[3], l[4]]), [
+    ['Dec 20in progress', '2 counters', '1.5Min total', ''],
+    ['before the reset on Dec 23', 'reached', '900K', '1.2M'],
+    ['since the reset on Dec 23', 'at 30 %', '600K', '2M'],
+  ]);
+});
+
+test('semaine coupée : un clic sur une partie ouvre le détail, la semaine d\'abord, puis chaque compteur', () => {
+  const rangees = lireCoupee(), detail = rangees[3];
+  assert.equal(rangees.length, 4);
+  assert.equal(detail.hidden, true);
+  rangees[2].ecouteurs.click({ detail: 1 });
+  assert.equal(detail.hidden, false);
+  rangees[0].ecouteurs.click({ detail: 1 });
+  assert.equal(detail.hidden, true);
+  const lu = propre(detail.textContent);
+  assert.match(lu, new RegExp('^reset complet déclaré.*23 décembre à 16 h 10.*Consommé \\(sortie\\)1,5 M.*ForfaitPro'
+    + 'avant le reset du 23 déc\\..*atteint.*118 \\$ à 122 \\$.*≈ 25 pts sur 100 %.*promo partielle'
+    + 'depuis le reset du 23 déc\\..*projeté \\(30 %\\).*promo ×2$'));
+  assert.doesNotMatch(lu, /Segment retenu/);
+  assert.equal(lu.split('Forfait').length, 2, 'le forfait une seule fois');
+});
+
+test('semaine coupée : crédits Fable en tête, noms de trois parties, année, export d\'avant les parties', () => {
+  const credits = { ...COUPEE, consomme: 190, coutCredits: 40, sortieCredits: 400_000 };
+  assert.equal(propre(textes(lireCoupee(credits)[0])[3]), '190 $au totaldont Fable sur crédits 40 $');
+  const noms = parties => lireCoupee({ ...COUPEE, parties }).slice(1, -1).map(l => propre(textes(l)[0]));
+  // Deux resets le même jour : l'heure les distingue
+  const troisieme = { ...PARTIES[1], debutPartie: '2026-12-23T20:00' };
+  const [un, deux, trois] = noms([PARTIES[0], { ...PARTIES[1], enCours: false }, troisieme]);
+  assert.match(un, /^avant le reset du 23 déc\..*16:10$/);
+  assert.match(deux, /^du 23 déc\..*16:10 au 23 déc\..*21:00$/);
+  assert.match(trois, /^depuis le reset du 23 déc\..*21:00$/);
+  const janvier = noms([PARTIES[0], { ...PARTIES[1], enCours: false, debutPartie: '2027-01-02T09:00' }]);
+  assert.match(janvier[1], /^après le reset du 2 janv\. 2027$/);
+  // 23:30 UTC le 31 décembre : déjà 2027 à Paris
+  const minuit = [{ ...PARTIES[0], debutPartie: '2026-12-27T10:00' },
+    { ...PARTIES[1], enCours: false, debutPartie: '2026-12-31T23:30' }];
+  assert.match(noms(minuit)[0], /^avant le reset du 1.* janv\. 2027$/);
+  regler('en');
+  assert.match(noms([PARTIES[0], { ...PARTIES[1], enCours: false }, troisieme])[1], /^from Dec 23.* to Dec 23/);
+  assert.equal(noms([PARTIES[0], { ...PARTIES[1], enCours: false }])[1], 'after the reset on Dec 23');
+  regler('fr');
+  const { parties: _, ...ancienne } = COUPEE;
+  const [seule, detail, ...reste] = lireCoupee(ancienne);
+  assert.deepEqual([textes(seule).map(propre).slice(1, 5), reste.length],
+    [['atteint↺ reset le 23 déc.', '', '150 $', '120 $'], 0]);
+  assert.match(propre(detail.textContent), /Segment retenu depuis/);
+});
+
+test('semaine coupée : l\'infobulle du graphique donne chaque compteur, puis le total de la semaine', () => {
+  const lire = r => {
+    const el = new Noeud('div');
+    dessinerPlafond(el, contexte({
+      plafondsHebdo: ok([r]), resets: ok(RESETS_COUPEE), forfaits: ok([]), promotions: ok([]),
+    }));
+    const zone = el.querySelectorAll('[data-semaine]').at(-1);
+    zone.ecouteurs.pointermove.call(zone, {});
+    return el.querySelector('.cc-tip').enfants.map(n => propre(n.textContent));
+  };
+  assert.deepEqual(lire(COUPEE).slice(1), [
+    'avant le reset du 23 déc. : atteint · 90 $ / 120 $ · plafond indicatif : promo partielle',
+    'Hors PC (repéré) : ≈ 25 pts sur 100 %',
+    'depuis le reset du 23 déc. : à 30 % · 60 $ / 200 $ · promo ×2',
+    'Forfait : Pro', 'Consommé : 150 $',
+  ]);
+  etat.unite = 'jetons';
+  assert.match(lire(COUPEE)[1], /900 k \/ 1,2 M/);
+});
+
+test('fourchette incertaine sans bornes : aucune ligne dans le détail', () => {
+  const detail = lireCoupee(ligne('2026-12-20', { fourchetteIncertaine: true }))[1];
+  assert.doesNotMatch(detail.textContent, /Fourchette|incertaine/);
+});
+
+test('semaine coupée : triée sur la plus haute valeur écrite dans ses lignes', () => {
+  const autre = ligne('2026-12-13', { pct: 50, plafond: 150, horsEstime: 10, pctFin: 50 });
+  // La ligne de la semaine passerait derrière l'autre : seules ses parties la mettent devant
+  const coupee = { ...COUPEE, plafond: null, horsEstime: 5, etat: 'projete', pct: 10, pctFin: 10 };
+  for (const champ of ['plafond', 'horsPC', 'etat', 'consomme']) {
+    const ctx = contexte({}), trier = sens => trierPlafonds([autre, coupee], { champ, sens }, ctx);
+    assert.deepEqual(trier(-1).map(r => r.semaine), ['2026-12-20', '2026-12-13'], champ);
+    assert.deepEqual(trier(1).map(r => r.semaine), ['2026-12-13', '2026-12-20'], champ);
+  }
 });
 
 test('crédits Fable : dans l\'unité du consommé juste au-dessus, tableau et infobulle', () => {

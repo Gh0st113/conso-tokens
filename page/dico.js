@@ -123,6 +123,7 @@ export const DICO = {
   'tip.credits': { fr: 'dont Fable sur crédits', en: 'incl. Fable on credits' },
   'tip.horsPC': { fr: 'Hors PC (repéré)', en: 'Off PC (spotted)' },
   'tip.plafond': { fr: 'Plafond', en: 'Cap' },
+  'plafond.auTotal': { fr: 'au total', en: 'in total' },
   'tip.plafond.indicatif': { fr: 'Plafond indicatif (deux forfaits)', en: 'Indicative cap (two plans)' },
   'detail.segment': { fr: 'Segment retenu depuis', en: 'Segment kept from' },
   'detail.fourchette': { fr: 'Fourchette du plafond', en: 'Cap range' },
