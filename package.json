@@ -1,8 +1,8 @@
 {
   "name": "conso-tokens",
-  "version": "0.12.0",
-  "description": "Local dashboard of Claude Code usage: API-price cost of the logs, per week, day, folder, model and session, plus the weekly plan cap.",
-  "keywords": ["claude-code", "usage", "tokens", "cost", "dashboard"],
+  "version": "0.13.0",
+  "description": "Local dashboard of Claude Code and Google Antigravity usage: API-price cost of the logs, per week, day, folder, model and session, plus the weekly plan limits.",
+  "keywords": ["claude-code", "antigravity", "usage", "tokens", "cost", "dashboard"],
   "license": "MIT",
   "repository": { "type": "git", "url": "git+https://github.com/Gh0st113/conso-tokens.git" },
   "homepage": "https://github.com/Gh0st113/conso-tokens#readme",
