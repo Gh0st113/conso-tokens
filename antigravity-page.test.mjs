@@ -654,7 +654,7 @@ test('modèles : symbole et couleur tirés du nom, jamais du rang ; dégradé dy
     'gemini-4-hydrogen-lite': ['H', '--cc-vue-f2'], 'gemini-4-neon': ['Ne', '--cc-vue-f4'],
     'claude-opus-5-5': ['Op', '--cc-opus-0'], 'claude-sonnet-4-6': ['So', '--cc-sonnet-0'],
     'claude-haiku-4-5': ['Ha', '--cc-vue-neutre'], 'claude-fable-5': ['Fa', '--cc-vue-neutre'],
-    'gpt-oss-120b': ['Gp', '--cc-vue-neutre'], MODEL_PLACEHOLDER_M8: ['Mo', '--cc-vue-neutre'],
+    'gpt-oss-120b': ['Gp', '--cc-vue-g0'], MODEL_PLACEHOLDER_M8: ['Mo', '--cc-vue-neutre'],
     '?': ['?', '--cc-vue-neutre'], 42: ['?', '--cc-vue-neutre'],
   };
   for (const [slug, [symbole, variable]] of Object.entries(attendus)) {
@@ -677,7 +677,7 @@ test('modèles : symbole et couleur tirés du nom, jamais du rang ; dégradé dy
       'Sonnet 6.0': ['So', '6.0', '--cc-sonnet-0'], 'Sonnet 5.6': ['So', '5.6', '--cc-sonnet-1'],
       'Sonnet 5.5': ['So', '5.5', '--cc-sonnet-2'], 'Sonnet 4.6': ['So', '4.6', '--cc-vue-neutre'],
       'Haiku 5.5': ['Ha', '5.5', '--cc-haiku'], 'Fable 5.2': ['Fa', '5.2', '--cc-fable'],
-      'Mythos 5': ['My', '5', '--cc-vue-neutre'],
+      'Mythos 5': ['My', '5', '--cc-mythos'],
     };
     for (const [nom, [symbole, version, variable]] of Object.entries(deClaude)) {
       const element = elementModele(nom);
@@ -709,6 +709,38 @@ test('modèles : symbole et couleur tirés du nom, jamais du rang ; dégradé dy
     'gemini-10-carbon', 'gemini-9-carbon', 'gemini-4-hydrogen', 'gemini-4-hydrogen-tiered', 'claude-opus-5-5',
   ];
   assert.deepEqual([...ordre].reverse().sort(comparerModeles), ordre);
+});
+
+test('modèles GPT : les deux plus récents ont une couleur, les autres le gris', () => {
+  const couleurs = slugs => Object.fromEntries(slugs.map(slug => [slug, elementModele(slug).couleur]));
+  try {
+    const slugs = ['gpt-oss-120b', 'gpt-6-mini', 'gpt-6'];
+    noterModelesConnus({ modeles: ok([...slugs, 'claude-opus-5-5', null].map(modele => ({ modele }))) });
+    assert.deepEqual(couleurs(slugs), {
+      'gpt-6': 'var(--cc-vue-g0)', 'gpt-6-mini': 'var(--cc-vue-g1)', 'gpt-oss-120b': 'var(--cc-vue-neutre)',
+    });
+    // Une version plus récente décale les teintes ; « 5.10 » suit « 5.9 »
+    noterModelesConnus(['gpt-5.9', 'gpt-5.10']);
+    assert.deepEqual(couleurs(['gpt-5.10', 'gpt-5.9']), {
+      'gpt-5.10': 'var(--cc-vue-g0)', 'gpt-5.9': 'var(--cc-vue-g1)',
+    });
+    // Lettre collée au numéro, date et taille
+    for (const [vus, attendus] of [
+      [['gpt-4', 'gpt-4.1', 'gpt-5o'], ['gpt-5o', 'gpt-4.1']],
+      [['gpt-6-20260101', 'gpt-6-20260601', 'gpt-6-20261201'], ['gpt-6-20261201', 'gpt-6-20260601']],
+      [['gpt-oss-20b', 'gpt-oss-70b', 'gpt-oss-120b'], ['gpt-oss-120b', 'gpt-oss-70b']],
+    ]) {
+      noterModelesConnus(vus);
+      const colores = ['g0', 'g1'].map(t => vus.filter(m => elementModele(m).couleur === `var(--cc-vue-${t})`));
+      assert.deepEqual(colores, attendus.map(m => [m]), vus.join(', '));
+    }
+    // La vue Claude n'a pas de GPT : rien ne reste de l'autre source
+    noterModelesConnus(['Opus 5.6']);
+    assert.equal(elementModele('gpt-5.9').couleur, 'var(--cc-vue-g0)');
+  } finally {
+    noterModelesConnus(null);
+  }
+  assert.equal(elementModele('gptx-1').couleur, 'var(--cc-vue-neutre)');
 });
 
 test('modèle non fourni : affiché « modèle inconnu », et filtrable comme les autres', async () => {

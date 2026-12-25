@@ -131,7 +131,9 @@ names); fix it when you touch it, in a change of its own if it is more than form
   second quota, reading too old or missing.
 - `heures-page.test.mjs` (root) draws the hours grid twice in one frame: the first drawing must not overwrite the dates.
 - `couleurs.test.mjs` (root) reads `page/theme.css` and computes the contrast of the accent and warning texts, and the
-  distance between the model colours of each view, also as seen with three kinds of colour blindness.
+  distance between the model colours of each view, also as seen with three kinds of colour blindness. The colours of the
+  Antigravity view must also stay apart from those of the Claude view, except Carbon (black on purpose) and the shared
+  Opus and Sonnet.
 - `semaine`, `reglages` and `maj-tarifs` tests are pure. `maj-tarifs.test.mjs` breaks a saved copy of the Pricing page
   (`tests-pricing-20261113.md`) in one way per test.
 - `lib/controles.test.mjs` runs on **your real exported data** (`<data>/donnees.json` + `export/`) and breaks one thing

@@ -31,7 +31,12 @@ export const FAMILLES_CLAUDE = Object.freeze([
   { nom: 'Sonnet', symbole: 'So', teintes: ['var(--cc-sonnet-0)', 'var(--cc-sonnet-1)', 'var(--cc-sonnet-2)'] },
   { nom: 'Haiku', symbole: 'Ha', teintes: ['var(--cc-haiku)'] },
   { nom: 'Fable', symbole: 'Fa', teintes: ['var(--cc-fable)'] },
+  { nom: 'Mythos', symbole: 'My', teintes: ['var(--cc-mythos)'] },
 ]);
+
+// Modèles GPT d'Antigravity : leurs noms à venir sont inconnus, donc les deux plus récents de l'historique prennent
+// ces teintes, le plus récent la plus claire ; au-delà, gris neutre
+const TEINTES_GPT = ['var(--cc-vue-g0)', 'var(--cc-vue-g1)'];
 
 // Case du tableau périodique d'Antigravity : [mots du nom, symbole, couleur]. Opus et Sonnet réutilisent les teintes
 // de Claude Code ; une variante se place après sa famille, car le dernier élément qui convient l'emporte.
@@ -45,6 +50,7 @@ const ELEMENTS_ANTIGRAVITY = [
   [['claude', 'sonnet'], 'So', 'var(--cc-sonnet-0)'],
   [['claude', 'haiku'], 'Ha', COULEUR_NEUTRE],
   [['claude', 'fable'], 'Fa', COULEUR_NEUTRE],
+  [['gpt'], 'Gp', TEINTES_GPT[0]],
 ];
 
 const nomVariableCss = cssVar => /^var\((--[\w-]+)\)$/.exec(cssVar)?.[1];
@@ -52,7 +58,7 @@ const extraireVariables = couleurs => [...new Set(
   couleurs.filter(c => c !== COULEUR_NEUTRE).map(nomVariableCss).filter(Boolean),
 )];
 export const TEINTES_CLAUDE = extraireVariables(FAMILLES_CLAUDE.flatMap(f => f.teintes));
-export const TEINTES_ANTIGRAVITY = extraireVariables(ELEMENTS_ANTIGRAVITY.map(e => e[2]));
+export const TEINTES_ANTIGRAVITY = extraireVariables([...ELEMENTS_ANTIGRAVITY.map(e => e[2]), ...TEINTES_GPT]);
 
 const FAMILLES_CLAUDE_PAR_NOM = new Map(FAMILLES_CLAUDE.map((famille, rang) => [famille.nom, { ...famille, rang }]));
 
@@ -73,6 +79,8 @@ export function comparerVersions(a, b) {
 
 // Versions vues par famille multi-teintes sur tout l'historique (décroissant), pour figer les teintes entre périodes
 let versionsParFamille = new Map();
+// Modèles GPT vus, le plus récent d'abord
+let gptConnus = [];
 
 function extraireNomsModeles(entree) {
   if (entree == null) return [];
@@ -88,9 +96,22 @@ function extraireNomsModeles(entree) {
   return noms;
 }
 
+const estGpt = modele => /^gpt(?:-\S+)?$/.test(modele);
+// Une lettre peut suivre le numéro (« gpt-4o »), ce que versionDe ne lit pas
+const versionGpt = nom => /^GPT (\d{1,2}(?:\.\d{1,2})?)(?!\d)/.exec(nom)?.[1] ?? '';
+
+// À version égale, le nom le plus court d'abord (« gpt-6 » avant « gpt-6-mini »), puis la plus grande date ou taille
+function comparerGpt(a, b) {
+  const nomA = nomModele(a), nomB = nomModele(b);
+  return comparerVersions(versionGpt(nomB), versionGpt(nomA)) || nomA.split(' ').length - nomB.split(' ').length
+    || nomB.localeCompare(nomA, undefined, { numeric: true });
+}
+
 export function noterModelesConnus(entree) {
   const collecte = new Map();
-  for (const modele of extraireNomsModeles(entree)) {
+  const noms = extraireNomsModeles(entree);
+  gptConnus = [...new Set(noms.map(String).filter(estGpt))].sort(comparerGpt);
+  for (const modele of noms) {
     const texte = String(modele ?? '');
     if (!texte.includes(' ')) continue;
     const famille = FAMILLES_CLAUDE_PAR_NOM.get(texte.split(/[- ]/)[0]);
@@ -112,6 +133,11 @@ function elementFamilleClaude(famille, version) {
   const indice = versions.length ? versions.indexOf(version) : 0;
   const couleur = indice >= 0 && indice < famille.teintes.length ? famille.teintes[indice] : COULEUR_NEUTRE;
   return { symbole: famille.symbole, version, couleur, rang: famille.rang };
+}
+
+function couleurGpt(slug) {
+  const indice = gptConnus.length ? gptConnus.indexOf(slug) : 0;
+  return TEINTES_GPT[indice] ?? COULEUR_NEUTRE;
 }
 
 function elementInconnu(slug, nom, version, rang) {
@@ -136,7 +162,7 @@ export function elementModele(slug) {
     return {
       symbole: ELEMENTS_ANTIGRAVITY[rang][1],
       version,
-      couleur: ELEMENTS_ANTIGRAVITY[rang][2],
+      couleur: estGpt(texte) ? couleurGpt(texte) : ELEMENTS_ANTIGRAVITY[rang][2],
       rang,
     };
   }

@@ -70,6 +70,7 @@
   --cc-sonnet-2: #104956;
   --cc-haiku: #a98e00;
   --cc-fable: #66438c;
+  --cc-mythos: #b242ca;
   --cc-vue-neutre: #8b8478;
   --cc-vue-vide: #f4f1ea;
 }
@@ -116,6 +117,7 @@
     --cc-sonnet-2: #307080;
     --cc-haiku: #cfb73d;
     --cc-fable: #845ec2;
+    --cc-mythos: #e26cfa;
     --cc-vue-neutre: #aaa49a;
     --cc-vue-vide: #201f1c;
   }
@@ -162,6 +164,7 @@
   --cc-sonnet-2: #307080;
   --cc-haiku: #cfb73d;
   --cc-fable: #845ec2;
+  --cc-mythos: #e26cfa;
   --cc-vue-neutre: #aaa49a;
   --cc-vue-vide: #201f1c;
 }
@@ -191,18 +194,24 @@ html, body {
 .cc:not(.cc-source-antigravity) [data-pour="antigravity"],
 .cc.cc-source-antigravity [data-pour="claude"] { display: none !important; }
 
-/* Vue Antigravity : accent bleu et une teinte par famille de modèles (antigravity.js), vérifiées pour les daltoniens.
+/* Vue Antigravity : accent bleu et une teinte par famille de modèles (modeles.js), vérifiées pour les daltoniens et
+   distinctes de celles de la vue Claude (sauf Carbon, noir par choix, et Opus et Sonnet, partagés).
+   Pour Google, la lumière de chaque élément : Carbon graphite puis diamant, Helium jaune (sa raie, vue dans le Soleil),
+   Hydrogen rose (nébuleuses) et bleu (ses autres raies), Neon vert (laser hélium-néon, car son tube rouge-orangé
+   ressemble trop à Opus).
    Posées sur .cc et non sur :root, pour que la vue Claude garde ses couleurs. */
 .cc.cc-source-antigravity {
   --cc-accent: #3d5a94;
   --cc-accent-hover: #334c7e;
   --cc-accent-soft: rgba(61, 90, 148, 0.11);
   --cc-accent-fg: #ffffff;
-  --cc-vue-f0: #1e2236;
-  --cc-vue-f1: #c4943e;
-  --cc-vue-f2: #008050;
-  --cc-vue-f3: #0080e8;
-  --cc-vue-f4: #815d9a;
+  --cc-vue-f0: #201f24;
+  --cc-vue-f1: #e5b823;
+  --cc-vue-f2: #f4479f;
+  --cc-vue-f3: #326ce4;
+  --cc-vue-f4: #00af55;
+  --cc-vue-g0: #978afc;
+  --cc-vue-g1: #2e1fbe;
   --cc-vue-neutre: #8b8478;
   --cc-vue-c: var(--cc-vue-neutre); /* couleur du modèle, remplacée sur chaque case */
   --cc-vue-vide: #f4f1ea;
@@ -214,11 +223,13 @@ html, body {
     --cc-accent-hover: #a9c1e5;
     --cc-accent-soft: rgba(147, 176, 220, 0.14);
     --cc-accent-fg: #0f1720;
-    --cc-vue-f0: #e8ecfe;
-    --cc-vue-f1: #eaba57;
-    --cc-vue-f2: #00b078;
-    --cc-vue-f3: #0870d8;
-    --cc-vue-f4: #ad7ac4;
+    --cc-vue-f0: #e9f4ff;
+    --cc-vue-f1: #ffe93e;
+    --cc-vue-f2: #ff95c0;
+    --cc-vue-f3: #007dff;
+    --cc-vue-f4: #12c389;
+    --cc-vue-g0: #a1a1ff;
+    --cc-vue-g1: #552dfa;
     --cc-vue-neutre: #7f796f;
     --cc-vue-vide: #201f1c;
   }
@@ -229,11 +240,13 @@ html, body {
   --cc-accent-hover: #a9c1e5;
   --cc-accent-soft: rgba(147, 176, 220, 0.14);
   --cc-accent-fg: #0f1720;
-  --cc-vue-f0: #e8ecfe;
-  --cc-vue-f1: #eaba57;
-  --cc-vue-f2: #00b078;
-  --cc-vue-f3: #0870d8;
-  --cc-vue-f4: #ad7ac4;
+  --cc-vue-f0: #e9f4ff;
+  --cc-vue-f1: #ffe93e;
+  --cc-vue-f2: #ff95c0;
+  --cc-vue-f3: #007dff;
+  --cc-vue-f4: #12c389;
+  --cc-vue-g0: #a1a1ff;
+  --cc-vue-g1: #552dfa;
   --cc-vue-neutre: #7f796f;
   --cc-vue-vide: #201f1c;
 }

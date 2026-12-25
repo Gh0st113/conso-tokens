@@ -17,6 +17,14 @@ All notable changes to `conso-tokens` are listed here. The format follows
   new reading, the gauge says so instead of showing the old figure.
 - Exports: new table `quotas_antigravity`, so 27 tables with that source on, still 19 without it. Run `conso-tokens
   update` once after the upgrade.
+- Claude Code view: Mythos has a colour of its own, orchid. It used to be grey.
+- Antigravity view: the two most recent GPT models have a colour, lavender then indigo. They used to be grey.
+
+### Changed
+
+- Antigravity view: new colours for the Gemini models, taken from the light of each element: black for Carbon (white in
+  the dark theme), yellow for Helium, pink and blue for Hydrogen, green for Neon. They no longer look like the colour of
+  another model in the Claude Code view, except Carbon: black on purpose, close to the oldest Opus in the light theme.
 
 ### Fixed
 
