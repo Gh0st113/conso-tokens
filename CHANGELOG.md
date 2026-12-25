@@ -19,7 +19,7 @@ All notable changes to `conso-tokens` are listed here. The format follows
   click on Refresh, and lost it on reload.
 - Exports: `genereLe` (when the logs were read) in the `reglages` table, and a new `reglages_antigravity` table with the
   same field for Antigravity: 26 tables with that source on, still 19 without it. After the upgrade, run
-  `conso-tokens update` once: until then the age is not shown.
+  `conso-tokens update` once: until then, neither the age nor the pace of the week (below) is shown.
 - A page left open follows the clock: at midnight and at the weekly reset, it redraws what depends on the date.
 - Both views: in the trends by day, the current day has a dashed outline and says "in progress", as the current week
   and month already do, because its total is not final.
