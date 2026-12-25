@@ -5,7 +5,9 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { choisirAnonyme } from './page/app.js';
 import { etat } from './page/contexte.js';
-import { brancherReglages, choisirTheme, themeChoisi } from './page/reglages-page.js';
+import { ecrireOutils, lireOutils } from './page/antigravity.js';
+import { libelles } from './page/libelles.js';
+import { brancherReglages, choisirTheme, synchroniserOutils, themeChoisi } from './page/reglages-page.js';
 import { Noeud, creerDocument } from './tests-dom.mjs';
 
 const html = readFileSync(new URL('./page/index.html', import.meta.url), 'utf8');
@@ -220,6 +222,74 @@ test('noms des dossiers : le bouton enfoncé suit le choix, qui est mémorisé',
     }
   } finally {
     Object.assign(etat, anonymeAvant);
+  }
+});
+
+// Bloc « Outils affichés » : export des deux outils, ou de Claude Code seul
+function creerBlocOutils(texte, { seul = false } = {}) {
+  const { panneau } = creerPage();
+  const ajouter = nom => { const n = new Noeud('div'); n.setAttribute(nom, ''); panneau.append(n); return n; };
+  const [bloc, liste, ligne, nom] = ['data-outils', 'data-outils-liste', 'data-ouverture-ligne', 'data-ouverture-nom']
+    .map(ajouter);
+  const tables = suffixe => ['jours', 'projets', 'modeles', 'sessions', 'compactages'].map(t => [t + suffixe, {}]);
+  etat.brutes = Object.fromEntries([...tables(''), ...(seul ? [] : tables('_antigravity'))]);
+  etat.outils = lireOutils(texte);
+  const dessiner = () => synchroniserOutils({
+    choisirSource() {}, choisirOutils: outils => { etat.outils = outils; dessiner(); },
+  });
+  dessiner();
+  const lire = () => liste.children.map(li => {
+    const coche = li.querySelector('[data-outil-coche]');
+    return [li.dataset.outil, coche.checked, coche.disabled];
+  });
+  const fleches = i => liste.children[i].querySelectorAll('[data-outil-sens]');
+  return { bloc, liste, ligne, nom, lire, fleches, dessiner };
+}
+
+test('outils affichés : cases, dernière case verrouillée, et « Toujours … » nomme le premier coché', () => {
+  const avantEtat = { ...etat };
+  try {
+    const { bloc, liste, ligne, nom, lire } = creerBlocOutils('antigravity,claude');
+    assert.deepEqual([bloc.hidden, ligne.hidden, nom.textContent], [false, false, 'Antigravity']);
+    assert.deepEqual(lire(), [['antigravity', true, false], ['claude', true, false]]);
+    const coche = liste.children[0].querySelector('[data-outil-coche]');
+    coche.checked = false;
+    coche.ecouteurs.change();
+    assert.equal(ecrireOutils(etat.outils), '-antigravity,claude');
+    assert.deepEqual(lire(), [['antigravity', false, false], ['claude', true, true]]);
+    assert.deepEqual([ligne.hidden, nom.textContent], [true, 'Claude Code'], 'un seul outil : rien à choisir');
+    assert.equal(creerBlocOutils('-claude', { seul: true }).bloc.hidden, true);
+  } finally {
+    Object.assign(etat, avantEtat);
+  }
+});
+
+test('outils affichés : au clavier, la flèche garde le focus, et sa ligne ne quitte pas la page', () => {
+  const avantEtat = { ...etat }, langueAvant = libelles.langue;
+  try {
+    const { liste, fleches, lire, dessiner } = creerBlocOutils('claude,antigravity');
+    const [monter] = fleches(1), ligne = liste.children[1];
+    // Fixée ici : sans choix, la page prend la langue du système, donc celle de la machine qui lance les tests
+    for (const [langue, nom] of [['en', 'Antigravity, move up'], ['fr', 'Antigravity, monter']]) {
+      libelles.langue = langue;
+      dessiner();
+      assert.equal(monter.getAttribute('aria-label'), nom, 'le nom suit la langue, sur le même bouton');
+    }
+    document.activeElement = monter;
+    const deplacees = [];
+    const inserer = liste.insertBefore.bind(liste);
+    liste.insertBefore = (n, suivant) => { deplacees.push(n); return inserer(n, suivant); };
+    monter.ecouteurs.click();
+    assert.deepEqual(lire().map(([id]) => id), ['antigravity', 'claude']);
+    assert.equal(liste.children[0], ligne, 'même élément');
+    assert.equal(deplacees.includes(ligne), false, 'déplacer l\'élément lui retirerait le focus');
+    // Au bout de la liste, la flèche est dite inactive mais garde le focus, et ne fait plus rien
+    assert.deepEqual(fleches(0).map(b => b.getAttribute('aria-disabled')), ['true', 'false']);
+    monter.ecouteurs.click();
+    assert.equal(ecrireOutils(etat.outils), 'antigravity,claude');
+  } finally {
+    libelles.langue = langueAvant;
+    Object.assign(etat, avantEtat);
   }
 });
 

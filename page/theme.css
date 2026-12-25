@@ -328,7 +328,9 @@ html, body {
 /* flex: none : dans un menu plus haut que l'écran, il serait écrasé et ses boutons rognés */
 .cc-sources { order: 1; flex: none; padding: 3px; gap: 3px; border-radius: 8px; }
 .cc-sources button { flex: 1; min-height: 32px; border-radius: 6px; font-weight: 500; white-space: nowrap; }
-.cc-sources button + button { border-left: 0; }
+.cc-seg.cc-sources button + button { border-left: 0; }
+/* À partir de trois outils */
+.cc-seg.cc-sources-grille { display: grid; grid-template-columns: 1fr 1fr; }
 .cc-sources button[aria-pressed="true"] { font-weight: 600; }
 
 .cc-nav {
@@ -421,7 +423,28 @@ html, body {
 
 .cc-reglage, .cc-reglages-note { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 /* 24 px de haut au moins, pour rester facile à viser */
-.cc-reglage .cc-seg button { min-height: 24px; padding: 2px 8px; font-size: inherit; }
+.cc-reglage .cc-seg button, .cc-ouverture .cc-seg button { min-height: 24px; padding: 2px 8px; font-size: inherit; }
+
+.cc-outils { padding-top: 6px; border-top: 1px solid var(--color-border-line); }
+.cc .cc-outils ul { list-style: none; margin: 2px 0 6px; padding: 0; }
+.cc .cc-outils li { display: flex; align-items: center; gap: 2px; margin: 0; }
+.cc-outils label { display: flex; align-items: center; gap: 8px; flex: 1; min-height: 28px; cursor: pointer; }
+.cc-outils input { width: 15px; height: 15px; margin: 0; accent-color: var(--cc-accent); }
+.cc-outils li button {
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--cds-radius-sm);
+  background: transparent;
+  color: var(--color-fg-muted);
+  font: inherit;
+  cursor: pointer;
+}
+.cc-outils li button:hover { color: var(--color-fg); background: var(--cc-surface-subtle); }
+.cc-outils li button[aria-disabled="true"] { opacity: 0.35; background: transparent; cursor: default; }
+.cc-ouverture { display: grid; gap: 4px; }
+.cc-ouverture .cc-seg button { flex: 1; white-space: nowrap; }
 
 .cc-reglages-note {
   padding-top: 6px;
@@ -1574,6 +1597,7 @@ html, body {
 
   .cc-brand { order: 0; display: flex; align-items: center; gap: 10px; padding: 0; min-width: 0; }
   .cc-sources { order: 0; margin: 0; }
+  .cc-sources-grille { order: 1; flex: 1 0 100%; }
   .cc-prefs { order: 0; margin-top: 0; padding: 0; gap: 6px; }
   .cc-reglages-nom { display: none; }
   .cc-reglages-btn { padding: 8px 9px; }

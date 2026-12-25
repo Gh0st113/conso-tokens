@@ -12,8 +12,8 @@ exception : le message de limite atteinte de Claude Code, pour sa date). Aucune 
 |---|---|
 | <img src="docs/apercu-cockpit-fr.png" alt="Synthèse de la vue Claude Code : jauge de la semaine de forfait et chiffres clés" width="400"> | <img src="docs/apercu-antigravity-fr.png" alt="Synthèse de la vue Antigravity : jauge de la semaine Gemini et chiffres clés" width="400"> |
 
-Un sélecteur passe d'un outil à l'autre : même page, chiffres jamais additionnés. En français ou en anglais, en sombre
-ou en clair.
+Un sélecteur passe d'un outil à l'autre : même page, chiffres jamais additionnés. Le menu Réglages dit quels outils
+afficher, dans quel ordre, et lequel ouvrir en premier. En français ou en anglais, en sombre ou en clair.
 
 <sub>Toutes les captures montrent des **données simulées** (`demo/generer-demo.mjs`), pas un usage réel.</sub>
 
@@ -228,6 +228,9 @@ graphiques, le tableau des sessions, les filtres et les exports CSV.
 
 <details>
 <summary><strong>Antigravity : ce qui est lu, quotas et limites</strong></summary>
+
+**Affiché ou lu** : décocher Antigravity dans le menu Réglages cache seulement sa vue, dans ce navigateur. Sa lecture ne
+dépend que de la clé `antigravity` : son historique reste donc complet.
 
 **Ce qui est lu** : une fois la clé `antigravity` activée, `update` lit aussi les compteurs de jetons, le modèle et
 l'heure de chaque réponse dans les transcripts locaux d'Antigravity (`~/.gemini`, où rien n'est jamais écrit), **jamais

@@ -182,8 +182,12 @@ read and write files, and print. Everything else is in `lib/`; only `config`, `t
   - `donnees.js`: fetches `./export/*.json` (and triggers `POST /api/update` when `<meta name="conso-local-api"
     content="1">` is present).
   - `contexte.js`: page state, `localStorage` persistence, `Intl` formatter cache and shared `ctx` accessors.
-  - `antigravity.js`: the Antigravity source (#130). `sourceAffichable` picks the source (Antigravity only if its five
-    0.8.0 tables are in `_tables.json`, else Claude; without `heures_antigravity`, only the hours card says so);
+  - `antigravity.js`: the Antigravity source (#130). `sourceAffichable` picks the source among the tools
+    shown (Antigravity only if its five 0.8.0 tables are in `_tables.json`; without `heures_antigravity`, only the hours
+    card says so); without a choice, the first one with data or a table in error. "Tools shown" is an ordered list
+    (`cc-outils`, e.g. `antigravity,-claude`: `-` = unticked) whose pure rules are here too and work for any number of
+    tools: `lireOutils`, `outilsAffiches` (ignores the setting when no ticked tool is in the export, so the page always
+    has something to show), `cocherOutil`, `deplacerOutil`, `sourceAOuvrir` (`cc-ouverture`: last viewed or first).
     `vueAntigravity` prepares its tables for the page (a `null` model becomes `MODELE_INCONNU`, so it can be filtered);
     its weeks and months are calendar ones, since each quota has its own reset. Without `quotas_antigravity`, only the
     quota card says so. Whether a window is over is decided on the page (`calculerQuota`), not in the export, which may
@@ -209,7 +213,8 @@ read and write files, and print. Everything else is in `lib/`; only `config`, `t
   - `graphiques-vue.js`: the drawings of the shared blocks (`DESSINS_VUE`), on top of `graphiques-socle.js`. What a
     tooltip shows is also in a CSV file. In anonymous mode, a folder used in both tools keeps its Claude number.
   - `maj.js`: sidebar Refresh card controller (`POST /api/update`, progress bar, status and controls summary).
-  - `reglages-page.js`: Settings menu (open, close, position, and its place in the DOM, which changes at 960 px so that
+  - `reglages-page.js`: tool selector and "Tools shown" (`synchroniserOutils`: one element per tool, never recreated nor
+    moved while it has the focus) and Settings menu (open, close, position, and its place in the DOM, which changes at 960 px so that
     Tab follows the screen), theme (`auto` = no `cc-theme` key, so the system decides) and version, read from the `conso-version` meta that the local server injects. Browser choices only: it never
     writes `config.local.json`.
   - `graphiques-calcul.js`: pure helpers without DOM or D3 (off-PC formatting, cap segments/bridges, reconstruction

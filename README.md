@@ -12,8 +12,8 @@ Code's "limit reached" message, read for its date). No npm dependencies, no acco
 |---|---|
 | <img src="docs/apercu-cockpit-en.png" alt="Overview of the Claude Code view: gauge of the plan week and key figures" width="400"> | <img src="docs/apercu-antigravity-en.png" alt="Overview of the Antigravity view: gauge of the Gemini week and key figures" width="400"> |
 
-A selector switches from one tool to the other: same page, figures never added together. In English or French, dark or
-light.
+A selector switches from one tool to the other: same page, figures never added together. The Settings menu says which
+tools to show, in what order, and which one opens first. In English or French, dark or light.
 
 <sub>All screenshots show **simulated data** (`demo/generer-demo.mjs`), not real usage.</sub>
 
@@ -225,6 +225,9 @@ table, filters and CSV exports.
 
 <details>
 <summary><strong>Antigravity: what is read, quotas and limits</strong></summary>
+
+**Shown or read**: unticking Antigravity in the Settings menu only hides its view, in that browser. Reading it depends on
+the `antigravity` key alone, so its history stays complete.
 
 **What is read**: once the `antigravity` key is on, `update` also reads the token counters, model and time of each
 answer in the local Antigravity transcripts (`~/.gemini`, never written to), **never the conversation content**, and

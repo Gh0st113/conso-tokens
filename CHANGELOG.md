@@ -6,6 +6,18 @@ All notable changes to `conso-tokens` are listed here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Settings menu: "Tools shown". Tick the tools you want in the selector, and move them up or down. With a single tool
+  ticked, its view opens directly and the selector goes away. "When the page opens" says which tool comes first: the
+  last one viewed, as before, or always the one at the top of the list. These choices stay in the browser and only hide
+  a view: whether Antigravity is read still depends on the `antigravity` key of `config.local.json`.
+
+### Changed
+
+- Without any choice yet, the page opens on the first tool that has data. It used to open on an empty Claude Code view
+  for someone who only uses Antigravity.
+
 ## [0.13.0] - 2026-12-25
 
 ### Added
