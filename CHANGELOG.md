@@ -8,6 +8,20 @@ All notable changes to `conso-tokens` are listed here. The format follows
 
 ## [0.14.0] - 2026-12-25
 
+### Upgrading from an earlier version
+
+- Restart `conso-tokens serve` if it is running: a server left open from before cannot serve the new page.
+- Antigravity never turned on: nothing to do, it stays off.
+- `antigravity` already set in `config.local.json`: nothing to do either. That key still wins, and the new "Read
+  Antigravity" switch is shown but locked.
+- To use the switch instead of the key:
+  1. Remove the `antigravity` key from `config.local.json`, without leaving a comma before the closing brace.
+  2. Reload the page.
+  3. Turn the switch on.
+
+  Between steps 1 and 3, do not click Refresh or run `conso-tokens update`: the Antigravity view would go away until
+  the switch is on. The history already read is kept in any case.
+
 ### Added
 
 - Settings menu: "Tools shown". Tick the tools you want in the selector, and move them up or down. With a single tool
@@ -18,11 +32,6 @@ All notable changes to `conso-tokens` are listed here. The format follows
   editing a file. The choice is kept in `page-settings.json`, in the data folder; `config.local.json` is never
   written. Turning it off asks first, and never erases the history already read: it comes back when you turn it on
   again.
-
-  **Upgrade note**: if `antigravity` is already set in `config.local.json`, nothing changes: that key still wins, and
-  the switch is locked. To use the switch instead, remove the key, reload the page, then turn the switch on. Do not
-  click Refresh in between: the Antigravity view would go away until the switch is on (the history already read is
-  kept).
 
 ### Changed
 
