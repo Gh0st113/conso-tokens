@@ -987,5 +987,5 @@ export {
   appliquerLangue, choisirPeriode, chargerDonnees, brancherBoutonMaj, brancherPanneauDates,
   brancherFiltresSessions, choisirProjetSessions, reinitialiserFiltreSessions,
   basculerAnonyme, synchroniserBoutonAnonyme, telechargerCsv, exporterCsv, choisirSource, choisirUnite,
-  choisirGrainHeures, suivreHeure,
+  choisirGrainHeures, suivreHeure, brancherHorloge,
 };

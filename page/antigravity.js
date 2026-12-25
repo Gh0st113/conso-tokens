@@ -72,11 +72,11 @@ function semainesEtMois(tables) {
 }
 
 // Fuseau calendaire, commun aux deux sources, et heure de lecture propre à Antigravity : null pour un export d'avant
-// elle, jamais celle de Claude Code. Copie, car la vue Claude relit la même table.
+// elle, jamais celle de Claude Code. Copie, car la vue Claude relit la même table. Une table illisible le reste.
 function preparerReglages(brutes) {
-  const { status = 'absente', data = [] } = brutes?.reglages ?? {};
-  const genereLe = brutes?.[`reglages${SUFFIXE}`]?.data?.[0]?.genereLe ?? null;
-  return { status, data: [{ ...data[0], genereLe }] };
+  const { status = 'absente', data = [] } = brutes?.reglages ?? {}, propre = brutes?.[`reglages${SUFFIXE}`];
+  const ligne = { ...data[0], genereLe: propre?.data?.[0]?.genereLe ?? null };
+  return { status: propre?.status === 'error' ? 'error' : status, data: [ligne] };
 }
 
 // Tables de l'export → tables de la vue, sous leur nom sans suffixe. Une table en erreur le reste.

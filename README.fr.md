@@ -176,9 +176,9 @@ avertissement le dit. Tout cela est conservé dès maintenant, même si Antigrav
 Ces réponses sont chiffrées aux tarifs publics de l'API (un équivalent, pas une facture) dans `donnees-antigravity.json`
 et dans sept tables à part de `export/` : `jours_antigravity`, `projets_antigravity`, `modeles_antigravity`,
 `heures_antigravity` (par heure de la journée), `sessions_antigravity`, `compactages_antigravity` et
-`reglages_antigravity` (heure de lecture des transcripts). Elles ne sont jamais ajoutées aux chiffres de Claude Code, qui ne changent pas. Dans ces
-tables, `null` veut dire « non fourni » ou « inconnu », pas 0. Éteindre la clé les retire à l'`update` suivant ;
-l'archive reste.
+`reglages_antigravity` (heure de lecture des transcripts). Elles ne sont jamais ajoutées aux chiffres de Claude Code,
+qui ne changent pas. Dans ces tables, `null` veut dire « non fourni » ou « inconnu », pas 0. Éteindre la clé les
+retire à l'`update` suivant ; l'archive reste.
 
 Sur le tableau de bord, un sélecteur **Claude Code | Antigravity** apparaît alors dans la barre latérale (Claude Code
 d'abord ; le choix est mémorisé). Les deux vues ont la même mise en page et les mêmes commandes : chiffres clés, une carte

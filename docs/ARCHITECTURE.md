@@ -108,7 +108,8 @@ read and write files, and print. Everything else is in `lib/`; only `config`, `t
   unrounded sums per day, folder, model, hour and session, `total`, `compactages` apart) → the seven `…_antigravity`
   tables (`construireTablesAntigravity`). Nothing in common with `donnees.json`: no plan week, no cap. A sum stays
   `null` while no answer provides the counter. `reglages_antigravity` is one row with `genereLe`, apart
-  from `reglages` so that Claude Code's tables stay the same. The five main tables share the columns `cout`, `appels`, `jetons`,
+  from `reglages` so that Claude Code's tables stay the same. The five main tables share the columns `cout`, `appels`,
+  `jetons`,
   `entree`, `ecritureCache`, `lectureCache`, `sortie`, `reflexion`, `coutSuppose` (part of `cout` at an assumed price),
   `appelsSansTarif` and `appelsIncomplets` (answers with a missing counter); `compactages_antigravity` has only the
   counters. `modeles_antigravity` also has the cost per token type (`coutEntree`, `coutEcriture`, `coutLecture`,

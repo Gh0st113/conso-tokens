@@ -3,7 +3,7 @@
 import { test, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { sourceLisible, vueAntigravity } from './page/antigravity.js';
-import { aErreurLot, ctx, etat, suivreHeure } from './page/app.js';
+import { aErreurLot, brancherHorloge, ctx, etat, suivreHeure } from './page/app.js';
 import { vueClaude } from './page/claude.js';
 import { LANGUES } from './page/dico.js';
 import { DESSINS_VUE, dessinerAge } from './page/graphiques-vue.js';
@@ -76,7 +76,9 @@ test('âge : à l\'instant, en minutes, en heures, puis la date au-delà d\'un j
 test('données anciennes : année si elle a changé, fuseau réglé, pas de bouton à cliquer sans serveur local', () => {
   const tables = { reglages: reglages(LU_CLAUDE) };
   assert.match(afficher(tables, 15 * 24 * HEURE).texte, /^Données du 22 déc\. 2026 à 14:05/);
-  assert.match(afficher({ reglages: reglages(LU_CLAUDE, 'America/New_York') }, 48 * HEURE).texte, /à 8:05/);
+  // 13:05 UTC : déjà le 23 à Auckland
+  assert.match(afficher({ reglages: reglages(LU_CLAUDE, 'America/New_York') }, 48 * HEURE).texte, /du 22 déc\. à 8:05/);
+  assert.match(afficher({ reglages: reglages(LU_CLAUDE, 'Pacific/Auckland') }, 48 * HEURE).texte, /du 23 déc\. à 2:05/);
   serveurLocal = false;
   assert.equal(afficher(tables, 48 * HEURE).texte, 'Données du 22 déc. à 14:05');
 });
@@ -106,6 +108,9 @@ test('export d\'avant : pas d\'âge en vue Antigravity, sans bannière ni celui 
   etat.tables = vueAntigravity(ancien);
   assert.equal(calculerAge(ctx), null);
   assert.equal(aErreurLot(etat.tables), false);
+  etat.tables = vueAntigravity({ ...ancien, reglages_antigravity: enErreur });
+  assert.equal(calculerAge(ctx), null);
+  assert.equal(aErreurLot(etat.tables), true, 'table présente mais illisible : la bannière le dit');
 });
 
 test('l\'heure de lecture seule ne rend pas la source Antigravity lisible', () => {
@@ -140,5 +145,25 @@ test('page laissée ouverte : l\'âge seul à chaque minute, tout au changement 
     assert.equal(apres('2026-12-27T10:01:00Z'), 'vueAge');
   } finally {
     Object.assign(DESSINS_VUE, origine);
+  }
+});
+
+test('horloge : l\'âge suit chaque minute, et tout de suite au retour sur l\'onglet', t => {
+  t.mock.timers.enable({ apis: ['Date', 'setInterval'], now: Date.parse(LU_CLAUDE) });
+  const el = new Noeud('p'), ecouteurs = {};
+  globalThis.document.querySelectorAll = s => (s === '[data-draw="vueAge"]' ? [el] : []);
+  globalThis.document.addEventListener = (type, f) => { ecouteurs[type] = f; };
+  Object.assign(etat, { charge: true, source: 'claude', tables: { reglages: reglages(LU_CLAUDE) } });
+  suivreHeure();
+  assert.equal(el.textContent, 'Données à jour à l\'instant');
+  brancherHorloge();
+  t.mock.timers.tick(5 * MINUTE);
+  assert.equal(el.textContent, 'Données à jour il y a 5 min');
+  // Onglet caché : le navigateur espace ou suspend les minuteries
+  t.mock.timers.setTime(Date.parse(LU_CLAUDE) + 40 * MINUTE + 1);
+  for (const [visibilityState, texte] of [['hidden', /./], ['visible', /il y a 40 min$/]]) {
+    globalThis.document.visibilityState = visibilityState;
+    ecouteurs.visibilitychange();
+    assert.match(el.textContent, texte);
   }
 });

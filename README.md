@@ -169,11 +169,11 @@ previews. This needs Node.js 22.15 or later; otherwise, or if the database canno
 previous runs and from the index kept by the sonar plugin, and a warning says so. All this is saved from now on, even if
 Antigravity deletes a transcript later.
 
-These answers are priced at public API rates (an equivalent, not a bill) in `donnees-antigravity.json` and in seven tables
-of their own in `export/`: `jours_antigravity`, `projets_antigravity`, `modeles_antigravity`, `heures_antigravity` (per
-hour of the day), `sessions_antigravity`, `compactages_antigravity` and `reglages_antigravity` (when the transcripts were
-read). They are never added to Claude Code's figures, which do not change. In these tables, `null` means "not provided" or "unknown", not 0.
-Turning the key off removes them at the next `update`; the archive stays.
+These answers are priced at public API rates (an equivalent, not a bill) in `donnees-antigravity.json` and in seven
+tables of their own in `export/`: `jours_antigravity`, `projets_antigravity`, `modeles_antigravity`,
+`heures_antigravity` (per hour of the day), `sessions_antigravity`, `compactages_antigravity` and
+`reglages_antigravity` (when the transcripts were read). They are never added to Claude Code's figures, which do not
+change. In these tables, `null` means "not provided" or "unknown", not 0. Turning the key off removes them at the next `update`; the archive stays.
 
 On the dashboard, a **Claude Code | Antigravity** selector then appears in the sidebar (Claude Code first; the choice is
 remembered). Both views share one layout and the same controls: key figures, one card per model, days / weeks / months,
