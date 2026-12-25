@@ -146,6 +146,7 @@ export const PHRASES = {
           const origine = depuis.mesureAvant ? avantReset : ' projetés';
           let sur = depuis.plafond ? `, sur environ ${depuis.plafond}${origine}` : ', plafond pas encore estimé';
           if (depuis.atteint && !depuis.mesureAvant) sur = ', plafond atteint';
+          if (horsPC) sur += `, plus ${horsPC} du forfait pris hors de ce PC`;
           return `${depuis.conso}${unite} depuis le reset du ${depuis.date}${sur}. Semaine entière : ${conso}.`;
         }
         let texte = conso + unite;
@@ -315,6 +316,7 @@ export const PHRASES = {
           const origine = depuis.mesureAvant ? avantReset : ' projected';
           let sur = depuis.plafond ? `, out of about ${depuis.plafond}${origine}` : ', cap not estimated yet';
           if (depuis.atteint && !depuis.mesureAvant) sur = ', cap reached';
+          if (horsPC) sur += `, plus ${horsPC} of the plan used off this PC`;
           return `${depuis.conso}${unite} since the reset on ${depuis.date}${sur}. Whole week: ${conso}.`;
         }
         let texte = conso + unite;
