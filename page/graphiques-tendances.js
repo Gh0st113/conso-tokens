@@ -144,8 +144,7 @@ const MESURES = {
   mois: { parBarre: 42, date: [56, 76], plein: 0.76, max: 96 },
 };
 const DEMI_MENTION = 34; // moitié de « in progress », la plus large des mentions, avec un peu d'air
-// Sous cette largeur de barre (plus d'un an de jours), le contour se confondrait avec les barres voisines
-const BARRE_MIN_CONTOUR = 6;
+const Y_JOUR_EN_COURS = 16; // ligne de base de la mention du jour en cours, dans la marge du haut
 
 // Dates de l'axe : un jour de remise à zéro sur `pas` quand la période en a, sinon une colonne sur `pas`, comptée
 // depuis la fin pour que la plus récente soit toujours datée
@@ -155,6 +154,14 @@ function etiquettesAxe(colonnes, grain, resets, place) {
   return new Set(reperes.filter((_, rang) => (reperes.length - 1 - rang) % pas === 0).map(i => colonnes[i].cle));
 }
 
+const valeurInconnue = colonne => colonne.parts.some(p => p.v === null);
+
+// La mention du jour en cours reste au-dessus des barres, contours et valeurs inconnues qu'elle surplombe
+function margeHauteJours(colonnes) {
+  if (!colonnes.some(c => c.enCours && c.appels)) return 12;
+  return Y_JOUR_EN_COURS + (colonnes.some(valeurInconnue) ? 22 : 12);
+}
+
 export function dessinerTendances(el, ctx) {
   const d3 = globalThis.d3, { grain, colonnes: brutes } = calculerTendances(ctx);
   preparerZone(el);
@@ -162,13 +169,14 @@ export function dessinerTendances(el, ctx) {
   const resets = resetsDesColonnes(ctx, grain, brutes);
   synchroniserLegendesResets(resets, grain);
   if (!brutes.length) return;
-  const colonnes = brutes.map(c => ({ ...c, enCours: estEnCours(c.cle, grain, ctx) }));
+  const maintenant = Date.now();
+  const colonnes = brutes.map(c => ({ ...c, enCours: estEnCours(c.cle, grain, ctx, maintenant) }));
   const mesures = MESURES[grain], multi = multiAnnees(colonnes.map(c => c.cle));
   const coupees = new Set(grain === 'semaines' ? resets.declares.map(r => r.cle) : []);
   // À droite, la moitié de la dernière date ; en haut, la place des mentions « en cours » et « incomplète », et du
   // repère de reset au-dessus d'elles
   let haut = coupees.size ? 46 : 24;
-  if (grain === 'jours') haut = colonnes.some(c => c.enCours && c.appels) ? 28 : 12;
+  if (grain === 'jours') haut = margeHauteJours(colonnes);
   const marges = { t: haut, r: multi ? 42 : 22, b: 26, l: 54 }, hauteur = 260;
   const largeur = largeurGraphe(el, colonnes.length, mesures.parBarre, marges);
   const x = d3.scaleBand(colonnes.map(c => c.cle), [marges.l, largeur - marges.r]);
@@ -212,18 +220,16 @@ export function dessinerTendances(el, ctx) {
     .attr('d', s => s.trace).attr('fill', s => s.couleur);
   // Jour, semaine ou mois en cours : contour, car son total n'est pas définitif. Pas de couleur atténuée : celle d'un
   // modèle y devenait celle d'une version plus ancienne.
-  const hautContour = c => y(c.total ?? 0) - (c.parts.some(p => p.v === null) ? 14 : 4);
+  const hautContour = c => y(c.total ?? 0) - (valeurInconnue(c) ? 14 : 4);
   // Barres serrées des jours : le contour s'arrête à mi-chemin de la voisine
   const bord = grain === 'jours' ? Math.min(4, (x.step() - largeurBarre) / 2) : 4;
-  const contourLisible = grain !== 'jours' || largeurBarre >= BARRE_MIN_CONTOUR;
-  const cernees = contourLisible ? colonnes.filter(c => c.enCours && c.appels) : [];
-  svg.append('g').selectAll('rect').data(cernees).join('rect')
+  svg.append('g').selectAll('rect').data(colonnes.filter(c => c.enCours && c.appels)).join('rect')
     .attr('class', 'cc-en-cours').attr('fill', 'none').attr('rx', 4)
     .attr('stroke', 'var(--color-fg-muted)').attr('stroke-width', 1.5).attr('stroke-dasharray', '4 3')
     .attr('x', c => gauche(c.cle) - bord).attr('width', largeurBarre + 2 * bord)
     .attr('y', hautContour).attr('height', c => hauteur - marges.b - hautContour(c));
   // Valeur inconnue : contour en pointillé au-dessus du connu, pour ne pas passer pour une colonne sans réponse
-  svg.append('g').selectAll('rect').data(colonnes.filter(c => c.parts.some(p => p.v === null))).join('rect')
+  svg.append('g').selectAll('rect').data(colonnes.filter(valeurInconnue)).join('rect')
     .attr('class', 'cc-vue-inconnu').attr('fill', 'none').attr('rx', 2)
     .attr('x', c => gauche(c.cle)).attr('width', largeurBarre)
     .attr('y', c => y(c.total ?? 0) - 11).attr('height', 9);
@@ -244,11 +250,12 @@ export function dessinerTendances(el, ctx) {
     .attr('text-anchor', 'middle').style('font-size', 'var(--cds-font-size-caption)')
     .attr('fill', c => (c.enCours ? 'var(--color-fg-muted)' : 'var(--color-warn)'));
   // Jour en cours : dans la marge du haut, car plus bas la mention, large de plusieurs jours, couvrirait les traits de
-  // remise à zéro ; ramenée dans le cadre, car ce jour est toujours tout à droite
+  // remise à zéro. Ce jour est tout à droite : sans la place de centrer le mot, il finit au bord du cadre
+  const auBord = c => milieu(c.cle) > largeur - DEMI_MENTION;
   svg.append('g').selectAll('text').data(grain === 'jours' ? colonnes.filter(c => c.enCours && c.appels) : [])
     .join('text').text(tr('en.cours'))
-    .attr('x', c => Math.min(milieu(c.cle), largeur - DEMI_MENTION)).attr('y', marges.t - 12)
-    .attr('text-anchor', 'middle').style('font-size', 'var(--cds-font-size-caption)')
+    .attr('x', c => (auBord(c) ? largeur : milieu(c.cle))).attr('y', Y_JOUR_EN_COURS)
+    .attr('text-anchor', c => (auBord(c) ? 'end' : 'middle')).style('font-size', 'var(--cds-font-size-caption)')
     .attr('fill', 'var(--color-fg-muted)');
   // Semaine coupée par un reset : une ligne plus haut si une mention, même voisine, occupe déjà la place
   const pres = i => colonnes.slice(Math.max(0, i - portee), i + portee + 1).some(c => c.enCours || c.manque);

@@ -47,7 +47,9 @@ const proche = (noeud, nom, attendu) => {
   const lu = Number(noeud.getAttribute(nom));
   assert.ok(Math.abs(lu - attendu) < 1e-6, `${nom} : ${lu} au lieu de ${attendu}`);
 };
-function dessiner(grain, { resets = RESETS, source = 'claude', anciens = [] } = {}) {
+function dessiner(grain, {
+  resets = RESETS, source = 'claude', anciens = [], largeur = 1000, modele = '', jours = [],
+} = {}) {
   legende.replaceChildren(...LEGENDES.map(classe => {
     const n = new Noeud('span');
     n.className = classe;
@@ -57,17 +59,18 @@ function dessiner(grain, { resets = RESETS, source = 'claude', anciens = [] } = 
   const tables = vueClaude({
     details: ok([...anciens, detail('2026-11-16', '2026-11-15'), detail('2026-11-18', '2026-11-15'),
       detail('2026-11-24', '2026-11-22'), detail('2026-12-02', '2026-11-29')]),
-    jours: ok([]), sessions: ok([]), resets: ok(resets),
+    jours: ok(jours), sessions: ok([]), resets: ok(resets),
     semaines: ok(['2026-11-15', '2026-11-22', '2026-11-29'].map(debut => (
       { debut, manque: debut === '2026-11-29' ? 'journaux absents' : '' }))),
     mois: ok(['2026-11', '2026-12'].map(mois => ({ mois, manque: '' }))),
   });
   const ctx = Object.create(ctxPage, Object.getOwnPropertyDescriptors({
-    source, grain, periode: 'tout', filtreSessions: { modele: '' },
+    source, grain, periode: 'tout', filtreSessions: { modele },
     premierJour: () => premierJourDonnees(tables), dernierJour: () => dernierJourDonnees(tables),
     table: nom => tables[nom] ?? { status: 'error', data: [] },
   }));
   const el = new Noeud('div');
+  el.clientWidth = largeur;
   dessinerTendances(el, ctx);
   const noeuds = el.tous();
   const survoler = i => {
@@ -114,20 +117,42 @@ test('jours : aujourd\'hui a son contour et sa mention, au-dessus des traits et 
     const hautTraits = Math.min(...noeuds.filter(n => n.tagName === 'line' && n.getAttribute('stroke-width'))
       .map(n => Number(n.getAttribute('y1'))));
     const y = Number(mention[0].getAttribute('y'));
-    assert.ok(y >= 12 && y <= hautTraits - 8, `mention à ${y}, traits à partir de ${hautTraits}`);
+    assert.ok(y >= 12 && y <= Number(contour[0].getAttribute('y')) - 4, `${source} : mention à ${y}`);
+    if (source === 'claude') assert.ok(y <= hautTraits - 8, `mention à ${y}, traits à partir de ${hautTraits}`);
     // « incomplète » reste réservée aux semaines et aux mois
     assert.ok(!noeuds.some(n => n.tagName === 'text' && n.textContent === 'incomplète'));
   }
   // 91 jours : colonnes de 10 px, contour sans toucher la voisine ; centré sur la barre, le mot sortirait du cadre
   const trimestre = enCours(dessiner('jours', { anciens: [detail('2026-09-03', '2026-08-30')] }).noeuds);
   assert.ok(Number(trimestre.contour[0].getAttribute('x')) >= abscisse(90, 0, 91));
-  proche(trimestre.mention[0], 'x', 1000 - 34);
-  // Deux ans : barres de 5 px, le mot seul
-  const deuxAns = enCours(dessiner('jours', { anciens: [detail('2024-12-02', '2024-12-01')] }).noeuds);
-  assert.deepEqual([deuxAns.contour.length, deuxAns.mention.length], [0, 1]);
+  proche(trimestre.mention[0], 'x', 1000);
+  assert.equal(trimestre.mention[0].getAttribute('text-anchor'), 'end');
+  // Téléphone, puis deux ans : barres de 5 px, contour et mot toujours là
+  for (const options of [{ largeur: 316, anciens: [detail('2026-11-03', '2026-11-01')] },
+    { anciens: [detail('2024-12-02', '2024-12-01')] }]) {
+    const { contour, mention } = enCours(dessiner('jours', options).noeuds);
+    assert.deepEqual([contour.length, mention.length], [1, 1]);
+  }
+  // Modèle sans prix aujourd'hui, au sommet de l'échelle : son repère relève le contour, le mot reste au-dessus
+  const inconnu = { ...detail('2026-12-02', '2026-11-29'), modele: 'Inconnu 1', cout: 0, sansTarif: true };
+  const { noeuds } = dessiner('jours', { anciens: [inconnu] }), sansPrix = enCours(noeuds);
+  assert.equal(noeuds.filter(n => n.getAttribute('class') === 'cc-vue-inconnu').length, 1);
+  assert.ok(Number(sansPrix.mention[0].getAttribute('y')) <= Number(sansPrix.contour[0].getAttribute('y')) - 4);
+  // Modèle choisi sans réponse aujourd'hui : ni contour vide ni mention
+  const haiku = { ...detail('2026-11-17', '2026-11-15'), modele: 'Haiku 5.5' };
+  const filtre = enCours(dessiner('jours', { anciens: [haiku], modele: 'Haiku 5.5' }).noeuds);
+  assert.deepEqual([filtre.contour.length, filtre.mention.length], [0, 0], 'aucune réponse aujourd\'hui');
   t.mock.timers.setTime(Date.parse('2026-12-03T15:00:00Z'));
   const { contour, mention } = enCours(dessiner('jours').noeuds);
   assert.deepEqual([contour.length, mention.length], [0, 0], 'données arrêtées la veille');
+});
+
+test('jours sans journaux : bande orange, sans le mot « incomplète » des semaines et des mois', () => {
+  const { noeuds } = dessiner('jours', { jours: [{ jour: '2026-11-17', manque: 'journaux absents' }] });
+  const bandes = noeuds.filter(n => n.tagName === 'rect' && n.getAttribute('fill') === 'var(--color-warn)');
+  assert.equal(bandes.length, 1);
+  proche(bandes[0], 'x', abscisse(1, 0, 17));
+  assert.ok(!noeuds.some(n => n.tagName === 'text' && n.textContent === 'incomplète'));
 });
 
 test('semaines : un repère ↺ par semaine coupée, légende et détail au survol', () => {

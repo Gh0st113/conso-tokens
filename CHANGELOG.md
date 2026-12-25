@@ -8,8 +8,8 @@ All notable changes to `conso-tokens` are listed here. The format follows
 
 ### Added
 
-- Trends by day: the current day has a dashed outline and says "in progress", as the current week and month already do.
-  Its total is not final. Both views.
+- Both views: in the trends by day, the current day has a dashed outline and says "in progress", as the current week
+  and month already do, because its total is not final.
 
 ### Fixed
 
