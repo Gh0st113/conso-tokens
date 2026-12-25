@@ -107,6 +107,21 @@ test('vue Antigravity : modèles distincts deux à deux et du gris neutre, aussi
   verifierTeintes(VUES, TEINTES_ANTIGRAVITY);
 });
 
+test('entre les vues : une teinte propre à Antigravity ne reprend pas celle d\'un modèle de Claude Code', () => {
+  // Opus et Sonnet sont partagés exprès. Carbon est noir par choix, près du plus ancien Opus : jamais affichés ensemble
+  const propres = TEINTES_ANTIGRAVITY.filter(t => t.startsWith('--cc-vue-') && t !== '--cc-vue-f0');
+  assert.equal(propres.length, 6);
+  for (const [theme, v] of Object.entries(VUES)) {
+    for (const teinte of propres) {
+      for (const autre of TEINTES_CLAUDE) {
+        // Un peu moins que dans une même vue (15) : ces couleurs ne sont jamais côte à côte
+        const ecart = distance(oklab(v[teinte], 'normale'), oklab(CLAUDE[theme][autre], 'normale'));
+        assert.ok(ecart >= 14, `${theme}, ${teinte} et ${autre} : ${ecart.toFixed(1)}`);
+      }
+    }
+  }
+});
+
 test('chaque vue : mêmes couleurs en sombre choisi et en sombre du système', () => {
   const duSysteme = variables(':root:not([data-theme="light"]) .cc.cc-source-antigravity');
   assert.deepEqual(duSysteme, variables(':root[data-theme="dark"] .cc.cc-source-antigravity'));

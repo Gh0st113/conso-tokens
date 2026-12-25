@@ -194,7 +194,9 @@ read and write files, and print. Everything else is in `lib/`; only `config`, `t
   - `modeles.js`: name, symbol, version and colour of a model, for both sources. `nomModele` makes a readable name from
     any slug; `FAMILLES_CLAUDE` declares each Claude family's hues (Opus and Sonnet grade their three latest versions
     across the full history, then fall back to neutral grey), and Antigravity reuses `--cc-opus-0` and `--cc-sonnet-0`
-    alongside its Gemini hues (`--cc-vue-f0` to `f4`). All hues are checked for colour blindness in `couleurs.test.mjs`;
+    alongside its Gemini hues (`--cc-vue-f0` to `f4`) and two GPT hues (`--cc-vue-g0`, `g1`), given to the two most
+    recent GPT models of the history. All hues are checked for colour blindness in `couleurs.test.mjs`, which also keeps
+    the hues of Antigravity apart from those of Claude Code (except Carbon, black on purpose, and the shared ones);
     models sharing a hue share one legend entry (`legendeModeles`).
   - `vue-calcul.js`: pure computations of the shared blocks and their three CSV files. The period is clipped to the
     data; averages follow the dollars / tokens unit, and cost averages leave out replies without a known price; the model
