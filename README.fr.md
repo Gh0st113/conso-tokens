@@ -2,93 +2,123 @@
 
 [English](README.md) · **Français**
 
-Tableau de bord **100 % local et hors ligne** pour suivre votre usage de Claude Code : coût équivalent API par semaine
-de forfait, mois calendaire, jour, dossier, modèle et session, reconstructions du cache, taille du contexte et
-estimation du **plafond hebdo** en dollars.
+Tableau de bord **100 % local** de votre usage de **Claude Code** et de **Google Antigravity** : où en est votre
+semaine, ce que cet usage coûterait au prix de l'API, et ce qui le consomme.
 
-Il ne lit que les compteurs de jetons et horodatages de `~/.claude/projects` (et, sous Windows, l'historique Cowork local si présent ; en option, les transcripts et dossiers de conversation d'Antigravity, éteints par défaut), **jamais le contenu de vos conversations** (sauf le bandeau de limite `<synthetic>` pour dater les limites atteintes). Aucune dépendance npm, aucun compte cloud, interface bilingue **FR / EN** en thème **sombre ou clair**.
+Il lit les compteurs de jetons, l'heure, le modèle et le dossier, **jamais le contenu de vos conversations** (seule
+exception : le message de limite atteinte de Claude Code, pour sa date). Aucune dépendance npm, aucun compte.
 
-![Tableau de bord conso-tokens en mode sombre : barre latérale, jauge de la semaine de forfait avec son rythme, chiffres clés et une carte par modèle](docs/apercu-cockpit-fr.png)
+| Claude Code | Google Antigravity |
+|---|---|
+| <img src="docs/apercu-cockpit-fr.png" alt="Synthèse de la vue Claude Code : jauge de la semaine de forfait et chiffres clés" width="400"> | <img src="docs/apercu-antigravity-fr.png" alt="Synthèse de la vue Antigravity : jauge de la semaine Gemini et chiffres clés" width="400"> |
 
-<sub>Captures générées avec des **données simulées** (`demo/generer-demo.mjs`), pas un usage réel.</sub>
+Un sélecteur passe d'un outil à l'autre : même page, chiffres jamais additionnés. En français ou en anglais, en sombre
+ou en clair.
+
+<sub>Toutes les captures montrent des **données simulées** (`demo/generer-demo.mjs`), pas un usage réel.</sub>
 
 ## Démarrage rapide
 
-**Prérequis** : Node.js 22+ (zéro dépendance ; journaux Claude Code dans `~/.claude/projects`, ou `--demo` pour essayer sans journaux).
+Il faut [Node.js](https://nodejs.org) 22 ou plus récent. Pour essayer tout de suite, avec des données simulées :
 
-### Via npm (recommandé)
+```bash
+npx conso-tokens serve --demo
+```
+
+Pour suivre votre propre usage :
 
 ```bash
 npm install -g conso-tokens
-conso-tokens update     # lit vos journaux → ~/.conso-tokens/data/export/
-conso-tokens serve      # ouvre le tableau de bord sur http://127.0.0.1:8421/
+conso-tokens update     # lit vos journaux
+conso-tokens serve      # ouvre le tableau de bord dans le navigateur
 ```
 
-Aucune configuration n'est requise. Ensuite, `conso-tokens serve` suffit au quotidien : le bouton **Actualiser** de la barre latérale relance `update` en un clic (~1 s sur les actualisations suivantes grâce à la lecture incrémentale) et affiche la durée et `CONTRÔLES : OK`.
+Ensuite, `conso-tokens serve` suffit : le bouton **Actualiser** relit les journaux. Sous Windows, si PowerShell bloque
+la commande, remplacez `conso-tokens` par `conso-tokens.cmd`.
 
-> Sous Windows, si PowerShell bloque les scripts `.ps1`, utilisez `conso-tokens.cmd`.
+### Claude Code : gardez vos journaux plus longtemps
 
-### Essayer instantanément (sans journaux)
+Claude Code est lu sans rien régler, mais il **efface ses journaux après 30 jours**. Ce qui est effacé avant d'avoir été
+lu est perdu pour le tableau de bord. Mieux vaut allonger ce délai tout de suite, dans `~/.claude/settings.json`
+(fichier à créer s'il n'existe pas ; sinon, ajoutez la clé aux autres) :
 
-```bash
-npx conso-tokens serve --demo   # ou : conso-tokens serve --demo
+```json
+{ "cleanupPeriodDays": 365 }
 ```
 
-Ouvre le tableau de bord complet en quelques secondes sur 8 semaines simulées dans un dossier temporaire isolé supprimé à l'arrêt — sans toucher à `~/.claude` ni à `config.local.json`.
+Ce que conso-tokens a déjà lu reste dans sa propre archive, même une fois les journaux effacés.
 
-### Depuis un clone GitHub
+### Antigravity : une clé à ajouter
 
-```bash
-git clone https://github.com/Gh0st113/conso-tokens
-cd conso-tokens
-node cli.mjs update
-node cli.mjs serve
+Dans le dossier `~/.conso-tokens`, créez le fichier `config.local.json` avec cette clé (ou ajoutez-la s'il existe
+déjà) :
+
+```json
+{ "antigravity": { "enabled": true } }
 ```
 
-*(Optionnel : `npm link` dans le clone met la commande `conso-tokens` dans le PATH tout en gardant les données dans le clone.)*
+Cliquez sur **Actualiser**, puis choisissez **Antigravity** en haut à gauche. Cela marche aussi sans Claude Code : la
+vue Claude Code reste alors vide.
 
-### Mettre à jour
+### Conseillé : sonar
 
-- **Via npm** : arrêtez `conso-tokens serve` s'il tourne, lancez `npm install -g conso-tokens@latest`, puis relancez
-  `conso-tokens serve` et cliquez sur **Actualiser** (ou lancez `conso-tokens update`).
-- **Depuis un clone GitHub** : arrêtez `node cli.mjs serve` s'il tourne, lancez `git pull` puis `node cli.mjs update`,
-  et relancez `node cli.mjs serve`.
+[sonar](https://github.com/Gh0st113/sonar) relève le pourcentage officiel de vos quotas dans les deux outils. Sans lui,
+pas de jauge de la semaine pour Antigravity, et des plafonds moins précis pour Claude Code.
 
 ## Ce que vous voyez
 
-- **Semaine de forfait en cours, d'un coup d'œil** : une jauge de ce que ce PC a consommé et, dans un second ton, de
-  l'usage **hors PC** repéré, face au plafond et à la semaine précédente.
-- **Plafond hebdo, plafond Fable & fenêtres de 5 h** : prix de 100 % du forfait en `$` et en jetons de sortie (atteint,
-  projeté ou en fourchette), historique semaine par semaine dans un tableau à trier et à déplier, nuages de points
-  défilants à axe Y recadré (`//`) et moustaches quotidiennes min-max/médiane sur petit écran pour voir si le plafond
-  bouge, détection **hors PC** (claude.ai, téléphone, Cowork distant), repères de changement de forfait (`plans`) et
-  carte **Plafond hebdo Fable** automatique dès que les journaux, sonar ou `readings.json` remontent une limite hebdo
-  Fable.
-- **Tendances & filtres globaux** : coûts ou jetons empilés par modèle par **jour, semaine de forfait ou mois
-  calendaire** (`Jours | Semaines | Mois`, jetons *advisor* inclus, selon `timeZone` IANA), et par **heure de la journée
-  et jour de la semaine**, pilotés par un filtre de période unique (**7 j / 30 j / 90 j / 1 an / année / tout / plage
-  personnalisée `Dates…`**) et une seule bascule **dollars / jetons**, avec des chiffres clés synchronisés sur la période
-  active et une barre compacte sticky sur mobile/écran étroit.
-- **Modèles** : une carte par modèle avec ses réponses, ses jetons, sa sortie et son coût par réponse ; cliquer sur une
-  carte filtre la page. Un modèle sans tarif a un coût `inconnu`, jamais 0 $.
-- **Sessions interactives & dossiers** : répartition par dossier de travail (cliquer sur un dossier filtre les sessions),
-  plus le top 30 des sessions les plus coûteuses, avec recherche, tri et filtres par dossier ou modèle.
-- **Santé du contexte & du cache** : répartition volume vs coût (lecture/écriture cache, sortie, entrée), part des
-  appels > 150k jetons face à l'objectif réglable (`contextGoal`), et causes des **reconstructions du cache** par fil
-  (principal vs sous-agents : compactage, pause > TTL, consignes/outils changés, changement de modèle).
-- **Partage anonymisé, CSV & autocontrôles** : **Noms des dossiers : Masqués** dans le menu Réglages (`Dossier 1`,
-  `Dossier 2`… partout dans les graphes, filtres, sessions et exports pour des captures anonymisées), export **⬇ CSV**
-  hors ligne protégé contre l'injection de formules (plafond hebdo, plafond Fable, jours, heures, toutes les sessions
-  filtrées), et contrôles de cohérence automatiques après chaque export (`CONTRÔLES : OK`).
-- **Google Antigravity (en option)** : avec la clé `antigravity` allumée, un sélecteur **Claude Code | Antigravity** montre
-  son usage dans la même mise en page, avec ses propres données : quotas hebdo (avec le plugin sonar), sessions avec leurs
-  sous-agents, et compactages comptés à part. Les deux sources ne sont jamais additionnées.
+### Votre semaine tiendra-t-elle ?
 
-> **Relevés de `%` de quota** : avec le projet compagnon [**sonar**](https://github.com/Gh0st113/sonar) (`~/.claude/sonar/quota-log.jsonl`), l'estimation du plafond hebdo est automatique et précise. Sans sonar, le tableau exploite les événements de limite des journaux Claude Code (plus d'éventuels relevés saisis dans `readings.json`).
+La barre montre ce qui est consommé, le trait vertical la part de la semaine déjà écoulée. Après 24 heures, une
+étiquette dit où vous arriverez à ce rythme.
 
-![Tendances en mode clair : coût par semaine de forfait empilé par modèle, et usage par heure](docs/apercu-tendances-fr.png)
+![Claude Code : jauge de la semaine de forfait, avec son rythme et la date de remise à zéro][semaine-claude]
 
-## Commandes
+![Antigravity : jauge de la semaine Gemini, avec son rythme ; Claude et GPT repliés dessous][semaine-antigravity]
+
+### Combien vaut votre forfait ?
+
+**Claude Code seulement.** Le plafond estimé de chaque semaine, au prix de l'API, face à ce que vous avez consommé.
+
+![Claude Code : plafond hebdo estimé de huit semaines, au-dessus du consommé de chacune][plafond]
+
+### Quels modèles coûtent le plus ?
+
+**Vue Antigravity.** Une carte par modèle. Un clic filtre les chiffres clés, les jours, les heures, les jetons et les
+sessions.
+
+![Antigravity : une carte par modèle, avec son symbole, son coût, ses réponses et ses jetons][modeles]
+
+### Comment votre usage évolue-t-il ?
+
+**Vue Claude Code.** Par jour, par semaine ou par mois, en dollars ou en jetons.
+
+![Claude Code : coût par semaine de forfait, empilé par modèle][tendances]
+
+### À quelles heures ?
+
+**Vue Antigravity.** Plus la case est vive, plus la tranche de deux heures a coûté.
+
+![Antigravity : coût par tranche de deux heures, jour par jour et sur une semaine type][heures]
+
+### Quels dossiers et quelles sessions ?
+
+**Vue Claude Code**, puis **vue Antigravity.** Un clic sur un dossier filtre les sessions.
+
+![Claude Code : coût par dossier de travail][dossiers]
+
+![Antigravity : les sessions les plus coûteuses, avec leur modèle, leurs réponses et leurs jetons][sessions]
+
+**Et aussi** : la taille du contexte, l'export CSV, les noms de dossiers masqués pour partager une capture, et des
+contrôles automatiques après chaque mise à jour (`CONTRÔLES : OK`). Pour Claude Code, le plafond Fable, celui des
+fenêtres de 5 h, l'usage repéré hors de ce PC et les reconstructions du cache.
+
+---
+
+## Documentation détaillée
+
+<details>
+<summary><strong>Commandes</strong></summary>
 
 | Commande | Rôle |
 |---|---|
@@ -97,21 +127,41 @@ node cli.mjs serve
 | `conso-tokens aggregate` | Lit les journaux → `donnees.json` (`--logs <dir>`, `--output <file>`, `--quota-log <file>`, `--full`) |
 | `conso-tokens export` | Génère `export/*.json` depuis `donnees.json` + contrôles |
 | `conso-tokens prices` | Met à jour `tarifs.json` depuis la page Pricing officielle (`--page <fichier>`) |
-| `conso-tokens page` | Affiche les chemins de `page/` (site statique autonome) et `export/` |
+| `conso-tokens page` | Affiche les chemins de `page/` et `export/`, pour héberger la page ailleurs |
 | `conso-tokens --version` | Affiche la version installée (`conso-tokens help` pour l'aide complète) |
 
 <sub>Les anciens noms français (`maj`, `servir`, `agreger`, `exporter`, `tarifs`, `aide`, `--journaux`, `--sortie`, `--journal-quota`, `--sans-ouvrir`) restent tous acceptés.</sub>
 
-## Hébergement statique (nginx / Caddy / TrueNAS)
-
-`page/` est un site HTML5 autonome (modules ES + D3.js v7 embarqué, chemins relatifs `./export/*.json`). Vous pouvez le servir avec votre dossier `export/` depuis n'importe quel serveur HTTP statique (en excluant `page/package.json` dans un clone). Sans le serveur Node local, la carte **Actualiser** reste masquée automatiquement.
-
----
-
-## Documentation détaillée
+</details>
 
 <details>
-<summary><strong>Lancer automatiquement en arrière-plan sous Windows</strong> (sans fenêtre ouverte)</summary>
+<summary><strong>Mettre à jour, installer depuis un clone GitHub</strong></summary>
+
+**Mettre à jour**
+
+- **Via npm** : arrêtez `conso-tokens serve` s'il tourne, lancez `npm install -g conso-tokens@latest`, puis relancez
+  `conso-tokens serve` et cliquez sur **Actualiser** (ou lancez `conso-tokens update`).
+- **Depuis un clone GitHub** : arrêtez `node cli.mjs serve` s'il tourne, lancez `git pull` puis `node cli.mjs update`,
+  et relancez `node cli.mjs serve`.
+
+**Installer depuis un clone GitHub**
+
+```bash
+git clone https://github.com/Gh0st113/conso-tokens
+cd conso-tokens
+node cli.mjs update
+node cli.mjs serve
+```
+
+*(Optionnel : `npm link` dans le clone met la commande `conso-tokens` dans le PATH tout en gardant les données dans le
+clone.)*
+
+Dans un clone, `config.local.json` se place à la racine du dossier.
+
+</details>
+
+<details>
+<summary><strong>Lancer en arrière-plan sous Windows</strong> (sans fenêtre ouverte)</summary>
 
 Lancer `conso-tokens serve` dans un terminal classique garde la fenêtre ouverte (la fermer coupe
 `http://127.0.0.1:8421/`). Sous Windows 10/11, `conhost.exe --headless` fait tourner le serveur local en silence, sans
@@ -142,9 +192,10 @@ Une fois la mise à jour faite, double-cliquez à nouveau sur le raccourci dans 
 </details>
 
 <details>
-<summary><strong>Configuration facultative</strong> — <code>config.local.json</code>, resets, changements de forfait et relevés manuels</summary>
+<summary><strong>Configuration</strong> — <code>config.local.json</code></summary>
 
-Copiez `config.exemple.json` en `config.local.json` (dans `~/.conso-tokens/` pour le paquet npm, ou à la racine d'un clone).
+Tout est facultatif. Créez `config.local.json` dans `~/.conso-tokens/` (paquet npm) ou à la racine d'un clone, avec
+seulement les clés utiles : [`config.exemple.json`](config.exemple.json) en montre un exemple pour presque chacune.
 
 | Clé *(ancien nom accepté)* | Rôle |
 |---|---|
@@ -154,39 +205,50 @@ Copiez `config.exemple.json` en `config.local.json` (dans `~/.conso-tokens/` pou
 | `weeklyReset` *(remiseAZero)* | Jour et heure UTC du reset hebdo : `{ "day": "monday", "hourUTC": "08:00" }` (défaut : dimanche 10:00 UTC) |
 | `timeZone` | Fuseau horaire des jours calendaires (nom IANA, ex. `"America/New_York"`, `"Asia/Tokyo"` ; défaut `"Europe/Paris"`) |
 | `resets` | Resets utilisés : `{ "AAAA-MM-JJ": "note" }` ou `[{ "when": "…Z", "type": "weekly" \| "fable" \| "all" }]` |
-| `promotions` | Promotions d'usage temporaires : `[{ "start": "…Z", "end": "…Z", "multiplier": 2, "fable": false, "note": "…" }]` (voir plus bas) |
-| `fableCredits` | Périodes où Fable passe par des crédits d'usage : `[{ "start": "…Z", "end": "…Z" }]` (`end` facultatif, voir plus bas) |
+| `promotions` | Promotions d'usage temporaires : `[{ "start": "…Z", "end": "…Z", "multiplier": 2, "fable": false, "note": "…" }]` (voir le bloc « Resets, promotions… ») |
+| `fableCredits` | Périodes où Fable passe par des crédits d'usage : `[{ "start": "…Z", "end": "…Z" }]` (`end` facultatif, voir le bloc « Resets, promotions… ») |
 | `gaps` *(trous)* | Périodes connues sans journaux : `[["AAAA-MM-JJ", "AAAA-MM-JJ", "raison"]]` |
 | `plans` *(forfaits)* | Changements de forfait déclarés à la main : `{ "2026-01-04": "Pro", "2026-01-13": "Max 5x" }` (libellé affiché sur la page, semaine de changement marquée indicative) |
 | `cache` | Reconstructions du cache pour `main` et `subagents` : `{ "main": { "ttl": "auto", "minWrite": 20000 }, "subagents": { "ttl": "auto", "minWrite": 10000 } }` (`ttl` : `auto`, `5m` ou `1h`) |
 | `contextGoal` | Objectif max d'appels > 150k : `{ "maxShare": 0.4 }` (défaut `0.5`, entre `0.01` et `1`) |
 | `updateTimeoutSeconds` | Délai maximal par étape (`aggregate`, puis `export`) du bouton Actualiser (`POST /api/update`) : entier `5`–`3600` s (défaut `120` ; surchargé par `--update-timeout`) |
-| `antigravity` | Google Antigravity comme seconde source : `{ "enabled": true }` (défaut : éteinte, `~/.gemini` n'est pas ouvert). Chiffré, exporté dans des tables à part et affiché dans une vue séparée du tableau de bord, voir plus bas |
+| `antigravity` | Google Antigravity comme seconde source : `{ "enabled": true }` (défaut : éteinte, `~/.gemini` n'est pas ouvert), voir le bloc « Antigravity » |
 
 Chaque clé s'écrit en anglais **ou** sous son ancien nom français, pas les deux.
 
-**Antigravity (`antigravity`)** : une fois activée, `update` lit aussi les compteurs de jetons, le modèle et l'heure de
-chaque réponse dans les transcripts locaux d'Antigravity (`~/.gemini`, où rien n'est jamais écrit), **jamais le contenu
-des conversations**, et les garde dans `archive-antigravity.json`, à part de ceux de Claude Code. Le dossier et le
-parent de chaque conversation (sous-agents) viennent de la base d'Antigravity, dont seules les colonnes identifiant,
-parent et dossier sont lues, jamais les titres ni les aperçus. Il faut Node.js 22.15 ou plus ; sinon, ou si la base ne
-peut pas être lue, les dossiers viennent des passages précédents et de l'index tenu par le plugin sonar, et un
-avertissement le dit. Tout cela est conservé dès maintenant, même si Antigravity supprime un transcript plus tard.
+**Noms de dossiers** : les dossiers temporaires de Claude Desktop (`…-Claude-…-scratch-workspaces-…` sous `AppData`,
+`Application Support` ou `.config` / `.local/share`, et `…-Temp-claude-…-scratchpad`) sont regroupés par défaut sous
+`Claude Desktop (scratch)`. `renameProjects` puis `projectPattern` passent avant : une règle à vous peut donc les
+renommer ou les garder séparés. Ces règles sont réappliquées à chaque mise à jour sur tout l'historique, réponses
+archivées comprises, sans réécrire l'archive. Pour partager des captures d'écran, **Noms des dossiers : Masqués** dans
+le menu Réglages remplace chaque nom de dossier par un libellé déterministe (`Dossier 1`, `Dossier 2`…) dans les
+graphiques, le tableau des sessions, les filtres et les exports CSV.
 
-Ces réponses sont chiffrées aux tarifs publics de l'API (un équivalent, pas une facture) dans `donnees-antigravity.json`
-et dans huit tables à part de `export/` : `jours_antigravity`, `projets_antigravity`, `modeles_antigravity`,
-`heures_antigravity` (par heure de la journée), `sessions_antigravity`, `compactages_antigravity`,
-`quotas_antigravity` (quotas hebdo) et `reglages_antigravity` (heure de lecture des transcripts). Elles ne sont jamais ajoutées aux chiffres de Claude Code,
-qui ne changent pas. Dans ces tables, `null` veut dire « non fourni » ou « inconnu », pas 0. Éteindre la clé les
-retire à l'`update` suivant ; l'archive reste.
+</details>
 
-Sur le tableau de bord, un sélecteur **Claude Code | Antigravity** apparaît alors dans la barre latérale (Claude Code
-d'abord ; le choix est mémorisé). Les deux vues ont la même mise en page et les mêmes commandes : chiffres clés, une carte
-par modèle, jours / semaines / mois, heures (une colonne par semaine au-delà de 120 jours), types de jetons avec leur coût,
-taille du contexte, dossiers, sessions, qualité des données et export CSV. Les semaines d'Antigravity sont celles du calendrier, car chacun de
-ses quotas a sa propre remise à zéro. Cliquer sur un modèle ne garde que lui partout, sauf dans les dossiers, dont la table ne connaît pas le modèle. Le détail
-montré au survol est aussi dans les fichiers CSV. « Qualité des données » dit quelle part du coût est à un prix supposé,
-combien de réponses n'ont pas de tarif ou ont un compteur manquant, et ce qu'Antigravity ne fournit pas.
+<details>
+<summary><strong>Antigravity : ce qui est lu, quotas et limites</strong></summary>
+
+**Ce qui est lu** : une fois la clé `antigravity` activée, `update` lit aussi les compteurs de jetons, le modèle et
+l'heure de chaque réponse dans les transcripts locaux d'Antigravity (`~/.gemini`, où rien n'est jamais écrit), **jamais
+le contenu des conversations**, et les garde dans `archive-antigravity.json`, à part de ceux de Claude Code. Le dossier
+et le parent de chaque conversation (sous-agents) viennent de la base d'Antigravity, dont seules les colonnes
+identifiant, parent et dossier sont lues, jamais les titres ni les aperçus. Il faut Node.js 22.15 ou plus ; sinon, ou si
+la base ne peut pas être lue, les dossiers viennent des passages précédents et de l'index tenu par le plugin sonar, et
+un avertissement le dit. Tout cela est conservé dès maintenant, même si Antigravity supprime un transcript plus tard.
+
+**Coût** : ces réponses sont chiffrées aux tarifs publics de l'API (un équivalent, pas une facture) dans
+`donnees-antigravity.json` et dans huit tables à part de `export/` : `jours_antigravity`, `projets_antigravity`,
+`modeles_antigravity`, `heures_antigravity` (par heure de la journée), `sessions_antigravity`,
+`compactages_antigravity`, `quotas_antigravity` (quotas hebdo) et `reglages_antigravity` (heure de lecture des
+transcripts). Elles ne sont jamais ajoutées aux chiffres de Claude Code, qui ne changent pas. Dans ces tables, `null`
+veut dire « non fourni » ou « inconnu », pas 0. Éteindre la clé les retire à l'`update` suivant ; l'archive reste.
+
+**La vue** : la page s'ouvre sur Claude Code la première fois, puis retient votre choix. Les semaines d'Antigravity sont
+celles du calendrier, car chacun de ses quotas a sa propre remise à zéro. Cliquer sur un modèle ne garde que lui
+partout, sauf dans les dossiers, dont la table ne connaît pas le modèle. « Qualité des données » dit quelle part du coût
+est à un prix supposé, combien de réponses n'ont pas de tarif ou ont un compteur manquant, et ce qu'Antigravity ne
+fournit pas.
 
 **Quotas hebdo** : en haut de cette vue, une jauge montre le pourcentage officiel du quota Gemini, et une ligne repliée
 celui des modèles Claude et GPT. Ils viennent du journal du plugin [sonar](https://github.com/Gh0st113/sonar) pour
@@ -211,13 +273,10 @@ Ce que ces coûts ne disent pas :
   total.
 - **Quota partagé entre plusieurs personnes** : l'usage des autres est dans le pourcentage du quota, pas dans les coûts.
 
-**Noms de dossiers** : les dossiers temporaires de Claude Desktop (`…-Claude-…-scratch-workspaces-…` sous `AppData`,
-`Application Support` ou `.config` / `.local/share`, et `…-Temp-claude-…-scratchpad`) sont regroupés par défaut sous
-`Claude Desktop (scratch)`. `renameProjects` puis `projectPattern` passent avant : une règle à vous peut donc les
-renommer ou les garder séparés. Ces règles sont réappliquées à chaque mise à jour sur tout l'historique, réponses
-archivées comprises, sans réécrire l'archive. Pour partager des captures d'écran, **Noms des dossiers : Masqués** dans
-le menu Réglages remplace chaque nom de dossier par un libellé déterministe (`Dossier 1`, `Dossier 2`…) dans les
-graphiques, le tableau des sessions, les filtres et les exports CSV.
+</details>
+
+<details>
+<summary><strong>Resets, promotions, Fable sur crédits et relevés manuels</strong></summary>
 
 **Types de resets (`resets`)** : sous forme de liste (`[{ "when": "AAAA-MM-JJTHH:MMZ", "type": "…", "note": "…" }]`),
 `"weekly"` (ou `"hebdo"`) découpe la semaine tous modèles en segments, tandis que `"fable"` découpe la **fenêtre de
@@ -250,8 +309,8 @@ ce que le forfait a compté. Rien n'est déduit de `plans` : Anthropic a
 au 16 novembre 2026 (23:59 PT), donc en Pro la période actuelle est `[{ "start": "2026-11-17T08:00Z" }]`. Sans cette
 clé, toute réponse Fable compte, comme en Max. Après l'avoir modifiée, lancez `conso-tokens update`.
 
-**Relevés à la main (`readings.json` / `releves.json`)** dans le dossier des données (facultatif, sans sonar ; valeurs
-`< 10 %` ignorées ; `fable` et `fableReset` facultatifs) :
+**Relevés à la main (`readings.json` / `releves.json`)** dans le dossier des données (facultatif, sans sonar ; sous
+10 %, une valeur sert à la jauge mais pas aux plafonds ; `fable` et `fableReset` facultatifs) :
 
 ```json
 [
@@ -267,25 +326,44 @@ clé, toute réponse Fable compte, comme en Max. Après l'avoir modifiée, lance
 </details>
 
 <details>
-<summary><strong>Dossier des données, multi-PC, migration clone → paquet & tests</strong></summary>
+<summary><strong>Données, plusieurs PC et tests</strong></summary>
 
-- **Emplacement des données** : dans `data/` à la racine d'un clone (ou `donnees/` existant), ou dans `~/.conso-tokens/` avec le paquet npm. La variable `CONSO_TOKENS_DIR` (chemin absolu ou `~/…`) surcharge ce dossier.
-- **Passer d'un clone au paquet npm** : *avant* le premier `conso-tokens update`, copiez `config.local.json`, `data/` (qui contient `archive-appels.json`, précieux pour les journaux déjà purgés par Claude Code après 30 jours) et éventuellement `tarifs.json` dans `~/.conso-tokens/`.
+- **Emplacement des données** : dans `data/` à la racine d'un clone (ou `donnees/` existant), ou dans `~/.conso-tokens/`
+  avec le paquet npm. La variable `CONSO_TOKENS_DIR` (chemin absolu ou `~/…`) surcharge ce dossier.
+- **Passer d'un clone au paquet npm** : *avant* le premier `conso-tokens update`, copiez `config.local.json`, `data/`
+  (qui contient `archive-appels.json`, précieux pour les journaux déjà purgés par Claude Code après 30 jours) et
+  éventuellement `tarifs.json` dans `~/.conso-tokens/`.
 - **Journaux d'un autre PC** : `conso-tokens aggregate --logs <chemin/.claude/projects>` (répétable).
-- **Lecture incrémentale** : les fichiers `.jsonl` inchangés (même taille et date de modification) sont sautés aux passages suivants et `archive-appels.json` n'est réécrite qu'en cas de changement. Passez `--full` (à `update` ou `aggregate`) pour forcer la relecture complète et la réécriture de l'archive.
-- **Tests & contrôle croisé** (dans un clone) : `node --test` lance les tests unitaires, serveur, libellés et contrôles sur vos données. `node comparer-ccusage.mjs` compare vos jours à [ccusage](https://github.com/ryoppippi/ccusage) via `npx` (réseau requis, lecture seule).
+- **Lecture incrémentale** : les fichiers `.jsonl` inchangés (même taille et date de modification) sont sautés aux
+  passages suivants et `archive-appels.json` n'est réécrite qu'en cas de changement. Passez `--full` (à `update` ou
+  `aggregate`) pour forcer la relecture complète et la réécriture de l'archive.
+- **Tests & contrôle croisé** (dans un clone) : `node --test` lance les tests unitaires, serveur, libellés et contrôles
+  sur vos données. `node comparer-ccusage.mjs` compare vos jours à [ccusage](https://github.com/ryoppippi/ccusage) via
+  `npx` (réseau requis, lecture seule).
 
 </details>
 
 <details>
-<summary><strong>Hébergement statique : sécurité, sous-chemin et en-têtes HTTP</strong></summary>
+<summary><strong>Héberger la page ailleurs</strong> (nginx, Caddy, TrueNAS)</summary>
 
-- Ouvrir `page/index.html` directement en `file://` ne fonctionne pas (les navigateurs bloquent `fetch` sur fichiers locaux) : passez par un serveur HTTP (`conso-tokens serve`, nginx, Caddy, TrueNAS…).
-- **Sous-chemin** (ex. `/conso/`) : redirigez `/conso` → `/conso/` (barre oblique finale obligatoire pour `./export/_tables.json`).
-- **Exposition minimale** : exposez **uniquement** `export/`, **jamais** le dossier parent (`data/` ou `~/.conso-tokens/`) qui contient `donnees.json`, `archive-appels.json`, `donnees-antigravity.json`, `archive-antigravity.json`, `readings.json` et `config.local.json`.
-- **Durcissement recommandé** : désactivez le listing (`autoindex off` sous nginx, sans `browse` sous Caddy), gardez l'accès privé (LAN ou authentification), et envoyez :
-  - `Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; style-src-attr 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`
-  - `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, `Cross-Origin-Opener-Policy: same-origin`, `Cross-Origin-Resource-Policy: same-origin`
+`page/` est un site HTML5 autonome (modules ES + D3.js v7 embarqué, chemins relatifs `./export/*.json`). Vous pouvez le
+servir avec votre dossier `export/` depuis n'importe quel serveur HTTP statique (en excluant `page/package.json` dans un
+clone). Sans le serveur Node local, la carte **Actualiser** reste masquée automatiquement.
+
+- Ouvrir `page/index.html` directement en `file://` ne fonctionne pas (les navigateurs bloquent `fetch` sur fichiers
+  locaux) : passez par un serveur HTTP (`conso-tokens serve`, nginx, Caddy, TrueNAS…).
+- **Sous-chemin** (ex. `/conso/`) : redirigez `/conso` → `/conso/` (barre oblique finale obligatoire pour
+  `./export/_tables.json`).
+- **Exposition minimale** : exposez **uniquement** `export/`, **jamais** le dossier parent (`data/` ou
+  `~/.conso-tokens/`) qui contient `donnees.json`, `archive-appels.json`, `donnees-antigravity.json`,
+  `archive-antigravity.json`, `readings.json` et `config.local.json`.
+- **Durcissement recommandé** : désactivez le listing (`autoindex off` sous nginx, sans `browse` sous Caddy), gardez
+  l'accès privé (LAN ou authentification), et envoyez :
+  - `Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; style-src-attr 'unsafe-inline';
+    img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors
+    'none'`
+  - `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`,
+    `Cross-Origin-Opener-Policy: same-origin`, `Cross-Origin-Resource-Policy: same-origin`
   - `Cache-Control: no-store` sur `export/*.json`
 
 </details>
@@ -293,9 +371,13 @@ clé, toute réponse Fable compte, comme en Max. Après l'avoir modifiée, lance
 <details>
 <summary><strong>Essayer avec des données simulées</strong> (génération et inspection manuelles)</summary>
 
-`serve --demo` (ci-dessus, ou `node cli.mjs serve --demo` dans un clone) génère 8 semaines fictives à graine fixe avec un journal sonar simulé (~180 $ de plafond) et des conversations Antigravity simulées, garde le bouton **Actualiser** fonctionnel et supprime le dossier temporaire à l'arrêt.
+`serve --demo` (ci-dessus, ou `node cli.mjs serve --demo` dans un clone) génère 8 semaines fictives à graine fixe avec
+un journal sonar simulé (~180 $ de plafond) et des conversations Antigravity simulées, garde le bouton **Actualiser**
+fonctionnel et supprime le dossier temporaire à l'arrêt.
 
-Pour générer et inspecter les fichiers simulés manuellement dans un dossier de votre choix, lancez `demo/generer-demo.mjs` directement via `CONSO_TOKENS_DIR`. Pointé sur le dossier `.conso-tokens` de la démo, il prend aussi la config de la démo, qui allume `antigravity` :
+Pour générer et inspecter les fichiers simulés manuellement dans un dossier de votre choix, lancez
+`demo/generer-demo.mjs` directement via `CONSO_TOKENS_DIR`. Pointé sur le dossier `.conso-tokens` de la démo, il prend
+aussi la config de la démo, qui allume `antigravity` :
 
 ```powershell
 # PowerShell
@@ -316,25 +398,43 @@ CONSO_TOKENS_DIR="$(pwd)/../demo-home/.conso-tokens" HOME="$(pwd)/../demo-home" 
 </details>
 
 <details>
-<summary><strong>Ajouter une langue à la page</strong></summary>
+<summary><strong>Ajouter une langue</strong></summary>
 
-1. `page/dico.js` : ajouter une entrée dans `LANGUES` (ex. `zh: { nom: '中文', locale: 'zh-CN', decimal: '.', sep: ': ', monnaie: n => '$' + n, heureInfo: s => s, heureUTC: (h, m) => `${h}:${m} UTC`, plagePhrase: (d, f) => (f ? `${d}–${f}` : d) }`) et la clé correspondante dans chaque entrée de `DICO`.
-2. `page/libelles.js` : ajouter la même clé dans `PHRASES` (`types`, `tranches`, `causes`, `fils` et toutes les fonctions de phrase).
+1. `page/dico.js` : ajouter une entrée dans `LANGUES` (exemple ci-dessous) et la clé correspondante dans chaque entrée
+   de `DICO`.
+   ```js
+   zh: {
+     nom: '中文', locale: 'zh-CN', decimal: '.', sep: ': ', monnaie: n => '$' + n, heureInfo: s => s,
+     heureUTC: (h, m) => `${h}:${m} UTC`, plagePhrase: (d, f) => (f ? `${d}–${f}` : d),
+   }
+   ```
+2. `page/libelles.js` : ajouter la même clé dans `PHRASES` (`types`, `tranches`, `causes`, `fils` et toutes les
+   fonctions de phrase).
 3. `page/index.html` : ajouter `<span lang="zh">…</span>` à côté de chaque `<span lang="en">…</span>`.
 4. `page/theme.css` : ajouter `.cc:not(.cc-lang-zh) [lang="zh"]` à la règle qui masque les autres langues.
-5. `libelles.test.mjs` : ajouter le code dans la liste attendue puis lancer `node --test` (qui signale toute chaîne manquante).
+5. `libelles.test.mjs` : ajouter le code dans la liste attendue puis lancer `node --test` (qui signale toute chaîne
+   manquante).
 
 </details>
 
 <details>
-<summary><strong>Limites méthodologiques connues</strong></summary>
+<summary><strong>Limites de la méthode</strong></summary>
 
-- L'« équivalent API » est un ordre de grandeur comparatif, pas la facturation réelle du forfait ni le `%` exact de `/usage`.
-- Le cycle hebdo (`weeklyReset`, défaut dimanche 10:00 UTC) s'applique à tout l'historique ; les jours calendaires utilisent `timeZone` (défaut `Europe/Paris`).
-- L'usage hors PC est déduit de pourcentages entiers (fourchette si repéré ; pas de plafond si part locale < 10 % ou fourchette > 25 %).
+- L'« équivalent API » est un ordre de grandeur comparatif, pas la facturation réelle du forfait ni le `%` exact de
+  `/usage`.
+- Le cycle hebdo (`weeklyReset`, défaut dimanche 10:00 UTC) s'applique à tout l'historique ; les jours calendaires
+  utilisent `timeZone` (défaut `Europe/Paris`).
+- Sans sonar, les plafonds de Claude Code viennent des messages de limite atteinte et des relevés à la main. La carte du
+  plafond Fable n'apparaît qu'une fois une limite hebdo Fable relevée.
+- L'usage hors PC est déduit de pourcentages entiers (fourchette si repéré ; pas de plafond si part locale < 10 % ou
+  fourchette > 25 %).
 - Un reset de compteur non déclaré dans `resets` peut fausser le plafond de la fenêtre (`CONTRÔLES` signale les baisses
-  confirmées de ≥ 3 pts sur les fenêtres hebdo et hebdo Fable comme « reset probable » ; relevés < 10 % ignorés).
-- Claude Code purge par défaut les sessions inactives après 30 jours (`cleanupPeriodDays`) : l'archive locale conserve les réponses déjà agrégées. Les jetons conseiller (*advisor*) sont comptés depuis la 0.3.1 ; les réponses déjà archivées avant ne peuvent être recalculées.
+  confirmées de ≥ 3 pts sur les fenêtres hebdo et hebdo Fable comme « reset probable » ; un relevé sous 10 % ne mesure
+  pas de plafond).
+- Claude Code efface par défaut les journaux après 30 jours
+  ([`cleanupPeriodDays`](https://code.claude.com/docs/en/settings-reference#cleanupperioddays)), sauf ceux des sessions
+  menées dans Claude Desktop ou Cowork. L'archive locale garde les réponses déjà lues. Les jetons conseiller (*advisor*)
+  sont comptés depuis la 0.3.1 ; les réponses déjà archivées avant ne peuvent être recalculées.
 - Les changements de forfait (`plans`) s'appliquent à la semaine entière (marquée indicative, exclue des comparaisons).
 
 </details>
@@ -342,3 +442,12 @@ CONSO_TOKENS_DIR="$(pwd)/../demo-home/.conso-tokens" HOME="$(pwd)/../demo-home" 
 ## Licence
 
 MIT
+
+[semaine-claude]: docs/apercu-semaine-claude-fr.png
+[semaine-antigravity]: docs/apercu-semaine-antigravity-fr.png
+[plafond]: docs/apercu-plafond-fr.png
+[modeles]: docs/apercu-modeles-fr.png
+[tendances]: docs/apercu-tendances-fr.png
+[heures]: docs/apercu-heures-fr.png
+[dossiers]: docs/apercu-dossiers-fr.png
+[sessions]: docs/apercu-sessions-fr.png

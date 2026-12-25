@@ -25,6 +25,9 @@ All notable changes to `conso-tokens` are listed here. The format follows
 - Antigravity view: new colours for the Gemini models, taken from the light of each element: black for Carbon (white in
   the dark theme), yellow for Helium, pink and blue for Hydrogen, green for Neon. They no longer look like the colour of
   another model in the Claude Code view, except Carbon: black on purpose, close to the oldest Opus in the light theme.
+- README, in both languages: shorter, about Claude Code and Antigravity alike, with one screenshot and a short text per
+  question instead of long lists. The quick start says how to keep the logs of Claude Code for more than 30 days and how
+  to turn Antigravity on. The details, static hosting included, are in the folded blocks at the end.
 
 ### Fixed
 
