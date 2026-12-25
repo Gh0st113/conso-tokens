@@ -209,7 +209,9 @@ function phraseRythme(r, ctx) {
   }
   // Une heure ronde suffit de loin ; près de la remise à zéro, elle pourrait tomber après
   const pas = r.fin - r.plafondLe > 3 * HEURE_MS ? HEURE_MS : DIX_MINUTES_MS;
-  const vers = pas === HEURE_MS ? Math.round(r.plafondLe / pas) * pas : Math.floor(r.plafondLe / pas) * pas;
+  let vers = pas === HEURE_MS ? Math.round(r.plafondLe / pas) * pas : Math.floor(r.plafondLe / pas) * pas;
+  // Plafond imminent : arrondi vers le bas, il s'écrirait avec une heure déjà passée
+  if (vers < Date.now()) vers = Math.ceil(r.plafondLe / DIX_MINUTES_MS) * DIX_MINUTES_MS;
   if (vers >= r.fin) return [p.prevision(ctx.pct(1)), true];
   const instant = new Date(vers);
   return [p.plafond(ctx.jourLong(ctx.jourParis(instant)), ctx.heureParis(instant), p.duree(r.fin - vers)), true];
