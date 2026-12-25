@@ -205,7 +205,7 @@ export const DICO = {
   'vue.parMois2h': { fr: '/ mois (2 h)', en: '/ mo (2h)' },
   'vue.apercuAction': { fr: 'cliquer ou glisser', en: 'click or drag' },
   'vue.jourParJour': { fr: 'Jour par jour', en: 'Day by day' },
-  'vue.parSemaine': { fr: 'Semaine par semaine', en: 'Week by week' },
+  'vue.parSemaine': { fr: 'Semaine par semaine, du lundi au dimanche', en: 'Week by week, Monday to Sunday' },
   'vue.parMois': { fr: 'Mois par mois', en: 'Month by month' },
   'vue.heuresAbsentes': {
     fr: 'Données par heure absentes de cet export : cliquez sur Actualiser ou lancez conso-tokens update.',

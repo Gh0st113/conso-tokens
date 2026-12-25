@@ -624,13 +624,18 @@ function dessinerTypes(el, ctx) {
     if (t.jetons !== null && 'cout' in t) montants.push(cout(t.cout, ctx));
     if (t.jetons !== null && t.horsTotal) montants.push(tr('vue.horsTotal'));
     const lignes = [];
-    if (t.jetons !== null && t.part !== null) lignes.push([tr('mot.jetons'), t.part, '']);
-    if (t.jetons !== null && t.partCout != null) lignes.push([tr('mot.cout'), t.partCout, 'cc-vue-clair']);
+    if (t.jetons !== null && t.part !== null) lignes.push([tr('mot.jetons'), t.part]);
+    if (t.jetons !== null && t.partCout != null) lignes.push([tr('mot.cout'), t.partCout]);
+    // L'unité choisie passe devant ; sans coût connu, les jetons y restent
+    if (!ctx.enJetons() && lignes.length === 2) {
+      montants.push(`${montants.shift()} ${libelles.PHRASES[ctx.langue].jetons(t.jetons)}`);
+      lignes.reverse();
+    }
     return noeud(
       'div', t.jetons === null ? 'cc-vue-type cc-vue-absent' : 'cc-vue-type',
       noeud('div', 'cc-vue-type-titre', noeud('span', '', nomType(t.code, ctx)), noeud('b', '', montants.join(', '))),
-      ...lignes.map(([nom, part, classe]) => noeud(
-        'div', 'cc-vue-type-part', noeud('span', '', nom), barreProportion(part, classe),
+      ...lignes.map(([nom, part], i) => noeud(
+        'div', 'cc-vue-type-part', noeud('span', '', nom), barreProportion(part, i ? 'cc-vue-clair' : ''),
         noeud('span', 'cc-num', ctx.pctFin(part)),
       )),
     );

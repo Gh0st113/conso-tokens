@@ -149,8 +149,45 @@ test('pastille d\'état : chaque état a la sienne, dans les deux langues', () =
 test('tableau en jetons : jetons de sortie dans les colonnes, dollars dans le détail', () => {
   etat.unite = 'jetons';
   const { lignes, detail } = tableau();
-  assert.deepEqual(textes(lignes[0]).slice(3, 5).map(t => t.replace(/\s/g, ' ')), ['1 k', '5,8 M']);
+  assert.deepEqual(textes(lignes[0]).slice(3, 5).map(t => t.replace(/\s/g, ' ')),
+    ['1 k', '5,8 M5,7 M à 5,9 M']); // semaine coupée par un reset : 457 et 481 × 5,8 M ÷ 469
   assert.match(detail(0).textContent.replace(/\s/g, ' '), /Plafond en \$469 \$.*Consommé en \$400 \$/);
+});
+
+test('fourchette sous le plafond : convertie en jetons comme lui, absente si elle ne dit rien de plus', () => {
+  const lire = (champs, unite, langue = 'fr') => {
+    regler(langue);
+    etat.unite = unite;
+    const corps = new Noeud('tbody');
+    dessinerTablePlafond(corps, contexte({ plafondsHebdo: ok([ligne('2026-11-29', champs)]) }));
+    const [rangee, detail] = corps.enfants;
+    return [textes(rangee)[4], detail.textContent].map(t => t.replace(/\s/g, ' '));
+  };
+  const base = { plafond: 200, sortie: 1_000_000, fourchetteMin: 190, fourchetteMax: 220 };
+  const cas = [
+    ['190 et 220 × 1 M ÷ 200', {}, '200 $190 $ à 220 $', '1 M950 k à 1,1 M'],
+    ['promotion', { plafond: 300, sortie: 1_500_000, fourchetteMin: 285, fourchetteMax: 315, promo: 1.5 },
+      '300 $285 $ à 315 $', '1,5 M1,4 M à 1,6 M'],
+    ['borne haute inconnue', { fourchetteMax: null }, '200 $190 $ à ?', '1 M950 k à ?'],
+    ['bornes écrites pareil en jetons', { sortie: 1_200_000, fourchetteMin: 199, fourchetteMax: 201 },
+      '200 $199 $ à 201 $', '1,2 M'],
+    ['bornes écrites pareil en dollars', { sortie: 1_100_000, fourchetteMin: 199.8, fourchetteMax: 200.2 },
+      '200 $', '1,1 M'],
+    ['jetons entiers : 80 × 1 000 ÷ 95 = 842,1', { plafond: 95, sortie: 1000, fourchetteMin: 80, fourchetteMax: 99 },
+      '95 $80 $ à 99 $', '1 k842 à 1 k'],
+    ['plafond en jetons absent', { sortie: null }, '200 $190 $ à 220 $', '—'],
+    ['plafond de 0 jeton', { sortie: 0 }, '200 $190 $ à 220 $', '0'],
+    ['plafond en dollars absent', { plafond: null }, '—', '1 M'],
+    ['plafond à 0 $', { plafond: 0 }, '0 $', '1 M'],
+    ['sans fourchette', { fourchetteMin: null, fourchetteMax: null }, '200 $', '1 M'],
+  ];
+  for (const [nom, champs, usd, jetons] of cas) {
+    assert.equal(lire({ ...base, ...champs }, 'usd')[0], usd, nom);
+    assert.equal(lire({ ...base, ...champs }, 'jetons')[0], jetons, nom);
+  }
+  assert.equal(lire(base, 'jetons', 'en')[0], '1M950K to 1.1M');
+  // Le détail garde les dollars, même quand la ligne se tait
+  assert.match(lire({ ...base, ...cas[3][1] }, 'jetons')[1], /Fourchette du plafond199 \$ à 201 \$/);
 });
 
 test('crédits Fable : dans l\'unité du consommé juste au-dessus, tableau et infobulle', () => {

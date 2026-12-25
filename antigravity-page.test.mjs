@@ -628,6 +628,19 @@ test('heures : bascule Jours | Semaines | Mois sur 121 et 600 jours, sans rien p
     assert.equal(sommeGrille(parSemaines), 20);
     assert.deepEqual(parSemaines.semaine, parJours.semaine);
 
+    // Pas la semaine du forfait, qui commence à l'heure de la remise à zéro : le titre le dit
+    globalThis.document.createElement = fauxElement;
+    const elSemaines = fauxElement();
+    for (const [langue, titre] of [
+      ['fr', 'Semaine par semaine, du lundi au dimanche · 87 semaines'],
+      ['en', 'Week by week, Monday to Sunday · 87 weeks'],
+    ]) {
+      regler(langue);
+      DESSINS_VUE.vueGrainHeures(elSemaines, ctx);
+      assert.equal(elSemaines.textContent, titre);
+    }
+    regler('fr');
+
     choisirGrainHeures('mois');
     assert.equal(stockage.get('cc-grain-heures'), 'mois');
     const parMois = calculerHeures(ctx);
@@ -638,10 +651,13 @@ test('heures : bascule Jours | Semaines | Mois sur 121 et 600 jours, sans rien p
     );
     assert.equal(sommeGrille(parMois), 20);
 
-    globalThis.document.createElement = fauxElement;
     const elTitre = fauxElement();
     DESSINS_VUE.vueGrainHeures(elTitre, ctx);
     assert.equal(elTitre.textContent, 'Mois par mois · 20 mois');
+    regler('en');
+    DESSINS_VUE.vueGrainHeures(elTitre, ctx);
+    assert.equal(elTitre.textContent, 'Month by month · 20 months');
+    regler('fr');
 
     // Cas 121 jours (août → décembre) : reste à 121 colonnes en mode Jours
     choisirGrainHeures('jours');
@@ -748,6 +764,62 @@ test('coût par type : réponses sans tarif dites sur la carte, dans les deux la
   await avecVue(() => {
     assert.match(dessiner('vueTypes'), /Cost without 3 replies from a model with no price/);
   }, { brutes, langue: 'en' });
+});
+
+// Par type : { nom : [montants, barres dans l'ordre] } ; une barre claire est notée entre parenthèses
+function lireTypes() {
+  globalThis.document.createElement = fauxElement;
+  const el = fauxElement();
+  DESSINS_VUE.vueTypes(el, ctx);
+  return Object.fromEntries(el.enfants.filter(n => n.className.startsWith('cc-vue-type')).map(type => {
+    const [titre, ...barres] = type.enfants, [nom, montants] = titre.enfants.map(texteDe);
+    return [nom, [montants.replace(/\s/g, ' '), barres.map(({ enfants: [mot, piste] }) => (
+      piste.enfants[0].className === 'cc-vue-clair' ? `(${texteDe(mot)})` : texteDe(mot))).join(' ')]];
+  }));
+}
+
+test('types de jetons : l\'unité choisie devant et en couleur pleine, dans les deux vues', async () => {
+  const LECTURE = 'Contexte relu (cache)', LECTURE_EN = 'Context read back (cache)';
+  const detailClaude = {
+    jour: '2026-12-01', modele: 'Opus 5.5', appels: 5, cout: 40, jetons: 1001, entree: 1, ecritureCache: 100,
+    lectureCache: 800, sortie: 100, coutEntree: 4, coutEcriture: 10, coutLecture: 6, coutSortie: 20,
+  };
+  const brutes = { ...DETAILS, details: ok([detailClaude]) };
+  await avecVue(() => {
+    assert.deepEqual(lireTypes()[LECTURE], ['1,10 $, 160 jetons', 'coût (jetons)']);
+    // Écriture du cache et réflexion : sans coût ni jetons, comme avant
+    assert.deepEqual(Object.values(lireTypes()).filter(([, barres]) => !barres).length, 2);
+    choisirUnite('jetons');
+    assert.deepEqual(lireTypes()[LECTURE], ['160, 1,10 $', 'jetons (coût)']);
+  }, { brutes });
+  await avecVue(() => {
+    assert.deepEqual(lireTypes()[LECTURE_EN], ['$1.10, 160 tokens', 'cost (tokens)']);
+  }, { brutes, langue: 'en' });
+  await avecPage(brutes, {}, () => {
+    assert.deepEqual(lireTypes()[LECTURE], ['6 $, 800 jetons', 'coût (jetons)']);
+    assert.ok(Object.values(lireTypes()).some(([montants]) => montants === '4 $, 1 jeton'), 'singulier');
+    choisirUnite('jetons');
+    assert.deepEqual(lireTypes()[LECTURE], ['800, 6 $', 'jetons (coût)']);
+  });
+});
+
+test('types de jetons : sans coût connu, les jetons restent devant en dollars', async () => {
+  const sansPrix = {
+    modele: 'gemini-9-inconnu', ...SANS_PRIX, coutEntree: null, coutLecture: null, coutSortie: null,
+    tailles: { '0-50k': 3 },
+  };
+  await avecVue(() => {
+    // Mélange : le coût connu passe devant, sur les jetons des deux modèles
+    assert.deepEqual(lireTypes()['Contexte relu (cache)'], ['0,10 $, 160 jetons', 'coût (jetons)']);
+    filtrer('gemini-9-inconnu');
+    const [montants, barres] = lireTypes()['Contexte relu (cache)'];
+    assert.match(montants, /^80, /);
+    assert.equal(barres, 'jetons');
+  }, { brutes: avecDetail({ tailles: { '0-50k': 1 } }, sansPrix) });
+  // Ancien export, sans coût par type
+  await avecVue(() => {
+    for (const [, barres] of Object.values(lireTypes())) assert.ok(['', 'jetons'].includes(barres), barres);
+  });
 });
 
 test('taille du contexte : part au-delà de 150k sur les réponses connues, les autres sont dites', async () => {
@@ -1223,6 +1295,30 @@ test('jetons : moyennes par réponse et par session dans l\'unité affichée, r�
     const { colonnes: jours } = calculerTendances(ctx, 'jours');
     assert.deepEqual([jours[0].total, jours.at(-1).autre], [200, null]);
   }, { unite: 'jetons', periode: '2026-12-10..2026-12-13' });
+});
+
+test('sessions : les 30 plus grosses dans l\'unité choisie, dans les deux vues ; le CSV les garde toutes', async () => {
+  const lignes = ok([
+    session({ session: 'longue', cout: 1, jetons: 5000 }),
+    ...Array.from({ length: 31 }, (_, i) => session({ session: `s${i}`, cout: 10 + i, jetons: 100 })),
+  ]);
+  const brutes = { ...lesDeux(), sessions_antigravity: lignes, sessions: lignes };
+  const noms = () => lireSessions(ctx).affichees.map(r => r.session);
+  const csv = () => construireCsvSessions(ctx).contenu.split('\r\n').toSorted();
+  for (const vue of [ANTIGRAVITY, {}]) {
+    await avecPage(brutes, vue, () => {
+      assert.deepEqual([noms().length, noms()[0], noms().includes('longue')], [30, 's30', false]);
+      const enDollars = csv();
+      choisirUnite('jetons');
+      assert.deepEqual([noms().length, noms()[0], noms().at(-1)], [30, 'longue', 's2']);
+      const gardees = noms().toSorted();
+      etat.tri = { champ: 'cout', sens: -1 };
+      assert.deepEqual([noms()[0], noms().at(-1)], ['s30', 'longue']);
+      assert.deepEqual(noms().toSorted(), gardees);
+      assert.deepEqual(csv(), enDollars);
+      assert.equal(construireCsvSessions(ctx).nbLignes, 32);
+    });
+  }
 });
 
 test('sessions : tri, jauge et colonne suivent le bouton dollars / jetons, sauf un tri choisi ailleurs', async () => {

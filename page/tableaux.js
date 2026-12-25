@@ -54,8 +54,8 @@ export function trierPlafonds(lignes, { champ, sens }, ctx) {
 }
 
 const instantUtc = iso => new Date(`${iso}:00Z`);
-const fourchettePlafond = (r, ctx) => (libelles.vide(r.fourchetteMin) ? '' : libelles.plage(
-  ctx.usd(Number(r.fourchetteMin)), libelles.vide(r.fourchetteMax) ? null : ctx.usd(Number(r.fourchetteMax)),
+const fourchettePlafond = (r, ecrire) => (libelles.vide(r.fourchetteMin) ? '' : libelles.plage(
+  ecrire(Number(r.fourchetteMin)), libelles.vide(r.fourchetteMax) ? null : ecrire(Number(r.fourchetteMax)),
 ));
 
 // Ce que la ligne ne montre pas : [nom, valeur], sans les champs vides
@@ -70,7 +70,7 @@ function detailsPlafond(r, ctx, multi) {
   if (!libelles.vide(r.coupeeDepuis)) {
     details.push([tr('detail.segment'), ctx.dateHeureParis(instantUtc(r.coupeeDepuis), multi)]);
   }
-  const fourchette = fourchettePlafond(r, ctx);
+  const fourchette = fourchettePlafond(r, ctx.usd);
   details.push(
     // La pastille abrège : ici, pourquoi « non mesurable » et le % lu. Un reset sans heure est déjà dit plus haut.
     [tr('tip.100'), r.etat === 'reset' ? '' : libelles.etatSeul(r)],
@@ -114,8 +114,11 @@ function lignesPlafond(r, ctx, { max, multi, surligner }) {
   bouton.setAttribute('aria-controls', id);
   const reset = libelles.vide(r.coupeePremier) ? []
     : [petit(libelles.resetLe(ctx.jourCourt(ctx.jourParis(instantUtc(r.coupeePremier)), multi)))];
-  // En jetons, la fourchette (connue en dollars seulement) reste dans le détail
-  const fourchette = plafond === null || ctx.enJetons() ? '' : fourchettePlafond(r, ctx);
+  // Connue en dollars seulement : en jetons, même conversion que le plafond, qui vient de la même mesure
+  const convertir = v => (ctx.enJetons() ? Math.round(v * plafond / Number(r.plafond)) : v);
+  const ecrite = plafond && Number(r.plafond) ? fourchettePlafond(r, v => ctx.fmt(convertir(v))) : '';
+  // Deux bornes écrites comme le plafond ne diraient rien de plus que lui
+  const fourchette = ecrite === libelles.plage(ctx.fmt(plafond), ctx.fmt(plafond)) ? '' : ecrite;
   const hors = nombreOuNul(r.horsEstime);
   const ligne = noeud('tr', 'cc-plafond-ligne',
     cellule('', bouton, ...(etat.enCours ? [petit(tr('en.cours'))] : [])),

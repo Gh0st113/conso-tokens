@@ -26,6 +26,12 @@ All notable changes to `conso-tokens` are listed here. The format follows
 - Antigravity view, trends by week: with "all" or a calendar year, the empty weeks up to the last reading now show, as in the
   Claude Code view.
 - Antigravity view: the help of the "Data quality" card also says what is out of scope and how to update the data.
+- Tokens view, sessions, both views: the table keeps the 30 sessions with the most tokens. It used to keep the 30
+  costliest, as it still does in dollars.
+- Tokens view, weekly cap table: the range now shows below the cap, converted to output tokens like the cap itself. In
+  both units, it is left out when both ends read the same; the details of the week still give it in dollars.
+- "Where the tokens go", in dollars, both views: the cost and its bar come first, and the token count says "tokens".
+- Hours grid by week, both views: the title says that a week runs from Monday to Sunday.
 
 ### Fixed
 

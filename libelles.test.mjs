@@ -1679,6 +1679,15 @@ test('#103 : filtrerSessions, colonne Sous-agents et outils #sessions', () => {
     /data-sessions-reset\s+hidden><span lang="fr">Effacer<\/span><span lang="en">Clear<\/span>/,
   );
 
+  // Le titre dit lesquelles sont gardées, dans chaque unité et chaque langue
+  const titre = zoneSessions.slice(0, zoneSessions.indexOf('</h2>')).replace(/\s+/g, ' ');
+  for (const [classe, langue, texte] of [
+    ['cc-usd', 'fr', 'Les 30 sessions les plus coûteuses'], ['cc-usd', 'en', 'The 30 costliest sessions'],
+    ['cc-jet', 'fr', 'Les 30 sessions avec le plus de jetons'],
+    ['cc-jet', 'en', 'The 30 sessions with the most tokens'],
+  ]) assert.ok(titre.includes(`<span class="${classe}" lang="${langue}">${texte}</span>`), texte);
+  assert.doesNotMatch(zoneSessions, /30 retenues|30 kept/);
+
   // 2) filtrerSessions : filtre AVANT la coupe aux 30, tri sousAgents, conservation de sélection absente
   const trenteCinq = Array.from({ length: 35 }, (_, i) => ({
     session: `sess-${String(i).padStart(2, '0')}`,
@@ -1703,6 +1712,21 @@ test('#103 : filtrerSessions, colonne Sous-agents et outils #sessions', () => {
   assert.deepEqual(sansFiltre.projets, ['projet-cible', 'projet-commun']);
   assert.deepEqual(sansFiltre.modeles, ['Haiku 5.5', 'Opus 5.5']);
   assert.ok(!sansFiltre.affichees.some(s => s.session === 'sess-34'));
+
+  // En jetons : les 30 plus grosses en jetons, l'autre unité départage ; le tri suit toujours la colonne cliquée
+  const inverses = trenteCinq.map((s, i) => ({ ...s, jetons: i < 10 ? 5000 : 1000 * i }));
+  const garder = (retenir, champ, filtre = {}) => filtrerSessions(inverses, {
+    periode: 'tout', dernierJour: '2026-11-20', filtre, tri: { champ, sens: -1 }, retenir,
+  }).affichees.map(s => Number(s.session.slice(5)));
+  const suite = (debut, n) => Array.from({ length: n }, (_, i) => debut + i);
+  assert.deepEqual(garder('cout', 'cout'), suite(0, 30));
+  assert.deepEqual(garder('jetons', 'jetons'), [...suite(10, 25).reverse(), ...suite(0, 5)]);
+  assert.deepEqual(garder('jetons', 'cout'), [...suite(0, 5), ...suite(10, 25)]);
+  assert.deepEqual(garder('jetons', 'jetons', { modele: 'Haiku 5.5' }), [34]);
+  // Jetons inconnus : hors des 30 tant que 30 sessions en ont un nombre connu, même si elles coûtent plus cher
+  const inconnus = trenteCinq.map((s, i) => ({ ...s, jetons: i < 5 ? null : 10 }));
+  const gardees = filtrerSessions(inconnus, { periode: 'tout', dernierJour: '2026-11-20', retenir: 'jetons' });
+  assert.deepEqual(gardees.affichees.map(s => Number(s.session.slice(5))), suite(5, 30));
 
   // Session 34 hors top 30 global mais trouvée quand on filtre par dossier ou texte
   const parProjet = filtrerSessions(trenteCinq, {

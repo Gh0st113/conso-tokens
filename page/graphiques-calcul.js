@@ -256,14 +256,14 @@ const CHAMPS_NOMBRES = ['appels', 'sousAgents', 'ctxMax', 'cout', 'jetons', 'par
 // Les dates formatées contiennent des espaces insécables, que personne ne tape
 const pourRecherche = v => String(v ?? '').toLowerCase().replace(/\s/g, ' ');
 
-// Filtre par période puis texte/dossier/modèle AVANT la coupe aux 30 sessions les plus coûteuses,
+// Filtre par période puis texte/dossier/modèle AVANT la coupe aux 30 plus grosses sessions,
 // puis applique le tri courant (sur `correspondantes` au complet pour le CSV, et sur le top 30 pour le tableau).
 export function filtrerSessions(lignes, {
   periode,
   dernierJour,
   filtre = {},
   tri = { champ: 'cout', sens: -1 },
-  champCout = 'cout',
+  retenir = 'cout',
   locale = LANGUES[libelles.langue]?.locale,
   nomDossier = x => String(x ?? ''),
   nomModele = x => String(x ?? ''),
@@ -299,13 +299,13 @@ export function filtrerSessions(lignes, {
     return true;
   });
 
-  const parCout = correspondantes
-    .slice()
-    .sort((a, b) => (Number(b.cout) || 0) - (Number(a.cout) || 0) || (Number(b.jetons) || 0) - (Number(a.jetons) || 0));
+  // Les 30 plus grosses dans l'unité affichée ; à égalité, l'autre unité départage
+  const [premier, second] = retenir === 'jetons' ? ['jetons', 'cout'] : ['cout', 'jetons'];
+  const ecart = (a, b, champ) => (Number(b[champ]) || 0) - (Number(a[champ]) || 0);
+  const parTaille = correspondantes.slice().sort((a, b) => ecart(a, b, premier) || ecart(a, b, second));
 
-  const champBrut = tri?.champ ?? 'cout';
+  const champ = tri?.champ ?? 'cout';
   const sens = tri?.sens ?? -1;
-  const champ = champBrut === 'cout' ? champCout : champBrut;
   const estNombre = CHAMPS_NOMBRES.includes(champ);
   const comparer = (a, b) => {
     if (estNombre) return Number(a[champ] ?? 0) - Number(b[champ] ?? 0);
@@ -314,8 +314,8 @@ export function filtrerSessions(lignes, {
     }
     return String(a[champ] ?? '').localeCompare(String(b[champ] ?? ''), locale);
   };
-  const toutesTriees = parCout.slice().sort((a, b) => comparer(a, b) * sens);
-  const affichees = parCout.slice(0, 30).sort((a, b) => comparer(a, b) * sens);
+  const toutesTriees = parTaille.slice().sort((a, b) => comparer(a, b) * sens);
+  const affichees = parTaille.slice(0, 30).sort((a, b) => comparer(a, b) * sens);
 
   return {
     affichees,

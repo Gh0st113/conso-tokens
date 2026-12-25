@@ -570,7 +570,7 @@ export function lireSessions(ctx) {
   return filtrerSessions(table.data, {
     periode: ctx.periode, dernierJour: ctx.dernierJour(), filtre: { texte, projet, modele }, tri: ctx.tri,
     // Coût et jetons ont chacun leur colonne : c'est choisirUnite (app.js) qui passe le tri de l'une à l'autre
-    champCout: 'cout', locale: ctx.locale(), nomDossier: ctx.nomDossier, nomModele: ctx.nomModele,
+    retenir: ctx.champ(), locale: ctx.locale(), nomDossier: ctx.nomDossier, nomModele: ctx.nomModele,
     // Ce qui est à l'écran, plus la date au format AAAA-MM-JJ ; jamais l'heure UTC du fichier, qui n'est pas affichée
     dateAffichee: r => `${dateSession(r, ctx)} ${r.jour ?? ''}`,
   });
