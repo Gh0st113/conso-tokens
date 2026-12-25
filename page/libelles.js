@@ -161,8 +161,8 @@ export const PHRASES = {
       rythme: {
         duree: ms => ecrireDuree(ms, 'j'),
         ecoule: (pct, depuisReset, decale) => (
-          `${pct} ${depuisReset ? 'du temps écoulé depuis le reset' : 'de la semaine écoulée'}`
-          + `${decale ? ' à l\'heure des données' : ''}.`
+          (depuisReset ? `Depuis le reset, ${pct} du temps est passé` : `${pct} de la semaine écoulée`)
+          + `${decale ? ', à l\'heure des données' : ''}.`
         ),
         reset: date => `Remise à zéro ${date}, dans `,
         prevision: pct => `Au rythme actuel : environ ${pct} à la remise à zéro`,
@@ -330,13 +330,13 @@ export const PHRASES = {
       rythme: {
         duree: ms => ecrireDuree(ms, 'd'),
         ecoule: (pct, depuisReset, decale) => (
-          `${pct} of the ${depuisReset ? 'time from the reset to the next one' : 'week'} gone`
-          + `${decale ? ' when the data was read' : ''}.`
+          (depuisReset ? `Since the reset, ${pct} of the time is gone` : `${pct} of the week gone`)
+          + `${decale ? ', when the data was read' : ''}.`
         ),
         reset: date => `Reset on ${date}, in `,
         prevision: pct => `At this pace: about ${pct} at the reset`,
         plafond: (jour, heure, avance) => `At this pace: cap reached on ${jour} around ${heure}, ${avance} too early`,
-        depasse: bouton => `At this pace: cap probably reached already${bouton ? ', click Refresh' : ''}`,
+        depasse: bouton => `At this pace: cap probably already reached${bouton ? ', click Refresh' : ''}`,
       },
       auDela150k: ' of replies above 150k ',
       contexteInconnu: (n, texte) => (

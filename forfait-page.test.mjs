@@ -24,11 +24,12 @@ after(() => {
   globalThis.document = avant.document;
 });
 
-function dessiner(nom, tables, { langue = 'fr', charge = true } = {}) {
+function dessiner(nom, tables, { langue = 'fr', charge = true, serveurLocal = false } = {}) {
   regler(langue);
   Object.assign(etat, { charge, source: 'claude', tables });
   const el = new Noeud('div');
   globalThis.document = creerDocument(s => (s === `[data-draw="${nom}"]` ? [el] : []));
+  if (serveurLocal) document.head = { querySelector: s => (s.includes('conso-local-api') ? {} : null) };
   dessinerUn(nom);
   return el;
 }
@@ -111,7 +112,9 @@ test('aucune semaine connue : la carte garde un titre et dit pourquoi', () => {
 
 // Semaine du mercredi 16 décembre 8:30 UTC (9:30 à Paris), données lues à la moitié, 84 h plus tard
 const MOITIE = '2026-12-19T20:30:00.000Z';
-function lireCarte(t, { consomme, maintenant = MOITIE, lu = MOITIE, heureUTC = '08:30', langue, ...champs }) {
+function lireCarte(t, {
+  consomme, maintenant = MOITIE, lu = MOITIE, heureUTC = '08:30', langue, serveurLocal, ...champs
+}) {
   t.mock.timers.setTime(Date.parse(maintenant));
   const ligne = {
     semaine: '2026-12-16', etat: 'projete', forfait: 'Max 5x', consomme, consommeSortie: 1000, plafond: 200,
@@ -119,11 +122,13 @@ function lireCarte(t, { consomme, maintenant = MOITIE, lu = MOITIE, heureUTC = '
   };
   const el = dessiner('vueForfait', {
     reglages: ok([{ ...REGLAGES, heureUTC, genereLe: lu }]), plafondsHebdo: ok([ligne]),
-  }, { langue });
+  }, { langue, serveurLocal });
   const [un] = el.querySelectorAll('.cc-forfait-rythme'), pastille = el.querySelectorAll('.cc-pastille')[0];
   return {
     texte: un?.enfants[0].textContent.replace(/\s+/g, ' ').trim(), pastille: pastille?.textContent.replace(/\s/g, ' '),
     alerte: pastille?.className.includes('cc-ko'), tete: el.enfants[0].textContent,
+    caches: [...un?.enfants[0].enfants ?? [], ...el.querySelectorAll('.cc-forfait-piste')]
+      .filter(n => n.getAttribute?.('aria-hidden') === 'true').map(n => n.className),
     barre: el.querySelectorAll('.cc-forfait-piste').length === 1,
     repere: el.querySelectorAll('.cc-forfait-piste')[0]?.enfants[1]?.style.left,
   };
@@ -136,6 +141,8 @@ test('rythme : trait, temps restant et pastille, dans les deux langues', t => {
   assert.equal(calme.texte, `50 % de la semaine écoulée. ${reset} 3 j 12 h.`);
   assert.deepEqual([calme.pastille, calme.alerte, calme.repere],
     ['Au rythme actuel : environ 78 % à la remise à zéro', false, '50%']);
+  // Un lecteur d'écran a les phrases : ni la barre ni le trait de légende ne sont lus
+  assert.deepEqual(calme.caches, ['cc-forfait-repere', 'cc-forfait-piste']);
   assert.doesNotMatch(calme.tete, /Remise à zéro/, 'dite une seule fois');
   assert.equal(lireCarte(t, { consomme: 99.6 }).pastille, 'Au rythme actuel : environ 99 % à la remise à zéro');
   assert.equal(lireCarte(t, { consomme: 0 }).pastille, 'Au rythme actuel : environ 0 % à la remise à zéro');
@@ -159,8 +166,8 @@ test('rythme : trait, temps restant et pastille, dans les deux langues', t => {
   assert.equal(lireCarte(t, { consomme: 150, langue: 'en' }).pastille,
     'At this pace: cap reached on Monday, December 21 around 2:00 AM, 2 d 7 h too early');
   const tard = lireCarte(t, { consomme: 196, langue: 'en', maintenant: '2026-12-20T06:30:00Z' });
-  assert.match(tard.texte, /^50% of the week gone when the data was read\. /);
-  assert.equal(tard.pastille, 'At this pace: cap probably reached already');
+  assert.match(tard.texte, /^50% of the week gone, when the data was read\. /);
+  assert.equal(tard.pastille, 'At this pace: cap probably already reached');
 });
 
 test('rythme : après un reset déclaré, et bouton Actualiser du serveur local', t => {
@@ -170,20 +177,22 @@ test('rythme : après un reset déclaré, et bouton Actualiser du serveur local'
     consomme: 100, plafond: null, coupeeDepuis: '2026-12-18T08:30', depuisReset: '2026-12-18T08:30',
     consommeDepuis: 30, plafondDepuis: 200,
   };
-  assert.match(lireCarte(t, reset).texte, /^30 % du temps écoulé depuis le reset\. /);
-  assert.equal(lireCarte(t, reset).pastille, 'Au rythme actuel : environ 50 % à la remise à zéro');
+  const coupee = lireCarte(t, reset);
+  assert.match(coupee.texte, /^Depuis le reset, 30 % du temps est passé\. /);
+  assert.deepEqual([coupee.pastille, coupee.repere], ['Au rythme actuel : environ 50 % à la remise à zéro', '30%']);
   const anglais = lireCarte(t, { ...reset, langue: 'en' });
-  assert.match(anglais.texte, /^30% of the time from the reset to the next one gone\. /);
-  const { fr, en } = libelles.PHRASES;
-  assert.equal(fr.vue.rythme.depasse(true),
+  assert.match(anglais.texte, /^Since the reset, 30% of the time is gone\. /);
+  const passe = { consomme: 196, maintenant: '2026-12-20T06:30:00Z', serveurLocal: true };
+  assert.equal(lireCarte(t, passe).pastille,
     'Au rythme actuel : plafond sans doute déjà atteint, cliquez sur Actualiser');
-  assert.equal(en.vue.rythme.depasse(true), 'At this pace: cap probably reached already, click Refresh');
+  assert.equal(lireCarte(t, { ...passe, langue: 'en' }).pastille,
+    'At this pace: cap probably already reached, click Refresh');
 });
 
 test('rythme : données lues il y a plus d\'une heure, plafond passé, ou prévision impossible', t => {
   t.mock.timers.enable({ apis: ['Date'] });
   const apres = lireCarte(t, { consomme: 78, maintenant: '2026-12-20T06:30:00Z' });
-  assert.match(apres.texte, /^50 % de la semaine écoulée à l'heure des données\. Remise .+, dans 3 j 2 h\.$/);
+  assert.match(apres.texte, /^50 % de la semaine écoulée, à l'heure des données\. Remise .+, dans 3 j 2 h\.$/);
   const passe = lireCarte(t, { consomme: 196, maintenant: '2026-12-20T06:30:00Z' });
   assert.equal(passe.pastille, 'Au rythme actuel : plafond sans doute déjà atteint', 'aucun bouton Actualiser ici');
   // Plafond inconnu : la remise à zéro reste, sans trait ni pastille
