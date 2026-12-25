@@ -130,6 +130,8 @@ function lireCarte(t, {
     caches: [...un?.enfants[0].enfants ?? [], ...el.querySelectorAll('.cc-forfait-piste')]
       .filter(n => n.getAttribute?.('aria-hidden') === 'true').map(n => n.className),
     barre: el.querySelectorAll('.cc-forfait-piste').length === 1,
+    largeurs: el.querySelectorAll('.cc-forfait-barre')[0]?.enfants.map(n => Math.round(parseFloat(n.style.width))),
+    chiffre: el.querySelectorAll('.cc-vue-chiffre')[0]?.textContent.replace(/\s/g, ' '),
     repere: el.querySelectorAll('.cc-forfait-piste')[0]?.enfants[1]?.style.left,
   };
 }
@@ -182,6 +184,16 @@ test('rythme : après un reset déclaré, et bouton Actualiser du serveur local'
   assert.deepEqual([coupee.pastille, coupee.repere], ['Au rythme actuel : environ 50 % à la remise à zéro', '30%']);
   const anglais = lireCarte(t, { ...reset, langue: 'en' });
   assert.match(anglais.texte, /^Since the reset, 30% of the time is gone\. /);
+  // Export actuel : le % officiel avancé du coût, les points pris ailleurs en second ton et dans la phrase
+  const mesuree = { ...reset, pctDepuis: 45, horsDepuis: 15, plafondDepuis: 85 };
+  const carte = lireCarte(t, mesuree), sansEspaces = s => s.replace(/\s/g, ' ');
+  assert.match(sansEspaces(carte.tete),
+    /sur environ 85 \$ projetés, plus 15 % du forfait pris hors de ce PC\. Semaine entière/);
+  assert.deepEqual([carte.largeurs, carte.chiffre], [[30, 15], '45 %']);
+  // 45 % en 36 h : 100 % en 80 h, soit lundi 21 à 16:30 UTC, 17:30 à Paris
+  assert.match(carte.pastille, /plafond atteint lundi 21 décembre vers 18 h/);
+  assert.match(sansEspaces(lireCarte(t, { ...mesuree, langue: 'en' }).tete),
+    /out of about \$85 projected, plus 15% of the plan used off this PC\. Whole week/);
   const passe = { consomme: 196, maintenant: '2026-12-20T06:30:00Z', serveurLocal: true };
   assert.equal(lireCarte(t, passe).pastille,
     'Au rythme actuel : plafond sans doute déjà atteint, cliquez sur Actualiser');

@@ -45,7 +45,7 @@ const ATTENDUES = {
   'pentes.json': '4e6ddc3fa5a7b04a',
   'plafonds5h.json': 'b0ea4b9f779e29a4',
   'plafondsFable.json': '4f53cda18c2baa0c',
-  'plafondsHebdo.json': '0f28a62dca8a4e22',
+  'plafondsHebdo.json': 'a233f08cb8d8bb36',
   'projets.json': 'ab21f1578fdf6559',
   'promotions.json': '4f53cda18c2baa0c',
   'reconstructions.json': 'f72fde82567834b1',
@@ -82,7 +82,7 @@ const ATTENDUES_REGLEES = {
   'forfaits.json': 'b570f5c8a3a351d2',
   'pentes.json': 'b7dc655b9b7d75d8',
   'plafondsFable.json': '27c074da7f41390e',
-  'plafondsHebdo.json': 'd347d10e37ef614b',
+  'plafondsHebdo.json': 'de4a13dabc61bb6c',
   'promotions.json': '8ffa99bf3d0a4891',
   'resets.json': 'c8ea92e7f7887473',
 };

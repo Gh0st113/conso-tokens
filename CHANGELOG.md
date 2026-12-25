@@ -42,6 +42,11 @@ All notable changes to `conso-tokens` are listed here. The format follows
 
 ### Fixed
 
+- Claude Code view: after a declared weekly reset, the gauge of the plan week card, and the pace that depends on it, start
+  from the last official percentage read since the reset, then add what was spent after it. They used to divide the
+  spending by the cap measured before the reset, and could be more than 10 points off, either way. Usage off this PC
+  since the reset now shows on the gauge too. Two new columns of `plafondsHebdo` feed it (`pctDepuis` and
+  `horsDepuis`): run `conso-tokens update` once after the upgrade.
 - Antigravity view: when no selected reply has a known context size, the "Context size" card says so. It used to say "not
   counted here", although no count was shown.
 

@@ -246,6 +246,18 @@ test('semaine de forfait : plafond mesuré, repris d\'une semaine passée, attei
   const ctxReset = creerCtx({ plafondsHebdo: ok([apresReset]) });
   const depuis = calculerForfait(ctxReset, Date.parse('2026-11-18T12:00:00Z'));
   assert.deepEqual([depuis.part, depuis.depuis.conso, depuis.depuis.mesureAvant], [0.1, 20, true]);
+  // Le % officiel avancé du coût l'emporte sur consommé ÷ plafond ; les points pris ailleurs y sont compris
+  const lireDepuis = (champs, options) => calculerForfait(
+    creerCtx({ plafondsHebdo: ok([{ ...apresReset, ...champs }]) }, options), Date.parse('2026-11-18T12:00:00Z'));
+  const estimee = lireDepuis({ etat: 'atteint', pctDepuis: 42, horsDepuis: 12 });
+  assert.deepEqual([estimee.part, estimee.horsPC, estimee.prise], [0.3, 0.12, 0.42]);
+  // « Atteint » décrit le segment d'avant le reset, pas ce compteur
+  assert.deepEqual([estimee.depuis.atteint, estimee.depuis.mesureAvant], [false, false]);
+  assert.equal(lireDepuis({ pctDepuis: 42, horsDepuis: null }, { unite: 'jetons' }).part, 0.42, 'même % en jetons');
+  assert.equal(lireDepuis({ pctDepuis: 0, horsDepuis: null }).part, 0);
+  assert.equal(lireDepuis({ pctDepuis: 100, horsDepuis: null }).depuis.atteint, true);
+  assert.equal(lireDepuis({ pctDepuis: 99.9, horsDepuis: null }).depuis.atteint, false);
+  assert.equal(lireDepuis({ pctDepuis: null, horsDepuis: null, plafondDepuis: null }).part, null);
   // Page rouverte la semaine suivante sans nouvel export : ce compteur est fini
   const finie = calculerForfait(ctxReset, Date.parse('2026-11-24T12:00:00Z'));
   assert.deepEqual([finie.enCours, finie.depuis, finie.part], [false, null, null]);
