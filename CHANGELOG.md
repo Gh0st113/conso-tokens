@@ -8,6 +8,10 @@ All notable changes to `conso-tokens` are listed here. The format follows
 
 ### Fixed
 
+- Claude Code view: the gauge of the plan week card starts from the last official percentage every week, as it already
+  did after a declared reset, then adds what was spent since. It used to divide the spending by an estimated cap. The
+  gauge now shows from the first readings of the week, even under 10%, and during a usage promotion ("2x usage"),
+  including one that is not declared in `promotions`. Run `conso-tokens update` once after the upgrade.
 - "Settings" menu with the keyboard: Shift+Tab out of it closes the panel, as Tab already did. On a wide screen, Tab
   reaches "Settings" and the GitHub icon after the links of the sidebar, in the order shown.
 

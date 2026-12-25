@@ -395,8 +395,14 @@ export function calculerForfait(ctx, maintenant = Date.now()) {
   const conso = Number(ligne[champConso]), comptee = conso - Number(ligne[champCredits] ?? 0);
   // Coupée par un reset : le plafond est celui d'un seul des segments, le consommé celui de toute la semaine
   const coupee = !absent(ligne.coupeeDepuis) || ligne.etat === 'reset';
+  // Semaine finie depuis l'export : son compteur n'existe plus
+  const enCours = ctx.resetDu(ligne.semaine).getTime() + SEMAINE_MS > maintenant;
+  // Dernier % officiel, avancé du coût depuis : il voit l'usage hors de ce PC et les promotions, qu'un coût ÷ plafond
+  // peut manquer. Absent d'un export plus ancien, ou sans prix connu du point : la jauge revient au plafond.
+  const officiel = coupee || !enCours ? null : nombreOuNul(ligne.pctDepuis);
   let plafond = coupee ? null : nombreOuNul(ligne[champPlafond]), reference = null;
-  if (plafond === null && !coupee && absent(ligne.promo) && absent(ligne.indicatifA)) {
+  if (officiel !== null) plafond ??= nombreOuNul(ligne[ctx.enJetons() ? 'plafondDepuisSortie' : 'plafondDepuis']);
+  else if (plafond === null && !coupee && absent(ligne.promo) && absent(ligne.indicatifA)) {
     const forfait = r => String(r.forfait ?? '').toLowerCase();
     const mesuree = table.data.slice(0, -1).findLast(r => (
       !absent(r[champPlafond]) && !absent(r.plafond) && absent(r.indicatifA) && forfait(r) === forfait(ligne)
@@ -407,19 +413,24 @@ export function calculerForfait(ctx, maintenant = Date.now()) {
     // Déjà dépassé : ce n'est plus le plafond de cette semaine
     if (mesuree && estime > comptee) { plafond = estime; reference = mesuree.semaine; }
   }
-  // Coupée et en cours : la jauge suit le compteur reparti de 0 au reset. Colonnes absentes d'un export plus ancien ;
-  // semaine finie depuis l'export : ce compteur n'existe plus.
-  const enCours = ctx.resetDu(ligne.semaine).getTime() + SEMAINE_MS > maintenant;
+  // Coupée et en cours : la jauge suit le compteur reparti de 0 au reset. Colonnes absentes d'un export plus ancien.
   const depuis = !enCours || absent(ligne.depuisReset) ? null : lireDepuisReset(ctx, ligne);
   const partDepuis = depuis?.prise == null ? null : Math.max(0, Math.min(1, depuis.prise) - depuis.horsPC);
   const atteint = !coupee && libelles.atteint(ligne);
   const horsSemaine = absent(ligne.horsEstime) || coupee ? 0 : Number(ligne.horsEstime) / 100;
   const horsPC = depuis ? depuis.horsPC : horsSemaine;
+  // Pour le rythme : ici et hors de ce PC réunis, sans l'arrêt à 100 % de la jauge
+  let prise = depuis?.prise ?? null, part = partDepuis;
+  if (officiel !== null) {
+    // Promotion qui commence ou finit dans la semaine : le % change d'allure en route, pas les dollars
+    prise = ligne.promo === 'mixte' && plafond ? comptee / plafond + horsPC : officiel / 100;
+    part = Math.max(0, officiel / 100 - horsPC);
+  } else if (plafond) {
+    prise = comptee / plafond + horsPC;
+    part = Math.min(1, comptee / plafond);
+  }
   return {
-    semaine: ligne.semaine, enCours, conso, plafond, reference, atteint, coupee, horsPC, depuis,
-    part: plafond ? Math.min(1, comptee / plafond) : partDepuis,
-    // Pour le rythme : ici et hors de ce PC réunis, sans l'arrêt à 100 % de la jauge
-    prise: plafond ? comptee / plafond + horsPC : depuis?.prise ?? null,
+    semaine: ligne.semaine, enCours, conso, plafond, reference, atteint, coupee, horsPC, depuis, part, prise,
     avant: avant ? Number(avant[champConso]) : null,
   };
 }

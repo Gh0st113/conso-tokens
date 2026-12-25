@@ -217,7 +217,8 @@ trend chart give its date and note. The gauge of the current plan week starts ag
 
 **Usage promotions (`promotions`)**: while a promotion runs, the plan meters fill `multiplier` times slower (`2` =
 twice the usage, from `0.1` to `10`) without a reset. Declare its `start` and `end` in UTC, otherwise a promotion
-looks like off-PC usage or a changed cap. `"fable": false` leaves Fable answers and the Fable weekly cap at the normal
+looks like off-PC usage or a changed cap. The gauge of the current plan week does not depend on it: it starts from the
+last official percentage. `"fable": false` leaves Fable answers and the Fable weekly cap at the normal
 rate (default `true`); `note` is limited to 40 characters. Periods must not overlap. Costs stay in real dollars; the
 estimated caps are what you can really spend in each window. A window that is only partly in a promotion is marked
 indicative, and its cap assumes the rest is spent at the rate in force when the window ends. Charts show promotions
