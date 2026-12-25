@@ -52,16 +52,24 @@ test('page : plus de carte dans le menu ; tout est dans la carte du forfait, pro
   assert.doesNotMatch(html, /(id="|href="#)reset"/);
 });
 
-test('notes pliables : chaque intitulé a son explication, et les causes suivent l\'ordre annoncé', () => {
+test('notes pliables : une ligne par intitulé, avec son explication, dans un ordre logique', () => {
   const notes = html.match(/<details class="cc-aide">[\s\S]*?<\/details>/g);
   assert.equal(notes.length, 5);
-  for (const note of notes) {
-    const nombre = balise => note.split(balise).length - 1;
-    assert.ok(nombre('<dt>') >= 5);
-    assert.deepEqual([nombre('<dd>'), nombre('<ul')], [nombre('<dt>'), 0]);
+  // Celle de la qualité a une fiche par source
+  const fiches = notes.map(note => note.match(/<dl[\s\S]*?<\/dl>/g));
+  assert.deepEqual(fiches.map(f => f.length), [1, 2, 1, 1, 1]);
+  const lignes = fiches.flat().map(fiche => (
+    fiche.split('<div>').slice(1).map(ligne => ligne.replace(/\s+/g, ' ').match(
+      /^ <dt><span lang="fr">([^<]+)<\/span><span lang="en">([^<]+)<\/span><\/dt> <dd>.+<\/dd> <\/div>/))));
+  assert.deepEqual(lignes.map(l => l.length), [5, 8, 8, 9, 5, 6]);
+  for (const ligne of lignes.flat()) {
+    assert.ok(ligne, 'une ligne = un intitulé en deux langues et une explication');
+    assert.doesNotMatch(ligne[1] + ligne[2], /\./);
   }
-  const intitules = [...notes[4].matchAll(/<dt><span lang="fr">([^<]*)/g)].map(m => m[1]);
-  assert.deepEqual(intitules.slice(0, 4), ['Ordre', 'Compactage', 'Pause', 'Consignes ou outils']);
+  const intitules = i => lignes[i].map(l => l[1]);
+  assert.deepEqual(intitules(3), ['Barre', 'Point plein', 'Point creux', 'Sans point', 'Semaine avec reset (↺)',
+    'Hors PC', 'Repérage', 'Fourchette', 'Limites']);
+  assert.deepEqual(intitules(5).slice(0, 4), ['Ordre', 'Compactage', 'Pause', 'Consignes ou outils']);
 });
 
 test('cycle par défaut : signalé si « reglages » manque, est vide, en erreur ou invalide, pas au chargement', () => {

@@ -856,7 +856,8 @@ html, body {
     -webkit-tap-highlight-color: transparent;
   }
   .cc-aide summary:active, .cc-forfait-pied a:active { background-color: var(--cc-accent-soft); }
-  .cc-forfait-pied a { text-decoration: none; }
+  /* Après un toucher, le survol reste actif : le titre garderait son soulignement */
+  .cc-aide summary:hover, .cc-forfait-pied a { text-decoration: none; }
   .cc-aide-corps { margin-top: 0; }
 }
 
