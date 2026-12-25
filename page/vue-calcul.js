@@ -66,6 +66,17 @@ export function calculerResume(ctx) {
   };
 }
 
+const MINUTE_MS = 6e4;
+
+// Âge des données affichées, d'après l'heure où les journaux ont été lus. ancien : plus d'un jour, la journée en cours
+// n'y est donc pas. Une horloge en retard sur l'export donne 0, pas un âge négatif. null : heure non fournie.
+export function calculerAge(ctx, maintenant = Date.now()) {
+  const genereLe = ctx.genereLe();
+  if (genereLe === null) return null;
+  const age = Math.max(0, maintenant - genereLe);
+  return { genereLe, minutes: Math.floor(age / MINUTE_MS), ancien: age > JOUR_MS };
+}
+
 // Coût rapporté aux seules réponses et aux seuls jetons dont le prix est connu : sinon la moyenne serait trop basse
 const chiffrees = lignes => lignes.filter(r => r.cout !== null);
 const coutParMillion = lignes => (

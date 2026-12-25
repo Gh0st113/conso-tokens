@@ -551,6 +551,19 @@ html, body {
   color: var(--color-fg-muted);
 }
 
+/* Âge des données : point vert, ou texte et point d'alerte au-delà d'un jour */
+.cc-age i {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 7px;
+  border-radius: 50%;
+  background: var(--color-ok);
+  vertical-align: 1px;
+}
+.cc .cc-age-ancien { color: var(--color-warn); font-weight: 600; }
+.cc-age-ancien i { background: var(--color-warn); }
+
 .cc-topbar-ctrl {
   display: flex;
   flex-wrap: wrap;

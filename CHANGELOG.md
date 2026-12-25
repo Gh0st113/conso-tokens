@@ -6,6 +6,16 @@ All notable changes to `conso-tokens` are listed here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Age of the data, under the sentence at the top of both views: "Data updated 12 min ago", then the date in the warning
+  colour once it is more than 24 hours old. Each source has its own. The page used to give a time only just after a
+  click on Refresh, and lost it on reload.
+- Exports: `genereLe` (when the logs were read) in the `reglages` table, and a new `reglages_antigravity` table with the
+  same field for Antigravity: 26 tables with that source on, still 19 without it. After the upgrade, run
+  `conso-tokens update` once: until then the age is not shown.
+- A page left open follows the clock: at midnight and at the weekly reset, it redraws what depends on the date.
+
 ### Fixed
 
 - Antigravity view: when no selected reply has a known context size, the "Context size" card says so. It used to say "not

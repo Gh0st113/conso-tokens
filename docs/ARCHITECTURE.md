@@ -105,9 +105,10 @@ read and write files, and print. Everything else is in `lib/`; only `config`, `t
   (`coutCredits`, `sortieCredits`), which `hebdo.mjs` subtracts from the week and copies to `plafondsHebdo`. These
   fields exist only with the key set, and `exporter.mjs` refuses to run if the periods differ from the config.
 - `agregats-antigravity.mjs` is pure: attached answers (`rattacher`) → `donnees-antigravity.json` (`agregerAntigravity`:
-  unrounded sums per day, folder, model, hour and session, `total`, `compactages` apart) → the six `…_antigravity`
+  unrounded sums per day, folder, model, hour and session, `total`, `compactages` apart) → the seven `…_antigravity`
   tables (`construireTablesAntigravity`). Nothing in common with `donnees.json`: no plan week, no cap. A sum stays
-  `null` while no answer provides the counter. The other five tables share the columns `cout`, `appels`, `jetons`,
+  `null` while no answer provides the counter. `reglages_antigravity` is one row with `genereLe`, apart
+  from `reglages` so that Claude Code's tables stay the same. The five main tables share the columns `cout`, `appels`, `jetons`,
   `entree`, `ecritureCache`, `lectureCache`, `sortie`, `reflexion`, `coutSuppose` (part of `cout` at an assumed price),
   `appelsSansTarif` and `appelsIncomplets` (answers with a missing counter); `compactages_antigravity` has only the
   counters. `modeles_antigravity` also has the cost per token type (`coutEntree`, `coutEcriture`, `coutLecture`,

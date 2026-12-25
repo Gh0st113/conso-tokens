@@ -25,11 +25,13 @@ export const tablesClaude = brutes => Object.fromEntries(
   Object.entries(brutes ?? {}).filter(([nom]) => !nom.endsWith(SUFFIXE)),
 );
 
-// Vrai si la source qui sera affichée a au moins une table lisible, sans compter celles de l'autre
+// Vrai si la source qui sera affichée a au moins une table lisible, sans compter celles de l'autre, ni l'heure de
+// lecture d'Antigravity, qui ne contient aucune réponse
 export function sourceLisible(voulue, brutes) {
   const estAntigravity = sourceAffichable(voulue, brutes) === 'antigravity';
-  return Object.entries(brutes ?? {})
-    .some(([nom, table]) => nom.endsWith(SUFFIXE) === estAntigravity && table?.status === 'ok');
+  return Object.entries(brutes ?? {}).some(([nom, table]) => (
+    nom.endsWith(SUFFIXE) === estAntigravity && nom !== `reglages${SUFFIXE}` && table?.status === 'ok'
+  ));
 }
 
 // Export d'avant le coût par type et les tailles de contexte. Une table vide n'a pas de colonnes : ce n'est pas un
@@ -69,6 +71,14 @@ function semainesEtMois(tables) {
   return { semaines, mois: [...mois].map(m => ({ mois: m })) };
 }
 
+// Fuseau calendaire, commun aux deux sources, et heure de lecture propre à Antigravity : null pour un export d'avant
+// elle, jamais celle de Claude Code. Copie, car la vue Claude relit la même table.
+function preparerReglages(brutes) {
+  const { status = 'absente', data = [] } = brutes?.reglages ?? {};
+  const genereLe = brutes?.[`reglages${SUFFIXE}`]?.data?.[0]?.genereLe ?? null;
+  return { status, data: [{ ...data[0], genereLe }] };
+}
+
 // Tables de l'export → tables de la vue, sous leur nom sans suffixe. Une table en erreur le reste.
 export function vueAntigravity(brutes) {
   const deriver = (nom, fn = lignes => lignes) => {
@@ -76,8 +86,7 @@ export function vueAntigravity(brutes) {
     return table?.status === 'ok' ? { status: 'ok', data: fn(table.data) } : { status: 'error', data: [] };
   };
   const tables = {
-    // Fuseau calendaire, commun aux deux sources
-    ...(brutes?.reglages ? { reglages: brutes.reglages } : {}),
+    reglages: preparerReglages(brutes),
     jours: deriver('jours'),
     projets: deriver('projets'),
     modeles: deriver('modeles', lignes => avecModele(lignes).map(r => ({ ...r, semaine: lundiDe(r.jour) }))),

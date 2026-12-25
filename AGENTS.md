@@ -17,7 +17,7 @@ Node.js 22+, plain ES modules (`.mjs`), no dependency, no build or lint step. `p
 
 ```
 node agreger.mjs                 # logs → <data>/donnees.json (+ archive-appels.json; Antigravity: + 2 files)
-node exporter.mjs                # donnees.json → <data>/export/*.json (19 tables, or 25), CONTRÔLES, DÉPÔT
+node exporter.mjs                # donnees.json → <data>/export/*.json (19 tables, or 26), CONTRÔLES, DÉPÔT
 node servir.mjs [--port <n>] [--no-open]   # offline server on 127.0.0.1: page, export/, POST /api/update
 node --test                      # all tests (lib/**/*.test.mjs and the root ones)
 node --test lib/semaine.test.mjs # one file
@@ -123,6 +123,8 @@ names); fix it when you touch it, in a change of its own if it is more than form
   (`tests-dom.mjs`, shared): declared resets must show in days, weeks and months, and on the caps.
 - `plafond-page.test.mjs` (root) draws the weekly cap table (states, sort, details, link with the chart) and the two
   scatter plots (axis dates, overview strip).
+- `age-page.test.mjs` (root) covers the age of the data: wording, one age per source, older exports, and what the page
+  redraws every minute, at midnight and at the weekly reset.
 - `heures-page.test.mjs` (root) draws the hours grid twice in one frame: the first drawing must not overwrite the dates.
 - `couleurs.test.mjs` (root) reads `page/theme.css` and computes the contrast of the accent and warning texts, and the
   distance between the model colours of each view, also as seen with three kinds of colour blindness.

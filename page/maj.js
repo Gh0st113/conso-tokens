@@ -2,6 +2,10 @@
 import { LANGUES, tr } from './dico.js';
 import { chargerLot, lancerMaj } from './donnees.js';
 
+export const surServeurLocal = () => (
+  Boolean(globalThis.document?.head?.querySelector('meta[name="conso-local-api"][content="1"]'))
+);
+
 export function monterCarteMaj({
   etat,
   ctx,
@@ -14,8 +18,7 @@ export function monterCarteMaj({
   lancerMajFn = lancerMaj,
   chargerLotFn = chargerLot,
 }) {
-  const metaApi = document.head?.querySelector('meta[name="conso-local-api"][content="1"]');
-  if (!metaApi) return null;
+  if (!surServeurLocal()) return null;
   const bloc = document.querySelector('.cc-maj');
   const bouton = bloc?.querySelector('[data-maj]');
   if (!bloc || !bouton) return null;

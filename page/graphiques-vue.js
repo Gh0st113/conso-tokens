@@ -8,12 +8,13 @@ import { creerDefilement, creerInfobulle } from './graphiques-socle.js';
 import {
   dessinerLegendeTendances, dessinerSousTitreTendances, dessinerTendances, dessinerTitreTendances,
 } from './graphiques-tendances.js';
+import { surServeurLocal } from './maj.js';
 import { synchroniserBoutonCsv, synchroniserOutilsSessions, synchroniserRecherche } from './tableaux.js';
 import { elementModele } from './modeles.js';
 import {
-  HEURES_PAR_TRANCHE, calculerChiffresCles, calculerContexte, calculerDossiers, calculerForfait, calculerHeures,
-  calculerModeles, calculerQualite, calculerQualiteClaude, calculerResume, calculerTypes, compterSansPrix, dateSession,
-  lireSessions, mentionsSession, modeleFiltre, partFamille,
+  HEURES_PAR_TRANCHE, calculerAge, calculerChiffresCles, calculerContexte, calculerDossiers, calculerForfait,
+  calculerHeures, calculerModeles, calculerQualite, calculerQualiteClaude, calculerResume, calculerTypes,
+  compterSansPrix, dateSession, lireSessions, mentionsSession, modeleFiltre, partFamille,
 } from './vue-calcul.js';
 import {
   barreProportion, caseElement, cout, jetons, ligneAutre, noeud, phrases, preparerZone, siConnu, valeur,
@@ -44,6 +45,26 @@ function dessinerResume(el, ctx) {
     modele: r.modele ? ctx.nomModele(r.modele) : null,
   });
   el.replaceChildren(...morceaux.map(([texte, gras]) => (gras ? noeud('b', '', texte) : texte)));
+}
+
+// Âge des données : sans lui, un total arrêté la veille passe pour celui de maintenant
+export function dessinerAge(el, ctx, maintenant = Date.now()) {
+  const age = calculerAge(ctx, maintenant);
+  el.hidden = !age;
+  if (!age) { el.replaceChildren(); return; }
+  el.classList.toggle('cc-age-ancien', age.ancien);
+  let texte;
+  if (age.ancien) {
+    const instant = new Date(age.genereLe), jour = ctx.jourParis(instant);
+    const date = ctx.jourCourt(jour, multiAnnees([jour, ctx.jourParis(new Date(maintenant))]));
+    // Sans serveur local, il n'y a pas de bouton à cliquer
+    texte = phrases(ctx).ageAncien(`${date} ${tr('mot.a')} ${ctx.heureParis(instant)}`, surServeurLocal());
+  } else {
+    texte = phrases(ctx).age(age.minutes);
+  }
+  const point = noeud('i');
+  point.setAttribute('aria-hidden', 'true'); // la couleur seule ne dit rien de plus que le texte
+  el.replaceChildren(point, texte);
 }
 
 // Chiffres clés : un seul panneau, le premier en grand
@@ -654,6 +675,7 @@ function dessinerQualite(el, ctx) {
 // Par emplacement (data-draw). Ceux qui n'existent que pour Claude Code (plafonds, cache, cycle) sont dans app.js.
 export const DESSINS_VUE = {
   vueResume: dessinerResume,
+  vueAge: dessinerAge,
   vueCles: dessinerChiffresCles,
   vueModeles: dessinerModeles,
   vueTout: dessinerToutAfficher,

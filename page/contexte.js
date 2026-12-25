@@ -236,6 +236,12 @@ export const ctx = {
   dateCourteUTC: (d, avecAnnee = false) => dateCourteUTC(d, etat.langue, avecAnnee),
   dateHeureParis: (d, avecAnnee = false) => dateHeureParis(d, etat.langue, avecAnnee, ctx.fuseau()),
   fuseau: () => fuseauDonnees(etat.tables),
+  // Heure (ms) où les journaux de la source affichée ont été lus ; null : export d'avant ce champ, ou illisible.
+  // Lue même si la table est en erreur : l'heure d'Antigravity ne dépend pas de celle de Claude Code.
+  genereLe() {
+    const lu = Date.parse(etat.tables.reglages?.data?.[0]?.genereLe);
+    return Number.isFinite(lu) ? lu : null;
+  },
   // Réglage absent ou invalide : repli sur le cycle par défaut (dimanche 10:00 UTC, comme lib/semaine.mjs)
   // plutôt que de laisser la page sans dates de cycle.
   cycle() {
