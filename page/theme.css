@@ -261,7 +261,7 @@ html, body {
 
 .cc p { margin: 0; max-width: 72ch; }
 .cc .cc-muted { color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); }
-.cc .cc-lead b, .cc .cc-reset b { font-weight: 600; color: var(--color-fg); }
+.cc .cc-lead b { font-weight: 600; color: var(--color-fg); }
 
 .cc code {
   font-family: var(--font-mono);
@@ -405,30 +405,6 @@ html, body {
   margin-top: 0;
   display: grid;
   gap: 10px;
-}
-
-.cc-reset {
-  display: grid;
-  gap: 6px;
-  padding: 12px;
-  background: var(--color-panel);
-  border: 1px solid var(--color-border-line);
-  border-left: 3px solid var(--cc-accent);
-  border-radius: var(--cds-radius-sm);
-  font-size: var(--cds-font-size-caption);
-}
-
-.cc-reset-titre {
-  font-weight: 600;
-  color: var(--color-fg);
-  font-size: 0.8125rem;
-  margin: 0;
-}
-
-.cc-reset-ligne {
-  color: var(--color-fg-muted);
-  font-size: 0.78rem;
-  line-height: 1.4;
 }
 
 /* Carte de mise à jour locale dans la barre latérale (masquée en mode statique) */
@@ -847,12 +823,8 @@ html, body {
   max-width: none;
 }
 
-/* Carte à demi-largeur et barre latérale : deux colonnes y seraient illisibles */
+/* Carte à demi-largeur : deux colonnes y seraient illisibles */
 .cc .cc-aide-etroite .cc-aide-corps ul { grid-template-columns: minmax(0, 1fr); }
-
-/* Dans la barre latérale, chaque pixel compte : ni puces ni retrait */
-.cc .cc-reset .cc-aide-corps { padding: 10px; }
-.cc .cc-reset .cc-aide-corps ul { list-style: none; padding: 0; }
 
 .cc-aide-corps li b {
   color: var(--color-fg);
@@ -1233,7 +1205,9 @@ html, body {
 }
 .cc-forfait-barre i { background: var(--cc-accent); }
 .cc-forfait-barre .cc-forfait-ailleurs { opacity: 0.45; }
-.cc-forfait > a { width: fit-content; color: var(--cc-accent); font-size: var(--cds-font-size-caption); }
+.cc-forfait-repli { color: var(--color-warn); font-size: var(--cds-font-size-caption); }
+.cc-forfait-pied { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: 6px 20px; }
+.cc-forfait-pied a { width: fit-content; color: var(--cc-accent); font-size: var(--cds-font-size-caption); }
 
 .cc-partie { display: grid; gap: 4px; margin-top: 14px; }
 .cc-partie h2 { font: 400 1.35rem/1.2 var(--font-anthropic-serif); }
@@ -1524,18 +1498,12 @@ html, body {
     max-width: calc(100% - 32px);
   }
 
-  .cc-sidebar-pied {
-    order: 2;
-    margin-top: 0;
-    padding: 12px 16px 0;
-    display: grid;
-    gap: 10px;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
-  }
+  .cc-sidebar-pied { order: 2; }
 
   /* Le bouton compact de .cc-topbar-ctrl remplace le gros bouton ; la carte .cc-maj ne montre que le suivi */
   .cc-maj .cc-maj-btn { display: none; }
   .cc-maj:not([data-maj-actif]) { display: none; }
+  .cc-maj { margin: 12px 16px 0; }
 
   .cc-topbar-resume {
     order: 3;
@@ -1609,7 +1577,7 @@ html, body {
   .cc-grid, .cc-vue-deux, .cc .cc-aide-corps ul { grid-template-columns: minmax(0, 1fr); }
   .cc-vue-cles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .cc-vue-cle.cc-vue-grand { grid-column: 1 / -1; grid-row: auto; }
-  .cc-forfait-tete { grid-template-columns: minmax(0, 1fr); }
+  .cc-forfait-tete, .cc-forfait-pied { grid-template-columns: minmax(0, 1fr); }
   .cc .cc-forfait-tete p { text-align: left; }
 }
 

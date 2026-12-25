@@ -21,6 +21,11 @@ All notable changes to `conso-tokens` are listed here. The format follows
 - Both views: in the trends by day, the current day has a dashed outline and says "in progress", as the current week
   and month already do, because its total is not final.
 
+### Changed
+
+- The "Weekly reset" card of the sidebar is gone. The next reset and the details of the cycle are in the plan week card,
+  under "Cycle details". The "default cycle" warning is there too, and now also shows when the setting is unreadable.
+
 ### Fixed
 
 - Antigravity view: when no selected reply has a known context size, the "Context size" card says so. It used to say "not

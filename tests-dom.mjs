@@ -22,6 +22,7 @@ export class Noeud {
   get isConnected() { return this.racine || Boolean(this.parentNode?.isConnected); }
   get children() { return this.enfants; }
   get childNodes() { return this.enfants; }
+  hasChildNodes() { return this.enfants.length > 0; }
   get firstChild() { return this.enfants[0] ?? null; }
   get nextSibling() { return this.parentNode?.enfants[this.parentNode.enfants.indexOf(this) + 1] ?? null; }
   get className() { return this.getAttribute('class') ?? ''; }

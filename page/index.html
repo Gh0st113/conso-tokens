@@ -80,44 +80,6 @@
       </nav>
 
       <div class="cc-sidebar-pied">
-        <section class="cc-reset" id="reset" data-pour="claude" data-t-aria="reset.aria" aria-label="Remise à zéro du
-          forfait">
-          <p class="cc-reset-titre"><span><span lang="fr">Remise à zéro · </span><span lang="en">Weekly reset ·
-            </span></span><span data-draw="cycleJour">—</span><span><span lang="fr"> à </span><span lang="en"> at
-            </span></span><span data-draw="heureReset">—</span></p>
-          <p class="cc-reset-ligne"><span><span lang="fr">Prochaine : </span><span lang="en">Next: </span></span><b
-            data-draw="prochain">—</b><span data-draw="cycleRepli"></span></p>
-          <p class="cc-reset-ligne" data-repli hidden><span lang="fr">Cycle par défaut affiché (dimanche 10 h UTC) :
-            table « reglages » absente ou en erreur.</span><span lang="en">Default cycle shown (Sunday 10:00 UTC): table
-            "reglages" missing or in error.</span></p>
-          <details class="cc-aide cc-aide-etroite">
-            <summary><span lang="fr">Détails du cycle</span><span lang="en">Cycle details</span></summary>
-            <div class="cc-aide-corps">
-              <ul class="cc-muted">
-                <li>
-                  <b><span lang="fr">Durée.</span><span lang="en">Length.</span></b>
-                  <span><span lang="fr">7 × 24 h exactement, sans suivre le changement d'heure
-                  (</span><span lang="en">Exactly 7 × 24 h, ignoring daylight saving time
-                  (</span></span><span
-                  data-fuseau>Europe/Paris</span><span><span lang="fr">).</span><span lang="en">).</span></span></li>
-                <li>
-                  <b><span lang="fr">Réglage.</span><span lang="en">Setting.</span></b>
-                  <span><span lang="fr">Heure affichée par </span><span lang="en">Time shown by
-                  </span></span><code>/usage</code><span><span lang="fr">, à reporter dans </span><span lang="en">, to
-                  copy into </span></span><code>config.local.json</code><span><span lang="fr"> (clé
-                  </span><span lang="en">
-                  (</span></span><code>weeklyReset</code><span><span lang="fr">).</span><span lang="en">
-                  key).</span></span></li>
-                <li>
-                  <b><span lang="fr">Périmètre.</span><span lang="en">Scope.</span></b>
-                  <span><span lang="fr">Ce PC seulement : ni claude.ai, ni téléphone, ni Cowork
-                  distant.</span><span lang="en">This PC only: not claude.ai, the phone or remote
-                  Cowork.</span></span></li>
-              </ul>
-            </div>
-          </details>
-        </section>
-
         <div class="cc-maj" hidden>
           <button type="button" class="cc-btn cc-btn-accent cc-maj-btn" data-maj>
             <svg class="cc-maj-ico" viewBox="0 0 16 16" aria-hidden="true">
@@ -217,7 +179,45 @@
 
         <section class="cc-card cc-forfait" id="forfait" data-pour="claude">
           <div class="cc-forfait-corps dash-skeleton" data-draw="vueForfait"></div>
-          <a href="#plafond"><span lang="fr">Voir les plafonds</span><span lang="en">See the caps</span></a>
+          <p class="cc-forfait-repli" data-draw="cycleRepli" hidden><span lang="fr">Cycle par défaut affiché (dimanche
+            10 h UTC) : table « reglages » absente ou illisible.</span><span lang="en">Default cycle shown (Sunday 10:00
+            UTC): table "reglages" missing or unreadable.</span></p>
+          <div class="cc-forfait-pied">
+            <a href="#plafond"><span lang="fr">Voir les plafonds</span><span lang="en">See the caps</span></a>
+            <details class="cc-aide">
+              <summary><span lang="fr">Détails du cycle</span><span lang="en">Cycle details</span></summary>
+              <div class="cc-aide-corps">
+                <ul class="cc-muted">
+                  <li>
+                    <b><span lang="fr">Prochaine remise à zéro.</span><span lang="en">Next reset.</span></b>
+                    <span data-draw="prochain">—</span></li>
+                  <li>
+                    <b><span lang="fr">Chaque semaine.</span><span lang="en">Every week.</span></b>
+                    <span data-draw="cycleJour">—</span> <span><span lang="fr">à</span><span lang="en">at</span></span>
+                    <span data-draw="heureReset">—</span></li>
+                  <li>
+                    <b><span lang="fr">Durée.</span><span lang="en">Length.</span></b>
+                    <span><span lang="fr">7 × 24 h exactement, sans suivre le changement d'heure
+                    (</span><span lang="en">Exactly 7 × 24 h, ignoring daylight saving time
+                    (</span></span><span
+                    data-fuseau>Europe/Paris</span><span><span lang="fr">).</span><span lang="en">).</span></span></li>
+                  <li>
+                    <b><span lang="fr">Réglage.</span><span lang="en">Setting.</span></b>
+                    <span><span lang="fr">Heure affichée par </span><span lang="en">Time shown by
+                    </span></span><code>/usage</code><span><span lang="fr">, à reporter dans </span><span lang="en">, to
+                    copy into </span></span><code>config.local.json</code><span><span lang="fr"> (clé
+                    </span><span lang="en">
+                    (</span></span><code>weeklyReset</code><span><span lang="fr">).</span><span lang="en">
+                    key).</span></span></li>
+                  <li>
+                    <b><span lang="fr">Périmètre.</span><span lang="en">Scope.</span></b>
+                    <span><span lang="fr">Ce PC seulement : ni claude.ai, ni téléphone, ni Cowork
+                    distant.</span><span lang="en">This PC only: not claude.ai, the phone or remote
+                    Cowork.</span></span></li>
+                </ul>
+              </div>
+            </details>
+          </div>
         </section>
 
         <section class="cc-vue-cles dash-skeleton" id="synthese" data-draw="vueCles"
