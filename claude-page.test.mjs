@@ -277,6 +277,60 @@ test('semaine de forfait : plafond mesuré, repris d\'une semaine passée, attei
   assert.equal(calculerForfait(creerCtx({})), null);
 });
 
+test('jauge du forfait : même part et même rythme en dollars et en jetons, plafond écrit accordé à la jauge', () => {
+  const ligne = champs => ({
+    semaine: '2026-11-15', etat: 'enCours', forfait: 'Max 5x', consomme: 60, consommeSortie: 900, plafond: null,
+    sortie: null, horsEstime: null, promo: null, indicatifA: null, coupeeDepuis: null, ...champs,
+  });
+  const passee = champs => ligne({
+    semaine: '2026-11-08', etat: 'atteint', consomme: 100, consommeSortie: 1000, plafond: 100, sortie: 1000, ...champs,
+  });
+  // Milieu de la semaine du 15 novembre, puis le mardi d'après
+  const mi = Date.parse('2026-11-18T22:00:00Z'), apres = Date.parse('2026-11-24T12:00:00Z');
+  const lire = (lignes, unite, instant) => {
+    const ctx = creerCtx({ plafondsHebdo: ok(lignes) }, { unite, genereLe: () => instant });
+    const { part, prise, horsPC, reference, plafond, depuis } = calculerForfait(ctx, instant);
+    const rythme = calculerRythme(ctx, calculerForfait(ctx, instant), instant);
+    return { commun: { part, prise, horsPC, reference, rythme }, plafond: depuis ? depuis.plafond : plafond };
+  };
+  // [nom, lignes, part attendue, plafond en dollars, plafond en jetons, instant]
+  const cas = [
+    ['plafond d\'une semaine passée', [passee(), ligne()], 0.6, 100, 1500],
+    ['déjà au-dessus en jetons seulement', [passee(), ligne({ consommeSortie: 1100 })], 0.6, 100, 1833],
+    ['déjà au-dessus en dollars', [passee(), ligne({ consomme: 110 })], null, null, null],
+    ['semaine passée en promotion : plafond de base',
+      [passee({ plafond: 200, plafondBase: 100, promo: 'pure' }), ligne()], 0.6, 100, 1500],
+    ['usage hors de ce PC', [passee(), ligne({ horsEstime: 20 })], 0.6, 100, 1500],
+    ['semaine finie, mélange changé après le relevé',
+      [ligne({ etat: 'pasAtteint', consomme: 90, consommeSortie: 700, plafond: 150, sortie: 2000 })],
+      0.6, 150, 1167, apres],
+    // Crédits Fable : hors du forfait dans les deux unités
+    ['crédits', [passee(), ligne({ coutCredits: 30, sortieCredits: 600 })], 0.3, 100, 1000],
+    ['tout en crédits', [passee(), ligne({ coutCredits: 60, sortieCredits: 900 })], 0, 100, null],
+    ['plus de crédits que de dépense', [passee(), ligne({ coutCredits: 61, sortieCredits: 900 })], 0, 100, null],
+    ['rien consommé', [passee(), ligne({ consomme: 0, consommeSortie: 0 })], 0, 100, null],
+    ['dépensé sans jeton de sortie', [passee(), ligne({ consommeSortie: 0 })], 0.6, 100, null],
+    ['aucun plafond connu', [ligne()], null, null, null],
+    ['export ancien, après un reset', [ligne({
+      coupeeDepuis: '2026-11-17T10:00', depuisReset: '2026-11-17T10:00', consommeDepuis: 20, sortieDepuis: 500,
+      plafondDepuis: 200,
+    })], 0.1, 200, 5000],
+    // Avec un % officiel, le plafond en jetons reste celui de l'export
+    ['% officiel', [passee(), ligne({ pctDepuis: 40, plafond: 150, sortie: 1200 })], 0.4, 150, 1200],
+    ['% officiel sans plafond connu', [passee(), ligne({ pctDepuis: 12 })], 0.12, null, null],
+    ['% officiel, plafond du compteur', [passee(), ligne({ pctDepuis: 12, plafondDepuis: 410 })], 0.12, 410, null],
+    ['% officiel, promotion en cours de route',
+      [ligne({ pctDepuis: 40, promo: 'mixte', plafond: 150, sortie: 1200 })], 0.4, 150, 1200],
+  ];
+  for (const [nom, lignes, part, enDollars, enJetons, instant = mi] of cas) {
+    const usd = lire(lignes, 'usd', instant), jetons = lire(lignes, 'jetons', instant);
+    assert.deepEqual(jetons.commun, usd.commun, nom);
+    assert.deepEqual([usd.commun.part, usd.plafond, jetons.plafond], [part, enDollars, enJetons], nom);
+  }
+  // 60 $ sur 150 $ à mi-semaine, dans les deux unités : le % officiel (40 %) prévoirait la même chose, pas 900 ÷ 1200
+  assert.equal(lire(cas.at(-1)[1], 'jetons', mi).commun.rythme.prevision, 0.8);
+});
+
 test('couleurs d\'Opus figées sur tout l\'historique, quelle que soit la période filtrée', () => {
   const brutes = {
     details: ok([
@@ -324,7 +378,7 @@ test('rythme : prévision à la remise à zéro, et heure du plafond si elle tom
   assert.deepEqual(lire({ consomme: 150 }), [0.5, 1.5, '2026-11-20T02:00']);
   // 29 % ici et 10 % ailleurs
   assert.deepEqual(lire({ consomme: 58, horsEstime: 10 }), [0.5, 0.78, null]);
-  assert.deepEqual(lire({}, { unite: 'jetons' }), [0.5, 0.5, null], '1 000 jetons sur 4 000');
+  assert.deepEqual(lire({}, { unite: 'jetons' }), lire({}), '100 $ sur 200, même si 1 000 jetons sur 4 000');
   // Le % officiel l'emporte sur 100 $ ÷ 200 $. Promotion finie en cours de semaine : le % a changé d'allure en route,
   // pas la dépense, qui prévoit donc mieux
   assert.deepEqual(lire({ pctDepuis: 40, plafondDepuis: 250 }), [0.5, 0.8, null]);

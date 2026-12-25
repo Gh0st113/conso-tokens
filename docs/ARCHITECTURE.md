@@ -215,7 +215,8 @@ read and write files, and print. Everything else is in `lib/`; only `config`, `c
   - `vue-calcul.js`: pure computations of the shared blocks and their three CSV files. The period is clipped to the
     data; averages follow the dollars / tokens unit, and cost averages leave out replies without a known price; the model
     filter (`filtreSessions.modele`, also the one of the sessions table) applies everywhere except the plan gauge, caps,
-    cache rebuilds, folders and data quality. A sum goes through `ajouterConnu`, never `Number()`, so `null` stays
+    cache rebuilds, folders and data quality. The plan gauge and its forecast are the same in both units: the official
+    percentage, else dollars ÷ cap in dollars; only the written amounts follow the unit. A sum goes through `ajouterConnu`, never `Number()`, so `null` stays
     unknown.
   - `vue-outils.js`: small parts of those drawings (known or unknown value, HTML node, model tile, proportion bar).
   - `apercu.js`: overview strip of a chart wider than its card (click, drag, arrow keys), shared by the hours grid and
