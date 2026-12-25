@@ -4,8 +4,8 @@ import { libelles } from './libelles.js';
 import { formaterPlageCourte, jourSemaine, multiAnnees, tr } from './dico.js';
 import { semainesDansPeriode, momentsDansPeriode } from './donnees.js';
 import {
-  JOUR_MS, domaineYNuage, estSilence, forfaitLigne, grouperNuageParJour, horsPC,
-  nombreOuNul, suitesEtPontsPlafond,
+  JOUR_MS, compteursDe, domaineYNuage, estSilence, forfaitLigne, grouperNuageParJour, horsPC,
+  nomPartie, nombreOuNul, suitesEtPontsPlafond,
 } from './graphiques-calcul.js';
 import { creerDefilement, creerInfobulle, largeurGraphe, stylerAxe } from './graphiques-socle.js';
 import { phrases } from './vue-outils.js';
@@ -21,6 +21,7 @@ function basculerLegende(el, nom, visible) {
 }
 const basculerLegendePromo = (el, visible) => basculerLegende(el, 'promo', visible);
 
+const LARGEUR_ETIQUETTE = 36; // « 120 $ » ou « 2,7 M » au-dessus d'une barre
 const daterEn = (ctx, multi) => iso => ctx.dateHeureParis(new Date(`${iso}:00Z`), multi);
 const apercuNuage = el => el.closest?.('.cc-card')?.querySelector('[data-apercu-nuage]');
 
@@ -51,14 +52,15 @@ function promosVisibles(ctx, [debut, fin]) {
 function dessinerGraphePlafond(el, ctx, { rows, hauteur, nbTicksY, avecForfaits, contenuInfobulle }) {
   const d3 = globalThis.d3;
   const parCle = new Map(rows.map(r => [r.cleBande, r]));
-  // Semaine coupée par un reset : la barre compte toute la semaine, le point un seul segment, et peut être dessous
+  // Semaine coupée par un reset : une barre et un plafond par compteur, côte à côte dans la bande de la semaine
+  const mesures = rows.flatMap(compteursDe);
   const coupees = avecForfaits ? rows.filter(r => !libelles.vide(r.coupeePremier) || r.etat === 'reset') : [];
   if (avecForfaits) basculerLegende(el, 'reset', coupees.length > 0);
   const marges = { t: coupees.length ? 38 : 22, r: 12, b: 26, l: 50 };
   const paddingX = 0.3;
   const largeur = largeurGraphe(el, rows.length, 44, marges, paddingX);
   const x = d3.scaleBand(rows.map(r => r.cleBande), [marges.l, largeur - marges.r]).padding(paddingX);
-  const yMax = d3.max(rows, r => Math.max(r.consomme, r.plafond ?? 0)) * 1.15 || 1;
+  const yMax = d3.max(mesures, r => Math.max(r.consomme, r.plafond ?? 0)) * 1.15 || 1;
   const y = d3.scaleLinear([0, yMax], [hauteur - marges.b, marges.t]).nice();
   const defil = creerDefilement(el, largeur, marges, hauteur);
   const svg = d3.select(defil.cadre).append('svg')
@@ -81,7 +83,7 @@ function dessinerGraphePlafond(el, ctx, { rows, hauteur, nbTicksY, avecForfaits,
       .tickFormat((cle, i) => (i % pas ? '' : ctx.jourCourt(jourDeCle(cle), multi))),
   );
 
-  const enPromo = rows.filter(r => !libelles.vide(r.promo));
+  const enPromo = rows.filter(r => compteursDe(r).some(m => !libelles.vide(m.promo)));
   dessinerBandesPromo(
     svg,
     enPromo.map(r => ({ x: x(r.cleBande) - (x.step() - x.bandwidth()) / 2, largeur: x.step() })),
@@ -89,9 +91,12 @@ function dessinerGraphePlafond(el, ctx, { rows, hauteur, nbTicksY, avecForfaits,
   );
   basculerLegendePromo(el, enPromo.length > 0);
 
-  svg.append('g').selectAll('rect').data(rows).join('rect')
-    .attr('x', r => x(r.cleBande))
-    .attr('width', x.bandwidth())
+  // rang, nb : place du compteur dans sa semaine, absents si elle n'en a qu'un
+  const largeurMesure = r => x.bandwidth() / (r.nb ?? 1);
+  const gauche = r => x(r.cleBande) + (r.rang ?? 0) * largeurMesure(r);
+  svg.append('g').selectAll('rect').data(mesures).join('rect')
+    .attr('x', r => gauche(r) + (r.nb ? 1 : 0))
+    .attr('width', r => (r.nb ? Math.max(1, largeurMesure(r) - 2) : largeurMesure(r)))
     .attr('y', r => y(r.consomme))
     .attr('height', r => Math.max(0, y(0) - y(r.consomme)))
     .attr('rx', 3)
@@ -106,8 +111,8 @@ function dessinerGraphePlafond(el, ctx, { rows, hauteur, nbTicksY, avecForfaits,
       .attr('stroke-dasharray', '4 3');
   }
 
-  const pointsPlafond = rows.filter(r => r.plafond != null);
-  const centreX = r => x(r.cleBande) + x.bandwidth() / 2;
+  const pointsPlafond = mesures.filter(r => r.plafond != null);
+  const centreX = r => gauche(r) + largeurMesure(r) / 2;
   const tracerSuite = points => {
     svg.append('path').datum(points)
       .attr('fill', 'none')
@@ -120,7 +125,7 @@ function dessinerGraphePlafond(el, ctx, { rows, hauteur, nbTicksY, avecForfaits,
 
   if (avecForfaits) {
     // Ligne du plafond : une suite par forfait en trait plein, pont pointillé lors d’un changement de forfait.
-    const { suites, ponts } = suitesEtPontsPlafond(rows);
+    const { suites, ponts } = suitesEtPontsPlafond(mesures);
     for (const s of suites) tracerSuite(s.points);
     svg.append('g').selectAll('path').data(ponts).join('path')
       .attr('fill', 'none')
@@ -146,7 +151,11 @@ function dessinerGraphePlafond(el, ctx, { rows, hauteur, nbTicksY, avecForfaits,
     .attr('stroke-width', 2)
     .attr('stroke-dasharray', r => (r.changement || libelles.promoMixte(r) ? '5 3' : null));
 
-  svg.append('g').selectAll('text').data(pointsPlafond).join('text')
+  // Barres trop étroites : seulement le dernier plafond de la semaine, sinon les montants se chevauchent
+  const etiquettes = pointsPlafond.filter((r, i) => (
+    !r.nb || largeurMesure(r) >= LARGEUR_ETIQUETTE || pointsPlafond[i + 1]?.cleBande !== r.cleBande
+  ));
+  svg.append('g').selectAll('text').data(etiquettes).join('text')
     .text(r => ctx.fmt(r.plafond))
     .attr('x', centreX)
     .attr('y', r => y(r.plafond) - 10)
@@ -154,10 +163,10 @@ function dessinerGraphePlafond(el, ctx, { rows, hauteur, nbTicksY, avecForfaits,
     .attr('fill', avecForfaits ? couleurTexte : 'var(--color-fg)')
     .style('font-size', 'var(--cds-font-size-caption)');
 
-  // Repère de reset au-dessus de la barre et de l'étiquette du plafond
-  const hautRepere = r => Math.min(y(r.consomme) - 6, r.plafond == null ? Infinity : y(r.plafond) - 24);
+  // Repère de reset au-dessus de la plus haute barre et de l'étiquette du plus haut plafond
+  const hautMesure = r => Math.min(y(r.consomme) - 6, r.plafond == null ? Infinity : y(r.plafond) - 24);
   svg.append('g').selectAll('text').data(coupees).join('text').text('↺')
-    .attr('x', centreX).attr('y', hautRepere)
+    .attr('x', centreX).attr('y', r => Math.min(...compteursDe(r).map(hautMesure)))
     .attr('text-anchor', 'middle').attr('fill', 'var(--color-fg)').style('font-size', '16px');
 
   const infobulle = creerInfobulle(el, ctx);
@@ -174,7 +183,7 @@ function dessinerGraphePlafond(el, ctx, { rows, hauteur, nbTicksY, avecForfaits,
         entete,
         lignes,
         defil.x(centreX(r)),
-        defil.y(y(Math.max(r.consomme, r.plafond ?? 0))),
+        defil.y(y(Math.max(...compteursDe(r).map(m => Math.max(m.consomme, m.plafond ?? 0))))),
       );
     })
     .on('pointerleave', () => infobulle.hide());
@@ -190,6 +199,13 @@ function valeurPlafond(r, ctx) {
 // Une semaine de changement de forfait mélange deux plafonds : sa valeur n’est qu’indicative (point pointillé)
 // et la ligne du plafond y est coupée. Le forfait de chaque semaine est exporté dans plafondsHebdo.forfait.
 export function dessinerPlafond(el, ctx) {
+  // Infobulle d'une semaine coupée : l'état d'abord, sans quoi « 50 $ / 100 $ » se lirait comme 50 % malgré un usage
+  // hors de ce PC
+  const lignesParties = (parties, multi) => parties.flatMap((p, i) => {
+    const montants = `${ctx.fmt(p.consomme)} / ${valeurPlafond(p, ctx) ?? '—'}`, hors = horsPC(p, ctx);
+    const texte = [libelles.etatHebdo(p).texte, montants, libelles.promo(p)].filter(Boolean).join(' · ');
+    return [[null, nomPartie(parties, i, ctx, multi), texte], ...(hors ? [[null, tr('tip.horsPC'), hors]] : [])];
+  });
   const tablePlafonds = ctx.table('plafondsHebdo');
   el.replaceChildren();
   basculerLegendePromo(el, false);
@@ -203,17 +219,19 @@ export function dessinerPlafond(el, ctx) {
   }
 
   const enJetons = ctx.enJetons();
+  const enteteSemaine = (r, multi) => `${tr('tip.semaine')} ${jourSemaine(r.semaine, ctx.langue, multi)}`;
   const tableForfaits = ctx.table('forfaits');
   const entrees = tableForfaits.status === 'ok' ? tableForfaits.data : [];
   const semainesChangement = new Set(
     entrees.filter(e => e.changement === true || e.changement === 'true').map(e => e.semaine),
   );
 
-  const rows = brutes.map(r => {
+  const mesurer = r => {
     const consomme = enJetons ? nombreOuNul(r.consommeSortie) ?? 0 : Number(r.consomme);
     const plafond = nombreOuNul(enJetons ? r.sortie : r.plafond);
     return {
       ...r,
+      parties: r.parties?.map((p, rang) => ({ ...mesurer(p), rang, nb: r.parties.length })),
       cleBande: r.semaine,
       jour: r.semaine,
       usd: Number(r.consomme),
@@ -224,7 +242,8 @@ export function dessinerPlafond(el, ctx) {
       forfait: forfaitLigne(r),
       changement: semainesChangement.has(r.semaine) || !libelles.vide(r.indicatifDe),
     };
-  });
+  };
+  const rows = brutes.map(mesurer);
   const aChangement = rows.some(r => r.changement);
   globalThis.document?.querySelectorAll('[data-forfait-legende]').forEach(s => { s.hidden = !aChangement; });
 
@@ -234,19 +253,25 @@ export function dessinerPlafond(el, ctx) {
     nbTicksY: 5,
     avecForfaits: true,
     contenuInfobulle: (r, multi) => {
-      const lignes = [[null, tr('tip.100'), libelles.statutHebdo(r, daterEn(ctx, multi))]];
+      const coupee = r.parties?.length > 0;
+      const lignes = coupee ? lignesParties(r.parties, multi)
+        : [[null, tr('tip.100'), libelles.statutHebdo(r, daterEn(ctx, multi))]];
+      if (coupee && !libelles.vide(r.indicatifA)) {
+        lignes.push([null, tr('detail.indicatif'), `${r.indicatifDe} → ${r.indicatifA}`]);
+      }
       if (r.forfait) lignes.push([null, tr('tip.forfait'), r.forfait]);
       lignes.push([null, enJetons ? tr('tip.consomme.sortie') : tr('tip.consomme'), ctx.fmt(r.consomme)]);
       // « dont » : juste sous le consommé de la même unité
       if (r.credits > 0) lignes.push([null, tr('tip.credits'), ctx.fmt(r.credits)]);
       if (enJetons) lignes.push([null, tr('tip.consomme.usd'), ctx.usd(r.usd)]);
+      if (coupee) return { entete: enteteSemaine(r, multi), lignes };
       const hors = horsPC(r, ctx);
       if (hors) lignes.push([null, tr('tip.horsPC'), hors]);
       const libPlafond = (r.changement ? tr('tip.plafond.indicatif') : tr('tip.plafond'))
         + (enJetons ? tr('tip.sortie') : '');
       const valPlafond = valeurPlafond(r, ctx);
       if (valPlafond != null) lignes.push([null, libPlafond, valPlafond]);
-      return { entete: `${tr('tip.semaine')} ${jourSemaine(r.semaine, ctx.langue, multi)}`, lignes };
+      return { entete: enteteSemaine(r, multi), lignes };
     },
   });
 }

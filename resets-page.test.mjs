@@ -192,6 +192,61 @@ test('ancienne forme sans heure : montrée sur sa semaine, seule date connue ; r
   assert.deepEqual([antigravity.marques.length, antigravity.legendes], [0, []]);
 });
 
+test('plafond hebdo, semaine coupée : une barre et un plafond par compteur, dans la bande de la semaine', () => {
+  const compteur = champs => ({
+    semaine: '2026-11-22', etat: 'pasAtteint', pct: 50, enCours: false, promo: null, consomme: 90, plafond: 180,
+    horsEstime: null, pctFin: 50, borneBasse: null, forfait: 'Pro', indicatifA: null, coutCredits: 0, ...champs,
+  });
+  const partie = (debutPartie, champs) => compteur({ debutPartie, ...champs });
+  const parties = [
+    partie('2026-11-22T10:00', { etat: 'atteint', plafond: 120, horsEstime: 25, pctFin: 100 }),
+    partie('2026-11-25T12:00', { consomme: 60, plafond: 200, promo: 'pure', multiplicateur: 2 }),
+    partie('2026-11-27T12:00', { consomme: 10, plafond: null, borneBasse: 90, pct: null, pctFin: null }),
+  ];
+  const tracer = (n, clientWidth) => {
+    const coupee = compteur({
+      consomme: 160, plafond: 120, coupeePremier: parties[1].debutPartie, coupeeDepuis: '2026-11-22T10:00',
+      parties: parties.slice(0, n),
+    });
+    const tables = {
+      plafondsHebdo: ok([compteur({ semaine: '2026-11-15' }), coupee]), forfaits: ok([]), promotions: ok([]),
+    };
+    const ctx = Object.create(ctxPage, Object.getOwnPropertyDescriptors({
+      periode: 'tout', dernierJour: () => '2026-12-05', table: nom => tables[nom] ?? { status: 'error', data: [] },
+    }));
+    const el = new Noeud('div');
+    if (clientWidth) Object.defineProperty(el, 'clientWidth', { value: clientWidth });
+    dessinerPlafond(el, ctx);
+    const noeuds = el.tous(), lire = (tag, test) => noeuds.filter(x => x.tagName === tag && test(x));
+    const nombre = (x, nom) => Number(x.getAttribute(nom));
+    return {
+      barres: lire('rect', x => x.getAttribute('fill') === 'var(--cc-serie-0)'), points: lire('circle', () => true),
+      montants: lire('text', x => x.getAttribute('text-anchor') === 'middle' && /\$/.test(x.textContent))
+        .map(x => x.textContent.replace(/\s/g, ' ')),
+      promos: lire('rect', x => x.getAttribute('fill-opacity') === '0.14').length,
+      bande: lire('rect', x => x.getAttribute('data-semaine') === '2026-11-22')[0],
+      marque: lire('text', x => x.textContent === '↺')[0], nombre,
+    };
+  };
+  const { barres, points, montants, promos, bande, marque, nombre } = tracer(2);
+  assert.equal(barres.length, 3);
+  assert.deepEqual(montants, ['180 $', '120 $', '200 $']);
+  // Deux moitiés de la bande, un point au milieu de chacune
+  const debut = nombre(bande, 'x'), largeur = nombre(bande, 'width');
+  for (const [i, part] of [[1, 0.25], [2, 0.75]]) {
+    assert.ok(Math.abs(nombre(points[i], 'cx') - (debut + largeur * part)) < 0.01);
+    assert.ok(Math.abs(nombre(barres[i], 'x') + nombre(barres[i], 'width') / 2 - nombre(points[i], 'cx')) < 0.01);
+  }
+  assert.equal(promos, 1, 'promotion de la seconde partie seulement');
+  // ↺ au milieu de la semaine, au-dessus du plus haut plafond
+  assert.ok(Math.abs(nombre(marque, 'x') - (debut + largeur / 2)) < 0.01);
+  assert.ok(nombre(marque, 'y') <= nombre(points[2], 'cy') - 24);
+  // Trois compteurs, le dernier sans plafond ; bande étroite : seulement le dernier plafond connu
+  const etroite = tracer(3, 150);
+  assert.deepEqual([etroite.barres.length, etroite.points.length, etroite.montants], [4, 3, ['180 $', '200 $']]);
+  assert.ok(etroite.barres.every(b => etroite.nombre(b, 'width') >= 1));
+});
+
 test('plafond hebdo : ↺ au-dessus de la barre et du plafond des seules semaines avec un reset', () => {
   const ligne = (semaine, champs) => ({
     semaine, etat: 'pasAtteint', consomme: 100, plafond: 200, pct: 50, coupeePremier: null, coupeeDepuis: null,

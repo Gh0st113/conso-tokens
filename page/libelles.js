@@ -72,6 +72,13 @@ export const PHRASES = {
     ajout: texte => ` ; ${texte}`,
     plage: (min, max) => `${min} à ${max ?? '?'}`,
     resetLe: date => `↺ reset le ${date}`,
+    compteurs: n => `${n} compteurs`,
+    // Partie de semaine entre deux resets ; debut ou fin absent : début ou fin de la semaine
+    partie: (debut, fin, enCours) => {
+      if (!debut) return `avant le reset du ${fin}`;
+      if (fin) return `du ${debut} au ${fin}`;
+      return `${enCours ? 'depuis' : 'après'} le reset du ${debut}`;
+    },
     // Pastille d'état du tableau des plafonds hebdo : quelques mots, le détail est dans la ligne dépliée
     pastille: {
       atteint: 'atteint', nonMesurable: 'non mesurable', sansReleve: 'sans relevé', enCours: 'en cours', reset: 'reset',
@@ -270,6 +277,12 @@ export const PHRASES = {
     ajout: texte => `; ${texte}`,
     plage: (min, max) => `${min} to ${max ?? '?'}`,
     resetLe: date => `↺ reset on ${date}`,
+    compteurs: n => `${n} counters`,
+    partie: (debut, fin, enCours) => {
+      if (!debut) return `before the reset on ${fin}`;
+      if (fin) return `from ${debut} to ${fin}`;
+      return `${enCours ? 'since' : 'after'} the reset on ${debut}`;
+    },
     pastille: {
       atteint: 'reached', nonMesurable: 'not measurable', sansReleve: 'no reading', enCours: 'in progress',
       reset: 'reset', a: pct => `at ${pct} %`, fini: pct => `ended at ${pct} %`,
@@ -482,6 +495,8 @@ export const libelles = {
   fil: v => libDe('fils', v),
   plage: (min, max) => langueCourante().plage(min, max),
   resetLe: date => langueCourante().resetLe(date),
+  compteurs: n => langueCourante().compteurs(n),
+  partie: (debut, fin, enCours) => langueCourante().partie(debut, fin, vrai(enCours)),
   incertaine: r => vrai(r.fourchetteIncertaine),
   // ton : classe de couleur de la pastille (page/theme.css)
   etatHebdo(r) {

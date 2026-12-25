@@ -141,7 +141,10 @@ read and write files, and print. Everything else is in `lib/`; only `config`, `c
   `indicatif…`, `resetNote`), the same columns in every row (`forfait` carries the active plan for each week, or `null`
   before the first declared plan, so the page never recomputes it). Without a cap, `borneBasse` / `borneBasseSortie`
   (« at least X ») carry the costliest segment of the week: each segment restarts at 0 % and fits within 100 %, so the
-  cap is at least that one, never their sum (`null` for a reset declared without its time). For the current week,
+  cap is at least that one, never their sum (`null` for a reset declared without its time). A week cut by declared
+  resets has one entry per part in `parties` (`[]` otherwise): the same columns for that counter alone, plus
+  `debutPartie`; in the row itself, the state, the cap and its range keep describing the part with the highest local %,
+  and the use (`consomme`, `consommeSortie`) the whole week. For the current week,
   `pctDepuis`, `horsDepuis`, `plafondDepuis` and `plafondDepuisSortie` describe the meter since it last started, at the
   opening of the week or at the last declared reset (then `depuisReset`, `consommeDepuis` and `sortieDepuis` are filled
   too): the page's gauge uses them. `pctDepuis` is the last official % read since then (0 without any), which already
@@ -249,8 +252,8 @@ read and write files, and print. Everything else is in `lib/`; only `config`, `c
     and incomplete weeks.
   - `graphiques-repartition.js`: cache reconstructions.
   - `tableaux.js`: HTML tables of the caps (weekly: sortable, one expandable row per week linked to the
-    chart; Fable), and the tools of the sessions table (search, filters,
-    count, CSV button).
+    chart, or a total and one row per counter if a reset cuts it; Fable), and the tools of the sessions table (search,
+    filters, count, CSV button).
   - `graphiques.js`: thin barrel re-exporting chart/table renderers and pure helpers (bundled D3 v7 in
     `vendor/d3.v7.min.js`).
   - `app.js`: UI orchestration, data loading, filters, language, unit and folder-name switches, observers and redraws.
