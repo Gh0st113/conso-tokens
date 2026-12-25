@@ -92,7 +92,7 @@ node cli.mjs serve
 
 | Commande | Rôle |
 |---|---|
-| `conso-tokens update` | Agrège les journaux puis exporte les 19 tables (25 avec `antigravity` allumée) + `_tables.json` et `CONTRÔLES` (`--full` pour tout relire) |
+| `conso-tokens update` | Agrège les journaux puis exporte les 19 tables (26 avec `antigravity` allumée) + `_tables.json` et `CONTRÔLES` (`--full` pour tout relire) |
 | `conso-tokens serve` | Lance le serveur local sur `127.0.0.1:8421` (`--port <n>`, `--no-open`, `--update-timeout <secondes>`, `--demo`) |
 | `conso-tokens aggregate` | Lit les journaux → `donnees.json` (`--logs <dir>`, `--output <file>`, `--quota-log <file>`, `--full`) |
 | `conso-tokens export` | Génère `export/*.json` depuis `donnees.json` + contrôles |
@@ -174,11 +174,11 @@ peut pas être lue, les dossiers viennent des passages précédents et de l'inde
 avertissement le dit. Tout cela est conservé dès maintenant, même si Antigravity supprime un transcript plus tard.
 
 Ces réponses sont chiffrées aux tarifs publics de l'API (un équivalent, pas une facture) dans `donnees-antigravity.json`
-et dans six tables à part de `export/` : `jours_antigravity`, `projets_antigravity`, `modeles_antigravity`,
-`heures_antigravity` (par heure de la journée), `sessions_antigravity` et
-`compactages_antigravity`. Elles ne sont jamais ajoutées aux chiffres de Claude Code, qui ne changent pas. Dans ces
-tables, `null` veut dire « non fourni » ou « inconnu », pas 0. Éteindre la clé les retire à l'`update` suivant ;
-l'archive reste.
+et dans sept tables à part de `export/` : `jours_antigravity`, `projets_antigravity`, `modeles_antigravity`,
+`heures_antigravity` (par heure de la journée), `sessions_antigravity`, `compactages_antigravity` et
+`reglages_antigravity` (heure de lecture des transcripts). Elles ne sont jamais ajoutées aux chiffres de Claude Code,
+qui ne changent pas. Dans ces tables, `null` veut dire « non fourni » ou « inconnu », pas 0. Éteindre la clé les
+retire à l'`update` suivant ; l'archive reste.
 
 Sur le tableau de bord, un sélecteur **Claude Code | Antigravity** apparaît alors dans la barre latérale (Claude Code
 d'abord ; le choix est mémorisé). Les deux vues ont la même mise en page et les mêmes commandes : chiffres clés, une carte

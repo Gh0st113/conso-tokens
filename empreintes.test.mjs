@@ -49,7 +49,7 @@ const ATTENDUES = {
   'projets.json': 'ab21f1578fdf6559',
   'promotions.json': '4f53cda18c2baa0c',
   'reconstructions.json': 'f72fde82567834b1',
-  'reglages.json': '5a25a88734119d7b',
+  'reglages.json': '558da503f11ecdc4',
   'resets.json': '4f53cda18c2baa0c',
   'semaines.json': 'b0c702d53cfd411e',
   'sessions.json': '5a8739ecf2811bb0',
@@ -94,6 +94,7 @@ const ATTENDUES_ANTIGRAVITY = {
   'jours_antigravity.json': 'b65732e7aa838aa4',
   'modeles_antigravity.json': '9fbcd192c90adad5',
   'projets_antigravity.json': '94f2a13148eaefc7',
+  'reglages_antigravity.json': '5f7306d302aa64c1',
   'sessions_antigravity.json': '2770d65a7f52585f',
 };
 
@@ -185,7 +186,7 @@ function verifierAntigravityAPart({ maison, base, agregerEtExporter }, avant, co
   assert.match(avecAntigravity.sortie, /Antigravity : 121\.00 \$/);
   const estAjoute = nom => nom.includes('_antigravity');
   const ajoutes = Object.keys(avecAntigravity.fichiers).filter(estAjoute);
-  assert.deepEqual(ajoutes, ['compactages', 'heures', 'jours', 'modeles', 'projets', 'sessions']
+  assert.deepEqual(ajoutes, ['compactages', 'heures', 'jours', 'modeles', 'projets', 'reglages', 'sessions']
     .map(nom => `${nom}_antigravity.json`));
   const manifeste = JSON.parse(avecAntigravity.fichiers['_tables.json']);
   assert.deepEqual(manifeste.filter(estAjoute).map(n => `${n}.json`), ajoutes);

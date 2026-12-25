@@ -128,8 +128,29 @@ function dessinerListe(noms) {
 }
 
 function toutRedessiner() {
+  repereHoraire = lireRepereHoraire();
   for (const nom of TOUS_DESSINS) dessinerUn(nom);
   if (actualiserScrollspy) actualiserScrollspy();
+}
+
+// Page laissée ouverte : ce qui dépend de l'heure vieillit sans aucun clic. À chaque minute, seul l'âge des données
+// change ; au changement de jour ou de semaine de forfait, « en cours » et la prochaine remise à zéro changent partout.
+const DESSINS_MINUTE = ['vueAge'];
+const lireRepereHoraire = () => `${ctx.jourParis(new Date())} ${ctx.prochainReset()?.getTime()}`;
+let repereHoraire = null;
+
+function suivreHeure() {
+  if (!etat.charge) return;
+  if (lireRepereHoraire() === repereHoraire) dessinerListe(DESSINS_MINUTE);
+  else toutRedessiner();
+}
+
+function brancherHorloge() {
+  // unref : sous Node, la minuterie empêcherait les tests de se terminer
+  setInterval(suivreHeure, 6e4).unref?.();
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') suivreHeure();
+  });
 }
 
 // Les textes fixes portent toutes les langues et theme.css montre la bonne d’après les classes de `.cc`.
@@ -928,6 +949,7 @@ function demarrer() {
   brancherHauteurSticky();
   brancherRedimensionnement();
   brancherScrollspy();
+  brancherHorloge();
   chargerDonnees({ rechargement: false });
 }
 
@@ -944,5 +966,5 @@ export {
   appliquerLangue, choisirPeriode, chargerDonnees, brancherBoutonMaj, brancherPanneauDates,
   brancherFiltresSessions, choisirProjetSessions, reinitialiserFiltreSessions,
   choisirAnonyme, telechargerCsv, exporterCsv, choisirSource, choisirUnite,
-  choisirGrainHeures,
+  choisirGrainHeures, suivreHeure, brancherHorloge,
 };

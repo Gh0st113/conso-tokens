@@ -11,6 +11,15 @@ All notable changes to `conso-tokens` are listed here. The format follows
 - A "Settings" menu at the bottom of the sidebar (at the top on a phone): language, theme, folder names, and the version
   of conso-tokens when the page comes from the local server. It replaces the three separate buttons.
 - Theme "Auto" follows the system again. Until now, one click on "Dark" or "Light" was final.
+- Age of the data, under the sentence at the top of both views: "Data updated 12 min ago", then the date in the warning
+  colour once it is more than 24 hours old. Each source has its own. The page used to give a time only just after a
+  click on Refresh, and lost it on reload.
+- Exports: `genereLe` (when the logs were read) in the `reglages` table, and a new `reglages_antigravity` table with the
+  same field for Antigravity: 26 tables with that source on, still 19 without it. After the upgrade, run
+  `conso-tokens update` once: until then the age is not shown.
+- A page left open follows the clock: at midnight and at the weekly reset, it redraws what depends on the date.
+- Both views: in the trends by day, the current day has a dashed outline and says "in progress", as the current week
+  and month already do, because its total is not final.
 
 ### Fixed
 
