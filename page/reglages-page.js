@@ -1,6 +1,9 @@
-// Menu « Réglages » de la page : panneau repliable, thème et version affichée. La langue et les noms de dossiers, dont
-// dépendent les dessins, sont appliqués par app.js. Tout reste dans ce navigateur : config.local.json n'est pas touché.
-import { ecrireStockage, effacerStockage } from './contexte.js';
+// Menu « Réglages » de la page : panneau repliable, thème, outils affichés (et leur sélecteur) et version. La langue,
+// les noms de dossiers et l'outil ouvert, dont dépendent les dessins, sont appliqués par app.js. Tout reste dans ce
+// navigateur : config.local.json n'est pas touché, et décocher un outil n'arrête pas la lecture de ses journaux.
+import { ecrireStockage, effacerStockage, etat } from './contexte.js';
+import { NOMS_SOURCES, cocherOutil, deplacerOutil, outilsAffiches, sourcesPresentes } from './antigravity.js';
+import { tr } from './dico.js';
 
 const THEMES = ['light', 'dark'];
 
@@ -27,6 +30,84 @@ export function choisirTheme(choix) {
     effacerStockage('cc-theme');
   }
   synchroniserTheme();
+}
+
+function creer(balise, attributs, ...contenu) {
+  const noeud = document.createElement(balise);
+  for (const [nom, valeur] of Object.entries(attributs)) noeud.setAttribute(nom, valeur);
+  noeud.append(...contenu);
+  return noeud;
+}
+
+// Un élément par outil, dans l'ordre. Recréer ou déplacer celui qui a le focus le lui ferait perdre : il reste en place
+// et ce sont les autres qui bougent autour.
+function ranger(conteneur, ids, fabriquer) {
+  const anciens = [...conteneur.children];
+  const noeuds = ids.map(id => anciens.find(n => n.dataset.outil === id) ?? fabriquer(id));
+  anciens.filter(n => !noeuds.includes(n)).forEach(n => conteneur.removeChild(n));
+  const fixe = noeuds.find(n => n.contains(document.activeElement));
+  const rang = noeuds.indexOf(fixe);
+  noeuds.forEach((n, i) => {
+    if (i < rang) conteneur.insertBefore(n, fixe);
+    else if (n !== fixe) conteneur.append(n);
+  });
+  return noeuds;
+}
+
+// Les écouteurs relisent `etat` : une ligne sert pour toute la vie de la page
+function creerLigneOutil(id, choisirOutils) {
+  const coche = creer('input', { type: 'checkbox', 'data-outil-coche': '' });
+  coche.addEventListener('change', () => {
+    const affiches = outilsAffiches(etat.outils, sourcesPresentes(etat.brutes));
+    choisirOutils(cocherOutil(etat.outils, affiches, id, coche.checked));
+  });
+  const fleche = (sens, signe) => {
+    const bouton = creer('button', { type: 'button', 'data-outil-sens': String(sens) }, signe);
+    bouton.addEventListener('click', () => {
+      choisirOutils(deplacerOutil(etat.outils, sourcesPresentes(etat.brutes), id, sens));
+    });
+    return bouton;
+  };
+  const nom = creer('label', {}, coche, NOMS_SOURCES[id]);
+  return creer('li', { 'data-outil': id }, nom, fleche(-1, '↑'), fleche(1, '↓'));
+}
+
+function synchroniserLigneOutil(ligne, rang, { affiches, presents }) {
+  const { outil } = ligne.dataset, nom = NOMS_SOURCES[outil];
+  const coche = ligne.querySelector('[data-outil-coche]');
+  coche.checked = affiches.includes(outil);
+  coche.disabled = coche.checked && affiches.length === 1; // il doit rester un outil à montrer
+  ligne.querySelectorAll('[data-outil-sens]').forEach(bouton => {
+    const monter = bouton.dataset.outilSens === '-1';
+    bouton.setAttribute('aria-label', `${nom}, ${monter ? tr('outils.monter') : tr('outils.descendre')}`);
+    // aria-disabled et non disabled : arrivé au bout de la liste, le bouton garde le focus du clavier
+    bouton.setAttribute('aria-disabled', String(rang === (monter ? 0 : presents.length - 1)));
+  });
+}
+
+// Sélecteur et bloc « Outils affichés » : cachés quand il n'y a rien à choisir
+export function synchroniserOutils({ choisirSource, choisirOutils }) {
+  const presents = sourcesPresentes(etat.brutes), affiches = outilsAffiches(etat.outils, presents);
+  document.querySelectorAll('[data-sources]').forEach(el => {
+    el.hidden = affiches.length < 2;
+    el.classList.toggle('cc-sources-grille', affiches.length > 2);
+    ranger(el, affiches, id => {
+      const bouton = creer('button', { type: 'button', 'data-outil': id }, NOMS_SOURCES[id]);
+      bouton.addEventListener('click', () => choisirSource(id));
+      return bouton;
+    }).forEach(b => b.setAttribute('aria-pressed', String(b.dataset.outil === etat.source)));
+  });
+  document.querySelectorAll('[data-outils]').forEach(el => { el.hidden = presents.length < 2; });
+  document.querySelectorAll('[data-outils-liste]').forEach(liste => {
+    const ids = etat.outils.map(o => o.id).filter(id => presents.includes(id));
+    ranger(liste, ids, id => creerLigneOutil(id, choisirOutils))
+      .forEach((ligne, rang) => synchroniserLigneOutil(ligne, rang, { affiches, presents }));
+  });
+  document.querySelectorAll('[data-ouverture-ligne]').forEach(el => { el.hidden = affiches.length < 2; });
+  document.querySelectorAll('[data-ouverture-nom]').forEach(el => { el.textContent = NOMS_SOURCES[affiches[0]]; });
+  document.querySelectorAll('[data-ouverture]').forEach(b => {
+    b.setAttribute('aria-pressed', String(b.dataset.ouverture === etat.ouverture));
+  });
 }
 
 // Balise ajoutée par le serveur local ; absente en hébergement statique, où la ligne reste cachée

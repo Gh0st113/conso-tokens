@@ -11,11 +11,12 @@ import { etat, ctx, formateurCache, ecrireStockage, lireStockage } from './conte
 import { marquerAbsence } from './graphiques-socle.js';
 import { monterCarteMaj } from './maj.js';
 import {
-  antigravityPresente, detailAbsentAntigravity, sourceAffichable, sourceLisible, vueAntigravity,
+  detailAbsentAntigravity, ecrireOutils, outilsAffiches, sourceAffichable, sourceLisible, sourcesPresentes,
+  vueAntigravity,
 } from './antigravity.js';
 import { detailAbsent, vueClaude } from './claude.js';
 import { noterModelesConnus } from './modeles.js';
-import { brancherReglages } from './reglages-page.js';
+import { brancherReglages, synchroniserOutils } from './reglages-page.js';
 import { construireCsvHeures, construireCsvJours, construireCsvSessions } from './vue-calcul.js';
 import { DESSINS_VUE } from './graphiques-vue.js';
 import {
@@ -366,6 +367,7 @@ function appliquerLangue(code) {
   });
   appliquerLibelles();
   synchroniserControlesPeriode();
+  synchroniserSource(); // noms des flèches de « Outils affichés »
   if (rafraichirDetailsMaj) rafraichirDetailsMaj();
   if (etat.charge) toutRedessiner();
 }
@@ -605,27 +607,23 @@ function viderDonnees() {
   etat.brutes = {};
   etat.tables = {};
   noterModelesConnus(null);
-  etat.source = sourceAffichable(etat.sourceVoulue, etat.brutes);
+  etat.source = sourceAffichable(etat.sourceVoulue, etat.brutes, etat.outils);
   synchroniserSource();
 }
 
-// Sélecteur caché tant que l'export n'a pas les tables d'Antigravity ; la classe de `.cc` montre les textes et les
-// cartes de la source affichée (theme.css).
+// La classe de `.cc` montre les textes et les cartes de la source affichée (theme.css)
 function synchroniserSource() {
   document.querySelector('.cc')?.classList.toggle('cc-source-antigravity', etat.source === 'antigravity');
-  document.querySelectorAll('[data-sources]').forEach(el => {
-    el.hidden = !antigravityPresente(etat.brutes);
-  });
-  document.querySelectorAll('[data-source]').forEach(b => {
-    b.setAttribute('aria-pressed', String(b.dataset.source === etat.source));
-  });
+  synchroniserOutils({ choisirSource, choisirOutils });
 }
 
 // Met dans `etat` les tables de la source affichée et ses dates : chaque source a ses jours et ses années.
 // Rend vrai si l'une de ses tables est en erreur.
 function installerTables() {
   const precedente = etat.source;
-  etat.source = sourceAffichable(etat.sourceVoulue, etat.brutes);
+  etat.source = sourceAffichable(etat.sourceVoulue, etat.brutes, etat.outils);
+  // Sans choix, celui du premier chargement est gardé : Actualiser ne doit pas changer d'outil
+  etat.sourceVoulue ??= etat.source;
   const antigravity = etat.source === 'antigravity';
   const lues = antigravity ? vueAntigravity(etat.brutes) : vueClaude(etat.brutes);
   noterModelesConnus(lues);
@@ -669,6 +667,23 @@ function choisirSource(source) {
   afficherDonnees();
 }
 
+// Cases et ordre. Décocher l'outil affiché ouvre le premier qui reste ; sinon la vue ne bouge pas.
+function choisirOutils(outils) {
+  etat.outils = outils;
+  ecrireStockage('cc-outils', ecrireOutils(outils));
+  const affiches = outilsAffiches(outils, sourcesPresentes(etat.brutes));
+  if (affiches.includes(etat.source)) synchroniserSource();
+  else choisirSource(affiches[0]);
+}
+
+function choisirOuverture(ouverture) {
+  etat.ouverture = ouverture;
+  ecrireStockage('cc-ouverture', ouverture);
+  // La page a pu s'ouvrir sur un autre outil que le dernier cliqué : « dernier consulté » doit rendre celui-ci
+  if (ouverture === 'dernier') ecrireStockage('cc-source', etat.source);
+  synchroniserSource();
+}
+
 function afficherEchecInitial() {
   viderDonnees();
   synchroniserBanniereErreur(true);
@@ -683,7 +698,7 @@ async function chargerDonnees({ rechargement = false, chargerLotFn = chargerLot 
   try {
     const brutes = await chargerLotFn();
     if (monSeq !== seqChargement) return;
-    if (rechargement && !sourceLisible(etat.sourceVoulue, brutes)) {
+    if (rechargement && !sourceLisible(etat.sourceVoulue, brutes, etat.outils)) {
       throw new Error(tr('etat.erreur'));
     }
     etat.brutes = brutes ?? {};
@@ -890,8 +905,8 @@ function brancherScrollspy() {
 
 function demarrer() {
   construireBoutonsLangues();
-  document.querySelectorAll('[data-source]').forEach(b => {
-    b.addEventListener('click', () => choisirSource(b.dataset.source));
+  document.querySelectorAll('[data-ouverture]').forEach(b => {
+    b.addEventListener('click', () => choisirOuverture(b.dataset.ouverture));
   });
   document.querySelectorAll('[data-unite]').forEach(b => {
     b.addEventListener('click', () => choisirUnite(b.dataset.unite));
@@ -965,6 +980,6 @@ export {
   etat, ctx, DESSINS_PERIODE, aErreurLot, marquerAbsence, dessinerUn, appliquerLibelles,
   appliquerLangue, choisirPeriode, chargerDonnees, brancherBoutonMaj, brancherPanneauDates,
   brancherFiltresSessions, choisirProjetSessions, reinitialiserFiltreSessions,
-  choisirAnonyme, telechargerCsv, exporterCsv, choisirSource, choisirUnite,
+  choisirAnonyme, telechargerCsv, exporterCsv, choisirSource, choisirOutils, choisirOuverture, choisirUnite,
   choisirGrainHeures, suivreHeure, brancherHorloge,
 };

@@ -6,7 +6,7 @@ import {
 } from './dico.js';
 import { PERIODE_DEFAUT, periodeValide, fuseauDonnees } from './donnees.js';
 import { construireAnonymatDossiers } from './graphiques-calcul.js';
-import { SANS_DOSSIER, SOURCES, SOURCE_DEFAUT, tablesClaude } from './antigravity.js';
+import { SANS_DOSSIER, SOURCE_DEFAUT, lireOutils, sourceAOuvrir, tablesClaude } from './antigravity.js';
 import { nomModele } from './modeles.js';
 
 const JOUR_MS = 86_400_000;
@@ -39,8 +39,11 @@ export function effacerStockage(cle) {
 
 export const etat = {
   langue: LANGUE_PAR_DEFAUT,
-  // Source choisie, puis source affichée : la première peut être éteinte (installerTables dans app.js)
-  sourceVoulue: SOURCE_DEFAUT,
+  // Outils cochés et leur ordre, puis lequel ouvrir : le dernier consulté, ou toujours le premier de la liste
+  outils: lireOutils(),
+  ouverture: 'dernier',
+  // Source choisie (null : aucune), puis source affichée : la première peut être éteinte (installerTables dans app.js)
+  sourceVoulue: null,
   source: SOURCE_DEFAUT,
   unite: 'usd',
   periode: PERIODE_DEFAUT,
@@ -66,10 +69,11 @@ const codeNav = (globalThis.navigator?.language || '').toLowerCase().split('-')[
 if (Object.hasOwn(LANGUES, codeNav)) etat.langue = codeNav;
 const langueSauvee = lireStockage('cc-langue');
 if (langueSauvee && Object.hasOwn(LANGUES, langueSauvee)) etat.langue = langueSauvee;
-const sourceSauvee = lireStockage('cc-source');
-if (SOURCES.includes(sourceSauvee)) etat.sourceVoulue = sourceSauvee;
+etat.outils = lireOutils(lireStockage('cc-outils'));
+if (lireStockage('cc-ouverture') === 'premier') etat.ouverture = 'premier';
+etat.sourceVoulue = sourceAOuvrir({ ...etat, derniere: lireStockage('cc-source') });
 // Affichée d'emblée pour ne pas montrer les titres de l'autre source pendant le chargement
-etat.source = etat.sourceVoulue;
+etat.source = etat.sourceVoulue ?? etat.outils.find(o => o.coche)?.id ?? SOURCE_DEFAUT;
 if (lireStockage('cc-unite') === 'jetons') etat.unite = 'jetons';
 const periodeSauvee = lireStockage('cc-periode');
 if (periodeSauvee && periodeValide(periodeSauvee)) etat.periode = periodeSauvee;

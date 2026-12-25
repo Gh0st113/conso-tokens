@@ -7,7 +7,8 @@ import { SANS_DOSSIER as SANS_DOSSIER_EXPORT } from './lib/sources/antigravity-d
 import { LANGUES, jourCourt, jourLong } from './page/dico.js';
 import { libelles } from './page/libelles.js';
 import {
-  SANS_DOSSIER, detailAbsentAntigravity, sourceAffichable, tablesClaude, vueAntigravity,
+  SANS_DOSSIER, cocherOutil, deplacerOutil, detailAbsentAntigravity, ecrireOutils, lireOutils, outilsAffiches,
+  sourceAOuvrir, sourceAffichable, tablesClaude, vueAntigravity,
 } from './page/antigravity.js';
 import {
   MODELE_INCONNU, comparerModeles, elementModele, legendeModeles, nomModele, noterModelesConnus,
@@ -20,9 +21,11 @@ import {
 import { filtrerSessions } from './page/graphiques-calcul.js';
 import { DESSINS_VUE } from './page/graphiques-vue.js';
 import {
-  etat, ctx, aErreurLot, chargerDonnees, choisirAnonyme, choisirGrainHeures, choisirSource, choisirUnite,
+  etat, ctx, aErreurLot, chargerDonnees, choisirAnonyme, choisirGrainHeures, choisirOutils, choisirOuverture,
+  choisirSource, choisirUnite,
 } from './page/app.js';
 import { sessionsDansPeriode } from './page/donnees.js';
+import { Noeud, creerDocument } from './tests-dom.mjs';
 
 const ok = data => ({ status: 'ok', data });
 // Ligne d'une table « …_antigravity » : écriture du cache et réflexion jamais fournies, comme dans les vrais exports
@@ -95,10 +98,11 @@ async function avecPage(brutes, champs, fn) {
     configurable: true, writable: true,
     value: { getItem: k => stockage.get(k) ?? null, setItem: (k, v) => stockage.set(k, v) },
   });
-  const selecteur = { hidden: true };
+  const selecteur = new Noeud('span');
+  selecteur.hidden = true;
   globalThis.document = {
+    ...creerDocument(sel => (sel === '[data-sources]' ? [selecteur] : [])),
     documentElement: {}, getElementById: () => null, querySelector: () => null,
-    querySelectorAll: sel => (sel === '[data-sources]' ? [selecteur] : []),
   };
   try {
     Object.assign(etat, { periode: 'tout', unite: 'usd', anonyme: false, ...champs });
@@ -156,6 +160,107 @@ test('source : choix mémorisé, sélecteur caché et retour à Claude quand les
     assert.equal(selecteur.hidden, true);
     assert.equal(etat.dernierJour, '2026-12-01');
     assert.deepEqual(etat.tri, { champ: 'cout', sens: -1 });
+  });
+});
+
+// Quatre outils : la page n'en lit que deux, mais le réglage ne doit pas dépendre de leur nombre
+const QUATRE = ['claude', 'antigravity', 'codex', 'autre'];
+const lus = (texte, connus) => ecrireOutils(lireOutils(texte, connus));
+
+test('outils affichés : lecture du réglage, tout coché par défaut, valeurs douteuses ignorées', () => {
+  assert.deepEqual(lireOutils(null), [{ id: 'claude', coche: true }, { id: 'antigravity', coche: true }]);
+  assert.equal(lus('antigravity,-claude'), 'antigravity,-claude');
+  assert.equal(lus('codex,-claude', QUATRE), 'codex,-claude,antigravity,autre', 'nouvel outil : à la fin et coché');
+  for (const [texte, attendu] of [
+    ['', 'claude,antigravity'], ['{"x":1}', 'claude,antigravity'], ['inconnu,-antigravity', '-antigravity,claude'],
+    ['-claude,claude,claude', '-claude,antigravity'], ['--claude', 'claude,antigravity'],
+    ['constructor,__proto__', 'claude,antigravity'],
+  ]) assert.equal(lus(texte), attendu, texte);
+});
+
+test('outils affichés : ordre du sélecteur, et réglage ignoré si aucun outil coché n\'est dans l\'export', () => {
+  const outils = lireOutils('codex,-claude,antigravity', QUATRE);
+  assert.deepEqual(outilsAffiches(outils, QUATRE), ['codex', 'antigravity', 'autre']);
+  assert.deepEqual(outilsAffiches(outils, ['claude', 'antigravity']), ['antigravity']);
+  assert.deepEqual(outilsAffiches(outils, ['claude']), ['claude'], 'décoché, mais seul à avoir des tables');
+});
+
+test('outils affichés : cocher et déplacer, un outil absent de l\'export ne coûte pas de clic', () => {
+  const outils = lireOutils('claude,codex,antigravity,-autre', QUATRE), presents = ['claude', 'antigravity', 'autre'];
+  const bouger = (id, sens) => ecrireOutils(deplacerOutil(outils, presents, id, sens));
+  assert.equal(bouger('antigravity', -1), 'antigravity,codex,claude,-autre');
+  assert.equal(bouger('antigravity', 1), 'claude,codex,-autre,antigravity', 'l\'état suit l\'outil');
+  assert.equal(bouger('claude', -1), ecrireOutils(outils), 'déjà en haut');
+  assert.equal(bouger('autre', 1), ecrireOutils(outils), 'déjà en bas');
+  const cocher = (id, coche) => ecrireOutils(cocherOutil(outils, ['claude', 'antigravity'], id, coche));
+  assert.equal(cocher('claude', false), '-claude,codex,antigravity,-autre');
+  assert.equal(cocher('autre', true), 'claude,codex,antigravity,autre');
+  // Réglage ignoré : les cases montrent « coché » ; en décocher une garde les autres
+  const ignore = lireOutils('-claude,-antigravity,codex', QUATRE.slice(0, 3));
+  const reste = cocherOutil(ignore, ['claude', 'antigravity'], 'claude', false);
+  assert.equal(ecrireOutils(reste), '-claude,antigravity,codex');
+});
+
+test('ouverture : dernier outil consulté ou toujours le premier de la liste, jamais un outil décoché', () => {
+  const ouvrir = (texte, ouverture, derniere) => sourceAOuvrir({ outils: lireOutils(texte), ouverture, derniere });
+  assert.equal(ouvrir('antigravity,claude', 'dernier', 'claude'), 'claude');
+  assert.equal(ouvrir('antigravity,claude', 'premier', 'claude'), 'antigravity');
+  assert.equal(ouvrir('-antigravity,claude', 'premier', 'antigravity'), 'claude');
+  assert.equal(ouvrir('antigravity,-claude', 'dernier', 'claude'), null);
+  assert.equal(ouvrir('', 'dernier', 'inconnu'), null);
+  assert.equal(ouvrir('-claude,-antigravity', 'premier', null), null);
+});
+
+test('source sans choix : premier outil qui a des données ; une table en erreur reste visible', () => {
+  const vide = { ...lesDeux(), ...Object.fromEntries(Object.keys(claude()).map(n => [n, { status: 'ok', data: [] }])) };
+  assert.equal(sourceAffichable(null, lesDeux()), 'claude');
+  assert.equal(sourceAffichable(null, vide), 'antigravity', 'Claude Code jamais utilisé');
+  assert.equal(sourceAffichable('claude', vide), 'claude', 'choix explicite respecté');
+  assert.equal(sourceAffichable(null, { ...vide, sessions: { status: 'error', data: [] } }), 'claude');
+  assert.equal(sourceAffichable(null, { ...vide, jours_antigravity: { status: 'ok', data: [] } }), 'claude');
+  assert.equal(sourceAffichable(null, lesDeux(), lireOutils('antigravity,claude')), 'antigravity');
+  assert.equal(sourceAffichable('claude', lesDeux(), lireOutils('-claude')), 'antigravity');
+  assert.equal(sourceAffichable('claude', claude(), lireOutils('-claude')), 'claude', 'pas de page sans issue');
+});
+
+test('outils affichés : décocher l\'outil ouvert passe au suivant ; un seul outil, plus de sélecteur', async () => {
+  await avecPage(lesDeux(), {}, async ({ stockage, selecteur, charger }) => {
+    const boutons = () => selecteur.children.map(b => [b.textContent, b.getAttribute('aria-pressed') === 'true']);
+    assert.deepEqual(boutons(), [['Claude Code', true], ['Antigravity', false]]);
+    choisirOutils(lireOutils('antigravity,claude'));
+    assert.deepEqual(boutons(), [['Antigravity', false], ['Claude Code', true]], 'déplacer ne change pas la vue');
+    choisirOutils(lireOutils('antigravity,-claude'));
+    assert.deepEqual([etat.source, selecteur.hidden], ['antigravity', true]);
+    assert.deepEqual([stockage.get('cc-outils'), stockage.get('cc-source')], ['antigravity,-claude', 'antigravity']);
+    // Antigravity éteint depuis : Claude Code revient, sans effacer le réglage
+    await charger(claude());
+    assert.deepEqual([etat.source, ecrireOutils(etat.outils)], ['claude', 'antigravity,-claude']);
+    await charger(lesDeux());
+    assert.equal(etat.source, 'antigravity');
+    choisirOutils(lireOutils('antigravity,claude'));
+    assert.deepEqual([etat.source, selecteur.hidden], ['antigravity', false], 'recocher ne change pas la vue');
+  });
+});
+
+test('Actualiser ne change pas d\'outil quand Claude Code reçoit ses premières données', async () => {
+  const vide = { ...lesDeux(), ...Object.fromEntries(Object.keys(claude()).map(n => [n, { status: 'ok', data: [] }])) };
+  await avecPage(vide, {}, async ({ stockage, charger }) => {
+    assert.equal(etat.source, 'antigravity');
+    assert.equal(stockage.has('cc-source'), false, 'pas un choix : la prochaine ouverture en décidera');
+    await charger(lesDeux());
+    assert.equal(etat.source, 'antigravity');
+  });
+});
+
+test('ouverture : revenir à « dernier consulté » retient l\'outil affiché', async () => {
+  await avecPage(lesDeux(), ANTIGRAVITY, ({ stockage }) => {
+    stockage.set('cc-source', 'claude');
+    choisirOuverture('premier');
+    assert.deepEqual([etat.ouverture, stockage.get('cc-ouverture'), stockage.get('cc-source')],
+      ['premier', 'premier', 'claude']);
+    assert.equal(etat.source, 'antigravity', 'rien ne bouge avant la prochaine ouverture');
+    choisirOuverture('dernier');
+    assert.deepEqual([stockage.get('cc-ouverture'), stockage.get('cc-source')], ['dernier', 'antigravity']);
   });
 });
 

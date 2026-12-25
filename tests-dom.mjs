@@ -61,6 +61,7 @@ export class Noeud {
     this.texte = '';
     this.append(...enfants);
   }
+  contains(cible) { return cible === this || this.tous().includes(cible); }
   tous() { return this.enfants.flatMap(e => [e, ...e.tous()]); }
   // Sélecteurs utilisés par la page et D3 : « balise », « .classe », « [data-x] », et leur descendance « .tick line »
   querySelectorAll(selecteur) {

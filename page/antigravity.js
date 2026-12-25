@@ -4,7 +4,9 @@
 import { MODELE_INCONNU } from './modeles.js';
 import { ajouterJoursISO, dernierJourDonnees, premierJourDonnees } from './donnees.js';
 
-export const SOURCES = Object.freeze(['claude', 'antigravity']);
+// Dans l'ordre d'origine du sélecteur
+export const NOMS_SOURCES = Object.freeze({ claude: 'Claude Code', antigravity: 'Antigravity' });
+export const SOURCES = Object.freeze(Object.keys(NOMS_SOURCES));
 export const SOURCE_DEFAUT = 'claude';
 const SUFFIXE = '_antigravity';
 // Sans « heures », ajoutée après la 0.8.0 : un export plus ancien garde sa vue
@@ -15,10 +17,65 @@ export const SANS_DOSSIER = 'Antigravity (sans dossier)';
 
 export const antigravityPresente = brutes => TABLES.every(nom => Object.hasOwn(brutes ?? {}, nom + SUFFIXE));
 
-// Source réellement affichable : le choix mémorisé peut viser une source éteinte depuis
-export const sourceAffichable = (voulue, brutes) => (
-  voulue === 'antigravity' && antigravityPresente(brutes) ? 'antigravity' : SOURCE_DEFAUT
+// Les tables de Claude Code sont toujours exportées, vides s'il n'a jamais servi
+export const sourcesPresentes = brutes => SOURCES.filter(id => id !== 'antigravity' || antigravityPresente(brutes));
+
+// « Outils affichés » du menu Réglages, enregistré en « antigravity,-claude » : ordre du sélecteur, « - » pour un outil
+// décoché. Un outil inconnu ou en double est ignoré ; un outil ajouté depuis arrive à la fin, coché.
+export function lireOutils(texte, connus = SOURCES) {
+  const outils = [];
+  for (const brut of [...String(texte ?? '').split(','), ...connus]) {
+    const coche = !brut.startsWith('-'), id = coche ? brut : brut.slice(1);
+    if (connus.includes(id) && !outils.some(o => o.id === id)) outils.push({ id, coche });
+  }
+  return outils;
+}
+
+export const ecrireOutils = outils => outils.map(({ id, coche }) => (coche ? id : `-${id}`)).join(',');
+
+// Outils du sélecteur, dans l'ordre choisi. Si aucun outil coché n'est dans l'export, le réglage est ignoré sans être
+// effacé : la page ne doit jamais rester sans rien à montrer.
+export function outilsAffiches(outils, presents) {
+  const la = outils.filter(o => presents.includes(o.id)), coches = la.filter(o => o.coche);
+  return (coches.length ? coches : la).map(o => o.id);
+}
+
+// `affiches` : ce que montrent les cases, même quand le réglage est ignoré
+export const cocherOutil = (outils, affiches, id, coche) => (
+  outils.map(o => ({ ...o, coche: o.id === id ? coche : o.coche || affiches.includes(o.id) }))
 );
+
+// Échange avec le voisin visible : un outil absent de l'export n'est pas dans la liste, il ne doit pas coûter un clic
+export function deplacerOutil(outils, presents, id, sens) {
+  const visibles = outils.filter(o => presents.includes(o.id)).map(o => o.id);
+  const voisin = visibles[visibles.indexOf(id) + sens];
+  if (!voisin) return outils;
+  const parId = new Map(outils.map(o => [o.id, o]));
+  const echange = { [id]: voisin, [voisin]: id };
+  return outils.map(o => parId.get(echange[o.id] ?? o.id));
+}
+
+// Outil demandé à l'ouverture de la page, ou null si rien ne le dit : sourceAffichable choisit alors selon les données
+export function sourceAOuvrir({ outils, ouverture, derniere }) {
+  const coches = outils.filter(o => o.coche).map(o => o.id);
+  if (ouverture === 'premier') return coches[0] ?? null;
+  return coches.includes(derniere) ? derniere : null;
+}
+
+const estTableDe = (id, nom) => nom.endsWith(SUFFIXE) === (id === 'antigravity');
+
+// Une table en erreur compte : ouvrir l'autre outil cacherait la bannière d'erreur
+const aMontrer = (id, brutes) => Object.entries(brutes ?? {}).some(([nom, table]) => (
+  estTableDe(id, nom) && (table?.status === 'error' || (nom.startsWith('jours') && table?.data?.length > 0))
+));
+
+// Source réellement affichable : le choix mémorisé peut viser une source éteinte ou décochée depuis. Sans choix, le
+// premier outil qui a des données : qui n'utilise pas Claude Code n'arrive pas sur une page vide.
+export function sourceAffichable(voulue, brutes, outils = lireOutils()) {
+  const affiches = outilsAffiches(outils, sourcesPresentes(brutes));
+  if (affiches.includes(voulue)) return voulue;
+  return affiches.find(id => aMontrer(id, brutes)) ?? affiches[0];
+}
 
 // Vue Claude : les tables d'Antigravity en sortent, pour que rien (jours, années, erreurs) ne puisse en dépendre
 export const tablesClaude = brutes => Object.fromEntries(
@@ -27,10 +84,10 @@ export const tablesClaude = brutes => Object.fromEntries(
 
 // Vrai si la source qui sera affichée a au moins une table lisible, sans compter celles de l'autre, ni l'heure de
 // lecture d'Antigravity, qui ne contient aucune réponse
-export function sourceLisible(voulue, brutes) {
-  const estAntigravity = sourceAffichable(voulue, brutes) === 'antigravity';
+export function sourceLisible(voulue, brutes, outils) {
+  const source = sourceAffichable(voulue, brutes, outils);
   return Object.entries(brutes ?? {}).some(([nom, table]) => (
-    nom.endsWith(SUFFIXE) === estAntigravity && nom !== `reglages${SUFFIXE}` && table?.status === 'ok'
+    estTableDe(source, nom) && nom !== `reglages${SUFFIXE}` && table?.status === 'ok'
   ));
 }
 
