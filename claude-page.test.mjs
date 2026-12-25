@@ -142,6 +142,17 @@ test('semaine en cours (#97) : heure du cycle pour le forfait, dimanche pour une
   assert.deepEqual(['2026-10', '2026-11'].map(c => estEnCours(c, 'mois', calendrier)), [false, true]);
 });
 
+test('jour en cours : celui du fuseau de la page, pas celui de l\'UTC ; les autres jours sont finis', () => {
+  const ctx = fuseau => ({
+    source: 'claude', jourParis: d => new Intl.DateTimeFormat('sv-SE', { timeZone: fuseau }).format(d),
+  });
+  const lire = (fuseau, instant) => ['2026-11-14', '2026-11-15', '2026-11-16']
+    .map(cle => estEnCours(cle, 'jours', ctx(fuseau), Date.parse(instant)));
+  assert.deepEqual(lire('Europe/Paris', '2026-11-15T12:00:00Z'), [false, true, false]);
+  assert.deepEqual(lire('Europe/Paris', '2026-11-15T23:30:00Z'), [false, false, true], '00:30 le 16 à Paris');
+  assert.deepEqual(lire('America/New_York', '2026-11-15T23:30:00Z'), [false, true, false], '18:30 le 15 à New York');
+});
+
 test('semaine de forfait : plafond mesuré, repris d\'une semaine passée, atteint, coupée ; usage hors PC', () => {
   const ligne = champs => ({
     semaine: '2026-11-15', etat: 'projete', forfait: 'Max 5x', consomme: 50, consommeSortie: 1000, plafond: 200,

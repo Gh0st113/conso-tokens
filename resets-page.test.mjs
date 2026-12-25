@@ -19,7 +19,10 @@ before(() => {
   // La page suit la langue du système, anglais sur GitHub : les phrases attendues ici sont en français
   etat.langue = libelles.langue = 'fr';
   libelles.formats = LANGUES.fr;
-  avant = { document: globalThis.document, d3: globalThis.d3 };
+  avant = {
+    document: globalThis.document, d3: globalThis.d3, requestAnimationFrame: globalThis.requestAnimationFrame,
+  };
+  globalThis.requestAnimationFrame = () => {}; // défilement des longues périodes : rien à en vérifier ici
   legende = new Noeud('div');
   globalThis.document = creerDocument(s => (
     s.startsWith('#legJours ') ? legende.querySelectorAll(s.slice(10)) : []));
@@ -44,7 +47,7 @@ const proche = (noeud, nom, attendu) => {
   const lu = Number(noeud.getAttribute(nom));
   assert.ok(Math.abs(lu - attendu) < 1e-6, `${nom} : ${lu} au lieu de ${attendu}`);
 };
-function dessiner(grain, { resets = RESETS, source = 'claude' } = {}) {
+function dessiner(grain, { resets = RESETS, source = 'claude', anciens = [] } = {}) {
   legende.replaceChildren(...LEGENDES.map(classe => {
     const n = new Noeud('span');
     n.className = classe;
@@ -52,7 +55,7 @@ function dessiner(grain, { resets = RESETS, source = 'claude' } = {}) {
     return n;
   }));
   const tables = vueClaude({
-    details: ok([detail('2026-11-16', '2026-11-15'), detail('2026-11-18', '2026-11-15'),
+    details: ok([...anciens, detail('2026-11-16', '2026-11-15'), detail('2026-11-18', '2026-11-15'),
       detail('2026-11-24', '2026-11-22'), detail('2026-12-02', '2026-11-29')]),
     jours: ok([]), sessions: ok([]), resets: ok(resets),
     semaines: ok(['2026-11-15', '2026-11-22', '2026-11-29'].map(debut => (
@@ -94,6 +97,37 @@ test('jours : un trait par reset déclaré, devant les barres et dans la couleur
   assert.equal(marques.length, 0);
   assert.deepEqual(legendes, ['cc-reset-cycle', 'cc-reset-precis', 'cc-reset-fable', 'cc-reset-complet']);
   assert.match(survoler(2), /reset complet déclaré à 18.*20.*\(bouton\)/);
+});
+
+test('jours : aujourd\'hui a son contour et sa mention, au-dessus des traits et dans le cadre', t => {
+  const enCours = noeuds => ({
+    contour: noeuds.filter(n => n.getAttribute('class') === 'cc-en-cours'),
+    mention: noeuds.filter(n => n.tagName === 'text' && n.textContent === 'en cours'),
+  });
+  // Dernier jour des données : le 2 décembre
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-02T15:00:00Z') });
+  for (const source of ['claude', 'antigravity']) {
+    const { noeuds } = dessiner('jours', { source }), { contour, mention } = enCours(noeuds);
+    assert.deepEqual([contour.length, mention.length], [1, 1], source);
+    proche(contour[0], 'x', abscisse(16, 0.5, 17) - 16);
+    proche(mention[0], 'x', abscisse(16, 0.5, 17));
+    const hautTraits = Math.min(...noeuds.filter(n => n.tagName === 'line' && n.getAttribute('stroke-width'))
+      .map(n => Number(n.getAttribute('y1'))));
+    const y = Number(mention[0].getAttribute('y'));
+    assert.ok(y >= 12 && y <= hautTraits - 8, `mention à ${y}, traits à partir de ${hautTraits}`);
+    // « incomplète » reste réservée aux semaines et aux mois
+    assert.ok(!noeuds.some(n => n.tagName === 'text' && n.textContent === 'incomplète'));
+  }
+  // 91 jours : colonnes de 10 px, contour sans toucher la voisine ; centré sur la barre, le mot sortirait du cadre
+  const trimestre = enCours(dessiner('jours', { anciens: [detail('2026-09-03', '2026-08-30')] }).noeuds);
+  assert.ok(Number(trimestre.contour[0].getAttribute('x')) >= abscisse(90, 0, 91));
+  proche(trimestre.mention[0], 'x', 1000 - 34);
+  // Deux ans : barres de 5 px, le mot seul
+  const deuxAns = enCours(dessiner('jours', { anciens: [detail('2024-12-02', '2024-12-01')] }).noeuds);
+  assert.deepEqual([deuxAns.contour.length, deuxAns.mention.length], [0, 1]);
+  t.mock.timers.setTime(Date.parse('2026-12-03T15:00:00Z'));
+  const { contour, mention } = enCours(dessiner('jours').noeuds);
+  assert.deepEqual([contour.length, mention.length], [0, 0], 'données arrêtées la veille');
 });
 
 test('semaines : un repère ↺ par semaine coupée, légende et détail au survol', () => {
