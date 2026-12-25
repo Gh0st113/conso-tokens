@@ -125,15 +125,18 @@ test('aucune semaine connue : la carte garde un titre et dit pourquoi', () => {
 // Semaine du mercredi 16 décembre 8:30 UTC (9:30 à Paris), données lues à la moitié, 84 h plus tard
 const MOITIE = '2026-12-19T20:30:00.000Z';
 function lireCarte(t, {
-  consomme, maintenant = MOITIE, lu = MOITIE, heureUTC = '08:30', langue, serveurLocal, ...champs
+  consomme, maintenant = MOITIE, lu = MOITIE, heureUTC = '08:30', langue, serveurLocal, unite = 'usd', passee,
+  ...champs
 }) {
   t.mock.timers.setTime(Date.parse(maintenant));
+  etat.unite = unite;
   const ligne = {
     semaine: '2026-12-16', etat: 'projete', forfait: 'Max 5x', consomme, consommeSortie: 1000, plafond: 200,
     sortie: 4000, horsEstime: null, promo: null, indicatifA: null, coupeeDepuis: null, ...champs,
   };
   const el = dessiner('vueForfait', {
-    reglages: ok([{ ...REGLAGES, heureUTC, genereLe: lu }]), plafondsHebdo: ok([ligne]),
+    reglages: ok([{ ...REGLAGES, heureUTC, genereLe: lu }]),
+    plafondsHebdo: ok(passee ? [{ ...ligne, ...passee }, ligne] : [ligne]),
   }, { langue, serveurLocal });
   const [un] = el.querySelectorAll('.cc-forfait-rythme'), pastille = el.querySelectorAll('.cc-pastille')[0];
   return {
@@ -182,6 +185,44 @@ test('rythme : trait, temps restant et pastille, dans les deux langues', t => {
   const tard = lireCarte(t, { consomme: 196, langue: 'en', maintenant: '2026-12-20T06:30:00Z' });
   assert.match(tard.texte, /^50% of the week gone, when the data was read\. /);
   assert.equal(tard.pastille, 'At this pace: cap probably already reached');
+});
+
+test('jauge sans % officiel : même dessin en dollars et en jetons, et un plafond écrit qui lui correspond', t => {
+  t.mock.timers.enable({ apis: ['Date'] });
+  const passee = { semaine: '2026-12-09', etat: 'atteint', consomme: 100, plafond: 100, sortie: 1000 };
+  const commun = { passee, plafond: null, sortie: null };
+  const lire = (champs, unite, langue = 'fr') => {
+    const { tete, ...reste } = lireCarte(t, { ...commun, ...champs, unite, langue });
+    return { phrase: tete.replace(/\s/g, ' ').replace(/^.*(décembre|December 16)/, ''), reste };
+  };
+  const semaine = { consomme: 60, consommeSortie: 900 };
+  for (const langue of ['fr', 'en']) {
+    assert.deepEqual(lire(semaine, 'jetons', langue).reste, lire(semaine, 'usd', langue).reste, langue);
+  }
+  assert.deepEqual([lire(semaine, 'jetons').reste.chiffre, lire(semaine, 'jetons').reste.largeurs], ['60 %', [60, 0]]);
+  assert.match(lire(semaine, 'usd').phrase, /^60 \$ sur environ 100 \$ projetés \(d'après la semaine du 9 déc\.\)/);
+  assert.match(lire(semaine, 'jetons').phrase,
+    /^900 jetons de sortie sur environ 1,5 k projetés \(d'après la semaine du 9 déc\.\)/);
+  assert.match(lire(semaine, 'jetons', 'en').phrase,
+    /^900 output tokens out of about 1\.5K projected \(from the week of Dec 9\)/);
+  // Rien à convertir : ni « environ 0 », ni semaine de référence sans plafond écrit
+  for (const vide of [{ consomme: 0, consommeSortie: 0 }, { consomme: 60, consommeSortie: 0 }]) {
+    assert.match(lire(vide, 'jetons').phrase, /^0 jetons? de sortie, plafond pas encore estimé, contre /);
+    assert.match(lire(vide, 'jetons', 'en').phrase, /^0 output tokens, cap not estimated yet, against /);
+  }
+  // Après un reset, chaque montant a son unité : le second ouvre une autre phrase
+  const reset = {
+    consomme: 100, coupeeDepuis: '2026-12-18T08:30', depuisReset: '2026-12-18T08:30', consommeDepuis: 30,
+    sortieDepuis: 600, plafondDepuis: 200,
+  };
+  assert.match(lire(reset, 'jetons').phrase, / : 1 k jetons de sortie\.$/);
+  assert.match(lireCarte(t, { ...reset, unite: 'jetons' }).tete.replace(/\s/g, ' '),
+    /600 jetons de sortie depuis le reset, sur environ 4 k projetés\. Semaine entière .* : 1 k jetons de sortie\.$/);
+  assert.match(lireCarte(t, { ...reset, unite: 'jetons', langue: 'en' }).tete,
+    /600 output tokens since the reset, out of about 4K projected\. Whole week .*: 1K output tokens\.$/);
+  const perimetre = html.replace(/\s+/g, ' ').match(/>Périmètre<.*?<\/dd>/)[0];
+  assert.match(perimetre, /<span lang="fr">[^<]*Le pourcentage de la jauge est le même en dollars et en jetons : /);
+  assert.match(perimetre, /<span lang="en">[^<]*The gauge percentage is the same in dollars and in tokens: /);
 });
 
 test('rythme : après un reset déclaré, et bouton Actualiser du serveur local', t => {

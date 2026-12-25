@@ -27,6 +27,10 @@ All notable changes to `conso-tokens` are listed here. The format follows
 
 - Tokens view, weekly cap help and 5-hour windows: the text spoke of a cost while the chart shows output tokens.
 - Tokens view, Fable weekly cap: the text said that the table keeps both units; what was used is in dollars only.
+- Claude Code view: without a recent official percentage, the gauge of the plan week card, and its forecast, depended on
+  the dollars / tokens button. The same week could show 60% in dollars and 90% in tokens, or fit in the plan in one unit
+  and not in the other. Both now come from the dollars, which are closer to what the plan counts. In tokens, the cap
+  written on the card matches the gauge (Fable credits aside). The forecast of a week that is only partly in a promotion is fixed the same way.
 - Antigravity view: the help said that the quotas of Antigravity were not shown yet.
 - Claude Code view: the help of the plan week card said that it covers this PC only. That is true of the dollars and the
   tokens, but the gauge also counts usage detected elsewhere by the readings.

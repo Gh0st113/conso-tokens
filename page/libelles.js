@@ -152,13 +152,13 @@ export const PHRASES = {
           if (depuis.atteint && !depuis.mesureAvant) sur = ', plafond atteint';
           if (horsPC) sur += `, plus ${horsPC} du forfait pris hors de ce PC`;
           return `${depuis.conso}${unite} depuis le reset${sur}. `
-            + `Semaine entière (depuis le ${depuis.debutSemaine}) : ${conso}.`;
+            + `Semaine entière (depuis le ${depuis.debutSemaine}) : ${conso}${unite}.`;
         }
         let texte = conso + unite;
         if (atteint) texte += ', plafond atteint';
         else if (plafond) texte += ` sur environ ${plafond} projetés`;
         else if (!coupee) texte += ', plafond pas encore estimé';
-        if (reference) texte += ` (d'après la semaine du ${reference})`;
+        if (plafond && reference) texte += ` (d'après la semaine du ${reference})`;
         if (coupee) texte += ', semaine coupée par un reset';
         if (horsPC) texte += `, plus ${horsPC} du forfait pris hors de ce PC`;
         if (avant) texte += `, contre ${avant} la semaine précédente`;
@@ -345,13 +345,13 @@ export const PHRASES = {
           if (depuis.atteint && !depuis.mesureAvant) sur = ', cap reached';
           if (horsPC) sur += `, plus ${horsPC} of the plan used off this PC`;
           return `${depuis.conso}${unite} since the reset${sur}. `
-            + `Whole week (since ${depuis.debutSemaine}): ${conso}.`;
+            + `Whole week (since ${depuis.debutSemaine}): ${conso}${unite}.`;
         }
         let texte = conso + unite;
         if (atteint) texte += ', cap reached';
-        else if (plafond) texte += ` of about ${plafond} projected`;
+        else if (plafond) texte += ` out of about ${plafond} projected`;
         else if (!coupee) texte += ', cap not estimated yet';
-        if (reference) texte += ` (from the week of ${reference})`;
+        if (plafond && reference) texte += ` (from the week of ${reference})`;
         if (coupee) texte += ', week cut by a reset';
         if (horsPC) texte += `, plus ${horsPC} of the plan used off this PC`;
         if (avant) texte += `, against ${avant} the previous week`;
