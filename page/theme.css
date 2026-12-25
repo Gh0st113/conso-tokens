@@ -845,9 +845,18 @@ html, body {
   .cc-aide-corps dl { grid-template-columns: minmax(0, 1fr); }
 }
 
-/* Au doigt : 44 px de haut à toucher, sans grossir le texte */
+/* Au doigt : 44 px de haut à toucher, bordure transparente comprise, sans grossir le texte. La pastille répond à
+   l'appui ; elle remplace le voile gris du navigateur. */
 @media (pointer: coarse) {
-  .cc-aide summary, .cc-forfait-pied a { padding-block: 13px; }
+  .cc-aide summary, .cc-forfait-pied a {
+    padding: 7px 12px;
+    border-block: 6px solid transparent;
+    border-radius: 14px;
+    background: var(--cc-surface-subtle) padding-box;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .cc-aide summary:active, .cc-forfait-pied a:active { background-color: var(--cc-accent-soft); }
+  .cc-forfait-pied a { text-decoration: none; }
   .cc-aide-corps { margin-top: 0; }
 }
 
