@@ -52,7 +52,7 @@ const ATTENDUES = {
   'reglages.json': '558da503f11ecdc4',
   'resets.json': '4f53cda18c2baa0c',
   'semaines.json': 'b0c702d53cfd411e',
-  'sessions.json': '5a8739ecf2811bb0',
+  'sessions.json': '5ce105baa5eb9491',
   'types.json': '5af7dc8a46835452',
 };
 

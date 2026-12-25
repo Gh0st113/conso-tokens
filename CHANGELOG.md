@@ -31,6 +31,11 @@ All notable changes to `conso-tokens` are listed here. The format follows
   the dollars / tokens button. The same week could show 60% in dollars and 90% in tokens, or fit in the plan in one unit
   and not in the other. Both now come from the dollars, which are closer to what the plan counts. In tokens, the cap
   written on the card matches the gauge (Fable credits aside). The forecast of a week that is only partly in a promotion is fixed the same way.
+- Claude Code view, sessions: the card promised the token detail in the CSV, but the file only had the total. It now has
+  the tokens per type, and so does a new tooltip on each session, as in the Antigravity view. Click Refresh once to
+  update the sessions already exported; until then, a note at the top of the page says so.
+- Claude Code view, sessions: a session where some replies come from a model without a price is now marked "partial
+  cost", even when that model is not the main one. If the known part rounds to $0, the cost is "unknown".
 - Antigravity view: the help said that the quotas of Antigravity were not shown yet.
 - Claude Code view: the help of the plan week card said that it covers this PC only. That is true of the dollars and the
   tokens, but the gauge also counts usage detected elsewhere by the readings.

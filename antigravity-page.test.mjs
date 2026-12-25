@@ -1034,6 +1034,38 @@ test('sessions : infobulle cachée quand le tableau se vide sous la souris', asy
   }
 });
 
+test('sessions Claude : jetons par type au survol, rien pour un export d\'avant', async () => {
+  const { reflexion: _, ...neuve } = session({ modele: 'Opus 5.5', jour: '2026-12-01', jourFin: '2026-12-01' });
+  Object.assign(neuve, { entree: 1, ecritureCache: 2, lectureCache: 3, sortie: 4, jetons: 10, sousAgents: 5 });
+  const { entree: _e, ecritureCache: _c, lectureCache: _l, sortie: _s, ...ancienne } = neuve;
+  const survoler = () => {
+    const cadre = new Noeud('section'), corps = new Noeud('tbody');
+    cadre.querySelector = () => null;
+    corps.closest = () => cadre;
+    DESSINS_VUE.vueSessions(corps, ctx);
+    corps.enfants[0].ecouteurs.pointermove?.({ clientX: 0, clientY: 0 });
+    const [bulle] = cadre.enfants;
+    return { ouverte: !bulle.hidden, lignes: bulle.enfants.map(e => e.textContent) };
+  };
+  const attendues = {
+    fr: [
+      'Opus 5.5', 'Contexte relu (cache) : 3', 'Entrée neuve : 1', 'Écriture du cache : 2', 'Sortie : 4',
+      'Sous-agents : 5',
+    ],
+    en: [
+      'Opus 5.5', 'Context read back (cache): 3', 'Fresh input: 1', 'Cache write: 2', 'Output: 4', 'Subagents: 5',
+    ],
+  };
+  for (const [langue, lignes] of Object.entries(attendues)) {
+    await avecPage({ ...claude(), sessions: ok([neuve]) }, { langue }, () => {
+      const lu = survoler();
+      assert.ok(lu.ouverte);
+      assert.deepEqual(lu.lignes.map(l => l.replaceAll('\u00a0', ' ')), lignes);
+    });
+  }
+  await avecPage({ ...claude(), sessions: ok([ancienne]) }, {}, () => assert.equal(survoler().ouverte, false));
+});
+
 test('sessions : toute session active dans la période, même finie après', async () => {
   const lignes = [['a', '08', '09'], ['b', '09', '10'], ['c', '08', '12'], ['d', '10', '10'], ['e', '07', '08']]
     .map(([id, jour, fin]) => session({ session: id, jour: `2026-12-${jour}`, jourFin: `2026-12-${fin}` }));
