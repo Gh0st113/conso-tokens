@@ -6,6 +6,11 @@ All notable changes to `conso-tokens` are listed here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- "Settings" menu with the keyboard: Shift+Tab out of it closes the panel, as Tab already did. On a wide screen, Tab
+  reaches "Settings" and the GitHub icon after the links of the sidebar, in the order shown.
+
 ## [0.12.0] - 2026-12-25
 
 ### Added

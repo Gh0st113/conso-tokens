@@ -193,8 +193,8 @@ read and write files, and print. Everything else is in `lib/`; only `config`, `t
   - `graphiques-vue.js`: the drawings of the shared blocks (`DESSINS_VUE`), on top of `graphiques-socle.js`. What a
     tooltip shows is also in a CSV file. In anonymous mode, a folder used in both tools keeps its Claude number.
   - `maj.js`: sidebar Refresh card controller (`POST /api/update`, progress bar, status and controls summary).
-  - `reglages-page.js`: Settings menu (open, close, position), theme (`auto` = no `cc-theme` key, so the system decides)
-    and version, read from the `conso-version` meta that the local server injects. Browser choices only: it never
+  - `reglages-page.js`: Settings menu (open, close, position, and its place in the DOM, which changes at 960 px so that
+    Tab follows the screen), theme (`auto` = no `cc-theme` key, so the system decides) and version, read from the `conso-version` meta that the local server injects. Browser choices only: it never
     writes `config.local.json`.
   - `graphiques-calcul.js`: pure helpers without DOM or D3 (off-PC formatting, cap segments/bridges, reconstruction
     totals, folder anonymity, session filters, CSV encoding and the CSV files of the caps).

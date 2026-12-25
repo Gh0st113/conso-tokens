@@ -38,11 +38,32 @@ function afficherVersion() {
   });
 }
 
+// Tab suit l'ordre du HTML, pas celui de l'affichage. Le bloc Réglages est dans l'en-tête sur téléphone, mais sous les
+// liens du menu sur grand écran : il change donc aussi de place dans la page, à la même largeur que dans theme.css.
+const REPLI = '(max-width: 960px)';
+
+function suivreOrdreAffiche() {
+  const [entete, bloc, pied] = ['.cc-sidebar-entete', '.cc-prefs', '.cc-sidebar-pied']
+    .map(s => document.querySelector(s));
+  const etroit = window.matchMedia?.(REPLI);
+  if (!entete || !bloc || !pied || !etroit) return;
+  const deplacer = () => {
+    const actif = document.activeElement;
+    const avaitFocus = bloc.contains(actif); // déplacer un élément lui retire le focus
+    if (etroit.matches) entete.append(bloc);
+    else pied.parentNode.insertBefore(bloc, pied);
+    if (avaitFocus) actif.focus({ preventScroll: true });
+  };
+  deplacer();
+  etroit.addEventListener('change', deplacer);
+}
+
 const ECART = 6, BORD = 8; // px entre le bouton et le panneau, et entre le panneau et les bords de la fenêtre
 
 export function brancherReglages() {
   afficherVersion();
   synchroniserTheme();
+  suivreOrdreAffiche();
   document.querySelectorAll('[data-theme-choix]').forEach(b => {
     b.addEventListener('click', () => choisirTheme(b.dataset.themeChoix));
   });
@@ -72,11 +93,12 @@ export function brancherReglages() {
   document.addEventListener('click', ev => {
     if (!panneau.hidden && !panneau.contains(ev.target) && !bouton.contains(ev.target)) basculer(false);
   });
-  // Sortie au clavier : le panneau couvrirait le lien du menu qui reçoit le focus
-  panneau.addEventListener('focusout', ev => {
+  // Sortie au clavier : le panneau couvrirait le lien du menu qui reçoit le focus. Avec Maj+Tab, on sort par le bouton.
+  const fermerEnSortant = ev => {
     const vers = ev.relatedTarget;
     if (vers && !panneau.contains(vers) && !bouton.contains(vers)) basculer(false);
-  });
+  };
+  for (const zone of [bouton, panneau]) zone.addEventListener('focusout', fermerEnSortant);
   window.addEventListener('resize', placer, { passive: true });
   // En capture : le défilement du menu de gauche ne remonte pas jusqu'à la fenêtre
   window.addEventListener('scroll', placer, { passive: true, capture: true });
