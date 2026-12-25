@@ -46,17 +46,26 @@ test('page : plus de carte dans le menu ; tout est dans la carte du forfait, pro
   }
   // Hors du bloc redessiné (il se refermerait à chaque dessin), et l'alerte se lit sans rien déplier
   assert.match(carte, /data-draw="vueForfait"><\/div>/);
-  assert.ok(carte.indexOf('data-draw="cycleRepli"') < carte.indexOf('<details'));
+  const alerte = carte.indexOf('data-draw="cycleRepli"');
+  assert.ok(alerte > 0 && alerte < carte.indexOf('<details'));
+  assert.ok(carte.includes('href="#plafond"'));
+  assert.doesNotMatch(html, /(id="|href="#)reset"/);
 });
 
 test('cycle par défaut : signalé si « reglages » manque, est vide, en erreur ou invalide, pas au chargement', () => {
   const visible = (reglages, options) => !dessiner('cycleRepli', reglages ? { reglages } : {}, options).hidden;
-  assert.equal(visible(ok([REGLAGES])), false);
+  for (const valide of [{}, { jourNum: 0 }, { heureUTC: '00:00' }, { heureUTC: '23:59' }]) {
+    assert.equal(visible(ok([{ ...REGLAGES, ...valide }])), false, JSON.stringify(valide));
+  }
   assert.equal(visible(undefined, { charge: false }), false, 'chargement');
   assert.equal(visible(undefined), true, 'absente');
   assert.equal(visible(ok([])), true, 'vide');
   assert.equal(visible({ status: 'error', data: [] }), true, 'en erreur');
-  for (const invalide of [{ jourNum: 9 }, { jourNum: '' }, { heureUTC: 'midi' }, { heureUTC: null }]) {
+  const invalides = [
+    { jourNum: 9 }, { jourNum: '' }, { jourNum: null }, { heureUTC: 'midi' }, { heureUTC: null },
+    { heureUTC: '25:00' }, { heureUTC: '24:00' }, { heureUTC: '08:60' }, { heureUTC: '8:30' },
+  ];
+  for (const invalide of invalides) {
     assert.equal(visible(ok([{ ...REGLAGES, ...invalide }])), true, JSON.stringify(invalide));
   }
 });
