@@ -78,6 +78,11 @@ export const PHRASES = {
           [', contre '], [avant, true], [unJour ? ' la veille.' : ` les ${n} jours d'avant.`],
         ]),
       ],
+      age: minutes => {
+        if (minutes < 1) return 'Données à jour à l\'instant';
+        return `Données à jour il y a ${minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h`}`;
+      },
+      ageAncien: (date, bouton) => `Données du ${date}${bouton ? ' : cliquez sur Actualiser' : ''}`,
       parMillion: montant => `${montant} par million`,
       parSession: montant => `${montant} par session`,
       tousModeles: montant => `tous modèles : ${montant}`,
@@ -225,6 +230,11 @@ export const PHRASES = {
           [', against '], [avant, true], [unJour ? ' the day before.' : ` over the previous ${n} days.`],
         ]),
       ],
+      age: minutes => {
+        if (minutes < 1) return 'Data updated just now';
+        return `Data updated ${minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h`} ago`;
+      },
+      ageAncien: (date, bouton) => `Data from ${date}${bouton ? ': click Refresh' : ''}`,
       parMillion: montant => `${montant} per million`,
       parSession: montant => `${montant} per session`,
       tousModeles: montant => `all models: ${montant}`,
