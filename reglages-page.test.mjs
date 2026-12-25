@@ -6,6 +6,7 @@ import { readFileSync } from 'node:fs';
 import { choisirAnonyme } from './page/app.js';
 import { etat } from './page/contexte.js';
 import { ecrireOutils, lireOutils } from './page/antigravity.js';
+import { libelles } from './page/libelles.js';
 import { brancherReglages, choisirTheme, synchroniserOutils, themeChoisi } from './page/reglages-page.js';
 import { Noeud, creerDocument } from './tests-dom.mjs';
 
@@ -242,7 +243,7 @@ function creerBlocOutils(texte, { seul = false } = {}) {
     return [li.dataset.outil, coche.checked, coche.disabled];
   });
   const fleches = i => liste.children[i].querySelectorAll('[data-outil-sens]');
-  return { bloc, liste, ligne, nom, lire, fleches };
+  return { bloc, liste, ligne, nom, lire, fleches, dessiner };
 }
 
 test('outils affichés : cases, dernière case verrouillée, et « Toujours … » nomme le premier coché', () => {
@@ -264,11 +265,16 @@ test('outils affichés : cases, dernière case verrouillée, et « Toujours … 
 });
 
 test('outils affichés : au clavier, la flèche garde le focus, et sa ligne ne quitte pas la page', () => {
-  const avantEtat = { ...etat };
+  const avantEtat = { ...etat }, langueAvant = libelles.langue;
   try {
-    const { liste, fleches, lire } = creerBlocOutils('claude,antigravity');
+    const { liste, fleches, lire, dessiner } = creerBlocOutils('claude,antigravity');
     const [monter] = fleches(1), ligne = liste.children[1];
-    assert.equal(monter.getAttribute('aria-label'), 'Antigravity, monter');
+    // Fixée ici : sans choix, la page prend la langue du système, donc celle de la machine qui lance les tests
+    for (const [langue, nom] of [['en', 'Antigravity, move up'], ['fr', 'Antigravity, monter']]) {
+      libelles.langue = langue;
+      dessiner();
+      assert.equal(monter.getAttribute('aria-label'), nom, 'le nom suit la langue, sur le même bouton');
+    }
     document.activeElement = monter;
     const deplacees = [];
     const inserer = liste.insertBefore.bind(liste);
@@ -282,6 +288,7 @@ test('outils affichés : au clavier, la flèche garde le focus, et sa ligne ne q
     monter.ecouteurs.click();
     assert.equal(ecrireOutils(etat.outils), 'antigravity,claude');
   } finally {
+    libelles.langue = langueAvant;
     Object.assign(etat, avantEtat);
   }
 });
