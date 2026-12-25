@@ -810,25 +810,36 @@ html, body {
   display: grid;
   gap: 8px;
   margin-top: 8px;
-  padding: 12px 16px;
+  padding: 5px 16px;
   background: var(--cc-surface-subtle);
   border: 1px solid var(--color-border-line);
   border-radius: var(--cds-radius-sm);
   line-height: 1.55;
+  container-type: inline-size;
 }
 
-.cc .cc-aide-corps ul {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px 36px;
-  max-width: none;
+/* Une fiche : intitulés sur un bord, explications sur l'autre, une seule lecture de haut en bas. La première colonne
+   suit l'intitulé le plus long du panneau, dans la langue affichée. */
+.cc-aide-corps dl {
+  display: grid;
+  grid-template-columns: fit-content(12rem) minmax(0, 1fr);
+  column-gap: 24px;
+  margin: 0;
 }
+.cc-aide-corps dl > div {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: baseline;
+  padding: 6px 0;
+}
+.cc-aide-corps dl > div + div { border-top: 1px solid var(--color-border-line); }
+.cc-aide-corps dt { color: var(--color-fg); font-weight: 600; }
+.cc-aide-corps dd { margin: 0; max-width: 130ch; text-wrap: pretty; }
 
-/* Carte à demi-largeur : deux colonnes y seraient illisibles */
-.cc .cc-aide-etroite .cc-aide-corps ul { grid-template-columns: minmax(0, 1fr); }
-
-.cc-aide-corps li b {
-  color: var(--color-fg);
-  font-weight: 600;
+/* Selon la largeur du panneau, pas de l'écran : l'intitulé passe au-dessus de son explication */
+@container (max-width: 30rem) {
+  .cc-aide-corps dl { grid-template-columns: minmax(0, 1fr); }
 }
 
 /* Pastilles d’état et de modèles */
@@ -1206,8 +1217,11 @@ html, body {
 .cc-forfait-barre i { background: var(--cc-accent); }
 .cc-forfait-barre .cc-forfait-ailleurs { opacity: 0.45; }
 .cc-forfait-repli { color: var(--color-warn); font-size: var(--cds-font-size-caption); }
-.cc-forfait-pied { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: 6px 20px; }
-.cc-forfait-pied a { width: fit-content; color: var(--cc-accent); font-size: var(--cds-font-size-caption); }
+/* Même case : le lien à droite, sur la ligne de « Détails du cycle », et le panneau ouvert sur toute la largeur */
+.cc-forfait-pied { display: grid; align-items: start; }
+.cc-forfait-pied > * { grid-area: 1 / 1; }
+.cc-forfait-pied summary { max-width: calc(100% - 9rem); }
+.cc-forfait-pied a { justify-self: end; color: var(--cc-accent); font-size: var(--cds-font-size-caption); }
 
 .cc-partie { display: grid; gap: 4px; margin-top: 14px; }
 .cc-partie h2 { font: 400 1.35rem/1.2 var(--font-anthropic-serif); }
@@ -1574,10 +1588,10 @@ html, body {
   .cc-nav a.cc-nav-actif { border-left-color: transparent; border-bottom-color: var(--cc-accent); }
 
   .cc-contenu { order: 6; padding: 16px 16px 44px; }
-  .cc-grid, .cc-vue-deux, .cc .cc-aide-corps ul { grid-template-columns: minmax(0, 1fr); }
+  .cc-grid, .cc-vue-deux { grid-template-columns: minmax(0, 1fr); }
   .cc-vue-cles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .cc-vue-cle.cc-vue-grand { grid-column: 1 / -1; grid-row: auto; }
-  .cc-forfait-tete, .cc-forfait-pied { grid-template-columns: minmax(0, 1fr); }
+  .cc-forfait-tete { grid-template-columns: minmax(0, 1fr); }
   .cc .cc-forfait-tete p { text-align: left; }
 }
 

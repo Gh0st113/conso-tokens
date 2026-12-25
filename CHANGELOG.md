@@ -25,6 +25,8 @@ All notable changes to `conso-tokens` are listed here. The format follows
 
 - The "Weekly reset" card of the sidebar is gone. The next reset and the details of the cycle are in the plan week card,
   under "Cycle details". The "default cycle" warning is there too, and now also shows when the setting is unreadable.
+- The five foldable notes read from top to bottom: names on the left, explanations on the right, or below on a phone.
+  They used to run in two columns, and two of them were not in a logical order.
 
 ### Fixed
 

@@ -183,40 +183,46 @@
             10 h UTC) : table « reglages » absente ou illisible.</span><span lang="en">Default cycle shown (Sunday 10:00
             UTC): table "reglages" missing or unreadable.</span></p>
           <div class="cc-forfait-pied">
-            <a href="#plafond"><span lang="fr">Voir les plafonds</span><span lang="en">See the caps</span></a>
             <details class="cc-aide">
               <summary><span lang="fr">Détails du cycle</span><span lang="en">Cycle details</span></summary>
               <div class="cc-aide-corps">
-                <ul class="cc-muted">
-                  <li>
-                    <b><span lang="fr">Prochaine remise à zéro.</span><span lang="en">Next reset.</span></b>
-                    <span data-draw="prochain">—</span></li>
-                  <li>
-                    <b><span lang="fr">Chaque semaine.</span><span lang="en">Every week.</span></b>
-                    <span data-draw="cycleJour">—</span> <span><span lang="fr">à</span><span lang="en">at</span></span>
-                    <span data-draw="heureReset">—</span></li>
-                  <li>
-                    <b><span lang="fr">Durée.</span><span lang="en">Length.</span></b>
-                    <span><span lang="fr">7 × 24 h exactement, sans suivre le changement d'heure
+                <dl class="cc-muted">
+                  <div>
+                    <dt><span lang="fr">Prochaine remise à zéro</span><span lang="en">Next reset</span></dt>
+                    <dd><span data-draw="prochain">—</span></dd>
+                  </div>
+                  <div>
+                    <dt><span lang="fr">Chaque semaine</span><span lang="en">Every week</span></dt>
+                    <dd><span data-draw="cycleJour">—</span>
+                    <span><span lang="fr">à</span><span lang="en">at</span></span>
+                    <span data-draw="heureReset">—</span></dd>
+                  </div>
+                  <div>
+                    <dt><span lang="fr">Durée</span><span lang="en">Length</span></dt>
+                    <dd><span><span lang="fr">7 × 24 h exactement, sans suivre le changement d'heure
                     (</span><span lang="en">Exactly 7 × 24 h, ignoring daylight saving time
                     (</span></span><span
-                    data-fuseau>Europe/Paris</span><span><span lang="fr">).</span><span lang="en">).</span></span></li>
-                  <li>
-                    <b><span lang="fr">Réglage.</span><span lang="en">Setting.</span></b>
-                    <span><span lang="fr">Heure affichée par </span><span lang="en">Time shown by
+                    data-fuseau>Europe/Paris</span><span><span lang="fr">).</span><span lang="en">).</span></span></dd>
+                  </div>
+                  <div>
+                    <dt><span lang="fr">Réglage</span><span lang="en">Setting</span></dt>
+                    <dd><span><span lang="fr">Heure affichée par </span><span lang="en">Time shown by
                     </span></span><code>/usage</code><span><span lang="fr">, à reporter dans </span><span lang="en">, to
                     copy into </span></span><code>config.local.json</code><span><span lang="fr"> (clé
                     </span><span lang="en">
                     (</span></span><code>weeklyReset</code><span><span lang="fr">).</span><span lang="en">
-                    key).</span></span></li>
-                  <li>
-                    <b><span lang="fr">Périmètre.</span><span lang="en">Scope.</span></b>
-                    <span><span lang="fr">Ce PC seulement : ni claude.ai, ni téléphone, ni Cowork
+                    key).</span></span></dd>
+                  </div>
+                  <div>
+                    <dt><span lang="fr">Périmètre</span><span lang="en">Scope</span></dt>
+                    <dd><span><span lang="fr">Ce PC seulement : ni claude.ai, ni téléphone, ni Cowork
                     distant.</span><span lang="en">This PC only: not claude.ai, the phone or remote
-                    Cowork.</span></span></li>
-                </ul>
+                    Cowork.</span></span></dd>
+                  </div>
+                </dl>
               </div>
             </details>
+            <a href="#plafond"><span lang="fr">Voir les plafonds</span><span lang="en">See the caps</span></a>
           </div>
         </section>
 
@@ -430,114 +436,130 @@
             <summary><span lang="fr">Comment ces chiffres sont faits</span><span lang="en">How these figures are
               made</span></summary>
             <div class="cc-aide-corps">
-              <ul class="cc-muted" data-pour="claude">
-                <li>
-                  <b><span lang="fr">Source.</span><span lang="en">Source.</span></b>
-                  <span><span lang="fr">Journaux locaux de Claude Code (dossier </span><span lang="en">Local Claude Code
-                  logs (</span></span><code>projects</code><span><span lang="fr">) et, sous Windows seulement, Cowork
-                  local (jusqu'à fin oct. 2026). Sont lus : modèle, heure, dossier, compteurs et messages de limite,
-                  jamais vos échanges.</span><span lang="en"> folder) and, on Windows only, local Cowork (until late
-                  Oct. 2026). What is read: model, time, folder, counters and limit messages, never your
-                  exchanges.</span></span></li>
-                <li>
-                  <b><span lang="fr">Dédoublonnage.</span><span lang="en">Deduplication.</span></b>
-                  <span><span lang="fr">Une réponse s'étale parfois sur plusieurs lignes et une session reprise recopie
-                  son historique : chacune n'est comptée qu'une fois, par son identifiant.</span><span lang="en">A reply
-                  can span several log lines and a resumed session copies its history: each reply is counted only once,
-                  by its identifier.</span></span></li>
-                <li>
-                  <b><span lang="fr">Hors périmètre.</span><span lang="en">Out of scope.</span></b>
-                  <span><span lang="fr">Claude.ai, application mobile et Cowork distant (stockés chez Anthropic), ainsi
-                  que les sessions d'autres PC (ajoutables avec </span><span lang="en">Claude.ai, the mobile app and
-                  remote Cowork (stored at Anthropic), plus sessions from other PCs (addable with
-                  </span></span><code>--logs</code>).</li>
-                <li>
-                  <b><span lang="fr">Jours vides.</span><span lang="en">Empty days.</span></b>
-                  <span><span lang="fr">Un jour sans barre n'a aucune réponse dans les journaux de ce PC ; une bande
+              <dl class="cc-muted" data-pour="claude">
+                <div>
+                  <dt><span lang="fr">Source</span><span lang="en">Source</span></dt>
+                  <dd><span><span lang="fr">Journaux locaux de Claude Code (dossier </span><span lang="en">Local Claude
+                  Code logs (</span></span><code>projects</code><span><span lang="fr">) et, sous Windows seulement,
+                  Cowork local (jusqu'à fin oct. 2026). Sont lus : modèle, heure, dossier, compteurs et messages de
+                  limite, jamais vos échanges.</span><span lang="en"> folder) and, on Windows only, local Cowork (until
+                  late Oct. 2026). What is read: model, time, folder, counters and limit messages, never your
+                  exchanges.</span></span></dd>
+                </div>
+                <div>
+                  <dt><span lang="fr">Dédoublonnage</span><span lang="en">Deduplication</span></dt>
+                  <dd><span><span lang="fr">Une réponse s'étale parfois sur plusieurs lignes et une session reprise
+                  recopie son historique : chacune n'est comptée qu'une fois, par son
+                  identifiant.</span><span lang="en">A reply can span several log lines and a resumed session copies its
+                  history: each reply is counted only once, by its identifier.</span></span></dd>
+                </div>
+                <div>
+                  <dt><span lang="fr">Hors périmètre</span><span lang="en">Out of scope</span></dt>
+                  <dd><span><span lang="fr">Claude.ai, application mobile et Cowork distant (stockés chez Anthropic),
+                  ainsi que les sessions d'autres PC (ajoutables avec </span><span lang="en">Claude.ai, the mobile app
+                  and remote Cowork (stored at Anthropic), plus sessions from other PCs (addable with
+                  </span></span><code>--logs</code>).</dd>
+                </div>
+                <div>
+                  <dt><span lang="fr">Jours vides</span><span lang="en">Empty days</span></dt>
+                  <dd><span><span lang="fr">Un jour sans barre n'a aucune réponse dans les journaux de ce PC ; une bande
                   orange signale une période dont on sait que les journaux manquent.</span><span lang="en">A day without
                   a bar has no reply in this PC's logs; an orange band marks a period known to be missing from the
-                  logs.</span></span></li>
-                <li>
-                  <b><span lang="fr">Archive locale.</span><span lang="en">Local archive.</span></b>
-                  <span><span lang="fr">Claude Code supprime par défaut les sessions non modifiées depuis 30 jours
+                  logs.</span></span></dd>
+                </div>
+                <div>
+                  <dt><span lang="fr">Archive locale</span><span lang="en">Local archive</span></dt>
+                  <dd><span><span lang="fr">Claude Code supprime par défaut les sessions non modifiées depuis 30 jours
                   (</span><span lang="en">Claude Code deletes by default sessions unchanged for 30 days
                   (</span></span><code>cleanupPeriodDays</code><span><span lang="fr">) ; l'archive conserve chaque
                   réponse déjà comptée.</span><span lang="en">); the archive keeps every reply already
-                  counted.</span></span></li>
-                <li>
-                  <b><span lang="fr">Équivalent API.</span><span lang="en">API-equivalent.</span></b>
-                  <span><span lang="fr">Tarifs publics par million de jetons (écriture cache 1 h = 2× l'entrée) : un
+                  counted.</span></span></dd>
+                </div>
+                <div>
+                  <dt><span lang="fr">Équivalent API</span><span lang="en">API-equivalent</span></dt>
+                  <dd><span><span lang="fr">Tarifs publics par million de jetons (écriture cache 1 h = 2× l'entrée) : un
                   repère pour comparer les semaines, ni une facture ni le % de </span><span lang="en">Public prices per
                   million tokens (1-hour cache write = 2× input): a yardstick to compare weeks, neither a bill nor the
                   </span></span><code>/usage</code><span><span lang="fr">.</span><span lang="en">
-                  percentage.</span></span></li>
-                <li>
-                  <b><span lang="fr">Vue jetons.</span><span lang="en">Tokens view.</span></b>
-                  <span><span lang="fr">Somme de l'entrée, du cache (écrit et relu) et de la sortie. Reflète surtout le
-                  contexte relu ; le forfait suit plutôt un coût proche des dollars.</span><span lang="en">Sum of input,
-                  cache (written and read) and output. Mainly reflects re-read context, while the plan follows a cost
-                  closer to dollars.</span></span></li>
-                <li>
-                  <b><span lang="fr">Mise à jour.</span><span lang="en">Updating.</span></b>
-                  <span><span lang="fr">Bouton Actualiser sur le serveur local (</span><span lang="en">Refresh button on
-                  the local server (</span></span><code>conso-tokens serve</code><span><span lang="fr">) ou
+                  percentage.</span></span></dd>
+                </div>
+                <div>
+                  <dt><span lang="fr">Vue jetons</span><span lang="en">Tokens view</span></dt>
+                  <dd><span><span lang="fr">Somme de l'entrée, du cache (écrit et relu) et de la sortie. Reflète surtout
+                  le contexte relu ; le forfait suit plutôt un coût proche des dollars.</span><span lang="en">Sum of
+                  input, cache (written and read) and output. Mainly reflects re-read context, while the plan follows a
+                  cost closer to dollars.</span></span></dd>
+                </div>
+                <div>
+                  <dt><span lang="fr">Mise à jour</span><span lang="en">Updating</span></dt>
+                  <dd><span><span lang="fr">Bouton Actualiser sur le serveur local (</span><span lang="en">Refresh
+                  button on the local server (</span></span><code>conso-tokens serve</code><span><span lang="fr">) ou
                   </span><span lang="en">) or </span></span><code>conso-tokens update</code><span><span lang="fr"> pour
                   régénérer </span><span lang="en"> to
                   regenerate </span></span><code>export/</code><span><span lang="fr"> (100 % hors
-                  ligne).</span><span lang="en"> (100 % offline).</span></span></li>
-              </ul>
-              <ul class="cc-muted" data-pour="antigravity">
-                <li>
-                  <b><span lang="fr">Source.</span><span lang="en">Source.</span></b>
-                  <span><span lang="fr">Transcripts locaux d'Antigravity (bureau, IDE et
+                  ligne).</span><span lang="en"> (100 % offline).</span></span></dd>
+                </div>
+              </dl>
+              <dl class="cc-muted" data-pour="antigravity">
+                <div>
+                  <dt><span lang="fr">Source</span><span lang="en">Source</span></dt>
+                  <dd><span><span lang="fr">Transcripts locaux d'Antigravity (bureau, IDE et
                   CLI </span><span lang="en">Local Antigravity transcripts (desktop app, IDE
                   and </span></span><code>agy</code><span><span lang="fr"> sous </span><span lang="en"> CLI under
                   </span></span><code>~/.gemini</code><span><span lang="fr">, jamais modifié). Seuls modèle, heure et
                   compteurs sont lus ; dossier et parent viennent de sa base.</span><span lang="en">, never written to).
-                  Only model, time and counters are read; folder and parent come from its database.</span></span></li>
-                <li>
-                  <b><span lang="fr">Chiffres séparés.</span><span lang="en">Separate figures.</span></b>
-                  <span><span lang="fr">Forfaits et cycles diffèrent de ceux de Claude Code : aucun total commun. Les
-                  quotas d'Antigravity ne sont pas encore affichés.</span><span lang="en">Plans and cycles differ from
-                  Claude Code's, so there is no combined total. Antigravity's quotas are not shown
-                  yet.</span></span></li>
-                <li>
-                  <b><span lang="fr">Équivalent API.</span><span lang="en">API-equivalent.</span></b>
-                  <span><span lang="fr">Tarifs publics Google et Anthropic par million de jetons (un repère, pas une
+                  Only model, time and counters are read; folder and parent come from its database.</span></span></dd>
+                </div>
+                <div>
+                  <dt><span lang="fr">Chiffres séparés</span><span lang="en">Separate figures</span></dt>
+                  <dd><span><span lang="fr">Forfaits et cycles diffèrent de ceux de Claude Code : aucun total commun.
+                  Les quotas d'Antigravity ne sont pas encore affichés.</span><span lang="en">Plans and cycles differ
+                  from Claude Code's, so there is no combined total. Antigravity's quotas are not shown
+                  yet.</span></span></dd>
+                </div>
+                <div>
+                  <dt><span lang="fr">Équivalent API</span><span lang="en">API-equivalent</span></dt>
+                  <dd><span><span lang="fr">Tarifs publics Google et Anthropic par million de jetons (un repère, pas une
                   facture). « Prix supposé » : absent chez Google, repris d'un modèle
                   voisin.</span><span lang="en">Public Google and Anthropic prices per million tokens (a yardstick, not
-                  a bill). "Assumed price": missing from Google's page, taken from a similar model.</span></span></li>
-                <li>
-                  <b><span lang="fr">Vue jetons.</span><span lang="en">Tokens view.</span></b>
-                  <span><span lang="fr">Somme de l'entrée neuve, du contexte relu en cache et de la sortie. Relu à
+                  a bill). "Assumed price": missing from Google's page, taken from a similar model.</span></span></dd>
+                </div>
+                <div>
+                  <dt><span lang="fr">Vue jetons</span><span lang="en">Tokens view</span></dt>
+                  <dd><span><span lang="fr">Somme de l'entrée neuve, du contexte relu en cache et de la sortie. Relu à
                   chaque tour, le contexte représente l'essentiel du volume.</span><span lang="en">Sum of fresh input,
                   cached context read back and output. Read again on every turn, context makes up most of the
-                  volume.</span></span></li>
-                <li>
-                  <b><span lang="fr">Coût sous-estimé.</span><span lang="en">Understated cost.</span></b>
-                  <span><span lang="fr">Les transcripts n'indiquent pas l'écriture du cache, et rien ne prouve que la
-                  sortie inclue les jetons de réflexion facturés par Google.</span><span lang="en">Transcripts do not
+                  volume.</span></span></dd>
+                </div>
+                <div>
+                  <dt><span lang="fr">Coût sous-estimé</span><span lang="en">Understated cost</span></dt>
+                  <dd><span><span lang="fr">Les transcripts n'indiquent pas l'écriture du cache, et rien ne prouve que
+                  la sortie inclue les jetons de réflexion facturés par Google.</span><span lang="en">Transcripts do not
                   record cache writes, and nothing proves that output tokens include reasoning, which Google
-                  bills.</span></span></li>
-                <li>
-                  <b><span lang="fr">Valeurs absentes.</span><span lang="en">Missing values.</span></b>
-                  <span><span lang="fr">« Non fourni » ou « inconnu » ne vaut jamais zéro : compteur absent ou modèle
-                  sans tarif connu (ses jetons restent comptés).</span><span lang="en">"Not provided" or "unknown" never
-                  means zero: the counter is missing or the model has no known price (its tokens are still
-                  counted).</span></span></li>
-                <li>
-                  <b><span lang="fr">Compactages.</span><span lang="en">Compactions.</span></b>
-                  <span><span lang="fr">Résumés des conversations trop longues, comptés à part : leur modèle n'étant pas
-                  inscrit, leurs jetons et leur prix restent hors des totaux.</span><span lang="en">Summaries of long
-                  conversations, counted apart: because their model is not recorded, their tokens and cost stay out of
-                  all totals.</span></span></li>
-                <li>
-                  <b><span lang="fr">Sessions et archive.</span><span lang="en">Sessions and archive.</span></b>
-                  <span><span lang="fr">Une session réunit une conversation et ses sous-agents ; l'archive locale garde
-                  chaque réponse comptée si un transcript est supprimé.</span><span lang="en">A session groups a
+                  bills.</span></span></dd>
+                </div>
+                <div>
+                  <dt><span lang="fr">Valeurs absentes</span><span lang="en">Missing values</span></dt>
+                  <dd><span><span lang="fr">« Non fourni » ou « inconnu » ne vaut jamais zéro : compteur absent ou
+                  modèle sans tarif connu (ses jetons restent comptés).</span><span lang="en">"Not provided" or
+                  "unknown" never means zero: the counter is missing or the model has no known price (its tokens are
+                  still counted).</span></span></dd>
+                </div>
+                <div>
+                  <dt><span lang="fr">Compactages</span><span lang="en">Compactions</span></dt>
+                  <dd><span><span lang="fr">Résumés des conversations trop longues, comptés à part : leur modèle n'étant
+                  pas inscrit, leurs jetons et leur prix restent hors des totaux.</span><span lang="en">Summaries of
+                  long conversations, counted apart: because their model is not recorded, their tokens and cost stay out
+                  of all totals.</span></span></dd>
+                </div>
+                <div>
+                  <dt><span lang="fr">Sessions et archive</span><span lang="en">Sessions and archive</span></dt>
+                  <dd><span><span lang="fr">Une session réunit une conversation et ses sous-agents ; l'archive locale
+                  garde chaque réponse comptée si un transcript est supprimé.</span><span lang="en">A session groups a
                   conversation and its subagents; the local archive keeps every counted reply if a transcript is
-                  deleted.</span></span></li>
-              </ul>
+                  deleted.</span></span></dd>
+                </div>
+              </dl>
             </div>
           </details>
         </section>
@@ -569,53 +591,62 @@
             <summary><span lang="fr">Comment lire le plafond et le « Hors PC »</span><span lang="en">How to read the cap
               and "Off PC"</span></summary>
             <div class="cc-aide-corps">
-              <ul class="cc-muted">
-                <li>
-                  <b><span lang="fr">Barre.</span><span lang="en">Bar.</span></b>
-                  <span><span lang="fr">Consommé dans la semaine par Claude Code et, sous Windows, Cowork local
+              <dl class="cc-muted">
+                <div>
+                  <dt><span lang="fr">Barre</span><span lang="en">Bar</span></dt>
+                  <dd><span><span lang="fr">Consommé dans la semaine par Claude Code et, sous Windows, Cowork local
                   (journaux jusqu'à fin oct. 2026).</span><span lang="en">Used during the week by Claude Code and, on
-                  Windows, local Cowork (logs until late Oct. 2026).</span></span></li>
-                <li>
-                  <b><span lang="fr">Hors PC.</span><span lang="en">Off PC.</span></b>
-                  <span><span lang="fr">Part du % prise ailleurs : claude.ai, téléphone, Cowork distant, autre
+                  Windows, local Cowork (logs until late Oct. 2026).</span></span></dd>
+                </div>
+                <div>
+                  <dt><span lang="fr">Point plein</span><span lang="en">Solid dot</span></dt>
+                  <dd><span><span lang="fr">Limite atteinte, par le message « You've hit your weekly limit » ou un
+                  relevé à 100 %.</span><span lang="en">Limit reached, from the message "You've hit your weekly limit"
+                  or a 100 % reading.</span></span></dd>
+                </div>
+                <div>
+                  <dt><span lang="fr">Point creux</span><span lang="en">Hollow dot</span></dt>
+                  <dd><span><span lang="fr">Projection : coût ÷ % du dernier relevé, part hors PC
+                  retirée.</span><span lang="en">Projection: cost ÷ % of the last reading, off-PC share
+                  removed.</span></span></dd>
+                </div>
+                <div>
+                  <dt><span lang="fr">Sans point</span><span lang="en">No dot</span></dt>
+                  <dd><span><span lang="fr">Aucun relevé, moins de 10 % pris sur ce PC, fourchette de plus de 25 % du
+                  plafond, ou projection déjà dépassée.</span><span lang="en">No reading, under 10 % used on this PC, a
+                  range over 25 % of the cap, or a projection already exceeded.</span></span></dd>
+                </div>
+                <div>
+                  <dt><span lang="fr">Semaine avec reset (↺)</span><span lang="en">Week with a reset (↺)</span></dt>
+                  <dd><span><span lang="fr">La barre compte toute la semaine, le point un seul segment : elle peut le
+                  dépasser.</span><span lang="en">The bar counts the whole week, the dot a single segment: the bar can
+                  exceed it.</span></span></dd>
+                </div>
+                <div>
+                  <dt><span lang="fr">Hors PC</span><span lang="en">Off PC</span></dt>
+                  <dd><span><span lang="fr">Part du % prise ailleurs : claude.ai, téléphone, Cowork distant, autre
                   PC.</span><span lang="en">Share of the % used elsewhere: claude.ai, phone, remote Cowork, another
-                  PC.</span></span></li>
-                <li>
-                  <b><span lang="fr">Point plein.</span><span lang="en">Solid dot.</span></b>
-                  <span><span lang="fr">Limite atteinte, par le message « You've hit your weekly limit » ou un relevé à
-                  100 %.</span><span lang="en">Limit reached, from the message "You've hit your weekly limit" or a 100 %
-                  reading.</span></span></li>
-                <li>
-                  <b><span lang="fr">Repérage.</span><span lang="en">Detection.</span></b>
-                  <span><span lang="fr">Entre deux relevés espacés de plus d'1 h, le % monte d'au moins 1 point avec
+                  PC.</span></span></dd>
+                </div>
+                <div>
+                  <dt><span lang="fr">Repérage</span><span lang="en">Detection</span></dt>
+                  <dd><span><span lang="fr">Entre deux relevés espacés de plus d'1 h, le % monte d'au moins 1 point avec
                   moins de 0,50 $ par point sur ce PC. Points retirés : hausse − coût local ÷ 2,44
                   $.</span><span lang="en">Between two readings more than 1 h apart, the % rises by at least 1 point
-                  with under $0.50 per point on this PC. Points removed: rise − local cost ÷ $2.44.</span></span></li>
-                <li>
-                  <b><span lang="fr">Point creux.</span><span lang="en">Hollow dot.</span></b>
-                  <span><span lang="fr">Projection : coût ÷ % du dernier relevé, part hors PC
-                  retirée.</span><span lang="en">Projection: cost ÷ % of the last reading, off-PC share
-                  removed.</span></span></li>
-                <li>
-                  <b><span lang="fr">Fourchette.</span><span lang="en">Range.</span></b>
-                  <span><span lang="fr">Le % est arrondi à l'entier inférieur : ±1 point par période hors
-                  PC.</span><span lang="en">The % is rounded down: ±1 point per off-PC period.</span></span></li>
-                <li>
-                  <b><span lang="fr">Sans point.</span><span lang="en">No dot.</span></b>
-                  <span><span lang="fr">Aucun relevé, moins de 10 % pris sur ce PC, fourchette de plus de 25 % du
-                  plafond, ou projection déjà dépassée.</span><span lang="en">No reading, under 10 % used on this PC, a
-                  range over 25 % of the cap, or a projection already exceeded.</span></span></li>
-                <li>
-                  <b><span lang="fr">Limites.</span><span lang="en">Limits.</span></b>
-                  <span><span lang="fr">Un usage extérieur non repéré fait paraître le plafond trop bas, et Anthropic ne
-                  compte pas forcément l'usage au prix de l'API.</span><span lang="en">Undetected outside usage makes
-                  the cap look too low, and Anthropic may not count usage at API prices.</span></span></li>
-                <li>
-                  <b><span lang="fr">Semaine avec reset (↺).</span><span lang="en">Week with a reset (↺).</span></b>
-                  <span><span lang="fr">La barre compte toute la semaine, le point un seul segment : elle peut le
-                  dépasser.</span><span lang="en">The bar counts the whole week, the dot a single segment: the bar can
-                  exceed it.</span></span></li>
-              </ul>
+                  with under $0.50 per point on this PC. Points removed: rise − local cost ÷ $2.44.</span></span></dd>
+                </div>
+                <div>
+                  <dt><span lang="fr">Fourchette</span><span lang="en">Range</span></dt>
+                  <dd><span><span lang="fr">Le % est arrondi à l'entier inférieur : ±1 point par période hors
+                  PC.</span><span lang="en">The % is rounded down: ±1 point per off-PC period.</span></span></dd>
+                </div>
+                <div>
+                  <dt><span lang="fr">Limites</span><span lang="en">Limits</span></dt>
+                  <dd><span><span lang="fr">Un usage extérieur non repéré fait paraître le plafond trop bas, et
+                  Anthropic ne compte pas forcément l'usage au prix de l'API.</span><span lang="en">Undetected outside
+                  usage makes the cap look too low, and Anthropic may not count usage at API prices.</span></span></dd>
+                </div>
+              </dl>
             </div>
           </details>
           <div class="cc-legend">
@@ -669,37 +700,42 @@
             (coût ÷ écart de %) : mesure la plus fiable, car ce qui précède le premier relevé ne compte
             pas.</span><span lang="en">Price of 100 % weekly measured between two % readings in the same week (cost ÷
             % change): the most reliable measure, since usage before the first reading is excluded.</span></p>
-          <details class="cc-aide cc-aide-etroite">
+          <details class="cc-aide">
             <summary><span lang="fr">Types de points et silences des relevés</span><span lang="en">Dot types and
               reading silences</span></summary>
             <div class="cc-aide-corps">
-              <ul class="cc-muted">
-                <li>
-                  <b><span lang="fr">Point plein.</span><span lang="en">Solid dot.</span></b>
-                  <span><span lang="fr">12 h ou moins entre les deux relevés : le plus
+              <dl class="cc-muted">
+                <div>
+                  <dt><span lang="fr">Point plein</span><span lang="en">Solid dot</span></dt>
+                  <dd><span><span lang="fr">12 h ou moins entre les deux relevés : le plus
                   fiable.</span><span lang="en">12 h or less between the two readings: the most
-                  reliable.</span></span></li>
-                <li>
-                  <b><span lang="fr">Point creux.</span><span lang="en">Hollow dot.</span></b>
-                  <span><span lang="fr">Plus de 12 h : un usage hors PC non repéré peut fausser le
+                  reliable.</span></span></dd>
+                </div>
+                <div>
+                  <dt><span lang="fr">Point creux</span><span lang="en">Hollow dot</span></dt>
+                  <dd><span><span lang="fr">Plus de 12 h : un usage hors PC non repéré peut fausser le
                   prix.</span><span lang="en">Over 12 h: undetected off-PC usage can skew the
-                  price.</span></span></li>
-                <li>
-                  <b><span lang="fr">Point en pointillé.</span><span lang="en">Dotted circle.</span></b>
-                  <span><span lang="fr">Plus d'1 h sans relevé alors que ce PC dépensait plus de 5 $ (ex. sonar fermé)
-                  : le vrai prix peut être plus haut.</span><span lang="en">Over 1 h without a reading while this PC
-                  spent over $5 (e.g. sonar closed): the real price may be higher.</span></span></li>
-                <li>
-                  <b><span lang="fr">Sans point.</span><span lang="en">No dot.</span></b>
-                  <span><span lang="fr">Écart de moins de 8 points, ou usage hors PC repéré entre les deux
+                  price.</span></span></dd>
+                </div>
+                <div>
+                  <dt><span lang="fr">Point en pointillé</span><span lang="en">Dotted circle</span></dt>
+                  <dd><span><span lang="fr">Plus d'1 h sans relevé alors que ce PC dépensait plus de 5 $ (ex. sonar
+                  fermé) : le vrai prix peut être plus haut.</span><span lang="en">Over 1 h without a reading while this
+                  PC spent over $5 (e.g. sonar closed): the real price may be higher.</span></span></dd>
+                </div>
+                <div>
+                  <dt><span lang="fr">Sans point</span><span lang="en">No dot</span></dt>
+                  <dd><span><span lang="fr">Écart de moins de 8 points, ou usage hors PC repéré entre les deux
                   relevés.</span><span lang="en">Gap under 8 points, or off-PC usage detected between the two
-                  readings.</span></span></li>
-                <li>
-                  <b><span lang="fr">Relevés.</span><span lang="en">Readings.</span></b>
-                  <span><span lang="fr">Journal de sonar, événements de limite dans les journaux et saisies
+                  readings.</span></span></dd>
+                </div>
+                <div>
+                  <dt><span lang="fr">Relevés</span><span lang="en">Readings</span></dt>
+                  <dd><span><span lang="fr">Journal de sonar, événements de limite dans les journaux et saisies
                   manuelles.</span><span lang="en">Sonar log, limit events in the logs, and manual
-                  entries.</span></span></li>
-              </ul>
+                  entries.</span></span></dd>
+                </div>
+              </dl>
             </div>
           </details>
           <div class="cc-legend">
@@ -811,40 +847,46 @@
             <summary><span lang="fr">Comment les causes sont classées</span><span lang="en">How causes are
               classified</span></summary>
             <div class="cc-aide-corps">
-              <ul class="cc-muted">
-                <li>
-                  <b><span lang="fr">Ordre.</span><span lang="en">Order.</span></b>
-                  <span><span lang="fr">Une seule cause par réponse, la première qui convient : compactage, pause,
+              <dl class="cc-muted">
+                <div>
+                  <dt><span lang="fr">Ordre</span><span lang="en">Order</span></dt>
+                  <dd><span><span lang="fr">Une seule cause par réponse, la première qui convient : compactage, pause,
                   modèle, consignes ou outils, autre.</span><span lang="en">One cause per reply, the first that fits:
-                  compaction, pause, model, instructions or tools, other.</span></span></li>
-                <li>
-                  <b><span lang="fr">Pause.</span><span lang="en">Pause.</span></b>
-                  <span><span lang="fr">Plus longue que la durée du cache : souvent 1 h pour la conversation, 5 min pour
-                  les sous-agents (durée lue dans les journaux, ou fixée par la clé </span><span lang="en">Longer than
-                  the cache lifetime: often 1 h for the conversation, 5 min for subagents (read from the logs, or set by
-                  the </span></span><code>cache</code><span><span lang="fr">).</span><span lang="en">
-                  key).</span></span></li>
-                <li>
-                  <b><span lang="fr">Compactage.</span><span lang="en">Compaction.</span></b>
-                  <span><span lang="fr">C'est le résumé qui est écrit : un coût normal, pas une perte. Relevé depuis le
-                  24/11/2026.</span><span lang="en">What gets written is the summary: a normal cost, not a loss.
-                  Recorded since 11/24/2026.</span></span></li>
-                <li>
-                  <b><span lang="fr">Consignes ou outils.</span><span lang="en">Instructions or tools.</span></b>
-                  <span><span lang="fr">La requête a changé de forme, le plus souvent par des outils chargés en cours de
-                  session. Relevé depuis le 20/10/2026.</span><span lang="en">The request changed shape, most often
-                  because tools were loaded mid-session. Recorded since 10/20/2026.</span></span></li>
-                <li>
-                  <b><span lang="fr">Deux caches.</span><span lang="en">Two caches.</span></b>
-                  <span><span lang="fr">La conversation et chaque sous-agent ont le leur : ils sont comptés
+                  compaction, pause, model, instructions or tools, other.</span></span></dd>
+                </div>
+                <div>
+                  <dt><span lang="fr">Compactage</span><span lang="en">Compaction</span></dt>
+                  <dd><span><span lang="fr">C'est le résumé qui est écrit : un coût normal, pas une perte. Relevé depuis
+                  le 24/11/2026.</span><span lang="en">What gets written is the summary: a normal cost, not a loss.
+                  Recorded since 11/24/2026.</span></span></dd>
+                </div>
+                <div>
+                  <dt><span lang="fr">Pause</span><span lang="en">Pause</span></dt>
+                  <dd><span><span lang="fr">Plus longue que la durée du cache : souvent 1 h pour la conversation, 5 min
+                  pour les sous-agents (durée lue dans les journaux, ou fixée par la clé </span><span lang="en">Longer
+                  than the cache lifetime: often 1 h for the conversation, 5 min for subagents (read from the logs, or
+                  set by the </span></span><code>cache</code><span><span lang="fr">).</span><span lang="en">
+                  key).</span></span></dd>
+                </div>
+                <div>
+                  <dt><span lang="fr">Consignes ou outils</span><span lang="en">Instructions or tools</span></dt>
+                  <dd><span><span lang="fr">La requête a changé de forme, le plus souvent par des outils chargés en
+                  cours de session. Relevé depuis le 20/10/2026.</span><span lang="en">The request changed shape, most
+                  often because tools were loaded mid-session. Recorded since 10/20/2026.</span></span></dd>
+                </div>
+                <div>
+                  <dt><span lang="fr">Deux caches</span><span lang="en">Two caches</span></dt>
+                  <dd><span><span lang="fr">La conversation et chaque sous-agent ont le leur : ils sont comptés
                   séparément.</span><span lang="en">The conversation and each subagent have their own: they are counted
-                  separately.</span></span></li>
-                <li>
-                  <b><span lang="fr">Petit contexte.</span><span lang="en">Small context.</span></b>
-                  <span><span lang="fr">Sous ~100k, relire les seuls consignes et outils dépasse déjà la moitié : une
-                  perte ne se voit pas.</span><span lang="en">Under ~100k, reading back instructions and tools alone is
-                  already over half: a loss goes unseen.</span></span></li>
-              </ul>
+                  separately.</span></span></dd>
+                </div>
+                <div>
+                  <dt><span lang="fr">Petit contexte</span><span lang="en">Small context</span></dt>
+                  <dd><span><span lang="fr">Sous ~100k, relire les seuls consignes et outils dépasse déjà la moitié :
+                  une perte ne se voit pas.</span><span lang="en">Under ~100k, reading back instructions and tools alone
+                  is already over half: a loss goes unseen.</span></span></dd>
+                </div>
+              </dl>
             </div>
           </details>
           <p><span><span lang="fr">Sur cette période : </span><span lang="en">Over this period: </span></span><b

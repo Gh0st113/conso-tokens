@@ -52,6 +52,18 @@ test('page : plus de carte dans le menu ; tout est dans la carte du forfait, pro
   assert.doesNotMatch(html, /(id="|href="#)reset"/);
 });
 
+test('notes pliables : chaque intitulé a son explication, et les causes suivent l\'ordre annoncé', () => {
+  const notes = html.match(/<details class="cc-aide">[\s\S]*?<\/details>/g);
+  assert.equal(notes.length, 5);
+  for (const note of notes) {
+    const nombre = balise => note.split(balise).length - 1;
+    assert.ok(nombre('<dt>') >= 5);
+    assert.deepEqual([nombre('<dd>'), nombre('<ul')], [nombre('<dt>'), 0]);
+  }
+  const intitules = [...notes[4].matchAll(/<dt><span lang="fr">([^<]*)/g)].map(m => m[1]);
+  assert.deepEqual(intitules.slice(0, 4), ['Ordre', 'Compactage', 'Pause', 'Consignes ou outils']);
+});
+
 test('cycle par défaut : signalé si « reglages » manque, est vide, en erreur ou invalide, pas au chargement', () => {
   const visible = (reglages, options) => !dessiner('cycleRepli', reglages ? { reglages } : {}, options).hidden;
   for (const valide of [{}, { jourNum: 0 }, { heureUTC: '00:00' }, { heureUTC: '23:59' }]) {
