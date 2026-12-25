@@ -141,10 +141,10 @@ test('rythme : trait, temps restant et pastille, dans les deux langues', t => {
   assert.equal(lireCarte(t, { consomme: 0.1 }).pastille, 'Au rythme actuel : environ 1 % à la remise à zéro');
   const pile = lireCarte(t, { consomme: 100 });
   assert.deepEqual([pile.pastille, pile.alerte], ['Au rythme actuel : environ 100 % à la remise à zéro', true]);
-  // 112 h après l'ouverture : lundi 21 à 0:30 UTC, 1:30 à Paris, arrondi à 2 h
+  // 112 h après l'ouverture : lundi 21 à 0:30 UTC, 1:30 à Paris, arrondi à 2 h ; de là à mercredi 9:30, 55 h 30
   const tot = lireCarte(t, { consomme: 150 });
   assert.deepEqual([tot.pastille, tot.alerte],
-    ['Au rythme actuel : plafond atteint lundi 21 décembre vers 2 h, 2 j 8 h trop tôt', true]);
+    ['Au rythme actuel : plafond atteint lundi 21 décembre vers 2 h, 2 j 7 h trop tôt', true]);
   const anglais = lireCarte(t, { consomme: 78, langue: 'en' });
   assert.equal(anglais.texte, '50% of the week gone. Reset on Wednesday, December 23 at 9:30 AM, in 3 d 12 h.');
   assert.equal(anglais.pastille, 'At this pace: about 78% at the reset');
