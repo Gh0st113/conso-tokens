@@ -104,7 +104,8 @@ async function main(argv) {
   const donnees = JSON.parse(readFileSync(join(DONNEES, 'donnees.json'), 'utf8'));
   if (formatAncien(donnees)) {
     console.error('ERREUR : donnees.json vient d\'une ancienne version d\'agreger.mjs (champs par jour, '
-      + 'jour des sessions ou segments de reset absents) : relancer node agreger.mjs');
+      + 'compteur des réponses sans tarif par dossier, jour des sessions ou segments de reset absents) : '
+      + 'relancer node agreger.mjs');
     process.exit(1);
   }
   const ancienCycle = cycleIncompatible(donnees, REMISE_A_ZERO);

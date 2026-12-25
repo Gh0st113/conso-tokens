@@ -494,6 +494,50 @@ test('session avec tarif arrondie à 0 $ : « < 0,01 $ » ; un vrai zéro et un 
   assert.equal(await lire({ cout: 0, jetons: 200, appelsSansTarif: 1 }, 'en'), 'unknown');
 });
 
+test('dossiers : « sans tarif » et « coût partiel » à côté du nom, en dollars seulement', async () => {
+  const dossier = (projet, champs) => ligne({ jour: '2026-12-10', projet, ...champs });
+  const brutes = { ...lesDeux(), projets_antigravity: ok([
+    dossier('connu', { cout: 9 }), dossier('suppose', { cout: 8, coutSuppose: 8 }),
+    dossier('partiel-tarif', { cout: 7, appelsSansTarif: 1 }), dossier('incomplet', { cout: 6, appelsIncomplets: 1 }),
+    dossier('petit', { cout: 0.001 }), dossier('petit', { cout: null, appelsSansTarif: 1 }),
+    dossier('inconnu', SANS_PRIX), dossier('tout-incomplet', { cout: null, appelsIncomplets: 1 }),
+    dossier('zero-puis-incomplet', { cout: 0 }), dossier('zero-puis-incomplet', { cout: null, appelsIncomplets: 1 }),
+  ]) };
+  let largeurs;
+  const dessiner = async champs => {
+    let boutons;
+    await avecVue(() => {
+      const el = new Noeud('div');
+      DESSINS_VUE.vueDossiers(el, ctx);
+      boutons = el.enfants;
+    }, { brutes, ...champs });
+    largeurs = boutons.map(b => b.enfants[2].enfants[0].style.width);
+    // [nom, étiquettes, montant] ; la barre est le troisième et dernier enfant du bouton
+    return boutons.map(b => {
+      const [nom, montant, barre] = b.enfants, [texte, ...etiquettes] = nom.enfants;
+      assert.deepEqual([b.enfants.length, barre.tagName], [3, 'u']);
+      return [texte, ...etiquettes, montant].map(n => n.textContent.replace(/\s/g, ' ')).join(' | ');
+    });
+  };
+  assert.deepEqual(await dessiner(), [
+    'connu | 9 $', 'suppose | 8 $', 'partiel-tarif | coût partiel | 7 $', 'incomplet | coût partiel | 6 $',
+    'petit | coût partiel | < 0,01 $', 'inconnu | sans tarif | inconnu', 'tout-incomplet | inconnu',
+    'zero-puis-incomplet | inconnu',
+  ]);
+  // Barres rapportées au dossier le plus cher (9 $) ; vides pour un coût inconnu, un trait pour un coût minuscule
+  assert.deepEqual([largeurs[0], ...largeurs.slice(4)], ['100%', '0.4%', '0%', '0%', '0%']);
+  proche(parseFloat(largeurs[3]), 600 / 9);
+  const anglais = await dessiner({ langue: 'en' });
+  assert.deepEqual([anglais[2], anglais[4], anglais[5], anglais[6]], [
+    'partiel-tarif | partial cost | $7', 'petit | partial cost | < $0.01', 'inconnu | no price | unknown',
+    'tout-incomplet | unknown',
+  ]);
+  assert.ok((await dessiner({ unite: 'jetons' })).every(texte => /^[a-z-]+ \| \d+$/.test(texte)));
+  const anonyme = await dessiner({ anonyme: true });
+  assert.ok(anonyme.every(texte => /^Dossier \d+ \| /.test(texte)), anonyme.join('\n'));
+  assert.match(anonyme[2], /\| coût partiel \| 7 \$$/);
+});
+
 test('heures : tranches de 2 h, moyenne hebdo, quatre moments (null contre 0) et créneau record', async () => {
   const brutes = { ...lesDeux(), heures_antigravity: heures(
     ['2026-12-10', 8, { cout: 1 }], ['2026-12-10', 9, { cout: 2 }], // jeudi, même tranche
