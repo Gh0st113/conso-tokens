@@ -202,7 +202,7 @@ only the keys you need: [`config.exemple.json`](config.exemple.json) shows an ex
 | `resets` | Used resets: `{ "YYYY-MM-DD": "note" }` or `[{ "when": "…Z", "type": "weekly" \| "fable" \| "all" }]` |
 | `promotions` | Temporary usage promotions: `[{ "start": "…Z", "end": "…Z", "multiplier": 2, "fable": false, "note": "…" }]` (see the "Resets, promotions…" block) |
 | `fableCredits` | Periods when Fable runs on usage credits: `[{ "start": "…Z", "end": "…Z" }]` (`end` optional, see the "Resets, promotions…" block) |
-| `gaps` *(trous)* | Known missing-log periods: `[["YYYY-MM-DD", "YYYY-MM-DD", "reason"]]` |
+| `gaps` *(trous)* | Known periods with missing Claude Code logs: `[["YYYY-MM-DD", "YYYY-MM-DD", "reason"]]` |
 | `plans` *(forfaits)* | Manual plan changes: `{ "2026-01-04": "Pro", "2026-01-13": "Max 5x" }` (label shown on the page; transition week marked indicative) |
 | `cache` | Cache rebuild rules for `main` and `subagents`: `{ "main": { "ttl": "auto", "minWrite": 20000 }, "subagents": { "ttl": "auto", "minWrite": 10000 } }` (`ttl`: `auto`, `5m` or `1h`) |
 | `contextGoal` | Target max share of calls > 150k: `{ "maxShare": 0.4 }` (default `0.5`, between `0.01` and `1`) |

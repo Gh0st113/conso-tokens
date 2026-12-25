@@ -204,7 +204,7 @@ seulement les clés utiles : [`config.exemple.json`](config.exemple.json) en mon
 | `resets` | Resets utilisés : `{ "AAAA-MM-JJ": "note" }` ou `[{ "when": "…Z", "type": "weekly" \| "fable" \| "all" }]` |
 | `promotions` | Promotions d'usage temporaires : `[{ "start": "…Z", "end": "…Z", "multiplier": 2, "fable": false, "note": "…" }]` (voir le bloc « Resets, promotions… ») |
 | `fableCredits` | Périodes où Fable passe par des crédits d'usage : `[{ "start": "…Z", "end": "…Z" }]` (`end` facultatif, voir le bloc « Resets, promotions… ») |
-| `gaps` *(trous)* | Périodes connues sans journaux : `[["AAAA-MM-JJ", "AAAA-MM-JJ", "raison"]]` |
+| `gaps` *(trous)* | Périodes connues sans journaux de Claude Code : `[["AAAA-MM-JJ", "AAAA-MM-JJ", "raison"]]` |
 | `plans` *(forfaits)* | Changements de forfait déclarés à la main : `{ "2026-01-04": "Pro", "2026-01-13": "Max 5x" }` (libellé affiché sur la page, semaine de changement marquée indicative) |
 | `cache` | Reconstructions du cache pour `main` et `subagents` : `{ "main": { "ttl": "auto", "minWrite": 20000 }, "subagents": { "ttl": "auto", "minWrite": 10000 } }` (`ttl` : `auto`, `5m` ou `1h`) |
 | `contextGoal` | Objectif max d'appels > 150k : `{ "maxShare": 0.4 }` (défaut `0.5`, entre `0.01` et `1`) |
