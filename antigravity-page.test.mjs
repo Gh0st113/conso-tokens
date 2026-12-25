@@ -816,6 +816,8 @@ test('dépense du jour et évolution : grande tuile et phrase du haut, avec les 
   assert.match(await phrase(61, 166), /: 166 \$, contre 61 \$ les 4 jours d'avant \(\+172 %\)\.$/);
   assert.match(await phrase(166, 61), /d'avant \(−63 %\)\.$/);
   assert.match(await phrase(61, 166, { appelsIncomplets: 1 }), /contre 61 \$ les 4 jours d'avant\.$/);
+  // Coût connu en partie seulement : la ligne a un montant, mais trop bas
+  assert.match(await phrase(61, 166, { appelsSansTarif: 1 }), /contre 61 \$ les 4 jours d'avant\.$/);
   // 50,6 et 51,4 s'écrivent tous deux 51 $
   assert.match(await phrase(50.6, 51.4), /: 51 \$, contre 51 \$ les 4 jours d'avant\.$/);
   assert.match(await phrase(61, 166, {}, 'en'), /: \$166, against \$61 over the previous 4 days \(\+172%\)\.$/);

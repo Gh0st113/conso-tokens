@@ -88,8 +88,6 @@ test('évolution : en % entier de la période d\'avant, seulement entre deux tot
     ['+ 999 %', [['2026-11-10', 100], ['2026-11-20', 1099]], 999],
     ['+ 1 000 %', [['2026-11-10', 100], ['2026-11-20', 1100]], null],
     ['sans prix avant', [['2026-11-10', 61], ['2026-11-11', 0, sansPrix], ['2026-11-20', 166]], null],
-    // Coût connu en partie seulement : la ligne a un montant, trop bas
-    ['prix partiel ensuite', [['2026-11-10', 61], ['2026-11-20', 166, { sansTarif: true }]], null],
     ['sans prix ensuite', [['2026-11-10', 61], ['2026-11-20', 166], ['2026-11-20', 0, sansPrix]], null],
   ];
   for (const [nom, lignes, attendu] of cas) assert.equal(lire(lignes), attendu, nom);
