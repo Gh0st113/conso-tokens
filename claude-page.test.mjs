@@ -8,8 +8,8 @@ import { dernierJourDonnees, premierJourDonnees } from './page/donnees.js';
 import { estEnCours } from './page/graphiques-tendances.js';
 import { elementModele, noterModelesConnus } from './page/modeles.js';
 import {
-  calculerChiffresCles, calculerContexte, calculerForfait, calculerModeles, calculerQualiteClaude, calculerTendances,
-  calculerTypes, partFamille,
+  calculerChiffresCles, calculerContexte, calculerForfait, calculerJour, calculerModeles, calculerQualiteClaude,
+  calculerResume, calculerTendances, calculerTypes, partFamille,
 } from './page/vue-calcul.js';
 
 const ok = data => ({ status: 'ok', data });
@@ -28,6 +28,7 @@ function creerCtx(brutes, champs = {}) {
   return {
     source: 'claude', periode: 'tout', filtreSessions: { modele: champs.modele ?? '' }, enJetons,
     resetDu: jour => new Date(`${jour}T10:00:00Z`),
+    genereLe: () => null, jourParis: d => new Date(d.getTime() + 36e5).toISOString().slice(0, 10), // heure d'hiver
     champ: () => (enJetons() ? 'jetons' : 'cout'), nomModele: m => m,
     premierJour: () => premierJourDonnees(tables), dernierJour: () => dernierJourDonnees(tables),
     table: nom => tables[nom] ?? { status: 'error', data: [] }, ...champs,
@@ -64,6 +65,66 @@ test('chiffres clés, part d\'Opus (toutes versions) et contexte au-delà de 150
   // Aucune donnée : rien à montrer, jamais un faux 0 %
   const vide = creerCtx(HISTORIQUE, { periode: '2024' });
   assert.deepEqual([calculerChiffresCles(vide), partFamille(vide, 'Opus'), calculerContexte(vide)], [null, null, null]);
+});
+
+// [jour, coût, champs] : 7 jours du 14 au 20 novembre, comparés aux 7 d'avant ; le 1er rend les deux périodes couvertes
+const deuxSemaines = (...lignes) => ({
+  details: ok([['2026-11-01', 0], ...lignes].map(([jour, cout, champs]) => (
+    detail({ jour, cout, jetons: cout * 10, modele: 'Opus 5.5', ...champs })))),
+  sessions: ok([]),
+});
+
+test('évolution : en % entier de la période d\'avant, seulement entre deux totaux complets', () => {
+  const lire = (lignes, champs) => (
+    calculerResume(creerCtx(deuxSemaines(...lignes), { periode: '7', ...champs })).evolution);
+  const sansPrix = { cout: 0, sansTarif: true, modele: 'Inconnu 1', jetons: 340 };
+  const cas = [
+    ['hausse : 166 / 61 = 2,721', [['2026-11-10', 61], ['2026-11-20', 166]], 172],
+    ['baisse : 61 / 166 = 0,367', [['2026-11-10', 166], ['2026-11-20', 61]], -63],
+    ['rien avant', [['2026-11-20', 166]], null],
+    ['plus rien ensuite', [['2026-11-10', 61], ['2026-11-20', 0]], -100],
+    ['presque plus rien', [['2026-11-10', 1000], ['2026-11-20', 1]], -99],
+    ['moins de 0,5 %', [['2026-11-10', 1000], ['2026-11-20', 1004]], null],
+    ['+ 999 %', [['2026-11-10', 100], ['2026-11-20', 1099]], 999],
+    ['+ 1 000 %', [['2026-11-10', 100], ['2026-11-20', 1100]], null],
+    ['sans prix avant', [['2026-11-10', 61], ['2026-11-11', 0, sansPrix], ['2026-11-20', 166]], null],
+    ['sans prix ensuite', [['2026-11-10', 61], ['2026-11-20', 166], ['2026-11-20', 0, sansPrix]], null],
+  ];
+  for (const [nom, lignes, attendu] of cas) assert.equal(lire(lignes), attendu, nom);
+  // En jetons, une réponse sans prix compte : (1660 + 340) / 610 = 3,279
+  assert.equal(lire([['2026-11-10', 61], ['2026-11-20', 166], ['2026-11-20', 0, sansPrix]], { unite: 'jetons' }), 228);
+  // Période d'avant non couverte par les données
+  assert.equal(calculerResume(creerCtx(deuxSemaines(['2026-11-20', 166]), { periode: '30' })).evolution, null);
+});
+
+test('dépense du jour : aujourd\'hui si les données en sont, sinon le dernier jour actif du modèle choisi', () => {
+  const lire = (champs, maintenant = '2026-11-20T20:00:00Z') => (
+    calculerJour(creerCtx(HISTORIQUE, champs), Date.parse(maintenant)));
+  assert.deepEqual(lire({}), { jour: '2026-11-20', enCours: true, valeur: 10 });
+  assert.deepEqual(lire({ unite: 'jetons' }), { jour: '2026-11-20', enCours: true, valeur: 100 });
+  // Données d'aujourd'hui, le modèle n'a pas encore répondu : un vrai 0
+  assert.deepEqual(lire({ modele: 'Opus 5.5' }), { jour: '2026-11-20', enCours: true, valeur: 0 });
+  // Passé minuit à Paris (23 h UTC), les mêmes données sont celles de la veille
+  const veille = { jour: '2026-11-20', enCours: false, valeur: 10 };
+  assert.deepEqual(lire({}, '2026-11-20T23:00:00Z'), veille);
+  assert.deepEqual(lire({ modele: 'Opus 5.5' }, '2026-11-20T23:00:00Z'), { ...veille, jour: '2026-11-18', valeur: 20 });
+  // Journaux relus aujourd'hui, sans réponse
+  const relu = { genereLe: () => Date.parse('2026-11-21T08:00:00Z') };
+  for (const periode of ['7', 'tout', '2026']) {
+    const lu = lire({ ...relu, periode }, '2026-11-21T09:00:00Z');
+    assert.deepEqual(lu, { jour: '2026-11-21', enCours: true, valeur: 0 }, periode);
+  }
+  // Jour hors de la période demandée, ou modèle sans aucune réponse
+  assert.equal(lire({ periode: '2025' }), null);
+  assert.equal(lire({ periode: '2026-11-01..2026-11-19' }), null);
+  assert.equal(lire({ periode: '7', modele: 'Opus 4.8' }, '2026-11-22T09:00:00Z'), null);
+  assert.equal(lire({ modele: 'Absent 1' }, '2026-11-22T09:00:00Z'), null);
+});
+
+test('dépense du jour : prix inconnu, donc inconnue et non 0 $', () => {
+  const brutes = deuxSemaines(['2026-11-20', 0, { sansTarif: true, modele: 'Inconnu 1', jetons: 70 }]);
+  const lire = unite => calculerJour(creerCtx(brutes, { unite }), Date.parse('2026-11-20T20:00:00Z')).valeur;
+  assert.deepEqual([lire('usd'), lire('jetons')], [null, 70]);
 });
 
 test('modèle sans tarif : coût inconnu, jamais 0 $ ; ses jetons et ses réponses restent comptés', () => {

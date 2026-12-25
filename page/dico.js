@@ -162,6 +162,7 @@ export const DICO = {
     fr: 'ce que coûterait la même conso à l’API, pas une facture',
     en: 'what the same usage would cost at the API, not a bill',
   },
+  'vue.aujourdhui': { fr: 'Aujourd\'hui, journée en cours : ', en: 'Today so far: ' },
   'vue.partiel': {
     fr: ' ; total partiel, voir « Qualité des données »', en: '; partial total, see "Data quality"',
   },

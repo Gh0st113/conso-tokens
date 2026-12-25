@@ -13,7 +13,7 @@ import { synchroniserBoutonCsv, synchroniserOutilsSessions, synchroniserRecherch
 import { elementModele } from './modeles.js';
 import {
   HEURES_PAR_TRANCHE, calculerAge, calculerChiffresCles, calculerContexte, calculerDossiers, calculerForfait,
-  calculerHeures, calculerModeles, calculerQualite, calculerQualiteClaude, calculerResume, calculerTypes,
+  calculerHeures, calculerJour, calculerModeles, calculerQualite, calculerQualiteClaude, calculerResume, calculerTypes,
   compterSansPrix, dateSession, lireSessions, mentionsSession, modeleFiltre, partFamille,
 } from './vue-calcul.js';
 import {
@@ -39,10 +39,12 @@ function dessinerResume(el, ctx) {
   const r = calculerResume(ctx);
   if (!r || r.total === undefined) { el.textContent = '—'; return; }
   const multi = multiAnnees([r.debut, r.fin]);
+  const total = valeur(r.total, ctx), avant = r.avant === null ? null : valeur(r.avant, ctx);
   const morceaux = phrases(ctx).resume({
     debut: ctx.jourCourt(r.debut, multi), fin: ctx.jourCourt(r.fin, multi), unJour: r.n === 1, n: ctx.int(r.n),
-    total: valeur(r.total, ctx), avant: r.avant === null ? null : valeur(r.avant, ctx),
-    modele: r.modele ? ctx.nomModele(r.modele) : null,
+    total, avant, modele: r.modele ? ctx.nomModele(r.modele) : null,
+    // Deux montants écrits pareil : un pourcentage à côté paraîtrait faux
+    evolution: r.evolution === null || total === avant ? '' : ctx.evolution(r.evolution),
   });
   el.replaceChildren(...morceaux.map(([texte, gras]) => (gras ? noeud('b', '', texte) : texte)));
 }
@@ -65,6 +67,15 @@ export function dessinerAge(el, ctx, maintenant = Date.now()) {
   const point = noeud('i');
   point.setAttribute('aria-hidden', 'true'); // la couleur seule ne dit rien de plus que le texte
   el.replaceChildren(point, texte);
+}
+
+// Bas de la grande tuile : aujourd'hui, ou le dernier jour actif quand les données sont plus anciennes
+function ligneJour(ctx) {
+  const maintenant = Date.now(), j = calculerJour(ctx, maintenant);
+  if (!j) return [];
+  const annees = multiAnnees([j.jour, ctx.jourParis(new Date(maintenant))]);
+  const texte = j.enCours ? tr('vue.aujourdhui') : phrases(ctx).dernierJour(ctx.jourCourt(j.jour, annees));
+  return [noeud('span', 'cc-vue-jour', texte, noeud('b', '', valeur(j.valeur, ctx)))];
 }
 
 // Chiffres clés : un seul panneau, le premier en grand
@@ -100,6 +111,7 @@ function dessinerChiffresCles(el, ctx) {
   el.replaceChildren(...blocs.map(([titre, chiffre, sous], i) => noeud(
     'div', i ? 'cc-vue-cle' : 'cc-vue-cle cc-vue-grand',
     noeud('span', '', titre), noeud('strong', 'cc-vue-chiffre', chiffre), noeud('span', '', sous),
+    ...(i ? [] : ligneJour(ctx)),
   )));
 }
 
