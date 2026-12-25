@@ -130,6 +130,57 @@ test('panneau : bouton, Échap et clic à côté ; un choix dedans le laisse ouv
   assert.equal(page.focus, null);
 });
 
+test('panneau : Maj+Tab depuis le bouton le ferme aussi', () => {
+  installerStockage();
+  const { bouton, panneau, themes, ailleurs } = creerPage();
+  brancherReglages();
+  cliquer(bouton);
+  // Tab vers le panneau, ou une autre fenêtre au premier plan : il reste ouvert
+  for (const [relatedTarget, ouvert] of [[themes[0], true], [null, true], [ailleurs, false]]) {
+    bouton.ecouteurs.focusout({ relatedTarget });
+    assert.equal(!panneau.hidden, ouvert);
+  }
+  assert.equal(bouton.getAttribute('aria-expanded'), 'false');
+});
+
+test('ordre de Tab : le bloc Réglages suit sa place à l\'écran, et garde le focus en changeant de place', () => {
+  installerStockage();
+  const { bouton, ailleurs } = creerPage(), corps = bouton.parentNode, focus = [];
+  const bloc = classe => {
+    const n = new Noeud('div');
+    n.className = classe;
+    n.contains = cible => n.tous().includes(cible);
+    return n;
+  };
+  const classes = ['cc-sidebar', 'cc-sidebar-entete', 'cc-prefs', 'cc-nav', 'cc-sidebar-pied'];
+  const [barre, entete, prefs, menu, pied] = classes.map(bloc);
+  corps.append(barre);
+  barre.append(entete, menu, pied);
+  entete.append(prefs);
+  prefs.append(bouton);
+  bouton.focus = options => focus.push(options);
+  const ecran = { matches: false, addEventListener: (type, f) => { ecran[type] = f; } };
+  let requete;
+  window.matchMedia = r => { requete = r; return ecran; };
+  document.activeElement = ailleurs;
+
+  brancherReglages();
+  assert.deepEqual(barre.enfants, [entete, menu, prefs, pied], 'grand écran : après les liens du menu');
+  assert.deepEqual(focus, [], 'le focus est ailleurs : il n\'est pas volé');
+  const css = readFileSync(new URL('./page/theme.css', import.meta.url), 'utf8');
+  const repli = css.split(`@media ${requete} {`)[1] ?? '';
+  assert.ok(repli.trimStart().startsWith('/* Flexbox colonne'), 'même largeur de repli que theme.css');
+
+  document.activeElement = bouton;
+  ecran.matches = true;
+  ecran.change();
+  assert.deepEqual([barre.enfants, entete.enfants], [[entete, menu, pied], [prefs]], 'téléphone : dans l\'en-tête');
+  ecran.matches = false;
+  ecran.change();
+  assert.deepEqual(barre.enfants, [entete, menu, prefs, pied]);
+  assert.deepEqual(focus, [{ preventScroll: true }, { preventScroll: true }]);
+});
+
 test('panneau : posé au-dessus du bouton, sans jamais sortir de la fenêtre', () => {
   installerStockage();
   const bas = hauteur => {
