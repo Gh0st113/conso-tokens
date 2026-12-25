@@ -32,6 +32,11 @@ export function ecrireStockage(cle, valeur) {
   try { localStorage.setItem(cle, valeur); } catch {}
 }
 
+export function effacerStockage(cle) {
+  if (typeof document === 'undefined') return;
+  try { localStorage.removeItem(cle); } catch {}
+}
+
 export const etat = {
   langue: LANGUE_PAR_DEFAUT,
   // Source choisie, puis source affichée : la première peut être éteinte (installerTables dans app.js)

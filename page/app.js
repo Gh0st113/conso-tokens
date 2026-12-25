@@ -15,6 +15,7 @@ import {
 } from './antigravity.js';
 import { detailAbsent, vueClaude } from './claude.js';
 import { noterModelesConnus } from './modeles.js';
+import { brancherReglages } from './reglages-page.js';
 import { construireCsvHeures, construireCsvJours, construireCsvSessions } from './vue-calcul.js';
 import { DESSINS_VUE } from './graphiques-vue.js';
 import {
@@ -164,7 +165,7 @@ function construireBoutonsLangues() {
     const bouton = document.createElement('button');
     bouton.setAttribute('type', 'button');
     bouton.dataset.langue = code;
-    bouton.textContent = code.toUpperCase();
+    bouton.textContent = LANGUES[code].nom;
     bouton.setAttribute('aria-pressed', String(code === etat.langue));
     bouton.addEventListener('click', () => choisirLangue(code));
     return bouton;
@@ -399,37 +400,19 @@ function choisirGrainHeures(grain, { sauver = true } = {}) {
   if (etat.charge) dessinerListe(DESSINS_HEURES);
 }
 
-// Thème clair / sombre persisté dans localStorage (cohérent avec theme-init.js).
-function themeActuel() {
-  const force = document.documentElement.dataset.theme;
-  if (force === 'light' || force === 'dark') return force;
-  return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-}
+const estBoutonAnonyme = bouton => bouton.dataset.anonyme === '1';
 
-function synchroniserBoutonTheme() {
-  const sombre = themeActuel() === 'dark';
-  document.querySelectorAll('[data-theme-toggle]').forEach(b => {
-    b.setAttribute('aria-pressed', String(sombre));
+function synchroniserAnonyme() {
+  document.querySelectorAll('[data-anonyme]').forEach(b => {
+    b.setAttribute('aria-pressed', String(estBoutonAnonyme(b) === etat.anonyme));
   });
 }
 
-function basculerTheme() {
-  const suivant = themeActuel() === 'dark' ? 'light' : 'dark';
-  document.documentElement.dataset.theme = suivant;
-  ecrireStockage('cc-theme', suivant);
-  synchroniserBoutonTheme();
-}
-
-function synchroniserBoutonAnonyme() {
-  document.querySelectorAll('[data-anonyme-toggle]').forEach(b => {
-    b.setAttribute('aria-pressed', String(etat.anonyme));
-  });
-}
-
-function basculerAnonyme() {
-  etat.anonyme = !etat.anonyme;
+// Noms de dossiers masqués (captures d'écran à partager) ou visibles
+function choisirAnonyme(anonyme) {
+  etat.anonyme = anonyme;
   ecrireStockage('cc-anonyme', etat.anonyme ? '1' : '0');
-  synchroniserBoutonAnonyme();
+  synchroniserAnonyme();
   // Le texte tapé peut être un vrai nom de dossier : il resterait lisible dans le champ de recherche
   if (etat.anonyme) etat.filtreSessions = { ...etat.filtreSessions, texte: '' };
   if (etat.charge) dessinerListe(['vueDossiers', 'vueSessions']);
@@ -906,11 +889,8 @@ function demarrer() {
   document.querySelectorAll('[data-grain-heures]').forEach(b => {
     b.addEventListener('click', () => choisirGrainHeures(b.dataset.grainHeures));
   });
-  document.querySelectorAll('[data-theme-toggle]').forEach(b => {
-    b.addEventListener('click', basculerTheme);
-  });
-  document.querySelectorAll('[data-anonyme-toggle]').forEach(b => {
-    b.addEventListener('click', basculerAnonyme);
+  document.querySelectorAll('[data-anonyme]').forEach(b => {
+    b.addEventListener('click', () => choisirAnonyme(estBoutonAnonyme(b)));
   });
   document.querySelectorAll('[data-csv]').forEach(b => {
     b.addEventListener('click', () => exporterCsv(b.dataset.csv));
@@ -932,9 +912,7 @@ function demarrer() {
   brancherTri('[data-tri-plafond]', trierPlafonds);
 
   synchroniserSource();
-  synchroniserBoutonTheme();
-  synchroniserBoutonAnonyme();
-  window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', synchroniserBoutonTheme);
+  synchroniserAnonyme();
   construireSelectAnnees();
   etat.tri = triParDefaut(); // unité et source mémorisées : la page peut s'ouvrir déjà en jetons
   choisirUnite(etat.unite);
@@ -943,6 +921,7 @@ function demarrer() {
   appliquerLangue(etat.langue);
   choisirPeriode(etat.periode, { sauver: false });
 
+  brancherReglages();
   brancherPanneauDates();
   brancherFiltresSessions();
   brancherBoutonMaj();
@@ -964,6 +943,6 @@ export {
   etat, ctx, DESSINS_PERIODE, aErreurLot, marquerAbsence, dessinerUn, appliquerLibelles,
   appliquerLangue, choisirPeriode, chargerDonnees, brancherBoutonMaj, brancherPanneauDates,
   brancherFiltresSessions, choisirProjetSessions, reinitialiserFiltreSessions,
-  basculerAnonyme, synchroniserBoutonAnonyme, telechargerCsv, exporterCsv, choisirSource, choisirUnite,
+  choisirAnonyme, telechargerCsv, exporterCsv, choisirSource, choisirUnite,
   choisirGrainHeures,
 };

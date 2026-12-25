@@ -19,6 +19,7 @@ const formateurNombre = locale => formateurCache(`num:${locale}`, () => new Intl
 
 export const LANGUES = {
   fr: {
+    nom: 'Français',
     locale: 'fr-FR',
     decimal: ',',
     sep: ' : ',
@@ -30,6 +31,7 @@ export const LANGUES = {
     ordinal: date => date.replace(/(?<!\d)1(?=\s\p{L})/u, '1er'),
   },
   en: {
+    nom: 'English',
     locale: 'en-US',
     decimal: '.',
     sep: ': ',
@@ -52,8 +54,10 @@ export const DICO = {
   'langue.aria': { en: 'Display language' },
   'source.aria': { en: 'Data source' },
   'unite.aria': { en: 'Display unit' },
-  'theme.aria': { en: 'Switch color theme' },
-  'anonyme.aria': { en: 'Hide folder names' },
+  'reglages.aria': { en: 'Settings' },
+  'reglages.fermer.aria': { en: 'Close settings' },
+  'theme.aria': { en: 'Theme' },
+  'anonyme.aria': { en: 'Folder names' },
   'csv.plafond.aria': { en: 'Export weekly caps as CSV' },
   'csv.fable.aria': { en: 'Export Fable caps as CSV' },
   'csv.sessions.aria': { en: 'Export sessions as CSV' },

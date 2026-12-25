@@ -73,7 +73,7 @@ node cli.mjs serve
 - **Context & cache health**: volume vs cost split (cache read/write, output, input), share of calls > 150k tokens
   against a configurable goal (`contextGoal`), and **cache rebuild** causes split by thread (main vs subagents:
   compaction, pause > TTL, instructions/tools changed, model change).
-- **Privacy-ready sharing, CSV & self-checks**: **Hide folders** toggle in the sidebar (`Folder 1`, `Folder 2`… across
+- **Privacy-ready sharing, CSV & self-checks**: **Folder names: Hidden** in the Settings menu (`Folder 1`, `Folder 2`… across
   charts, filters, sessions and exports for anonymized screenshots), offline **⬇ CSV** export protected against formula
   injection (weekly cap, Fable cap, days, hours, all filtered sessions), and automatic consistency checks after every
   export (`CHECKS: OK`).
@@ -202,8 +202,8 @@ What these costs cannot tell:
 `Application Support` or `.config` / `.local/share`, and `…-Temp-claude-…-scratchpad`) are grouped under
 `Claude Desktop (scratch)` by default. `renameProjects` and then `projectPattern` are applied first, so a
 rule of yours can rename them or keep them apart. These rules are applied again at each update to the whole history,
-archived answers included, without rewriting the archive. For sharing screenshots, the **Hide folders** toggle in the
-sidebar replaces every folder name with a deterministic label (`Folder 1`, `Folder 2`…) across charts, session table,
+archived answers included, without rewriting the archive. For sharing screenshots, **Folder names: Hidden** in the
+Settings menu replaces every folder name with a deterministic label (`Folder 1`, `Folder 2`…) across charts, session table,
 filters and CSV exports.
 
 **Reset types (`resets`)**: in list form (`[{ "when": "YYYY-MM-DDTHH:MMZ", "type": "…", "note": "…" }]`), `"weekly"`
@@ -301,7 +301,7 @@ CONSO_TOKENS_DIR="$(pwd)/../demo-home/.conso-tokens" HOME="$(pwd)/../demo-home" 
 <details>
 <summary><strong>Adding a language to the dashboard</strong></summary>
 
-1. `page/dico.js`: add an entry to `LANGUES` (e.g. `zh: { locale: 'zh-CN', decimal: '.', sep: ': ', monnaie: n => '$' + n, heureInfo: s => s, heureUTC: (h, m) => `${h}:${m} UTC`, plagePhrase: (d, f) => (f ? `${d}–${f}` : d) }`) and the matching key in every `DICO` entry.
+1. `page/dico.js`: add an entry to `LANGUES` (e.g. `zh: { nom: '中文', locale: 'zh-CN', decimal: '.', sep: ': ', monnaie: n => '$' + n, heureInfo: s => s, heureUTC: (h, m) => `${h}:${m} UTC`, plagePhrase: (d, f) => (f ? `${d}–${f}` : d) }`) and the matching key in every `DICO` entry.
 2. `page/libelles.js`: add the same key in `PHRASES` (`types`, `tranches`, `causes`, `fils` and every sentence builder).
 3. `page/index.html`: add `<span lang="zh">…</span>` next to each `<span lang="en">…</span>`.
 4. `page/theme.css`: add `.cc:not(.cc-lang-zh) [lang="zh"]` to the language-hiding rule.

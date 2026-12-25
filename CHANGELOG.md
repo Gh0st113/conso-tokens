@@ -6,6 +6,12 @@ All notable changes to `conso-tokens` are listed here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- A "Settings" menu at the bottom of the sidebar (at the top on a phone): language, theme, folder names, and the version
+  of conso-tokens when the page comes from the local server. It replaces the three separate buttons.
+- Theme "Auto" follows the system again. Until now, one click on "Dark" or "Light" was final.
+
 ### Fixed
 
 - Antigravity view: when no selected reply has a known context size, the "Context size" card says so. It used to say "not

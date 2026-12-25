@@ -12,7 +12,7 @@ reset segments, plan-change weeks.
 
 **`page/`** is a standalone static HTML5 dashboard (`page/index.html`, `theme.css`, `theme-init.js`, `dico.js`,
    `libelles.js`, `donnees.js`, `contexte.js`, `claude.js`, `antigravity.js`, `modeles.js`, `vue-calcul.js`,
-   `vue-outils.js`, `apercu.js`, `graphiques-vue.js`, `maj.js`, `graphiques.js`, `graphiques-calcul.js`,
+   `vue-outils.js`, `apercu.js`, `graphiques-vue.js`, `maj.js`, `reglages-page.js`, `graphiques.js`, `graphiques-calcul.js`,
    `graphiques-socle.js`, `graphiques-plafonds.js`, `graphiques-tendances.js`, `graphiques-repartition.js`,
    `tableaux.js`, `app.js`,
    `vendor/d3.v7.min.js`, plus `page/package.json` with `{"type":"module"}` so Node tests can import its ES modules
@@ -185,6 +185,9 @@ read and write files, and print. Everything else is in `lib/`; only `config`, `t
   - `graphiques-vue.js`: the drawings of the shared blocks (`DESSINS_VUE`), on top of `graphiques-socle.js`. What a
     tooltip shows is also in a CSV file. In anonymous mode, a folder used in both tools keeps its Claude number.
   - `maj.js`: sidebar Refresh card controller (`POST /api/update`, progress bar, status and controls summary).
+  - `reglages-page.js`: Settings menu (open, close, position), theme (`auto` = no `cc-theme` key, so the system decides)
+    and version, read from the `conso-version` meta that the local server injects. Browser choices only: it never
+    writes `config.local.json`.
   - `graphiques-calcul.js`: pure helpers without DOM or D3 (off-PC formatting, cap segments/bridges, reconstruction
     totals, folder anonymity, session filters, CSV encoding and the CSV files of the caps).
   - `graphiques-socle.js`: shared SVG/DOM primitives (horizontal scrolling with pinned Y axis, tooltips, axis styling,

@@ -20,7 +20,7 @@ import {
 import { filtrerSessions } from './page/graphiques-calcul.js';
 import { DESSINS_VUE } from './page/graphiques-vue.js';
 import {
-  etat, ctx, aErreurLot, basculerAnonyme, chargerDonnees, choisirGrainHeures, choisirSource, choisirUnite,
+  etat, ctx, aErreurLot, chargerDonnees, choisirAnonyme, choisirGrainHeures, choisirSource, choisirUnite,
 } from './page/app.js';
 import { sessionsDansPeriode } from './page/donnees.js';
 
@@ -753,11 +753,11 @@ test('mode anonyme : le texte de recherche est effacé, les autres filtres reste
   for (const sourceVoulue of ['claude', 'antigravity']) {
     await avecPage(lesDeux(), { sourceVoulue }, () => {
       etat.filtreSessions = { texte: 'anti-secret', projet: 'commun', modele: 'gemini-4-carbon' };
-      basculerAnonyme();
+      choisirAnonyme(true);
       assert.deepEqual(etat.filtreSessions, { texte: '', projet: 'commun', modele: 'gemini-4-carbon' });
       // Au retour, rien n'est à cacher
       etat.filtreSessions.texte = 'carbon';
-      basculerAnonyme();
+      choisirAnonyme(false);
       assert.equal(etat.filtreSessions.texte, 'carbon');
     });
   }
