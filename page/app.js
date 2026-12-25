@@ -80,6 +80,7 @@ const TABLES_DESSINS = {
   chPentes: () => 'pentes',
   chPlafond5h: () => 'plafonds5h',
   vueForfait: () => 'plafondsHebdo',
+  vueQuotaGemini: () => 'quotas',
   vueCles: () => 'modeles',
   vueModeles: () => 'modeles',
   vueTendances: () => 'modeles',
@@ -133,7 +134,8 @@ function toutRedessiner() {
 // Page laissée ouverte : ce qui dépend de l'heure vieillit sans aucun clic. À chaque minute, l'âge des données et le
 // temps qui reste avant la remise à zéro changent ; au changement de jour ou de semaine de forfait, « en cours » et la
 // prochaine remise à zéro changent partout.
-const DESSINS_MINUTE = ['vueAge', 'vueForfait'];
+const DESSINS_MINUTE = ['vueAge', 'vueForfait', 'vueQuotaGemini', 'vueQuotaTiersVolet', 'vueQuotaTiersResume',
+  'vueQuotaTiers'];
 const lireRepereHoraire = () => `${ctx.jourParis(new Date())} ${ctx.prochainReset()?.getTime()}`;
 let repereHoraire = null;
 

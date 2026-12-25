@@ -144,17 +144,18 @@ test('page laissée ouverte : âge et forfait à chaque minute, tout au changeme
     suivreHeure();
     return dessins.includes('vueTendances') ? 'tout' : dessins.join();
   };
+  const minute = 'vueAge,vueForfait,vueQuotaGemini,vueQuotaTiersVolet,vueQuotaTiersResume,vueQuotaTiers';
   try {
     assert.equal(apres('2026-12-22T14:00:00Z', false), '', 'rien avant le premier chargement');
     assert.equal(apres('2026-12-22T14:00:00Z'), 'tout', 'premier repère');
-    assert.equal(apres('2026-12-22T14:01:00Z'), 'vueAge,vueForfait');
+    assert.equal(apres('2026-12-22T14:01:00Z'), minute);
     // 23:00 UTC : minuit à Paris
-    assert.equal(apres('2026-12-22T22:59:00Z'), 'vueAge,vueForfait');
+    assert.equal(apres('2026-12-22T22:59:00Z'), minute);
     assert.equal(apres('2026-12-22T23:00:00Z'), 'tout');
-    assert.equal(apres('2026-12-22T23:01:00Z'), 'vueAge,vueForfait');
+    assert.equal(apres('2026-12-22T23:01:00Z'), minute);
     assert.equal(apres('2026-12-27T09:59:00Z'), 'tout');
     assert.equal(apres('2026-12-27T10:00:00Z'), 'tout', 'remise à zéro du dimanche, 10 h UTC');
-    assert.equal(apres('2026-12-27T10:01:00Z'), 'vueAge,vueForfait');
+    assert.equal(apres('2026-12-27T10:01:00Z'), minute);
   } finally {
     Object.assign(DESSINS_VUE, origine);
   }

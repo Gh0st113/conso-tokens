@@ -57,8 +57,8 @@ export const preparerSessions = lignes => avecModele(lignes).map(r => ({
   totalJetons: r.jetons,
 }));
 
-// Lundi de la semaine : le forfait d'Antigravity et sa remise à zéro ne sont pas connus, ses semaines sont donc celles
-// du calendrier
+// Lundi de la semaine : chaque quota d'Antigravity a sa propre remise à zéro, et la date peut changer. Les semaines des
+// graphiques sont donc celles du calendrier.
 const lundiDe = jour => ajouterJoursISO(jour, -((new Date(jour + 'T12:00:00Z').getUTCDay() + 6) % 7));
 
 // Semaines et mois du premier au dernier jour, vides compris : ceux de Claude Code viennent de son export
@@ -95,6 +95,8 @@ export function vueAntigravity(brutes) {
       ? deriver('heures', avecModele) : { status: 'absente', data: [] },
     sessions: deriver('sessions', preparerSessions),
     compactages: deriver('compactages'),
+    // Absente d'un export de la 0.12.0 : la carte le dit, sans bannière d'erreur
+    quotas: Object.hasOwn(brutes ?? {}, `quotas${SUFFIXE}`) ? deriver('quotas') : { status: 'absente', data: [] },
   };
   const { semaines, mois } = semainesEtMois(tables);
   return { ...tables, semaines: { status: 'ok', data: semaines }, mois: { status: 'ok', data: mois } };

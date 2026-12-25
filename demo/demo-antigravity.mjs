@@ -45,6 +45,30 @@ async function ecrireBase(fichier, conversations) {
   }
 }
 
+// Relevés du plugin sonar sur les dix derniers jours : deux quotas, chacun avec sa remise à zéro hebdo. Montée
+// régulière et sans tirage, pour ne rien changer aux conversations.
+function relevesQuotas(maintenant) {
+  const seconde = t => `${new Date(t).toISOString().slice(0, 19)}Z`;
+  const quotas = [
+    { pool: 'gemini', ouverture: maintenant - 4 * JOUR_MS, parHeure: 0.5 },
+    { pool: '3p', ouverture: maintenant - 2.5 * JOUR_MS, parHeure: 0.25 },
+  ];
+  const releves = [];
+  // Dernier relevé quelques minutes avant la fin : la page affiche un âge
+  for (let t = maintenant - 10 * JOUR_MS - 4 * 60e3; t < maintenant; t += HEURE_MS) {
+    for (const { pool, ouverture, parHeure } of quotas) {
+      const debut = t < ouverture ? ouverture - 7 * JOUR_MS : ouverture;
+      releves.push({
+        ts: seconde(t), source: 'antigravity', pool,
+        seven_day: {
+          pct: Math.round((t - debut) / HEURE_MS * parHeure * 100) / 100, resets_at: seconde(debut + 7 * JOUR_MS),
+        },
+      });
+    }
+  }
+  return releves;
+}
+
 // Écrit les conversations de [debut, maintenant] et rend leur nombre
 export async function ecrireDemoAntigravity(dest, { debut, maintenant }) {
   const alea = tirage(20260130);
@@ -109,6 +133,7 @@ export async function ecrireDemoAntigravity(dest, { debut, maintenant }) {
   mkdirSync(sonar, { recursive: true });
   writeFileSync(join(sonar, 'sessions-index.jsonl'), conversations.filter(c => c.dossier)
     .map(c => JSON.stringify({ conversationId: c.id, cwd: join(dest, c.dossier) }) + '\n').join(''));
+  writeFileSync(join(sonar, 'quota-log.jsonl'), relevesQuotas(maintenant).map(r => JSON.stringify(r) + '\n').join(''));
   mkdirSync(appli, { recursive: true });
   await ecrireBase(join(appli, 'conversation_summaries.db'), conversations);
   return conversations.length;

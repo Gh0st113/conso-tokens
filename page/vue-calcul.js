@@ -439,20 +439,44 @@ export function calculerForfait(ctx, maintenant = Date.now()) {
 // prochaine remise à zéro ? Mesuré à l'heure des données : à celle de l'horloge, la prévision baisserait toute seule
 // tant que la page n'est pas actualisée. null : trop tôt, trop vieux, ou rien à prévoir.
 export function calculerRythme(ctx, forfait, maintenant = Date.now()) {
-  const genereLe = ctx.genereLe();
-  if (!forfait?.enCours || genereLe === null || maintenant - genereLe > JOUR_MS) return null;
+  if (!forfait?.enCours) return null;
   const { depuis, prise } = forfait;
   // Plafond atteint avant le reset : le compteur est bien reparti de 0
-  const atteint = forfait.atteint || (depuis?.atteint && !depuis.mesureAvant);
-  if (prise === null || prise >= 1 || atteint) return null;
-  const ouverture = ctx.resetDu(forfait.semaine).getTime(), fin = ouverture + SEMAINE_MS;
-  const debut = depuis ? Date.parse(`${depuis.instant}:00Z`) : ouverture;
-  if (genereLe - debut < JOUR_MS || genereLe >= fin) return null;
-  const ecoule = (genereLe - debut) / (fin - debut), prevision = prise / ecoule;
-  const plafondLe = prevision >= 1 ? debut + (genereLe - debut) / prise : null;
+  if (forfait.atteint || (depuis?.atteint && !depuis.mesureAvant)) return null;
+  const ouverture = ctx.resetDu(forfait.semaine).getTime();
+  return rythmeCompteur({
+    prise, debut: depuis ? Date.parse(`${depuis.instant}:00Z`) : ouverture, fin: ouverture + SEMAINE_MS,
+    vuLe: ctx.genereLe(), depuisReset: depuis !== null,
+  }, maintenant);
+}
+
+// Compteur parti de 0 à debut, à prise (de 0 à 1) quand il a été lu (vuLe), et remis à zéro à fin
+function rythmeCompteur({ prise, debut, fin, vuLe, depuisReset }, maintenant) {
+  if (prise === null || prise >= 1 || debut === null || fin === null) return null;
+  if (vuLe === null || maintenant - vuLe > JOUR_MS || vuLe - debut < JOUR_MS || vuLe >= fin) return null;
+  const ecoule = (vuLe - debut) / (fin - debut), prevision = prise / ecoule;
+  const plafondLe = prevision >= 1 ? debut + (vuLe - debut) / prise : null;
   return {
-    ecoule, prevision, plafondLe, fin, depuisReset: depuis !== null,
-    depasse: plafondLe !== null && plafondLe <= maintenant, decale: maintenant - genereLe > HEURE_MS,
+    ecoule, prevision, plafondLe, fin, depuisReset,
+    depasse: plafondLe !== null && plafondLe <= maintenant, decale: maintenant - vuLe > HEURE_MS,
+  };
+}
+
+// Quota hebdo d'Antigravity : le dernier % officiel tel que relevé. null : jamais relevé. fini : la remise à zéro est
+// passée depuis, donc part inconnue (null) jusqu'au prochain relevé.
+export function calculerQuota(ctx, quota, maintenant = Date.now()) {
+  const table = ctx.table('quotas');
+  const ligne = table.status === 'ok' ? table.data.find(r => r.quota === quota) : null;
+  if (!ligne) return null;
+  const instant = v => (v == null ? null : Date.parse(v));
+  const fin = instant(ligne.remise), debut = instant(ligne.debut), vuLe = instant(ligne.vuLe);
+  const ouverture = fin === null ? null : fin - SEMAINE_MS, fini = fin !== null && fin <= maintenant;
+  const pct = fini ? null : nombreOuNul(ligne.pct), part = pct === null ? null : pct / 100;
+  // debut inconnu ou bien après l'ouverture : le compteur est reparti de 0 avant la date prévue
+  const depuisReset = ouverture !== null && (debut === null || debut - ouverture > HEURE_MS);
+  return {
+    part, fin, fini, vuLe, ouverture, resetLe: depuisReset ? debut : null,
+    rythme: rythmeCompteur({ prise: part, debut, fin, vuLe, depuisReset }, maintenant),
   };
 }
 

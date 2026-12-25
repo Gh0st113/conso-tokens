@@ -174,6 +174,19 @@ export const PHRASES = {
           `Au rythme actuel : plafond sans doute déjà atteint${bouton ? ', cliquez sur Actualiser' : ''}`
         ),
       },
+      quota: {
+        tiers: 'Claude et GPT',
+        titre: (nom, jour) => (jour ? `Semaine ${nom} en cours, depuis le ${jour}` : `Semaine ${nom}`),
+        releve: ({ age, atteint, reset }) => (
+          `${atteint ? 'Quota atteint. ' : ''}${reset ? `Remise à zéro anticipée, vue le ${reset}. ` : ''}`
+          + `Pourcentage officiel, relevé il y a ${ecrireDuree(age, 'j')}.`
+        ),
+        fini: date => `Remis à zéro ${date}. Pas de nouveau relevé depuis.`,
+        aucun: 'Aucun relevé. Le pourcentage officiel vient du plugin sonar pour Antigravity.',
+        ancienExport: 'Cet export vient d\'une version précédente. '
+          + 'Cliquez sur Actualiser ou lancez conso-tokens update.',
+        resume: pct => `Claude et GPT : ${pct ?? 'inconnu'}`,
+      },
       auDela150k: ' des réponses au-delà de 150k ',
       contexteInconnu: (n, texte) => (
         `${texte} réponse${n > 1 ? 's' : ''} hors de ce compte : contexte non fourni.`
@@ -339,6 +352,18 @@ export const PHRASES = {
         prevision: pct => `At this pace: about ${pct} at the reset`,
         plafond: (jour, heure, avance) => `At this pace: cap reached on ${jour} around ${heure}, ${avance} too early`,
         depasse: bouton => `At this pace: cap probably already reached${bouton ? ', click Refresh' : ''}`,
+      },
+      quota: {
+        tiers: 'Claude and GPT',
+        titre: (nom, jour) => (jour ? `Current ${nom} week, since ${jour}` : `${nom} week`),
+        releve: ({ age, atteint, reset }) => (
+          `${atteint ? 'Quota reached. ' : ''}${reset ? `Early reset, seen on ${reset}. ` : ''}`
+          + `Official percentage, read ${ecrireDuree(age, 'd')} ago.`
+        ),
+        fini: date => `Reset on ${date}. No new reading since.`,
+        aucun: 'No reading. The official percentage comes from the sonar plugin for Antigravity.',
+        ancienExport: 'This export comes from an earlier version. Click Refresh or run conso-tokens update.',
+        resume: pct => `Claude and GPT: ${pct ?? 'unknown'}`,
       },
       auDela150k: ' of replies above 150k ',
       contexteInconnu: (n, texte) => (

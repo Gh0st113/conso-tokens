@@ -18,10 +18,11 @@ import { chargerTarifs } from './lib/tarifs.mjs';
 import {
   racinesCowork, lister, lireArchive, ecrireArchive, lireJournaux, choisirFichierReleves, lireRelevesManuels,
   relevesDeLAppli, lireSonar, parcourir, antigravity, lireArchiveAntigravity, ecrireArchiveAntigravity,
-  actualiserConversations, rattacher, SANS_DOSSIER,
+  actualiserConversations, rattacher, SANS_DOSSIER, lireQuotas,
 } from './lib/lecture.mjs';
 import { agreger } from './lib/agregats.mjs';
 import { agregerAntigravity } from './lib/agregats-antigravity.mjs';
+import { quotasHebdo } from './lib/quotas-antigravity.mjs';
 import { avecVerrou, ecrireAtomique } from './lib/fichiers.mjs';
 
 export const AIDE = 'Usage : conso-tokens aggregate [--output <fichier>] [--logs <dossier>]... '
@@ -285,6 +286,7 @@ async function main(argv) {
       );
       const antigravityChiffre = agregerAntigravity({
         reponses, compactages: archiveAntigravity.compactages.values(), tarifs, paliers, fuseau: FUSEAU,
+        quotas: quotasHebdo(lireQuotas(homedir()), Date.now()),
       });
       ecrireAtomique(sortieAntigravity, JSON.stringify({
         genereLe: new Date().toISOString(), source: antigravity.id, costKind: antigravity.costKind, timeZone: FUSEAU,

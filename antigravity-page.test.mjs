@@ -1020,12 +1020,14 @@ test('page : blocs communs aux deux sources, « Propre à Claude » en bas ; tei
   assert.match(html, /<h1 id="titre">conso-tokens<\/h1>/);
   const contenu = html.slice(html.indexOf('<main'), html.indexOf('</main>'));
   const communs = ['synthese', 'modeles', 'tendances', 'heures', 'repartition', 'dossiers', 'sessions', 'qualite'];
-  // Enfants directs de <main> : 8 espaces. Une carte de Claude parmi les communes n'est permise qu'en tête (forfait).
+  // Enfants directs de <main> : 8 espaces. Une carte propre à une source n'est permise parmi les communes qu'en tête :
+  // forfait (Claude), puis quotas (Antigravity).
   const blocs = [...contenu.matchAll(/^ {8}<(?:section|div|header)\b[^>]*>/gm)].map(m => m[0]);
   const deClaude = blocs.map(b => b.includes('data-pour="claude"'));
   const ids = blocs.map(b => /\bid="([\w-]+)"/.exec(b)?.[1]);
-  assert.deepEqual(ids.filter((id, i) => id && !deClaude[i]), communs);
-  assert.deepEqual(ids.slice(0, 2), [undefined, 'forfait']);
+  assert.deepEqual(ids.filter((id, i) => id && !blocs[i].includes('data-pour=')), communs);
+  assert.deepEqual(ids.slice(0, 3), [undefined, 'forfait', 'quotas']);
+  assert.ok(blocs[2].includes('data-pour="antigravity"'));
   const premierPropre = ids.lastIndexOf('qualite') + 1;
   assert.ok(deClaude[1] && deClaude.slice(premierPropre).every(Boolean));
   assert.ok(ids.slice(premierPropre).includes('plafond') && ids.slice(premierPropre).includes('reconstructions'));
