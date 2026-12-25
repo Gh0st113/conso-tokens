@@ -23,6 +23,9 @@ All notable changes to `conso-tokens` are listed here. The format follows
 - Both views: the main figure also shows the total of the current day, or of the last active day when the data is older,
   in the chosen unit. The sentence at the top adds the change in % from the previous period, except when a figure is
   incomplete, when both amounts read the same, or above +999%.
+- Claude Code view: the plan week card shows the pace of the week. A mark on the gauge gives the share of the week already
+  gone, and a line under it gives the time left before the reset. A label says where the plan will be at the reset, or
+  when the cap will be reached if that comes first. No forecast in the first 24 hours, nor on data over 24 hours old.
 
 ### Changed
 

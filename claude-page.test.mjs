@@ -9,7 +9,7 @@ import { estEnCours } from './page/graphiques-tendances.js';
 import { elementModele, noterModelesConnus } from './page/modeles.js';
 import {
   calculerChiffresCles, calculerContexte, calculerForfait, calculerJour, calculerModeles, calculerQualiteClaude,
-  calculerResume, calculerTendances, calculerTypes, partFamille,
+  calculerResume, calculerRythme, calculerTendances, calculerTypes, partFamille,
 } from './page/vue-calcul.js';
 
 const ok = data => ({ status: 'ok', data });
@@ -271,4 +271,77 @@ test('couleurs d\'Opus figées sur tout l\'historique, quelle que soit la pério
   } finally {
     noterModelesConnus(null);
   }
+});
+
+// Semaine du dimanche 15 novembre 10:00 UTC, plafond de 200 $. MOITIE : 84 h plus tard, données lues à cet instant.
+const MOITIE = '2026-11-18T22:00:00Z';
+function lireRythme(champs, { lu = MOITIE, maintenant = lu, unite } = {}) {
+  const ligne = {
+    semaine: '2026-11-15', etat: 'projete', forfait: 'Max 5x', consomme: 100, consommeSortie: 1000, plafond: 200,
+    sortie: 4000, horsEstime: null, promo: null, indicatifA: null, coupeeDepuis: null, ...champs,
+  };
+  const genereLe = () => (lu === null ? null : Date.parse(lu));
+  const ctx = creerCtx({ plafondsHebdo: ok([ligne]) }, { unite, genereLe });
+  const instant = Date.parse(maintenant ?? MOITIE);
+  return calculerRythme(ctx, calculerForfait(ctx, instant), instant);
+}
+const iso = ms => (ms === null ? null : new Date(ms).toISOString().slice(0, 16));
+
+test('rythme : prévision à la remise à zéro, et heure du plafond si elle tombe avant', () => {
+  const lire = (champs, options) => {
+    const r = lireRythme(champs, options);
+    return [r.ecoule, Math.round(r.prevision * 1000) / 1000, iso(r.plafondLe)];
+  };
+  assert.deepEqual(lire({ consomme: 78 }), [0.5, 0.78, null]);
+  assert.deepEqual(lire({ consomme: 0 }), [0.5, 0, null]);
+  assert.deepEqual(lire({ consomme: 100 }), [0.5, 1, '2026-11-22T10:00'], 'pile à la remise à zéro');
+  // 75 % en 84 h : 100 % en 112 h, soit 4 jours et 16 h après le dimanche 10:00
+  assert.deepEqual(lire({ consomme: 150 }), [0.5, 1.5, '2026-11-20T02:00']);
+  // 29 % ici et 10 % ailleurs
+  assert.deepEqual(lire({ consomme: 58, horsEstime: 10 }), [0.5, 0.78, null]);
+  assert.deepEqual(lire({}, { unite: 'jetons' }), [0.5, 0.5, null], '1 000 jetons sur 4 000');
+});
+
+test('rythme : mesuré à l\'heure des données, l\'horloge ne change que ce qui est déjà passé', () => {
+  const a = lireRythme({ consomme: 150 }), b = lireRythme({ consomme: 150 }, { maintenant: '2026-11-19T08:00:00Z' });
+  assert.deepEqual([b.ecoule, b.prevision, b.plafondLe], [a.ecoule, a.prevision, a.plafondLe]);
+  assert.deepEqual([a.decale, b.decale, b.depasse], [false, true, false]);
+  // 98 % en 84 h : 100 % 1 h 43 plus tard
+  assert.equal(lireRythme({ consomme: 196 }, { maintenant: '2026-11-19T01:00:00Z' }).depasse, true);
+  assert.equal(lireRythme({ consomme: 196 }).depasse, false, 'juste après une actualisation');
+});
+
+test('rythme : semaine coupée, tout part du dernier reset', () => {
+  const coupee = {
+    coupeeDepuis: '2026-11-17T10:00', depuisReset: '2026-11-17T10:00', consommeDepuis: 50, plafondDepuis: 200,
+  };
+  // Du mardi 10:00 au dimanche 10:00 : 5 jours, dont 2,5 écoulés
+  const lu = '2026-11-19T22:00:00Z', r = lireRythme(coupee, { lu });
+  assert.deepEqual([r.ecoule, r.prevision, r.depuisReset], [0.5, 0.5, true]);
+  const avant = { ...coupee, etat: 'atteint', coupeeDepuis: '2026-11-15T10:00' };
+  assert.equal(lireRythme(avant, { lu }).prevision, 0.5, 'plafond atteint avant le reset');
+  assert.equal(lireRythme({ ...coupee, etat: 'atteint' }, { lu }), null, 'atteint depuis le reset');
+  assert.equal(lireRythme(coupee, { lu: '2026-11-18T09:00:00Z' }), null, 'reset de moins de 24 h');
+  assert.equal(lireRythme({ ...coupee, plafondDepuis: null }, { lu }), null, 'plafond inconnu');
+});
+
+test('rythme : rien quand il est trop tôt, trop tard, ou sans plafond', () => {
+  const cas = {
+    'moins de 24 h écoulées': [{}, { lu: '2026-11-16T09:59:00Z' }],
+    'données de plus de 24 h': [{}, { maintenant: '2026-11-19T22:01:00Z' }],
+    'plafond inconnu': [{ plafond: null, sortie: null }],
+    'plafond atteint': [{ etat: 'atteint' }],
+    'tout pris': [{ consomme: 200 }],
+    'pris avec le reste, ailleurs': [{ consomme: 180, horsEstime: 15 }],
+    'semaine finie': [{}, { lu: '2026-11-22T09:00:00Z', maintenant: '2026-11-22T10:00:00Z' }],
+    'export sans heure': [{}, { lu: null }],
+  };
+  for (const [nom, args] of Object.entries(cas)) assert.equal(lireRythme(...args), null, nom);
+  assert.ok(lireRythme({}, { lu: '2026-11-16T10:00:00Z' }), '24 h écoulées');
+  assert.ok(lireRythme({}, { maintenant: '2026-11-19T22:00:00Z' }), 'données de 24 h');
+});
+
+test('rythme : 168 h aussi la semaine du changement d\'heure', () => {
+  const r = lireRythme({ semaine: '2026-10-18' }, { lu: '2026-10-21T22:00:00Z' });
+  assert.deepEqual([r.ecoule, iso(r.fin)], [0.5, '2026-10-25T10:00']);
 });

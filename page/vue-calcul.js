@@ -93,7 +93,7 @@ export function calculerJour(ctx, maintenant = Date.now()) {
   return { jour, enCours, valeur: sommer(lignes.filter(r => r.jour === jour), ctx.champ()) };
 }
 
-const MINUTE_MS = 6e4;
+const MINUTE_MS = 6e4, HEURE_MS = 60 * MINUTE_MS;
 
 // Âge des données affichées, d'après l'heure où les journaux ont été lus. ancien : plus d'un jour, la journée en cours
 // n'y est donc pas. Une horloge en retard sur l'export donne 0, pas un âge négatif. null : heure non fournie.
@@ -401,10 +401,34 @@ export function calculerForfait(ctx, maintenant = Date.now()) {
   const partDepuis = depuis?.plafond ? Math.min(1, depuis.conso / depuis.plafond) : null;
   const atteint = !coupee && libelles.atteint(ligne);
   const horsPC = absent(ligne.horsEstime) || coupee ? 0 : Number(ligne.horsEstime) / 100;
+  const priseDepuis = depuis?.plafond ? depuis.conso / depuis.plafond : null;
   return {
     semaine: ligne.semaine, enCours, conso, plafond, reference, atteint, coupee, horsPC, depuis,
     part: plafond ? Math.min(1, comptee / plafond) : partDepuis,
+    // Pour le rythme : ici et hors de ce PC réunis, sans l'arrêt à 100 % de la jauge
+    prise: plafond ? comptee / plafond + horsPC : priseDepuis,
     avant: avant ? Number(avant[champConso]) : null,
+  };
+}
+
+// Au rythme tenu depuis le début du compteur (remise à zéro, ou dernier reset déclaré), où en sera le forfait à la
+// prochaine remise à zéro ? Mesuré à l'heure des données : à celle de l'horloge, la prévision baisserait toute seule
+// tant que la page n'est pas actualisée. null : trop tôt, trop vieux, ou rien à prévoir.
+export function calculerRythme(ctx, forfait, maintenant = Date.now()) {
+  const genereLe = ctx.genereLe();
+  if (!forfait?.enCours || genereLe === null || maintenant - genereLe > JOUR_MS) return null;
+  const { depuis, prise } = forfait;
+  // Plafond atteint avant le reset : le compteur est bien reparti de 0
+  const atteint = forfait.atteint || (depuis?.atteint && !depuis.mesureAvant);
+  if (prise === null || prise >= 1 || atteint) return null;
+  const ouverture = ctx.resetDu(forfait.semaine).getTime(), fin = ouverture + SEMAINE_MS;
+  const debut = depuis ? Date.parse(`${depuis.instant}:00Z`) : ouverture;
+  if (genereLe - debut < JOUR_MS || genereLe >= fin) return null;
+  const ecoule = (genereLe - debut) / (fin - debut), prevision = prise / ecoule;
+  const plafondLe = prevision >= 1 ? debut + (genereLe - debut) / prise : null;
+  return {
+    ecoule, prevision, plafondLe, fin, depuisReset: depuis !== null,
+    depasse: plafondLe !== null && plafondLe <= maintenant, decale: maintenant - genereLe > HEURE_MS,
   };
 }
 

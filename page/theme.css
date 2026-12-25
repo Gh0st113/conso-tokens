@@ -42,7 +42,7 @@
   --cc-accent-hover: #8f3214;
   --cc-accent-soft: rgba(168, 61, 25, 0.12);
   --cc-accent-fg: #ffffff;
-  --color-ok: #15803d;
+  --color-ok: #14783a;
   --color-ok-soft: rgba(21, 128, 61, 0.12);
   --color-warn: #91400a;
   --color-warn-soft: rgba(145, 64, 10, 0.13);
@@ -1235,6 +1235,26 @@ html, body {
   overflow: hidden;
   background: var(--cc-surface-subtle);
 }
+/* Part de la semaine écoulée : un trait qui dépasse de la barre, détaché de son fond par un filet clair */
+.cc-forfait-piste { position: relative; }
+.cc-forfait-repere { display: inline-block; width: 3px; border-radius: 1px; background: var(--color-fg); }
+.cc-forfait-piste .cc-forfait-repere {
+  position: absolute;
+  inset-block: -5px;
+  transform: translateX(-50%);
+  box-shadow: 0 0 0 1.5px var(--color-panel);
+}
+.cc-forfait-rythme {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 20px;
+}
+.cc .cc-forfait-rythme p { max-width: none; }
+.cc-forfait-rythme p .cc-forfait-repere { height: 0.9em; margin-right: 8px; vertical-align: -0.1em; }
+.cc-forfait-rythme b { color: var(--color-fg); font-weight: 600; }
+.cc-forfait-rythme .cc-pastille { border-radius: 11px; font-weight: 600; white-space: normal; }
 .cc-forfait-barre i { background: var(--cc-accent); }
 .cc-forfait-barre .cc-forfait-ailleurs { opacity: 0.45; }
 .cc-forfait-repli { color: var(--color-warn); font-size: var(--cds-font-size-caption); }
