@@ -23,15 +23,44 @@
           type="button" data-source="antigravity"
           aria-pressed="false"><span lang="fr">Antigravity</span><span lang="en">Antigravity</span></button></span>
         <div class="cc-prefs">
-          <span class="cc-seg" id="langues" role="group" data-t-aria="langue.aria"
-            aria-label="Langue d'affichage"></span>
-          <button type="button" class="cc-btn" data-theme-toggle data-t-aria="theme.aria" aria-label="Changer de thème"
-            aria-pressed="false"><span
-            class="cc-theme-sombre"><span lang="fr">Sombre</span><span lang="en">Dark</span></span><span
-            class="cc-theme-clair"><span lang="fr">Clair</span><span lang="en">Light</span></span></button>
-          <button type="button" class="cc-btn" data-anonyme-toggle data-t-aria="anonyme.aria"
-            aria-label="Masquer les noms de dossiers"
-            aria-pressed="false"><span lang="fr">Masquer dossiers</span><span lang="en">Hide folders</span></button>
+          <button type="button" class="cc-btn cc-reglages-btn" data-reglages-bouton aria-expanded="false"
+            aria-controls="reglages" data-t-aria="reglages.aria" aria-label="Réglages">
+            <svg class="cc-reglages-ico" viewBox="0 0 16 16" aria-hidden="true">
+              <path d="M2 5h6M12 5h2M2 11h2M8 11h6"></path>
+              <circle cx="10" cy="5" r="2"></circle>
+              <circle cx="6" cy="11" r="2"></circle>
+            </svg>
+            <span class="cc-reglages-nom"><span lang="fr">Réglages</span><span lang="en">Settings</span></span>
+          </button>
+          <div class="cc-reglages" id="reglages" data-reglages role="group" data-t-aria="reglages.aria"
+            aria-label="Réglages" hidden>
+            <div class="cc-reglage">
+              <span><span lang="fr">Langue</span><span lang="en">Language</span></span>
+              <span class="cc-seg" id="langues" role="group" data-t-aria="langue.aria"
+                aria-label="Langue d'affichage"></span>
+            </div>
+            <div class="cc-reglage">
+              <span><span lang="fr">Thème</span><span lang="en">Theme</span></span>
+              <span class="cc-seg" role="group" data-t-aria="theme.aria" aria-label="Thème"><button type="button"
+                data-theme-choix="auto"
+                aria-pressed="true"><span lang="fr">Auto</span><span lang="en">Auto</span></button><button type="button"
+                data-theme-choix="light"
+                aria-pressed="false"><span lang="fr">Clair</span><span lang="en">Light</span></button><button
+                type="button" data-theme-choix="dark"
+                aria-pressed="false"><span lang="fr">Sombre</span><span lang="en">Dark</span></button></span>
+            </div>
+            <div class="cc-reglage">
+              <span><span lang="fr">Noms des dossiers</span><span lang="en">Folder names</span></span>
+              <span class="cc-seg" role="group" data-t-aria="anonyme.aria" aria-label="Noms des dossiers"><button
+                type="button" data-anonyme="0"
+                aria-pressed="true"><span lang="fr">Visibles</span><span lang="en">Shown</span></button><button
+                type="button" data-anonyme="1"
+                aria-pressed="false"><span lang="fr">Masqués</span><span lang="en">Hidden</span></button></span>
+            </div>
+            <p class="cc-reglages-note"><span><span lang="fr">Gardés dans ce
+              navigateur</span><span lang="en">Kept in this browser</span></span><span data-version
+              hidden></span></p>
+          </div>
         </div>
       </div>
 

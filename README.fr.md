@@ -76,7 +76,7 @@ node cli.mjs serve
 - **Santé du contexte & du cache** : répartition volume vs coût (lecture/écriture cache, sortie, entrée), part des
   appels > 150k jetons face à l'objectif réglable (`contextGoal`), et causes des **reconstructions du cache** par fil
   (principal vs sous-agents : compactage, pause > TTL, consignes/outils changés, changement de modèle).
-- **Partage anonymisé, CSV & autocontrôles** : bascule **Masquer dossiers** dans la barre latérale (`Dossier 1`,
+- **Partage anonymisé, CSV & autocontrôles** : **Noms des dossiers : Masqués** dans le menu Réglages (`Dossier 1`,
   `Dossier 2`… partout dans les graphes, filtres, sessions et exports pour des captures anonymisées), export **⬇ CSV**
   hors ligne protégé contre l'injection de formules (plafond hebdo, plafond Fable, jours, heures, toutes les sessions
   filtrées), et contrôles de cohérence automatiques après chaque export (`CONTRÔLES : OK`).
@@ -208,8 +208,8 @@ Ce que ces coûts ne disent pas :
 `Application Support` ou `.config` / `.local/share`, et `…-Temp-claude-…-scratchpad`) sont regroupés par défaut sous
 `Claude Desktop (scratch)`. `renameProjects` puis `projectPattern` passent avant : une règle à vous peut donc les
 renommer ou les garder séparés. Ces règles sont réappliquées à chaque mise à jour sur tout l'historique, réponses
-archivées comprises, sans réécrire l'archive. Pour partager des captures d'écran, la bascule **Masquer dossiers** dans
-la barre latérale remplace chaque nom de dossier par un libellé déterministe (`Dossier 1`, `Dossier 2`…) dans les
+archivées comprises, sans réécrire l'archive. Pour partager des captures d'écran, **Noms des dossiers : Masqués** dans
+le menu Réglages remplace chaque nom de dossier par un libellé déterministe (`Dossier 1`, `Dossier 2`…) dans les
 graphiques, le tableau des sessions, les filtres et les exports CSV.
 
 **Types de resets (`resets`)** : sous forme de liste (`[{ "when": "AAAA-MM-JJTHH:MMZ", "type": "…", "note": "…" }]`),
@@ -309,7 +309,7 @@ CONSO_TOKENS_DIR="$(pwd)/../demo-home/.conso-tokens" HOME="$(pwd)/../demo-home" 
 <details>
 <summary><strong>Ajouter une langue à la page</strong></summary>
 
-1. `page/dico.js` : ajouter une entrée dans `LANGUES` (ex. `zh: { locale: 'zh-CN', decimal: '.', sep: ': ', monnaie: n => '$' + n, heureInfo: s => s, heureUTC: (h, m) => `${h}:${m} UTC`, plagePhrase: (d, f) => (f ? `${d}–${f}` : d) }`) et la clé correspondante dans chaque entrée de `DICO`.
+1. `page/dico.js` : ajouter une entrée dans `LANGUES` (ex. `zh: { nom: '中文', locale: 'zh-CN', decimal: '.', sep: ': ', monnaie: n => '$' + n, heureInfo: s => s, heureUTC: (h, m) => `${h}:${m} UTC`, plagePhrase: (d, f) => (f ? `${d}–${f}` : d) }`) et la clé correspondante dans chaque entrée de `DICO`.
 2. `page/libelles.js` : ajouter la même clé dans `PHRASES` (`types`, `tranches`, `causes`, `fils` et toutes les fonctions de phrase).
 3. `page/index.html` : ajouter `<span lang="zh">…</span>` à côté de chaque `<span lang="en">…</span>`.
 4. `page/theme.css` : ajouter `.cc:not(.cc-lang-zh) [lang="zh"]` à la règle qui masque les autres langues.

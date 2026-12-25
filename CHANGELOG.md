@@ -8,6 +8,9 @@ All notable changes to `conso-tokens` are listed here. The format follows
 
 ### Added
 
+- A "Settings" menu at the bottom of the sidebar (at the top on a phone): language, theme, folder names, and the version
+  of conso-tokens when the page comes from the local server. It replaces the three separate buttons.
+- Theme "Auto" follows the system again. Until now, one click on "Dark" or "Light" was final.
 - Age of the data, under the sentence at the top of both views: "Data updated 12 min ago", then the date in the warning
   colour once it is more than 24 hours old. Each source has its own. The page used to give a time only just after a
   click on Refresh, and lost it on reload.

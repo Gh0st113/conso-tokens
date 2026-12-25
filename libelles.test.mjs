@@ -31,14 +31,15 @@ import {
   etat as etatApp, ctx as ctxApp, DESSINS_PERIODE, aErreurLot, dessinerUn, appliquerLibelles,
   appliquerLangue, choisirPeriode, chargerDonnees, brancherBoutonMaj, brancherPanneauDates,
   brancherFiltresSessions, choisirProjetSessions, reinitialiserFiltreSessions,
-  basculerAnonyme, exporterCsv,
+  choisirAnonyme, exporterCsv,
 } from './page/app.js';
 
 const lirePage = nom => readFileSync(new URL(`./page/${nom}`, import.meta.url), 'utf8');
 const html = lirePage('index.html');
 const css = lirePage('theme.css');
 const FICHIERS_JS = [
-  'theme-init.js', 'dico.js', 'libelles.js', 'donnees.js', 'contexte.js', 'maj.js', 'antigravity.js', 'claude.js',
+  'theme-init.js', 'dico.js', 'libelles.js', 'donnees.js', 'contexte.js', 'maj.js', 'reglages-page.js',
+  'antigravity.js', 'claude.js',
   'modeles.js', 'vue-calcul.js', 'vue-outils.js', 'apercu.js', 'graphiques-vue.js',
   'graphiques-calcul.js', 'graphiques-socle.js', 'graphiques-plafonds.js',
   'graphiques-tendances.js', 'graphiques-repartition.js', 'tableaux.js',
@@ -161,7 +162,7 @@ function manquants(langues, phrases, dico) {
     const p = phrases[code];
     if (!p) { probs.push(`${code} : aucune phrase dans PHRASES`); continue; }
     const fmt = langues[code];
-    for (const f of ['locale', 'decimal', 'sep']) {
+    for (const f of ['nom', 'locale', 'decimal', 'sep']) {
       if (typeof fmt[f] !== 'string') probs.push(`${code} : ${f} absent de LANGUES`);
     }
     for (const f of ['monnaie', 'heureInfo', 'heureUTC', 'plagePhrase']) {
@@ -423,7 +424,7 @@ test('textes fixes (#34) : chaque texte a chaque langue une fois par variante, e
   assert.equal((corps.match(/ lang="/g) ?? []).length, textesFixes.flat().length, 'lang= hors des textes fixes');
 });
 
-test('CSP stricte : page/index.html sans script/style inline, sans on*=, sans style=, sans conso-local-api', () => {
+test('CSP stricte : page/index.html sans script/style inline, sans on*=, sans style=, sans balise du serveur', () => {
   const scripts = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)];
   assert.ok(scripts.length >= 2, 'au moins un script externe attendu');
   for (const [, attrs, contenu] of scripts) {
@@ -433,7 +434,7 @@ test('CSP stricte : page/index.html sans script/style inline, sans on*=, sans st
   assert.doesNotMatch(html, /<style\b/i, 'balise <style> inline interdite');
   assert.doesNotMatch(html, /\son[a-z]+\s*=/i, 'attribut on*= interdit');
   assert.doesNotMatch(html, /\sstyle\s*=/i, 'attribut style= interdit');
-  assert.doesNotMatch(html, /conso-local-api/i, 'conso-local-api ne doit jamais figurer sur disque');
+  assert.doesNotMatch(html, /conso-local-api|conso-version/i, 'balises du serveur : jamais sur disque');
 });
 
 // Montant FR du plafond : milliers groupés (espace fine insécable U+202F), montant < 1000 inchangé.
@@ -1234,17 +1235,18 @@ test('#121 : barre sticky compacte, bascule unité globale unique et deux bouton
   assert.match(zoneContenu, /en dollars\s+seulement/);
   assert.match(zoneContenu, /in dollars\s+only/);
 
-  // 2) Préférences (#langues + thème) dans .cc-sidebar-entete/.cc-prefs ; filtres + bouton compact [data-maj] en topbar
+  // 2) Réglages (#langues + thème) dans .cc-sidebar-entete/.cc-prefs ; filtres + bouton compact [data-maj] en topbar
   const zoneSidebar = corps.slice(corps.indexOf('<aside class="cc-sidebar">'), corps.indexOf('</aside>'));
   const zoneTopbarCtrl = corps.slice(corps.indexOf('<div class="cc-topbar-ctrl">'), corps.indexOf('</header>'));
   assert.match(zoneSidebar, /<div class="cc-sidebar-entete">/);
   assert.match(zoneSidebar, /<div class="cc-prefs">/);
   assert.ok(zoneSidebar.includes('id="langues"'));
-  assert.ok(zoneSidebar.includes('data-theme-toggle'));
+  assert.equal([...zoneSidebar.matchAll(/data-theme-choix="/g)].length, 3);
+  assert.doesNotMatch(corps, /data-(theme|anonyme)-toggle/, 'un seul endroit pour ces réglages');
   assert.doesNotMatch(zoneSidebar, /data-unite="/);
   assert.equal([...zoneTopbarCtrl.matchAll(/data-unite="/g)].length, 2);
   assert.ok(!zoneTopbarCtrl.includes('id="langues"'));
-  assert.ok(!zoneTopbarCtrl.includes('data-theme-toggle'));
+  assert.ok(!zoneTopbarCtrl.includes('data-theme-choix'));
   assert.match(zoneTopbarCtrl, /class="cc-btn cc-btn-accent cc-maj-compact"[^>]*data-maj[^>]*data-t-aria="maj\.aria"/);
   assert.equal([...corps.matchAll(/\bdata-maj(?![-\w])/g)].length, 2);
   assert.equal(DICO['maj.aria']?.en, 'Refresh');
@@ -1689,12 +1691,9 @@ test('#103 : filtrerSessions, colonne Sous-agents et outils #sessions', () => {
 
 test('#65 : mode anonyme déterministe (numéros, tri et recherche)', () => {
   // 1) Structure HTML & CSS des boutons #65
-  const zonePrefs = corps.slice(corps.indexOf('<div class="cc-prefs">'), corps.indexOf('</nav>'));
-  const posTheme = zonePrefs.indexOf('data-theme-toggle');
-  const posAnonyme = zonePrefs.indexOf('data-anonyme-toggle');
-  assert.ok(posTheme >= 0 && posAnonyme > posTheme, 'bouton anonyme placé juste après le bouton thème');
-  assert.match(zonePrefs, /data-anonyme-toggle data-t-aria="anonyme\.aria"/);
-  assert.match(css, /\.cc-btn\[data-anonyme-toggle\]\[aria-pressed="true"\]/);
+  const zonePrefs = corps.slice(corps.indexOf('<div class="cc-prefs">'), corps.indexOf('<nav'));
+  assert.deepEqual([...zonePrefs.matchAll(/data-anonyme="(\d)"/g)].map(m => m[1]), ['0', '1']);
+  assert.match(zonePrefs, /data-t-aria="anonyme\.aria"/);
   for (const cible of ['plafond', 'plafondFable', 'sessions']) {
     assert.match(corps, new RegExp(`data-csv="${cible}"`), `bouton CSV ${cible}`);
   }

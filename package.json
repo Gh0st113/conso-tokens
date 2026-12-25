@@ -48,6 +48,7 @@
     "page/donnees.js",
     "page/contexte.js",
     "page/maj.js",
+    "page/reglages-page.js",
     "page/antigravity.js",
     "page/claude.js",
     "page/modeles.js",
