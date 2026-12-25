@@ -392,15 +392,20 @@ function lireDepuisReset(ctx, ligne) {
   };
 }
 
+// Consommé d'une semaine sans les crédits Fable, que la jauge ne compte pas ; au centime, jamais sous 0
+function horsCredits(ligne, enJetons) {
+  const net = enJetons ? ligne.consommeSortie - (ligne.sortieCredits ?? 0) : ligne.consomme - (ligne.coutCredits ?? 0);
+  return Math.max(0, Math.round(net * 100) / 100);
+}
+
 // Semaine de forfait la plus récente : consommé, plafond et part prise. L'unité ne change que les montants écrits (en
 // jetons, la sortie seule). Sans % officiel, la part vient des dollars : un jeton de Haiku pèse moins qu'un d'Opus.
 export function calculerForfait(ctx, maintenant = Date.now()) {
   const table = ctx.table('plafondsHebdo');
   const ligne = table.status === 'ok' ? table.data.at(-1) : null;
   if (!ligne) return null;
-  const champConso = ctx.enJetons() ? 'consommeSortie' : 'consomme';
-  const absent = libelles.vide, avant = table.data.at(-2), conso = Number(ligne[champConso]);
-  const comptee = Math.max(0, Number(ligne.consomme) - Number(ligne.coutCredits ?? 0));
+  const enJetons = ctx.enJetons(), absent = libelles.vide, avant = table.data.at(-2);
+  const conso = horsCredits(ligne, enJetons), comptee = horsCredits(ligne, false);
   // Coupée par un reset : le plafond est celui d'un seul des segments, le consommé celui de toute la semaine
   const coupee = !absent(ligne.coupeeDepuis) || ligne.etat === 'reset';
   // Semaine finie depuis l'export : son compteur n'existe plus
@@ -422,7 +427,7 @@ export function calculerForfait(ctx, maintenant = Date.now()) {
   }
   const plafond = officiel !== null && ctx.enJetons()
     ? nombreOuNul(ligne.sortie) ?? nombreOuNul(ligne.plafondDepuisSortie)
-    : plafondEcrit(ctx, conso - Number(ligne.sortieCredits ?? 0), plafondUsd, comptee);
+    : plafondEcrit(ctx, conso, plafondUsd, comptee);
   // Coupée et en cours : la jauge suit le compteur reparti de 0 au reset. Colonnes absentes d'un export plus ancien.
   const depuis = !enCours || absent(ligne.depuisReset) ? null : lireDepuisReset(ctx, ligne);
   const partDepuis = depuis?.prise == null ? null : Math.max(0, Math.min(1, depuis.prise) - depuis.horsPC);
@@ -441,7 +446,8 @@ export function calculerForfait(ctx, maintenant = Date.now()) {
   }
   return {
     semaine: ligne.semaine, enCours, conso, plafond, reference, atteint, coupee, horsPC, depuis, part, prise,
-    avant: avant ? Number(avant[champConso]) : null,
+    credits: Number((enJetons ? ligne.sortieCredits : ligne.coutCredits) ?? 0),
+    avant: avant ? horsCredits(avant, enJetons) : null,
   };
 }
 

@@ -83,6 +83,7 @@ export const PHRASES = {
     // En français, le pluriel commence à 2 : « 0 jeton »
     jetons: n => (n < 2 ? 'jeton' : 'jetons'),
     jetonsPerdus: n => (n < 2 ? 'jeton perdu' : 'jetons perdus'),
+    jetonsSortie: n => (n < 2 ? 'jeton de sortie' : 'jetons de sortie'),
     // Page commune (#130, #152). resume : morceaux [texte, en gras] ; moment : 0 = nuit, 6 h chacun ; pluriels sur n
     vue: {
       resume: ({ debut, fin, unJour, n, total, avant, evolution, modele }) => [
@@ -143,24 +144,25 @@ export const PHRASES = {
         if (!enCours) return `Dernière semaine de forfait connue, du ${jour}`;
         return `Semaine de forfait en cours, depuis le ${resetLe ? `reset du ${resetLe}` : jour}`;
       },
-      forfait: ({ conso, plafond, enJetons, reference, atteint, coupee, horsPC, avant, depuis }) => {
-        const unite = enJetons ? ' jetons de sortie' : '';
+      forfait: ({ conso, plafond, credits, reference, atteint, coupee, horsPC, avant, depuis }) => {
+        const sansCredits = credits ? `, hors Fable sur crédits (${credits})` : '';
         if (depuis) {
           const avantReset = ` (plafond ${depuis.atteint ? 'mesuré' : 'projeté'} avant le reset)`;
           const origine = depuis.mesureAvant ? avantReset : ' projetés';
           let sur = depuis.plafond ? `, sur environ ${depuis.plafond}${origine}` : ', plafond pas encore estimé';
           if (depuis.atteint && !depuis.mesureAvant) sur = ', plafond atteint';
           if (horsPC) sur += `, plus ${horsPC} du forfait pris hors de ce PC`;
-          return `${depuis.conso}${unite} depuis le reset${sur}. `
-            + `Semaine entière (depuis le ${depuis.debutSemaine}) : ${conso}${unite}.`;
+          return `${depuis.conso} depuis le reset${sur}. `
+            + `Semaine entière (depuis le ${depuis.debutSemaine}) : ${conso}${sansCredits}.`;
         }
-        let texte = conso + unite;
+        let texte = conso;
         if (atteint) texte += ', plafond atteint';
         else if (plafond) texte += ` sur environ ${plafond} projetés`;
         else if (!coupee) texte += ', plafond pas encore estimé';
         if (plafond && reference) texte += ` (d'après la semaine du ${reference})`;
         if (coupee) texte += ', semaine coupée par un reset';
         if (horsPC) texte += `, plus ${horsPC} du forfait pris hors de ce PC`;
+        texte += sansCredits;
         if (avant) texte += `, contre ${avant} la semaine précédente`;
         return `${texte}.`;
       },
@@ -277,6 +279,7 @@ export const PHRASES = {
     cinqProjete: pct => `projected (${pct} %)`,
     jetons: n => (n === 1 ? 'token' : 'tokens'),
     jetonsPerdus: n => (n === 1 ? 'token lost' : 'tokens lost'),
+    jetonsSortie: n => (n === 1 ? 'output token' : 'output tokens'),
     vue: {
       resume: ({ debut, fin, unJour, n, total, avant, evolution, modele }) => [
         ...(modele ? [[modele, true], [unJour ? ', on ' : ', from ']] : [[unJour ? 'On ' : 'From ']]),
@@ -336,24 +339,25 @@ export const PHRASES = {
         if (!enCours) return `Last known plan week, from ${jour}`;
         return `Current plan week, since ${resetLe ? `the reset on ${resetLe}` : jour}`;
       },
-      forfait: ({ conso, plafond, enJetons, reference, atteint, coupee, horsPC, avant, depuis }) => {
-        const unite = enJetons ? ' output tokens' : '';
+      forfait: ({ conso, plafond, credits, reference, atteint, coupee, horsPC, avant, depuis }) => {
+        const sansCredits = credits ? `, not counting Fable on credits (${credits})` : '';
         if (depuis) {
           const avantReset = ` (cap ${depuis.atteint ? 'measured' : 'projected'} before the reset)`;
           const origine = depuis.mesureAvant ? avantReset : ' projected';
           let sur = depuis.plafond ? `, out of about ${depuis.plafond}${origine}` : ', cap not estimated yet';
           if (depuis.atteint && !depuis.mesureAvant) sur = ', cap reached';
           if (horsPC) sur += `, plus ${horsPC} of the plan used off this PC`;
-          return `${depuis.conso}${unite} since the reset${sur}. `
-            + `Whole week (since ${depuis.debutSemaine}): ${conso}${unite}.`;
+          return `${depuis.conso} since the reset${sur}. `
+            + `Whole week (since ${depuis.debutSemaine}): ${conso}${sansCredits}.`;
         }
-        let texte = conso + unite;
+        let texte = conso;
         if (atteint) texte += ', cap reached';
         else if (plafond) texte += ` out of about ${plafond} projected`;
         else if (!coupee) texte += ', cap not estimated yet';
         if (plafond && reference) texte += ` (from the week of ${reference})`;
         if (coupee) texte += ', week cut by a reset';
         if (horsPC) texte += `, plus ${horsPC} of the plan used off this PC`;
+        texte += sansCredits;
         if (avant) texte += `, against ${avant} the previous week`;
         return `${texte}.`;
       },

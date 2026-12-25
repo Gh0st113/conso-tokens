@@ -18,7 +18,7 @@ import {
   calculerRythme, calculerTypes, compterSansPrix, dateSession, lireSessions, mentionsSession, modeleFiltre, partFamille,
 } from './vue-calcul.js';
 import {
-  barreProportion, caseElement, cout, jetons, ligneAutre, noeud, phrases, preparerZone, siConnu, valeur,
+  barreProportion, caseElement, cout, jetons, ligneAutre, noeud, phrases, preparerZone, siConnu, sortieEcrite, valeur,
 } from './vue-outils.js';
 
 // Au millième de dollar : une réponse coûte souvent moins d'un centime
@@ -109,7 +109,7 @@ function dessinerChiffresCles(el, ctx) {
       s.appels ? moyenne(s.parReponse, ctx) : '—', sousReponse],
     [tr('vue.relu'), s.appels ? siConnu(s.partRelue, ctx.pctFin, tr('valeur.nonFournie')) : '—',
       s.partRelue === null ? '' : tr('vue.relu.sous')],
-    [tr('vue.parJour'), s.joursActifs ? valeur(s.parJourActif, ctx) : '—',
+    [enJetons ? tr('vue.jetonsParJour') : tr('vue.parJour'), s.joursActifs ? valeur(s.parJourActif, ctx) : '—',
       p.joursActifs(s.joursActifs, ctx.int(s.joursActifs), ctx.int(s.jours))],
   ];
   el.replaceChildren(...blocs.map(([titre, chiffre, sous], i) => noeud(
@@ -267,11 +267,13 @@ function dessinerForfait(el, ctx) {
   if (!f) { dessinerSansForfait(el, ctx); return; }
   const { enCours } = f, rythme = calculerRythme(ctx, f);
   const debutSemaine = ctx.jourLong(ctx.jourParis(ctx.resetDu(f.semaine)));
+  const avecUnite = v => (ctx.enJetons() ? sortieEcrite(v, ctx) : ctx.usd(v));
   const texte = p.forfait({
-    conso: ctx.fmt(f.conso), plafond: f.plafond === null ? null : ctx.fmt(f.plafond), enJetons: ctx.enJetons(),
+    conso: avecUnite(f.conso), plafond: f.plafond === null ? null : ctx.fmt(f.plafond),
+    credits: f.credits > 0 && avecUnite(f.credits),
     reference: f.reference && ctx.jourCourt(f.reference), atteint: f.atteint, coupee: f.coupee,
     depuis: f.depuis && {
-      conso: ctx.fmt(f.depuis.conso), plafond: f.depuis.plafond === null ? null : ctx.fmt(f.depuis.plafond),
+      conso: avecUnite(f.depuis.conso), plafond: f.depuis.plafond === null ? null : ctx.fmt(f.depuis.plafond),
       debutSemaine, mesureAvant: f.depuis.mesureAvant, atteint: f.depuis.atteint,
     },
     horsPC: f.horsPC ? ctx.pct(f.horsPC) : null, avant: f.avant === null ? null : ctx.fmt(f.avant),
@@ -363,7 +365,7 @@ const MESURES_HEURES = {
 };
 
 function remplirEchelleThermique(el, ctx, max, texteUnite) {
-  const bornes = max !== null ? `${ctx.fmt(0)} — ${valeur(max, ctx)} ${texteUnite}` : tr('valeur.inconnue');
+  const bornes = max !== null ? `${ctx.fmt(0)} — ${valeur(max, ctx)} ${texteUnite}` : valeur(null, ctx);
   const paliers = noeud('div', 'cc-heures-paliers', ...PALIERS_CHALEUR.map((_, rang) => {
     const barre = noeud('i');
     barre.style.background = teintePalier(rang);
@@ -704,8 +706,9 @@ function ligneSession(r, ctx, max) {
     return cellule;
   };
   const large = texte => noeud('td', 'cc-num cc-vue-large', texte);
+  const coutLu = r.cout === 0 && r.jetons > 0 ? 0.001 : r.cout; // arrondi à 0 par l'export : « < 0,01 $ »
   return noeud('tr', '', noeud('td', '', qui), large(ctx.int(r.appels)), large(jetons(r.ctxMax, ctx)),
-    large(texteSousAgents(r, ctx)), mesure('jetons', jetons(r.jetons, ctx)), mesure('cout', cout(r.cout, ctx)));
+    large(texteSousAgents(r, ctx)), mesure('jetons', jetons(r.jetons, ctx)), mesure('cout', cout(coutLu, ctx)));
 }
 
 function dessinerSessions(corps, ctx) {

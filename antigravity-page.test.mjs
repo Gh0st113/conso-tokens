@@ -417,6 +417,83 @@ test('semaines et mois du calendrier : entiers au bord de la période, vides com
   }, { brutes, periode: '2026-12-02..2026-12-13' });
 });
 
+test('semaines vides jusqu\'à celle de la lecture ; jours, mois, période et chiffres inchangés', async () => {
+  // Dernière réponse le dimanche 13 décembre
+  const lire = async (genereLe, timeZone = 'Europe/Paris') => {
+    const brutes = {
+      ...lesDeux(), reglages: ok([{ jourNum: 0, heureUTC: '10:00', timeZone }]),
+      ...(genereLe === undefined ? {} : { reglages_antigravity: ok([{ genereLe }]) }),
+    };
+    let lu;
+    await avecVue(() => {
+      const cles = grain => calculerTendances(ctx, grain).colonnes.map(c => c.cle);
+      const semaines = cles('semaines').filter(cle => cle >= '2026-12-07');
+      const reste = [cles('jours'), cles('mois'), ctx.premierJour(), ctx.dernierJour(), calculerChiffresCles(ctx)];
+      etat.periode = '7';
+      lu = { semaines, reste: [...reste, etendue(ctx), cles('semaines'), calculerChiffresCles(ctx)] };
+    }, { brutes });
+    return lu;
+  };
+  const avant = await lire(undefined), lue = await lire('2026-12-25T10:00:00.000Z');
+  assert.deepEqual(avant.semaines, ['2026-12-07']);
+  assert.deepEqual(lue.semaines, ['2026-12-07', '2026-12-14', '2026-12-21']);
+  assert.deepEqual(lue.reste, avant.reste);
+  // Illisible, ou plus ancienne que la dernière réponse
+  for (const date of [null, 'hier', '2026-12-01T10:00:00.000Z']) {
+    assert.deepEqual((await lire(date)).semaines, avant.semaines, String(date));
+  }
+  // Dimanche 23:30 UTC : déjà lundi à Paris, encore dimanche à New York
+  assert.equal((await lire('2026-12-20T23:30:00.000Z')).semaines.at(-1), '2026-12-21');
+  assert.equal((await lire('2026-12-20T23:30:00.000Z', 'America/New_York')).semaines.at(-1), '2026-12-14');
+});
+
+test('en jetons : échelle « non fourni » et « Jetons par jour actif », dans les deux langues', async () => {
+  const brutes = { ...lesDeux(), heures_antigravity: heures(['2026-12-10', 8, { cout: null, jetons: null }]) };
+  const attendus = {
+    fr: { usd: ['inconnu', 'Par jour actif'], jetons: ['non fourni', 'Jetons par jour actif'] },
+    en: { usd: ['unknown', 'Per active day'], jetons: ['not provided', 'Tokens per active day'] },
+  };
+  for (const [langue, unites] of Object.entries(attendus)) {
+    for (const [unite, [echelle, titre]] of Object.entries(unites)) {
+      for (const sourceVoulue of ['antigravity', 'claude']) {
+        await avecPage(brutes, { langue, unite, sourceVoulue }, () => {
+          globalThis.document.createElement = fauxElement;
+          const lire = dessin => {
+            const el = fauxElement();
+            DESSINS_VUE[dessin](el, ctx);
+            return el;
+          };
+          assert.equal(texteDe(lire('vueCles').enfants.at(-1).enfants[0]), titre);
+          if (sourceVoulue === 'antigravity') {
+            assert.equal(texteDe(lire('vueEchelleHeures').enfants[0].enfants[1]), echelle);
+          }
+        });
+      }
+    }
+  }
+});
+
+test('session avec tarif arrondie à 0 $ : « < 0,01 $ » ; un vrai zéro et un coût inconnu restent dits', async () => {
+  const lire = async (champs, langue) => {
+    let lu;
+    const ligneClaude = session({ modele: 'Haiku 5.5', jour: '2026-12-01', jourFin: '2026-12-01', ...champs });
+    await avecPage({ ...claude(), sessions: ok([ligneClaude]) }, { langue }, () => {
+      const cadre = new Noeud('section'), corps = new Noeud('tbody');
+      cadre.querySelector = () => null;
+      corps.closest = () => cadre;
+      DESSINS_VUE.vueSessions(corps, ctx);
+      lu = corps.enfants[0].enfants.at(-1).textContent.replace(/\s/g, ' ');
+    });
+    return lu;
+  };
+  assert.equal(await lire({ cout: 0, jetons: 200 }, 'fr'), '< 0,01 $');
+  assert.equal(await lire({ cout: 0, jetons: 200 }, 'en'), '< $0.01');
+  assert.equal(await lire({ cout: 0, jetons: 0 }, 'fr'), '0 $');
+  assert.equal(await lire({ cout: 0, jetons: 0 }, 'en'), '$0');
+  assert.equal(await lire({ cout: 0, jetons: 200, appelsSansTarif: 1 }, 'fr'), 'inconnu');
+  assert.equal(await lire({ cout: 0, jetons: 200, appelsSansTarif: 1 }, 'en'), 'unknown');
+});
+
 test('heures : tranches de 2 h, moyenne hebdo, quatre moments (null contre 0) et créneau record', async () => {
   const brutes = { ...lesDeux(), heures_antigravity: heures(
     ['2026-12-10', 8, { cout: 1 }], ['2026-12-10', 9, { cout: 2 }], // jeudi, même tranche

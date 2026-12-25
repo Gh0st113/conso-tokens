@@ -116,7 +116,8 @@ read and write files, and print. Everything else is in `lib/`; only `config`, `c
   order, and precomputes exact picodollar `BigInt` / `Float64Array` prefix sums in `indexer` so `cumulEntre` answers
   interval sums in `O(log N)` without `slice`. Fable answers inside a `creditsFable` period (`fableCredits` key) are left
   out of these indexes, so out of every cap, but stay in all cost totals; `parSemaine` keeps their share
-  (`coutCredits`, `sortieCredits`), which `hebdo.mjs` subtracts from the week and copies to `plafondsHebdo`. These
+  (`coutCredits`, `sortieCredits`), which `hebdo.mjs` subtracts from the week and copies to `plafondsHebdo`, where
+  `calculerForfait` (`vue-calcul.js`) subtracts them from the amount written next to the gauge. These
   fields exist only with the key set, and `exporter.mjs` refuses to run if the periods differ from the config.
 - `agregats-antigravity.mjs` is pure: attached answers (`rattacher`) → `donnees-antigravity.json` (`agregerAntigravity`:
   unrounded sums per day, folder, model, hour and session, `total`, `compactages` apart) → the eight `…_antigravity`

@@ -21,6 +21,10 @@ All notable changes to `conso-tokens` are listed here. The format follows
 - Claude Code view, in tokens: the note about tokens left the top bar, which it made almost twice as tall. What it said
   is now in the help of the "Data quality" card (#191).
 - Tokens view: the summary at the top and the cache rebuilds now write the word "tokens" next to their amounts.
+- Weekly cap CSV: a last column gives the output tokens used, which only the table showed.
+- Tokens view: the "Per active day" figure is now titled "Tokens per active day".
+- Antigravity view, trends by week: with "all" or a calendar year, the empty weeks up to the last reading now show, as in the
+  Claude Code view.
 - Antigravity view: the help of the "Data quality" card also says what is out of scope and how to update the data.
 
 ### Fixed
@@ -36,6 +40,12 @@ All notable changes to `conso-tokens` are listed here. The format follows
   update the sessions already exported; until then, a note at the top of the page says so.
 - Claude Code view, sessions: a session where some replies come from a model without a price is now marked "partial
   cost", even when that model is not the main one. If the known part rounds to $0, the cost is "unknown".
+- Plan week card, with `fableCredits`: the amount included Fable on credits, while the gauge left it out. The card now
+  gives the credits apart, so the amount, the cap and the gauge match.
+- Weekly cap, with `fableCredits`: "incl. Fable on credits" was in tokens below an amount in dollars, or the reverse.
+- Plan week card, in tokens: "1 output tokens" (and "0 jetons" in French) now agree with the number.
+- Sessions: a small known cost that rounds to zero now reads "< $0.01", not "$0".
+- Tokens view, hours scale: missing token counts now read "not provided", as in the rest of the page, not "unknown".
 - Antigravity view: the help said that the quotas of Antigravity were not shown yet.
 - Claude Code view: the help of the plan week card said that it covers this PC only. That is true of the dollars and the
   tokens, but the gauge also counts usage detected elsewhere by the readings.

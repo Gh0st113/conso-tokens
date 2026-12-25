@@ -153,6 +153,43 @@ test('tableau en jetons : jetons de sortie dans les colonnes, dollars dans le d�
   assert.match(detail(0).textContent.replace(/\s/g, ' '), /Plafond en \$469 \$.*Consommé en \$400 \$/);
 });
 
+test('crédits Fable : dans l\'unité du consommé juste au-dessus, tableau et infobulle', () => {
+  const lire = (champs, unite, langue = 'fr') => {
+    regler(langue);
+    etat.unite = unite;
+    const graphe = new Noeud('div'), corps = new Noeud('tbody');
+    const ctx = contexte({
+      plafondsHebdo: ok([ligne('2026-12-13', champs)]), resets: ok([]), forfaits: ok([]), promotions: ok([]),
+    });
+    dessinerPlafond(graphe, ctx);
+    dessinerTablePlafond(corps, ctx);
+    const zone = graphe.querySelectorAll('[data-semaine]').at(-1);
+    zone.ecouteurs.pointermove.call(zone, {});
+    const lignes = noeuds => noeuds.map(n => n.textContent.replace(/\s/g, ' '))
+      .filter(l => /Fable|Consommé|Used/.test(l));
+    return {
+      bulle: lignes(graphe.querySelector('.cc-tip').enfants),
+      detail: lignes(corps.enfants[1].querySelector('dl').enfants),
+    };
+  };
+  const avec = { coutCredits: 40, sortieCredits: 500 };
+  assert.deepEqual(lire(avec, 'usd'), {
+    bulle: ['Consommé : 100 $', 'dont Fable sur crédits : 40 $'],
+    detail: ['Consommé (sortie)1 k', 'dont Fable sur crédits40 $ (500 jetons de sortie)'],
+  });
+  assert.deepEqual(lire(avec, 'jetons'), {
+    bulle: ['Consommé (sortie) : 1 k', 'dont Fable sur crédits : 500', 'Consommé en $ : 100 $'],
+    detail: ['Consommé en $100 $', 'dont Fable sur crédits40 $ (500 jetons de sortie)'],
+  });
+  const un = lire({ ...avec, sortieCredits: 1 }, 'usd', 'en');
+  assert.equal(un.detail[1], 'incl. Fable on credits$40 (1 output token)');
+  // Crédits sans jeton de sortie, export sans ces jetons, aucun crédit
+  assert.equal(lire({ ...avec, sortieCredits: 0 }, 'usd').detail[1], 'dont Fable sur crédits40 $ (0 jeton de sortie)');
+  assert.equal(lire({ ...avec, sortieCredits: 0 }, 'jetons').bulle.length, 2);
+  assert.equal(lire({ coutCredits: 40 }, 'usd').detail[1], 'dont Fable sur crédits40 $');
+  assert.deepEqual([lire({}, 'usd').bulle.length, lire({}, 'usd').detail.length], [1, 1]);
+});
+
 test('tableau : survoler une ligne surligne la même semaine sur le graphique, et elle seule', () => {
   const { carte, lignes } = tableau();
   const surlignees = () => carte.querySelectorAll('[data-semaine]')

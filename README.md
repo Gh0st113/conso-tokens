@@ -300,7 +300,7 @@ as a gray band. After changing this key, run `conso-tokens update`.
 on the plan limits, so it should not count in the caps. Declare each period in UTC (`end` excluded, no overlap); without
 `end`, it is still running, so it must come last. During these periods, Fable answers leave the weekly, 5-hour and Fable
 caps, the slopes and off-PC detection. They stay in all cost totals and charts, and the weekly cap tooltip shows their
-share; only the Fable cap card leaves them out, since it shows what the plan counted. Nothing is deduced from `plans`:
+share. The plan week card gives them apart, next to the rest of the week, to match its gauge; only the Fable cap card leaves them out, since it shows what the plan counted. Nothing is deduced from `plans`:
 Anthropic [included Fable in Pro limits](https://support.claude.com/en/articles/17506494-claude-fable-5-2-launch-offers)
 from November 9 to 16, 2026 (11:59 pm PT), so for Pro the current period is `[{ "start": "2026-11-17T08:00Z" }]`.
 Without this key, every Fable answer counts, as on Max. After changing it, run `conso-tokens update`.
