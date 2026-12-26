@@ -15,7 +15,7 @@ const LONGUEUR_MAX = 120;
 // État du 2026-12-09. Les chaînes qu'on ne peut pas couper sans les changer (messages, titres de test) y restent.
 const PLAFONDS = {
   'comparer-ccusage.test.mjs': 2,
-  'demo/generer-demo.mjs': 12,
+  'demo/generer-demo.mjs': 11,
   'lib/agregats.test.mjs': 8,
   'lib/config.mjs': 2,
   'lib/controles.test.mjs': 1,

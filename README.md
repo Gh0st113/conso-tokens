@@ -368,12 +368,12 @@ server, the **Refresh** card stays hidden automatically.
 <summary><strong>Try with simulated data</strong> (manual generation and inspection)</summary>
 
 `serve --demo` (above, or `node cli.mjs serve --demo` in a clone) generates 8 fixed-seed weeks with a simulated sonar
-log (~$180 weekly cap) and simulated Antigravity conversations, keeps the **Refresh** button functional, and cleans up
-on exit.
+log (~$180 weekly cap, ~$120 for Fable), Fable and Mythos answers, a full reset used at about 90% of a busy week, and
+simulated Antigravity conversations. It keeps the **Refresh** button functional, and cleans up on exit.
 
 To generate and inspect the simulated files manually in a folder of your choice, run `demo/generer-demo.mjs` directly
 via `CONSO_TOKENS_DIR`. Pointed at the `.conso-tokens` folder of the demo, it also uses the demo's config, which turns
-`antigravity` on:
+`antigravity` on and declares the simulated reset (without it, the checks report a probable reset):
 
 ```powershell
 # PowerShell

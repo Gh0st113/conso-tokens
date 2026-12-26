@@ -27,37 +27,37 @@ const HORLOGE_FIGEE = 'data:text/javascript,' + encodeURIComponent(`
 const TARIFS = {
   tarifs: {
     'Opus 5.5': [4, 20, 0.2], 'Sonnet 5.5': [2, 10, 0.1], 'Haiku 5.5': [0.1, 0.5, 0.01],
-    'Fable 5.2': [8, 40, 0.2], 'Opus 4.6': [5, 25, 0.5],
+    'Fable 5.2': [8, 40, 0.2], 'Mythos 5.2': [8, 40, 0.2], 'Opus 4.6': [5, 25, 0.5],
   },
   paliers: { 'Haiku 5.5': { seuil: 100000, tarif: [0.5, 2.5, 0.05] } },
 };
 
 const ATTENDUES = {
   '_tables.json': '4099042d6cf0c74f',
-  'contexte.json': '96acff3ee1a8be1f',
-  'details.json': '0cddfba0314a3286',
-  'donnees.json': 'e3ddaff372f8509c',
+  'contexte.json': 'eef4da8376420091',
+  'details.json': '36ee8430e734ef30',
+  'donnees.json': '23a404bce7c178d3',
   'forfaits.json': '4f53cda18c2baa0c',
-  'heures.json': '3071b74f6eb8ed02',
-  'jours.json': 'e9943158f39f9f4e',
-  'modeles.json': 'cad7a031fd61dbef',
-  'mois.json': 'b548240e17935371',
-  'pentes.json': '4e6ddc3fa5a7b04a',
-  'plafonds5h.json': 'b0ea4b9f779e29a4',
-  'plafondsFable.json': '4f53cda18c2baa0c',
-  'plafondsHebdo.json': '54c5bc66fae24d37',
-  'projets.json': '4c3510335a7f30ec',
+  'heures.json': '327cc43933e77db4',
+  'jours.json': '1d2c179fc5bf4ec7',
+  'modeles.json': '59ba5a7e4ed87d1f',
+  'mois.json': '96660b3b0beacd1f',
+  'pentes.json': '86dcc541c32f89e5',
+  'plafonds5h.json': 'aa069b3bae008171',
+  'plafondsFable.json': 'd7cb42f75ecf808c',
+  'plafondsHebdo.json': '2e203b7b1f3854ad',
+  'projets.json': '5e3d5f1deee6c69e',
   'promotions.json': '4f53cda18c2baa0c',
-  'reconstructions.json': 'f72fde82567834b1',
+  'reconstructions.json': '519f82d2ef62ca2c',
   'reglages.json': '558da503f11ecdc4',
-  'resets.json': '4f53cda18c2baa0c',
-  'semaines.json': 'b0c702d53cfd411e',
-  'sessions.json': '5ce105baa5eb9491',
-  'types.json': '5af7dc8a46835452',
+  'resets.json': '4cad2d347372df89',
+  'semaines.json': '1e62b54c2ee091c8',
+  'sessions.json': 'ad03e36747e680a3',
+  'types.json': '1302be5a67d58b19',
 };
 
-// Second scénario : ce que la démo laisse vide (forfaits, plafondsFable, promotions, resets). Réglages et relevés
-// inventés, calés sur les dates de la démo figée
+// Second scénario : ce que la démo laisse vide (forfaits, promotions), des resets d'un autre type que le sien et un
+// relevé noté à la main. Réglages inventés, calés sur les dates de la démo figée
 const CONFIG_REGLEE = {
   plans: { '2026-11-08': 'Pro', '2026-12-06': 'Max 5x' },
   promotions: [
@@ -68,23 +68,19 @@ const CONFIG_REGLEE = {
     { when: '2026-12-16T12:00Z', type: 'fable', note: 'Fable inventé' },
   ],
 };
-const releveFable = (ts, fable, fableReset) => ({ ts, fable, fableReset });
-const RELEVES_FABLE = [
-  releveFable('2026-12-10T20:00:00Z', 30, '2026-12-13T10:00:00Z'),
-  releveFable('2026-12-12T20:00:00Z', 60, '2026-12-13T10:00:00Z'),
-  releveFable('2026-12-16T10:00:00Z', 40, '2026-12-20T10:00:00Z'),
-  releveFable('2026-12-19T20:00:00Z', 25, '2026-12-20T10:00:00Z'),
-];
+// Un point de plus que le dernier relevé simulé de cette fenêtre (92 %)
+const RELEVES_MANUELS = [{ ts: '2026-12-13T09:00:00Z', fable: 93, fableReset: '2026-12-13T10:00:00Z' }];
 // Seuls ces fichiers changent avec les réglages : les tables de consommation doivent rester celles d'au-dessus
 const ATTENDUES_REGLEES = {
   ...ATTENDUES,
-  'donnees.json': '06056f05966f351d',
+  'donnees.json': '14e00147323e61b2',
   'forfaits.json': 'b570f5c8a3a351d2',
-  'pentes.json': 'b7dc655b9b7d75d8',
-  'plafondsFable.json': '9dbd097131a5da71',
-  'plafondsHebdo.json': 'e6c6e073a7bfcdb7',
+  'pentes.json': 'f935931d32490a68',
+  'plafonds5h.json': '216fa9fc6a10fd7f',
+  'plafondsFable.json': '12b2af58997a1276',
+  'plafondsHebdo.json': '6b2375d81e0e625e',
   'promotions.json': '8ffa99bf3d0a4891',
-  'resets.json': 'c8ea92e7f7887473',
+  'resets.json': '4c89ebbd3d981599',
 };
 
 // Tables d'Antigravity faites des faux transcripts de la démo, source allumée : à côté des autres, qui ne changent pas
@@ -143,8 +139,11 @@ function avecDemo(fn) {
     lancer('./demo/generer-demo.mjs', [maison], env);
     mkdirSync(base);
     writeFileSync(join(base, 'tarifs.json'), JSON.stringify(TARIFS));
+    // Reset simulé : non déclaré, les contrôles signaleraient à raison une baisse du % sans explication
+    const { resets } = JSON.parse(readFileSync(join(maison, '.conso-tokens', 'config.local.json'), 'utf8'));
+    writeFileSync(join(base, 'config.local.json'), JSON.stringify({ resets }));
     fn({
-      maison, base,
+      maison, base, resets,
       agregerEtExporter: (...options) => {
         const sortie = lancer('./agreger.mjs', options, env);
         assert.match(lancer('./exporter.mjs', [], env), /CONTRÔLES : OK/);
@@ -163,7 +162,7 @@ function comparerSorties(lues, attendues, quand) {
 
 // Source Antigravity allumée (#130) : ses fichiers s'ajoutent, rien d'autre ne change, archive de Claude Code comprise.
 // avant : fichiers écrits sans elle, avec la même config
-function verifierAntigravityAPart({ maison, base, agregerEtExporter }, avant, config = {}) {
+function verifierAntigravityAPart({ maison, base, agregerEtExporter }, avant, config) {
   // Sans les faux transcripts de la démo (ils ont leur propre test) : une seule réponse, au coût calculé à la main
   rmSync(join(maison, '.gemini'), { recursive: true });
   const archive = join(base, 'data', 'archive-appels.json');
@@ -205,7 +204,7 @@ function verifierAntigravityAPart({ maison, base, agregerEtExporter }, avant, co
 }
 
 test('exports identiques octet par octet, avec ou sans autre source (relevés sonar, Antigravity)', () => {
-  avecDemo(({ maison, base, agregerEtExporter }) => {
+  avecDemo(({ maison, base, resets, agregerEtExporter }) => {
     const seul = agregerEtExporter();
     assert.deepEqual(empreintes(seul.fichiers), ATTENDUES);
     assert.doesNotMatch(seul.sortie, /autre source/);
@@ -217,7 +216,7 @@ test('exports identiques octet par octet, avec ou sans autre source (relevés so
     assert.ok(melange.sortie.includes(`${autres.length} relevé(s) d'une autre source`));
     comparerSorties(melange.fichiers, seul.fichiers, "avec les relevés d'une autre source");
 
-    verifierAntigravityAPart({ maison, base, agregerEtExporter }, seul.fichiers);
+    verifierAntigravityAPart({ maison, base, agregerEtExporter }, seul.fichiers, { resets });
   });
 });
 
@@ -237,16 +236,17 @@ test('démo Antigravity : tables à part, exports de Claude Code inchangés', { 
   });
 });
 
-test('exports identiques avec forfaits, promotions, resets et relevés Fable, tables vides dans la démo', () => {
-  avecDemo(({ maison, base, agregerEtExporter }) => {
-    writeFileSync(join(base, 'config.local.json'), JSON.stringify(CONFIG_REGLEE));
+test('exports identiques avec forfaits, promotions, trois types de reset et un relevé noté à la main', () => {
+  avecDemo(({ maison, base, resets, agregerEtExporter }) => {
+    const config = { ...CONFIG_REGLEE, resets: [...CONFIG_REGLEE.resets, ...resets] };
+    writeFileSync(join(base, 'config.local.json'), JSON.stringify(config));
     mkdirSync(join(base, 'data'));
-    writeFileSync(join(base, 'data', 'readings.json'), JSON.stringify(RELEVES_FABLE));
+    writeFileSync(join(base, 'data', 'readings.json'), JSON.stringify(RELEVES_MANUELS));
     const { fichiers } = agregerEtExporter();
     for (const nom of ['forfaits', 'plafondsFable', 'promotions', 'resets']) {
       assert.notEqual(fichiers[`${nom}.json`], '[]', `${nom} vide : son empreinte ne protège rien`);
     }
     assert.deepEqual(empreintes(fichiers), ATTENDUES_REGLEES);
-    verifierAntigravityAPart({ maison, base, agregerEtExporter }, fichiers, CONFIG_REGLEE);
+    verifierAntigravityAPart({ maison, base, agregerEtExporter }, fichiers, config);
   });
 });
