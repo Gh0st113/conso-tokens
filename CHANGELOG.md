@@ -6,6 +6,14 @@ All notable changes to `conso-tokens` are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.15.0] - 2026-12-26
+
+### Upgrading from an earlier version
+
+- Restart `conso-tokens serve` if it is running, then click Refresh once: the new gauges per counter, the token detail of
+  the sessions and the marks on folders come from the updated export.
+- Nothing to change in `config.local.json`.
+
 ### Added
 
 - Antigravity view: a quota whose week has not started yet says so. Antigravity opens the week of each quota on its first
@@ -25,8 +33,8 @@ All notable changes to `conso-tokens` are listed here. The format follows
 - Tokens view: the summary at the top and the cache rebuilds now write the word "tokens" next to their amounts.
 - Weekly cap CSV: a last column gives the output tokens used, which only the table showed.
 - Tokens view: the "Per active day" figure is now titled "Tokens per active day".
-- Antigravity view, trends by week: with "all" or a calendar year, the empty weeks up to the last reading now show, as in the
-  Claude Code view.
+- Antigravity view, trends by week: with "all" or a calendar year, the empty weeks up to the last reading now show, as
+  in the Claude Code view.
 - Antigravity view: the help of the "Data quality" card also says what is out of scope and how to update the data.
 - Tokens view, sessions, both views: the table keeps the 30 sessions with the most tokens. It used to keep the 30
   costliest, as it still does in dollars.
@@ -43,6 +51,7 @@ All notable changes to `conso-tokens` are listed here. The format follows
 - Trend chart by week, weekly cap and Fable weekly cap: the `↺` of a declared reset now sits under the date of the week.
   It used to stand above the bars and the caps, sometimes far from the week it marks. With several resets in one week,
   it also gives their number (`↺×4`).
+- README, in both languages: new screenshots, made with the new demo.
 
 ### Fixed
 
@@ -56,7 +65,8 @@ All notable changes to `conso-tokens` are listed here. The format follows
 - Claude Code view: without a recent official percentage, the gauge of the plan week card, and its forecast, depended on
   the dollars / tokens button. The same week could show 60% in dollars and 90% in tokens, or fit in the plan in one unit
   and not in the other. Both now come from the dollars, which are closer to what the plan counts. In tokens, the cap
-  written on the card matches the gauge (Fable credits aside). The forecast of a week that is only partly in a promotion is fixed the same way.
+  written on the card matches the gauge (Fable credits aside). The forecast of a week that is only partly in a promotion
+  is fixed the same way.
 - Claude Code view, sessions: the card promised the token detail in the CSV, but the file only had the total. It now has
   the tokens per type, and so does a new tooltip on each session, as in the Antigravity view. Click Refresh once to
   update the sessions already exported; until then, a note at the top of the page says so.
@@ -527,7 +537,8 @@ All notable changes to `conso-tokens` are listed here. The format follows
 0.1.0 to 0.3.2 (2026-11-17 to 2026-11-24): first npm releases (installable `conso-tokens` command, English names,
 advisor tokens counted from 0.3.1). See the git history for details.
 
-[Unreleased]: https://github.com/Gh0st113/conso-tokens/compare/v0.14.0...HEAD
+[Unreleased]: https://github.com/Gh0st113/conso-tokens/compare/v0.15.0...HEAD
+[0.15.0]: https://github.com/Gh0st113/conso-tokens/compare/v0.14.0...v0.15.0
 [0.14.0]: https://github.com/Gh0st113/conso-tokens/compare/v0.13.0...v0.14.0
 [0.13.0]: https://github.com/Gh0st113/conso-tokens/compare/v0.12.0...v0.13.0
 [0.12.0]: https://github.com/Gh0st113/conso-tokens/compare/v0.11.0...v0.12.0
