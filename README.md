@@ -371,9 +371,9 @@ server, the **Refresh** card stays hidden automatically.
 log (~$180 weekly cap, ~$120 for Fable), Fable and Mythos answers, a full reset used at about 90% of a busy week, and
 simulated Antigravity conversations. It keeps the **Refresh** button functional, and cleans up on exit.
 
-To generate and inspect the simulated files manually in a folder of your choice, run `demo/generer-demo.mjs` directly
-via `CONSO_TOKENS_DIR`. Pointed at the `.conso-tokens` folder of the demo, it also uses the demo's config, which turns
-`antigravity` on and declares the simulated reset (without it, the checks report a probable reset):
+To generate and inspect the simulated files manually, run `demo/generer-demo.mjs` with a folder of your choice, then
+point `CONSO_TOKENS_DIR` at the `.conso-tokens` folder inside it. `update` and `serve` then use the demo's config, which
+turns `antigravity` on and declares the simulated reset (without it, the checks report a probable reset):
 
 ```powershell
 # PowerShell

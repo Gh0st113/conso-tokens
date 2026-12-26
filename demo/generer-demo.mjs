@@ -9,6 +9,7 @@
 // résultats dans <dossier>).
 import { mkdirSync, writeFileSync, existsSync, readdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { heureParis } from '../lib/temps.mjs';
 import { ecrireDemoAntigravity } from './demo-antigravity.mjs';
 
 const dest = resolve(process.argv[2] ?? 'demo-home');
@@ -94,7 +95,7 @@ for (let jour = debut; jour < maintenant; jour += 864e5) {
       contexte = Math.min(contexte + ecriture * 0.8, entre(180e3, 320e3));
       noter(t);
       if (coutSemaine / PLAFOND * 100 + horsSemaine >= 100) { // limite hebdo atteinte : message de l'appli, plus rien jusqu'au reset
-        const r = new Date(semaine + 7 * 864e5), h = r.getUTCHours() + 1; // heure de Paris en hiver
+        const h = heureParis(semaine + 7 * 864e5);
         lignes.push(JSON.stringify({ type: 'assistant', timestamp: iso(t + 1e3), uuid: `${hex(8)}-${hex(4)}`,
           message: { id: `msg_demo${hex(20)}`, model: '<synthetic>', usage: { input_tokens: 0, output_tokens: 0 },
             content: [{ type: 'text', text: `You've hit your weekly limit · resets ${h % 12 || 12}${h < 12 ? 'am' : 'pm'} (Europe/Paris)` }] } }));

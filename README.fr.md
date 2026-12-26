@@ -381,10 +381,10 @@ un journal sonar simulé (~180 $ de plafond, ~120 $ pour Fable), des réponses F
 vers 90 % d'une semaine chargée et des conversations Antigravity simulées. Il garde le bouton **Actualiser** fonctionnel
 et supprime le dossier temporaire à l'arrêt.
 
-Pour générer et inspecter les fichiers simulés manuellement dans un dossier de votre choix, lancez
-`demo/generer-demo.mjs` directement via `CONSO_TOKENS_DIR`. Pointé sur le dossier `.conso-tokens` de la démo, il prend
-aussi la config de la démo, qui allume `antigravity` et déclare le reset simulé (sans lui, les contrôles signalent un
-reset probable) :
+Pour générer et inspecter les fichiers simulés manuellement, lancez `demo/generer-demo.mjs` avec un dossier de votre
+choix, puis pointez `CONSO_TOKENS_DIR` sur le dossier `.conso-tokens` qu'il contient. `update` et `serve` prennent alors
+la config de la démo, qui allume `antigravity` et déclare le reset simulé (sans lui, les contrôles signalent un reset
+probable) :
 
 ```powershell
 # PowerShell
