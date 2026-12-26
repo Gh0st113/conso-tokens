@@ -155,7 +155,8 @@ test('jours sans journaux : bande orange, sans le mot « incomplète » des sema
   assert.ok(!noeuds.some(n => n.tagName === 'text' && n.textContent === 'incomplète'));
 });
 
-test('semaines : un repère ↺ par semaine coupée, légende et détail au survol', () => {
+test('semaines : un repère ↺ par semaine coupée, légende et détail au survol', t => {
+  t.mock.method(Date, 'now', () => Date.parse('2026-12-02T15:00:00Z'));
   const { noeuds, traits, marques, legendes, survoler } = dessiner('semaines');
   assert.deepEqual(marques.map(m => m.textContent), ['↺×2', '↺'], 'deux resets la même semaine : un seul repère');
   proche(marques[0], 'x', abscisse(0, 0.5, 3));
@@ -169,9 +170,14 @@ test('semaines : un repère ↺ par semaine coupée, légende et détail au surv
   assert.match(survoler(2), /reset hebdo déclaré.*1er décembre.*\(nuit\)/);
 });
 
-test('semaines : un reset déclaré à l\'avance n\'est pas compté avant son heure', t => {
+test('un reset déclaré à l\'avance ne se montre pas avant son heure : ni repère, ni nombre, ni infobulle', t => {
   t.mock.method(Date, 'now', () => Date.parse('2026-11-18T20:00:00Z'));
-  assert.deepEqual(dessiner('semaines').marques.map(m => m.textContent), ['↺', '↺']);
+  const { marques, survoler } = dessiner('semaines');
+  assert.deepEqual(marques.map(m => m.textContent), ['↺']);
+  assert.match(survoler(0), /reset complet déclaré/);
+  assert.doesNotMatch(survoler(0), /reset Fable déclaré/);
+  assert.doesNotMatch(survoler(2), /déclaré/);
+  assert.equal(dessiner('jours').traits.length, 1);
 });
 
 test('mois : pas de repère, le reset est dit au survol du mois de Paris où il tombe', () => {

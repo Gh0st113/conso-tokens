@@ -70,6 +70,7 @@ function cleReset({ t, semaine }, grain, ctx) {
 
 // Resets des colonnes affichées : déclarés, et en vue par jour remises à zéro du cycle. Heure du fuseau de l'axe : un
 // reset déclaré à 23 h UTC tombe le lendemain à Paris. Vide pour Antigravity, dont le cycle n'est pas connu.
+// Un reset déclaré à l'avance ne se montre pas avant son heure, comme sur les plafonds ; sans heure connue, il reste
 function resetsDesColonnes(ctx, grain, colonnes) {
   if (!avecForfait(ctx)) return { remises: new Map(), declares: [] };
   const remises = new Map((grain === 'jours' ? colonnes : [])
@@ -78,7 +79,7 @@ function resetsDesColonnes(ctx, grain, colonnes) {
   const declares = (table.status === 'ok' ? table.data : []).map(r => {
     const t = r.quand ? new Date(Date.parse(`${r.quand}:00Z`)) : null;
     return { t, cle: cleReset({ t, semaine: r.semaine }, grain, ctx), style: styleReset(r), note: r.note || '' };
-  }).filter(r => affiches.has(r.cle));
+  }).filter(r => affiches.has(r.cle) && !(r.t > Date.now()));
   return { remises, declares };
 }
 
@@ -258,10 +259,8 @@ export function dessinerTendances(el, ctx) {
     .attr('x', c => (auBord(c) ? largeur : milieu(c.cle))).attr('y', Y_JOUR_EN_COURS)
     .attr('text-anchor', c => (auBord(c) ? 'end' : 'middle')).style('font-size', 'var(--cds-font-size-caption)')
     .attr('fill', 'var(--color-fg-muted)');
-  // Un reset déclaré à l'avance n'est pas compté avant son heure, comme sur les plafonds
   dessinerReperesReset(svg, colonnes.filter(c => coupees.has(c.cle)), {
-    x: c => milieu(c.cle), hauteur,
-    nombre: c => resets.declares.filter(r => r.cle === c.cle && !(r.t > maintenant)).length,
+    x: c => milieu(c.cle), hauteur, nombre: c => resets.declares.filter(r => r.cle === c.cle).length,
   });
 
   const entete = cle => {

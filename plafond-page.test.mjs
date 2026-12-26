@@ -373,7 +373,7 @@ test('graphique Fable, fenêtre coupée : une barre et un plafond par compteur d
     dessinerPlafondFable(el, contexte({ plafondsFable: ok(fenetres), promotions: ok([]) }));
     const noeuds = el.tous(), zone = noeuds.filter(n => n.ecouteurs?.pointermove).at(-1);
     zone.ecouteurs.pointermove.call(zone, {});
-    const reperes = noeuds.filter(n => n.tagName === 'text' && n.textContent === '↺');
+    const reperes = noeuds.filter(n => n.tagName === 'text' && n.textContent.startsWith('↺'));
     sousLaDate(noeuds, reperes);
     return {
       hauteurs: noeuds.filter(n => n.tagName === 'rect' && n.getAttribute('fill') === 'var(--cc-serie-0)')

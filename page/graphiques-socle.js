@@ -123,12 +123,14 @@ export function stylerAxe(groupe, axe) {
 }
 
 // Repère ↺ des semaines avec un reset déclaré, et « ×4 » s'il y en a plusieurs. Sous la date : ni les barres, ni les
-// montants, ni les mentions ne peuvent le toucher
+// montants, ni les mentions ne peuvent le toucher. Avec un nombre, il est plus petit : sur téléphone, deux semaines
+// voisines des tendances n'ont que 30 px chacune
 export function dessinerReperesReset(svg, semaines, { x, hauteur, nombre }) {
   svg.append('g').selectAll('text').data(semaines).join('text')
     .text(s => (nombre(s) > 1 ? `↺×${nombre(s)}` : '↺'))
     .attr('x', x).attr('y', hauteur - 6)
-    .attr('text-anchor', 'middle').attr('fill', 'var(--color-fg)').style('font-size', '16px');
+    .attr('text-anchor', 'middle').attr('fill', 'var(--color-fg)')
+    .style('font-size', s => (nombre(s) > 1 ? 'var(--cds-font-size-caption)' : '16px'));
 }
 
 // Barres horizontales : une ligne par élément, libellé à gauche (ou au-dessus sur petit écran), valeur au bout.

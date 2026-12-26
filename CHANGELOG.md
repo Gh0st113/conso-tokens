@@ -44,7 +44,8 @@ All notable changes to `conso-tokens` are listed here. The format follows
 
 ### Fixed
 
-- Weekly cap and Fable weekly cap: a reset declared for a later date no longer cuts the week before that date.
+- Weekly cap and Fable weekly cap: a reset declared for a later date no longer cuts the week before that date. The trend
+  chart no longer shows it before then either.
 - Fable weekly cap: when all the Fable use came from outside this PC, the cap said $0. It is now unknown, or "at least"
   the use of the costliest counter in the tooltip. A lower bound of $0 is no longer written, on both cap cards.
 - Fable weekly cap: "cut by Fable reset" now says "cut by a reset", since a full reset cuts the window too.
