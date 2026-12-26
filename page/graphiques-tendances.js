@@ -2,7 +2,9 @@
 import { libelles } from './libelles.js';
 import { LANGUES, tr, multiAnnees } from './dico.js';
 import { JOUR_MS } from './graphiques-calcul.js';
-import { creerDefilement, creerInfobulle, largeurGraphe, stylerAxe } from './graphiques-socle.js';
+import {
+  creerDefilement, creerInfobulle, dessinerReperesReset, largeurGraphe, stylerAxe,
+} from './graphiques-socle.js';
 import { synchroniserBoutonCsv } from './tableaux.js';
 import { elementModele, legendeModeles } from './modeles.js';
 import { calculerTendances } from './vue-calcul.js';
@@ -68,6 +70,7 @@ function cleReset({ t, semaine }, grain, ctx) {
 
 // Resets des colonnes affichées : déclarés, et en vue par jour remises à zéro du cycle. Heure du fuseau de l'axe : un
 // reset déclaré à 23 h UTC tombe le lendemain à Paris. Vide pour Antigravity, dont le cycle n'est pas connu.
+// Un reset déclaré à l'avance ne se montre pas avant son heure, comme sur les plafonds ; sans heure connue, il reste
 function resetsDesColonnes(ctx, grain, colonnes) {
   if (!avecForfait(ctx)) return { remises: new Map(), declares: [] };
   const remises = new Map((grain === 'jours' ? colonnes : [])
@@ -76,7 +79,7 @@ function resetsDesColonnes(ctx, grain, colonnes) {
   const declares = (table.status === 'ok' ? table.data : []).map(r => {
     const t = r.quand ? new Date(Date.parse(`${r.quand}:00Z`)) : null;
     return { t, cle: cleReset({ t, semaine: r.semaine }, grain, ctx), style: styleReset(r), note: r.note || '' };
-  }).filter(r => affiches.has(r.cle));
+  }).filter(r => affiches.has(r.cle) && !(r.t > Date.now()));
   return { remises, declares };
 }
 
@@ -173,11 +176,10 @@ export function dessinerTendances(el, ctx) {
   const colonnes = brutes.map(c => ({ ...c, enCours: estEnCours(c.cle, grain, ctx, maintenant) }));
   const mesures = MESURES[grain], multi = multiAnnees(colonnes.map(c => c.cle));
   const coupees = new Set(grain === 'semaines' ? resets.declares.map(r => r.cle) : []);
-  // À droite, la moitié de la dernière date ; en haut, la place des mentions « en cours » et « incomplète », et du
-  // repère de reset au-dessus d'elles
-  let haut = coupees.size ? 46 : 24;
-  if (grain === 'jours') haut = margeHauteJours(colonnes);
-  const marges = { t: haut, r: multi ? 42 : 22, b: 26, l: 54 }, hauteur = 260;
+  // À droite, la moitié de la dernière date ; en haut, la place des mentions « en cours » et « incomplète » ; en bas,
+  // celle des dates et du repère de reset
+  const haut = grain === 'jours' ? margeHauteJours(colonnes) : 24;
+  const marges = { t: haut, r: multi ? 42 : 22, b: coupees.size ? 42 : 26, l: 54 }, hauteur = 260;
   const largeur = largeurGraphe(el, colonnes.length, mesures.parBarre, marges);
   const x = d3.scaleBand(colonnes.map(c => c.cle), [marges.l, largeur - marges.r]);
   const y = d3.scaleLinear([0, d3.max(colonnes, c => c.total) || 1], [hauteur - marges.b, marges.t]).nice(4);
@@ -257,22 +259,19 @@ export function dessinerTendances(el, ctx) {
     .attr('x', c => (auBord(c) ? largeur : milieu(c.cle))).attr('y', Y_JOUR_EN_COURS)
     .attr('text-anchor', c => (auBord(c) ? 'end' : 'middle')).style('font-size', 'var(--cds-font-size-caption)')
     .attr('fill', 'var(--color-fg-muted)');
-  // Semaine coupée par un reset : une ligne plus haut si une mention, même voisine, occupe déjà la place
-  const pres = i => colonnes.slice(Math.max(0, i - portee), i + portee + 1).some(c => c.enCours || c.manque);
-  const hauteurRepere = i => (pres(i) ? sommet(i) - 28 : y(colonnes[i].total ?? 0) - 14);
-  svg.append('g').selectAll('text').data(colonnes.filter(c => coupees.has(c.cle))).join('text').text('↺')
-    .attr('x', c => milieu(c.cle)).attr('y', c => hauteurRepere(colonnes.indexOf(c)))
-    .attr('text-anchor', 'middle').style('font-size', '16px').attr('fill', COULEUR_RESET);
+  dessinerReperesReset(svg, colonnes.filter(c => coupees.has(c.cle)), {
+    x: c => milieu(c.cle), hauteur, nombre: c => resets.declares.filter(r => r.cle === c.cle).length,
+  });
 
   const entete = cle => {
     if (grain === 'mois') return ctx.moisLong(cle);
     return grain === 'jours' ? enteteJour(cle, resets, ctx, multi) : enteteSemaine(cle, ctx, multi);
   };
   const infobulle = creerInfobulle(el, ctx), sep = LANGUES[ctx.langue].sep;
-  // Zones transparentes sur toute la hauteur : l'infobulle répond même au-dessus d'une barre basse
+  // Zones transparentes sur toute la hauteur : l'infobulle répond même au-dessus d'une barre basse ou sur le repère
   svg.append('g').selectAll('rect').data(colonnes).join('rect')
     .attr('x', c => x(c.cle)).attr('width', x.step())
-    .attr('y', marges.t).attr('height', hauteur - marges.t - marges.b)
+    .attr('y', marges.t).attr('height', hauteur - marges.t)
     .attr('fill', 'transparent')
     .on('pointermove', (ev, c) => {
       const lignes = [

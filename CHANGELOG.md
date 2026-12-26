@@ -37,12 +37,15 @@ All notable changes to `conso-tokens` are listed here. The format follows
   whole week with the cap of one part, so the cap looked exceeded. Click Refresh once to get it. The CSV keeps one row
   per week.
 - Fable weekly cap, window cut by a declared `fable` or `all` reset: same change. The table gives the total, then one row
-  per counter; the chart shows one bar per counter, and its cap if known, with a `↺` above them. Click Refresh once to
-  get it.
+  per counter; the chart shows one bar per counter, and its cap if known. Click Refresh once to get it.
+- Trend chart by week, weekly cap and Fable weekly cap: the `↺` of a declared reset now sits under the date of the week.
+  It used to stand above the bars and the caps, sometimes far from the week it marks. With several resets in one week,
+  it also gives their number (`↺×4`).
 
 ### Fixed
 
-- Weekly cap and Fable weekly cap: a reset declared for a later date no longer cuts the week before that date.
+- Weekly cap and Fable weekly cap: a reset declared for a later date no longer cuts the week before that date. The trend
+  chart no longer shows it before then either.
 - Fable weekly cap: when all the Fable use came from outside this PC, the cap said $0. It is now unknown, or "at least"
   the use of the costliest counter in the tooltip. A lower bound of $0 is no longer written, on both cap cards.
 - Fable weekly cap: "cut by Fable reset" now says "cut by a reset", since a full reset cuts the window too.

@@ -10,7 +10,7 @@ import {
 } from './page/graphiques-plafonds.js';
 import { libelles } from './page/libelles.js';
 import { dessinerTablePlafond, dessinerTablePlafondFable, trierPlafonds } from './page/tableaux.js';
-import { Noeud, chargerD3, creerDocument } from './tests-dom.mjs';
+import { Noeud, chargerD3, creerDocument, sousLaDate } from './tests-dom.mjs';
 
 let avant;
 const regler = code => { etat.langue = libelles.langue = code; libelles.formats = LANGUES[code]; };
@@ -373,13 +373,15 @@ test('graphique Fable, fenêtre coupée : une barre et un plafond par compteur d
     dessinerPlafondFable(el, contexte({ plafondsFable: ok(fenetres), promotions: ok([]) }));
     const noeuds = el.tous(), zone = noeuds.filter(n => n.ecouteurs?.pointermove).at(-1);
     zone.ecouteurs.pointermove.call(zone, {});
+    const reperes = noeuds.filter(n => n.tagName === 'text' && n.textContent.startsWith('↺'));
+    sousLaDate(noeuds, reperes);
     return {
       hauteurs: noeuds.filter(n => n.tagName === 'rect' && n.getAttribute('fill') === 'var(--cc-serie-0)')
         .map(n => Number(n.getAttribute('height'))),
       points: noeuds.filter(n => n.tagName === 'circle').length,
       courbes: noeuds.filter(n => n.tagName === 'path' && n.getAttribute('stroke') === 'var(--cc-serie-0)')
         .map(n => n.getAttribute('d').split('L').map(p => Number.parseFloat(p.replace('M', '')))),
-      reperes: noeuds.filter(n => n.tagName === 'text' && n.textContent === '↺').length,
+      reperes: reperes.length,
       legende: !legende.hidden, bulle: el.querySelector('.cc-tip').enfants.slice(1).map(n => propre(n.textContent)),
     };
   };

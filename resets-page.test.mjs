@@ -11,7 +11,7 @@ import { dernierJourDonnees, premierJourDonnees } from './page/donnees.js';
 import { dessinerPlafond } from './page/graphiques-plafonds.js';
 import { dessinerTendances } from './page/graphiques-tendances.js';
 import { libelles } from './page/libelles.js';
-import { Noeud, chargerD3, creerDocument } from './tests-dom.mjs';
+import { Noeud, chargerD3, creerDocument, sousLaDate } from './tests-dom.mjs';
 
 const LEGENDES = ['cycle', 'precis', 'fable', 'complet', 'semaine'].map(nom => `cc-reset-${nom}`);
 let avant, legende;
@@ -79,7 +79,7 @@ function dessiner(grain, {
     return el.querySelector('.cc-tip').textContent;
   };
   return {
-    noeuds, survoler, marques: noeuds.filter(n => n.tagName === 'text' && n.textContent === '↺'),
+    noeuds, survoler, marques: noeuds.filter(n => n.tagName === 'text' && n.textContent.startsWith('↺')),
     traits: noeuds.filter(n => n.tagName === 'line' && n.getAttribute('stroke') === 'var(--color-fg)'),
     legendes: legende.enfants.filter(n => !n.hidden).map(n => n.className),
   };
@@ -155,22 +155,29 @@ test('jours sans journaux : bande orange, sans le mot « incomplète » des sema
   assert.ok(!noeuds.some(n => n.tagName === 'text' && n.textContent === 'incomplète'));
 });
 
-test('semaines : un repère ↺ par semaine coupée, légende et détail au survol', () => {
+test('semaines : un repère ↺ par semaine coupée, légende et détail au survol', t => {
+  t.mock.method(Date, 'now', () => Date.parse('2026-12-02T15:00:00Z'));
   const { noeuds, traits, marques, legendes, survoler } = dessiner('semaines');
-  assert.equal(marques.length, 2, 'deux resets la même semaine : un seul repère');
+  assert.deepEqual(marques.map(m => m.textContent), ['↺×2', '↺'], 'deux resets la même semaine : un seul repère');
   proche(marques[0], 'x', abscisse(0, 0.5, 3));
   proche(marques[1], 'x', abscisse(2, 0.5, 3));
-  // Semaine sans tous ses journaux : le repère passe au-dessus de sa mention, dans le cadre
-  const mention = noeuds.find(n => n.tagName === 'text' && ['incomplète', 'en cours'].includes(n.textContent)
-    && n.getAttribute('x') === marques[1].getAttribute('x'));
-  const [yRepere, yMention] = [marques[1], mention].map(n => Number(n.getAttribute('y')));
-  assert.ok(yRepere <= yMention - 14 && yRepere >= 12, `repère à ${yRepere}, mention à ${yMention}`);
+  sousLaDate(noeuds, marques);
   assert.equal(traits.length, 0);
   assert.deepEqual(legendes, ['cc-reset-semaine']);
   assert.match(survoler(0), /reset complet déclaré.*18 novembre à 18.*20.*\(bouton\)/);
   assert.match(survoler(0), /reset Fable déclaré.*19 novembre/);
   assert.doesNotMatch(survoler(1), /déclaré/);
   assert.match(survoler(2), /reset hebdo déclaré.*1er décembre.*\(nuit\)/);
+});
+
+test('un reset déclaré à l\'avance ne se montre pas avant son heure : ni repère, ni nombre, ni infobulle', t => {
+  t.mock.method(Date, 'now', () => Date.parse('2026-11-18T20:00:00Z'));
+  const { marques, survoler } = dessiner('semaines');
+  assert.deepEqual(marques.map(m => m.textContent), ['↺']);
+  assert.match(survoler(0), /reset complet déclaré/);
+  assert.doesNotMatch(survoler(0), /reset Fable déclaré/);
+  assert.doesNotMatch(survoler(2), /déclaré/);
+  assert.equal(dessiner('jours').traits.length, 1);
 });
 
 test('mois : pas de repère, le reset est dit au survol du mois de Paris où il tombe', () => {
@@ -225,7 +232,7 @@ test('plafond hebdo, semaine coupée : une barre et un plafond par compteur, dan
         .map(x => x.textContent.replace(/\s/g, ' ')),
       promos: lire('rect', x => x.getAttribute('fill-opacity') === '0.14').length,
       bande: lire('rect', x => x.getAttribute('data-semaine') === '2026-11-22')[0],
-      marque: lire('text', x => x.textContent === '↺')[0], nombre,
+      marque: lire('text', x => x.textContent.startsWith('↺'))[0], nombre,
     };
   };
   const { barres, points, montants, promos, bande, marque, nombre } = tracer(2);
@@ -238,16 +245,16 @@ test('plafond hebdo, semaine coupée : une barre et un plafond par compteur, dan
     assert.ok(Math.abs(nombre(barres[i], 'x') + nombre(barres[i], 'width') / 2 - nombre(points[i], 'cx')) < 0.01);
   }
   assert.equal(promos, 1, 'promotion de la seconde partie seulement');
-  // ↺ au milieu de la semaine, au-dessus du plus haut plafond
+  // ↺ au milieu de la semaine, avec le nombre de resets à partir de deux
+  assert.deepEqual([marque, tracer(3).marque].map(m => m.textContent), ['↺', '↺×2']);
   assert.ok(Math.abs(nombre(marque, 'x') - (debut + largeur / 2)) < 0.01);
-  assert.ok(nombre(marque, 'y') <= nombre(points[2], 'cy') - 24);
   // Trois compteurs, le dernier sans plafond ; bande étroite : seulement le dernier plafond connu
   const etroite = tracer(3, 150);
   assert.deepEqual([etroite.barres.length, etroite.points.length, etroite.montants], [4, 3, ['180 $', '200 $']]);
   assert.ok(etroite.barres.every(b => etroite.nombre(b, 'width') >= 1));
 });
 
-test('plafond hebdo : ↺ au-dessus de la barre et du plafond des seules semaines avec un reset', () => {
+test('plafond hebdo : ↺ sous la date des seules semaines avec un reset', () => {
   const ligne = (semaine, champs) => ({
     semaine, etat: 'pasAtteint', consomme: 100, plafond: 200, pct: 50, coupeePremier: null, coupeeDepuis: null,
     ...champs,
@@ -268,6 +275,5 @@ test('plafond hebdo : ↺ au-dessus de la barre et du plafond des seules semaine
   assert.equal(marques.length, 2);
   const cercle = noeuds.find(n => n.tagName === 'circle');
   assert.equal(marques[0].getAttribute('x'), cercle.getAttribute('cx'));
-  assert.ok(Number(marques[0].getAttribute('y')) <= Number(cercle.getAttribute('cy')) - 24);
-  assert.ok(marques.every(m => Number(m.getAttribute('y')) >= 12));
+  sousLaDate(noeuds, marques);
 });
