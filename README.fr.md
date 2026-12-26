@@ -287,8 +287,8 @@ Ce que ces coûts ne disent pas :
 5 h** et la **fenêtre hebdo Fable** sans toucher au plafond hebdo tous modèles. `"all"` découpe les trois d'un coup : à
 utiliser pour le bouton de reset de *Settings > Usage* quand il vide tous les compteurs. Sur le graphe par jour,
 chaque reset déclaré est un trait devant les barres : fin pour `"weekly"`, pointillé pour `"fable"`, épais pour
-`"all"`. Sur le graphe par semaine et celui du plafond hebdo, un `↺` surmonte chaque semaine avec un reset
-déclaré ; les infobulles des semaines et des mois, dans les tendances, donnent sa date et sa note. La jauge de la
+`"all"`. Sur le graphe par semaine et ceux des plafonds hebdo, un `↺` surmonte chaque semaine (ou fenêtre
+Fable) avec un reset déclaré ; les infobulles des semaines et des mois, dans les tendances, donnent sa date et sa note. La jauge de la
 semaine en cours repart du dernier reset `"weekly"` ou `"all"` : elle prend le dernier % officiel relevé depuis et y
 ajoute ce qui a été dépensé après ce relevé.
 

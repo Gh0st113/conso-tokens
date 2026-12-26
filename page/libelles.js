@@ -64,9 +64,6 @@ export const PHRASES = {
     coupee: (premier, depuis) => (
       ` ; coupée par un reset le ${premier} (segment retenu : depuis le ${depuis})`
     ),
-    coupeeFable: (premier, depuis) => (
-      ` ; coupée par reset Fable le ${premier} (segment retenu : depuis le ${depuis})`
-    ),
     indicatif: (de, a) => ` ; plafond indicatif : mêle deux forfaits (${de} → ${a})`,
     promo: m => (m == null ? 'plafond indicatif : promo partielle' : `promo ×${m}`),
     ajout: texte => ` ; ${texte}`,
@@ -268,9 +265,6 @@ export const PHRASES = {
     inconnu: etat => `unknown state (${etat})`,
     coupee: (premier, depuis) => (
       `; cut by a reset on ${premier} (segment kept: from ${depuis})`
-    ),
-    coupeeFable: (premier, depuis) => (
-      `; cut by Fable reset on ${premier} (segment kept: from ${depuis})`
     ),
     indicatif: (de, a) => `; indicative cap: mixes two plans (${de} → ${a})`,
     promo: m => (m == null ? 'indicative cap: partial promo' : `promo ×${m}`),
@@ -525,7 +519,7 @@ export const libelles = {
     if (r.etat === undefined) return r.statut ?? '';
     const p = langueCourante();
     let texte = base(r);
-    if (!vide(r.coupeeDepuis)) texte += p.coupeeFable(dater(r.coupeePremier), dater(r.coupeeDepuis));
+    if (!vide(r.coupeeDepuis)) texte += p.coupee(dater(r.coupeePremier), dater(r.coupeeDepuis));
     return texte + ajoutPromo(r);
   },
   estResetFable: r => r?.type === 'fable',

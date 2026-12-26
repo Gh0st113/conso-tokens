@@ -81,7 +81,7 @@ const ATTENDUES_REGLEES = {
   'donnees.json': '06056f05966f351d',
   'forfaits.json': 'b570f5c8a3a351d2',
   'pentes.json': 'b7dc655b9b7d75d8',
-  'plafondsFable.json': '27c074da7f41390e',
+  'plafondsFable.json': '9dbd097131a5da71',
   'plafondsHebdo.json': 'e6c6e073a7bfcdb7',
   'promotions.json': '8ffa99bf3d0a4891',
   'resets.json': 'c8ea92e7f7887473',

@@ -54,8 +54,8 @@ function dessinerGraphePlafond(el, ctx, { rows, hauteur, nbTicksY, avecForfaits,
   const parCle = new Map(rows.map(r => [r.cleBande, r]));
   // Semaine coupée par un reset : une barre et un plafond par compteur, côte à côte dans la bande de la semaine
   const mesures = rows.flatMap(compteursDe);
-  const coupees = avecForfaits ? rows.filter(r => !libelles.vide(r.coupeePremier) || r.etat === 'reset') : [];
-  if (avecForfaits) basculerLegende(el, 'reset', coupees.length > 0);
+  const coupees = rows.filter(r => !libelles.vide(r.coupeePremier) || r.etat === 'reset');
+  basculerLegende(el, 'reset', coupees.length > 0);
   const marges = { t: coupees.length ? 38 : 22, r: 12, b: 26, l: 50 };
   const paddingX = 0.3;
   const largeur = largeurGraphe(el, rows.length, 44, marges, paddingX);
@@ -193,19 +193,37 @@ function dessinerGraphePlafond(el, ctx, { rows, hauteur, nbTicksY, avecForfaits,
 // (lib/hebdo.mjs) ; null si aucune borne n'est justifiée (reset déclaré sans son heure) : pas de ligne.
 function valeurPlafond(r, ctx) {
   if (r.plafond != null) return ctx.fmt(r.plafond);
-  return r.borne == null ? null : `${tr('tip.au.moins')} ${ctx.fmt(r.borne)}`;
+  return r.borne ? `${tr('tip.au.moins')} ${ctx.fmt(r.borne)}` : null; // « au moins 0 $ » ne dirait rien
 }
+
+// Un compteur dans l'unité de la page, et les parties d'une semaine coupée, avec leur place dans sa bande.
+// propres : champs d'une seule des deux cartes.
+function mesurer(r, cleBande, ctx, propres = () => ({})) {
+  const enJetons = ctx.enJetons();
+  return {
+    ...r,
+    parties: r.parties?.map((p, rang) => ({ ...mesurer(p, cleBande, ctx, propres), rang, nb: r.parties.length })),
+    cleBande,
+    jour: r.semaine,
+    usd: Number(r.consomme),
+    consomme: enJetons ? nombreOuNul(r.consommeSortie) ?? 0 : Number(r.consomme),
+    plafond: nombreOuNul(enJetons ? r.sortie : r.plafond),
+    borne: nombreOuNul(enJetons ? r.borneBasseSortie : r.borneBasse),
+    ...propres(r),
+  };
+}
+
+// Infobulle d'une semaine coupée : l'état d'abord, sans quoi « 50 $ / 100 $ » se lirait comme 50 % malgré un usage
+// hors de ce PC
+const lignesParties = (parties, ctx, multi) => parties.flatMap((p, i) => {
+  const montants = `${ctx.fmt(p.consomme)} / ${valeurPlafond(p, ctx) ?? '—'}`, hors = horsPC(p, ctx);
+  const texte = [libelles.etatHebdo(p).texte, montants, libelles.promo(p)].filter(Boolean).join(' · ');
+  return [[null, nomPartie(parties, i, ctx, multi), texte], ...(hors ? [[null, tr('tip.horsPC'), hors]] : [])];
+});
 
 // Une semaine de changement de forfait mélange deux plafonds : sa valeur n’est qu’indicative (point pointillé)
 // et la ligne du plafond y est coupée. Le forfait de chaque semaine est exporté dans plafondsHebdo.forfait.
 export function dessinerPlafond(el, ctx) {
-  // Infobulle d'une semaine coupée : l'état d'abord, sans quoi « 50 $ / 100 $ » se lirait comme 50 % malgré un usage
-  // hors de ce PC
-  const lignesParties = (parties, multi) => parties.flatMap((p, i) => {
-    const montants = `${ctx.fmt(p.consomme)} / ${valeurPlafond(p, ctx) ?? '—'}`, hors = horsPC(p, ctx);
-    const texte = [libelles.etatHebdo(p).texte, montants, libelles.promo(p)].filter(Boolean).join(' · ');
-    return [[null, nomPartie(parties, i, ctx, multi), texte], ...(hors ? [[null, tr('tip.horsPC'), hors]] : [])];
-  });
   const tablePlafonds = ctx.table('plafondsHebdo');
   el.replaceChildren();
   basculerLegendePromo(el, false);
@@ -226,24 +244,12 @@ export function dessinerPlafond(el, ctx) {
     entrees.filter(e => e.changement === true || e.changement === 'true').map(e => e.semaine),
   );
 
-  const mesurer = r => {
-    const consomme = enJetons ? nombreOuNul(r.consommeSortie) ?? 0 : Number(r.consomme);
-    const plafond = nombreOuNul(enJetons ? r.sortie : r.plafond);
-    return {
-      ...r,
-      parties: r.parties?.map((p, rang) => ({ ...mesurer(p), rang, nb: r.parties.length })),
-      cleBande: r.semaine,
-      jour: r.semaine,
-      usd: Number(r.consomme),
-      consomme,
-      plafond,
-      borne: nombreOuNul(enJetons ? r.borneBasseSortie : r.borneBasse),
-      credits: nombreOuNul(enJetons ? r.sortieCredits : r.coutCredits) ?? 0,
-      forfait: forfaitLigne(r),
-      changement: semainesChangement.has(r.semaine) || !libelles.vide(r.indicatifDe),
-    };
-  };
-  const rows = brutes.map(mesurer);
+  const propres = r => ({
+    credits: nombreOuNul(enJetons ? r.sortieCredits : r.coutCredits) ?? 0,
+    forfait: forfaitLigne(r),
+    changement: semainesChangement.has(r.semaine) || !libelles.vide(r.indicatifDe),
+  });
+  const rows = brutes.map(r => mesurer(r, r.semaine, ctx, propres));
   const aChangement = rows.some(r => r.changement);
   globalThis.document?.querySelectorAll('[data-forfait-legende]').forEach(s => { s.hidden = !aChangement; });
 
@@ -254,7 +260,7 @@ export function dessinerPlafond(el, ctx) {
     avecForfaits: true,
     contenuInfobulle: (r, multi) => {
       const coupee = r.parties?.length > 0;
-      const lignes = coupee ? lignesParties(r.parties, multi)
+      const lignes = coupee ? lignesParties(r.parties, ctx, multi)
         : [[null, tr('tip.100'), libelles.statutHebdo(r, daterEn(ctx, multi))]];
       if (coupee && !libelles.vide(r.indicatifA)) {
         lignes.push([null, tr('detail.indicatif'), `${r.indicatifDe} → ${r.indicatifA}`]);
@@ -290,24 +296,13 @@ export function dessinerPlafondFable(el, ctx) {
   if (carte) carte.hidden = false;
   el.replaceChildren();
   basculerLegendePromo(el, false);
+  basculerLegende(el, 'reset', false);
   el.classList.remove('dash-skeleton');
   const fenetres = semainesDansPeriode(tableFable.data, ctx.periode, 'semaine', ctx.dernierJour());
   if (!fenetres.length) return;
 
   const enJetons = ctx.enJetons();
-  const rows = fenetres.map((r, i) => {
-    const consomme = enJetons ? nombreOuNul(r.consommeSortie) ?? 0 : Number(r.consomme);
-    const plafond = nombreOuNul(enJetons ? r.sortie : r.plafond);
-    return {
-      ...r,
-      cleBande: r.debutFenetre || `${r.semaine}-${i}`,
-      jour: r.semaine,
-      usd: Number(r.consomme),
-      consomme,
-      plafond,
-      borne: nombreOuNul(enJetons ? r.borneBasseSortie : r.borneBasse),
-    };
-  });
+  const rows = fenetres.map((r, i) => mesurer(r, r.debutFenetre || `${r.semaine}-${i}`, ctx));
 
   dessinerGraphePlafond(el, ctx, {
     rows,
@@ -315,11 +310,13 @@ export function dessinerPlafondFable(el, ctx) {
     nbTicksY: 4,
     avecForfaits: false,
     contenuInfobulle: (r, multi) => {
-      const lignes = [[null, tr('tip.100.fable'), libelles.statutFable(r, daterEn(ctx, multi))]];
+      const coupee = r.parties?.length > 0;
+      const lignes = coupee ? lignesParties(r.parties, ctx, multi)
+        : [[null, tr('tip.100.fable'), libelles.statutFable(r, daterEn(ctx, multi))]];
       lignes.push([null, enJetons ? tr('tip.consomme.sortie') : tr('tip.consomme'), ctx.fmt(r.consomme)]);
       if (enJetons) lignes.push([null, tr('tip.consomme.usd'), ctx.usd(r.usd)]);
       const libPlafond = tr('tip.plafond') + (enJetons ? tr('tip.sortie') : '');
-      const valPlafond = valeurPlafond(r, ctx);
+      const valPlafond = coupee ? null : valeurPlafond(r, ctx);
       if (valPlafond != null) lignes.push([null, libPlafond, valPlafond]);
       return { entete: `${tr('tip.fenetre.fable')} ${jourSemaine(r.semaine, ctx.langue, multi)}`, lignes };
     },

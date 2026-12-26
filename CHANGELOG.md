@@ -36,9 +36,16 @@ All notable changes to `conso-tokens` are listed here. The format follows
   with its own use, cap and state, and the chart one bar and one cap per counter. The page used to compare the use of the
   whole week with the cap of one part, so the cap looked exceeded. Click Refresh once to get it. The CSV keeps one row
   per week.
+- Fable weekly cap, window cut by a declared `fable` or `all` reset: same change. The table gives the total, then one row
+  per counter; the chart shows one bar per counter, and its cap if known, with a `↺` above them. Click Refresh once to
+  get it.
 
 ### Fixed
 
+- Weekly cap and Fable weekly cap: a reset declared for a later date no longer cuts the week before that date.
+- Fable weekly cap: when all the Fable use came from outside this PC, the cap said $0. It is now unknown, or "at least"
+  the use of the costliest counter in the tooltip. A lower bound of $0 is no longer written, on both cap cards.
+- Fable weekly cap: "cut by Fable reset" now says "cut by a reset", since a full reset cuts the window too.
 - Tokens view, weekly cap help and 5-hour windows: the text spoke of a cost while the chart shows output tokens.
 - Tokens view, Fable weekly cap: the text said that the table keeps both units; what was used is in dollars only.
 - Claude Code view: without a recent official percentage, the gauge of the plan week card, and its forecast, depended on

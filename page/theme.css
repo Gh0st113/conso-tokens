@@ -1730,6 +1730,6 @@ html, body {
   .cc .cc-plafond-partie > td:first-child { padding-left: 14px; }
   /* La fourchette est aussi dans le détail ; « au total » reste */
   .cc-plafond-ligne:not(.cc-plafond-total) .cc-num .cc-plafond-note { display: none; }
-  .cc-plafond-ligne :is(td:first-child, .cc-num) .cc-plafond-note { white-space: normal; }
+  :is(.cc-plafond-ligne, .cc-plafond-partie) :is(td:first-child, .cc-num) .cc-plafond-note { white-space: normal; }
   .cc-sessions-compte { margin-left: 0; }
 }
