@@ -283,8 +283,8 @@ What these costs cannot tell:
 and the **Fable weekly window** without cutting the all-models weekly cap. `"all"` splits all three at once: use it for
 the reset button of *Settings > Usage* when it clears every meter. On the daily chart, each
 declared reset is a rule in front of the bars: thin for `"weekly"`, dashed for `"fable"`, thick for `"all"`. On the
-weekly chart and the weekly cap chart, a `↺` tops each week with a declared reset; weekly and monthly tooltips of the
-trend chart give its date and note. The gauge of the current plan week starts again from the last `"weekly"` or
+weekly chart and the weekly cap charts, a `↺` tops each week (or Fable window) with a declared reset; weekly and
+monthly tooltips of the trend chart give its date and note. The gauge of the current plan week starts again from the last `"weekly"` or
 `"all"` reset: it takes the last official % read since then and adds what was spent after that reading.
 
 **Usage promotions (`promotions`)**: while a promotion runs, the plan meters fill `multiplier` times slower (`2` =

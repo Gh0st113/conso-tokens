@@ -644,13 +644,13 @@ test('Fable (#6) : statutFable bilingue, estResetFable et masquage par défaut s
   regler('fr');
   assert.equal(
     L.statutFable(coupee),
-    'projeté (40 %) ; coupée par reset Fable le 17/11 12:00 UTC (segment retenu : depuis le 17/11 12:00 UTC)',
+    'projeté (40 %) ; coupée par un reset le 17/11 12:00 UTC (segment retenu : depuis le 17/11 12:00 UTC)',
   );
   regler('en');
   try {
     assert.equal(
       L.statutFable(coupee),
-      'projected (40 %); cut by Fable reset on 11/17 12:00 UTC (segment kept: from 11/17 12:00 UTC)',
+      'projected (40 %); cut by a reset on 11/17 12:00 UTC (segment kept: from 11/17 12:00 UTC)',
     );
   } finally {
     regler('fr');

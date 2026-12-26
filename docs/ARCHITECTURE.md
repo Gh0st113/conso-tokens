@@ -144,7 +144,8 @@ read and write files, and print. Everything else is in `lib/`; only `config`, `c
   cap is at least that one, never their sum (`null` for a reset declared without its time). A week cut by declared
   resets has one entry per part in `parties` (`[]` otherwise): the same columns for that counter alone, plus
   `debutPartie`; in the row itself, the state, the cap and its range keep describing the part with the highest local %,
-  and the use (`consomme`, `consommeSortie`) the whole week. For the current week,
+  and the use (`consomme`, `consommeSortie`) the whole week. Fable rows have `parties` too, with the columns
+  of a Fable row. A reset declared for a later date cuts nothing until then. For the current week,
   `pctDepuis`, `horsDepuis`, `plafondDepuis` and `plafondDepuisSortie` describe the meter since it last started, at the
   opening of the week or at the last declared reset (then `depuisReset`, `consommeDepuis` and `sortieDepuis` are filled
   too): the page's gauge uses them. `pctDepuis` is the last official % read since then (0 without any), which already
@@ -245,15 +246,15 @@ read and write files, and print. Everything else is in `lib/`; only `config`, `c
   - `graphiques-socle.js`: shared SVG/DOM primitives (horizontal scrolling with pinned Y axis, tooltips, axis styling,
     horizontal bars, UTC extent, empty/error markers).
   - `graphiques-plafonds.js`: weekly cap charts (all-models and Fable, sharing a common renderer; `↺` on the
-    all-models weeks with a declared reset) and UTC scatter plots (slopes and 5 h caps,
+    weeks with a declared reset) and UTC scatter plots (slopes and 5 h caps,
     sharing a common renderer; at least 22 px per day, then they scroll).
   - `graphiques-tendances.js`: the single trend chart (days, weeks or months, stacked by model) with its title and
     legend; for Claude Code, also the declared resets (lines per day, `↺` per week, tooltip per month), days without logs
     and incomplete weeks.
   - `graphiques-repartition.js`: cache reconstructions.
   - `tableaux.js`: HTML tables of the caps (weekly: sortable, one expandable row per week linked to the
-    chart, or a total and one row per counter if a reset cuts it; Fable), and the tools of the sessions table (search,
-    filters, count, CSV button).
+    chart, or a total and one row per counter if a reset cuts it; Fable: simple rows, cut the same
+    way), and the tools of the sessions table (search, filters, count, CSV button).
   - `graphiques.js`: thin barrel re-exporting chart/table renderers and pure helpers (bundled D3 v7 in
     `vendor/d3.v7.min.js`).
   - `app.js`: UI orchestration, data loading, filters, language, unit and folder-name switches, observers and redraws.

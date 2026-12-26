@@ -883,9 +883,11 @@
             Fable ; dans le tableau, le consommé reste en dollars. </span><span lang="en">Tokens view: bar and dot in
             Fable output tokens; in the table, usage stays in dollars. </span></span><span><span lang="fr">Barre :
             consommé Fable sur ce PC (réponses principales et conseiller). Point plein : limite hebdo Fable
-            atteinte ; point creux : projection depuis le dernier relevé du % hebdo Fable.</span><span lang="en">Bar:
-            Fable usage on this PC (main replies and advisor). Solid dot: Fable weekly limit reached; hollow dot:
-            projection from the last Fable weekly % reading.</span></span></p>
+            atteinte ; point creux : projection depuis le dernier relevé du % hebdo Fable. Fenêtre coupée par un reset
+            (↺) : une barre par compteur, et un point si son plafond est connu.</span><span lang="en">Bar: Fable usage
+            on this PC (main replies and advisor). Solid dot: Fable weekly limit reached; hollow dot: projection from
+            the last Fable weekly % reading. Window cut by a reset (↺): one bar per counter, and a dot if its cap is
+            known.</span></span></p>
           <div class="cc-legend">
             <span><i class="cc-sw-doux"></i><span><span lang="fr">consommé Fable (ce PC)</span><span lang="en">Fable
               used (this PC)</span></span></span>
@@ -895,9 +897,11 @@
               cap</span></span></span>
             <span data-promo-legende hidden><i class="cc-bande-promo"></i><span><span lang="fr">promotion
               déclarée</span><span lang="en">declared promotion</span></span></span>
+            <span data-reset-legende hidden><span aria-hidden="true">↺</span><span><span lang="fr">fenêtre avec un reset
+              déclaré</span><span lang="en">window with a declared reset</span></span></span>
           </div>
           <div class="cc-chart cc-short dash-skeleton" data-draw="chPlafondFable"></div>
-          <div class="cc-table-box">
+          <div class="cc-table-box cc-plafond-table">
             <table>
               <thead><tr>
                 <th><span lang="fr">Fenêtre dès le</span><span lang="en">Window from</span></th>

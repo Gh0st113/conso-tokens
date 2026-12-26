@@ -82,7 +82,7 @@ function detailsPlafond(r, ctx, multi) {
     [tr('tip.100'), r.etat === 'reset' ? '' : libelles.etatSeul(r), 'compteur'],
     [tr('detail.fourchette'), fourchette && libelles.incertaine(r) ? `${fourchette} (${tr('detail.incertaine')})`
       : fourchette, 'compteur'],
-    [tr('tip.plafond'), plafond === null && borne !== null ? `${tr('tip.au.moins')} ${ctx.fmt(borne)}` : '',
+    [tr('tip.plafond'), plafond === null && borne ? `${tr('tip.au.moins')} ${ctx.fmt(borne)}` : '',
       'compteur'],
     enJetons ? [tr('detail.plafondUsd'), siVu(plafond, ctx.usd), 'compteur']
       : [tr('detail.plafondSortie'), siVu(sortie, ctx.compact), 'compteur'],
@@ -218,6 +218,24 @@ export function dessinerTablePlafond(corpsTableau, ctx) {
   }
 }
 
+// Fenêtre Fable coupée par un reset : son total, puis une ligne par compteur, au même format que la semaine
+function lignesFenetreCoupee(r, ctx, multi, montantsDe) {
+  const { parties } = r;
+  const tete = noeud('tr', 'cc-plafond-groupe',
+    cellule('', r.semaine), cellule('', petit(libelles.compteurs(parties.length))),
+    cellule('cc-num', ctx.usd(Number(r.consomme)), petit(tr('plafond.auTotal'))), cellule('cc-num'),
+    cellule('cc-num cc-hide-narrow'));
+  tete.dataset.key = r.debutFenetre;
+  return [tete, ...parties.map((p, i) => {
+    const etat = libelles.etatHebdo(p), promo = libelles.promo(p);
+    const ligne = noeud('tr', `cc-plafond-partie${i < parties.length - 1 ? ' cc-plafond-groupe' : ''}`,
+      cellule('', petit(nomPartie(parties, i, ctx, multi))),
+      cellule('', noeud('span', `cc-pastille cc-${etat.ton}`, etat.texte), ...(promo ? [petit(promo)] : [])));
+    remplirLigne(ligne, montantsDe(p));
+    return ligne;
+  })];
+}
+
 export function dessinerTablePlafondFable(corpsTableau, ctx) {
   const tableFable = ctx.table('plafondsFable');
   corpsTableau.replaceChildren();
@@ -228,15 +246,22 @@ export function dessinerTablePlafondFable(corpsTableau, ctx) {
   const fenetres = semainesDansPeriode(tableFable.data, ctx.periode, 'semaine', ctx.dernierJour());
   synchroniserBoutonCsv('plafondFable', fenetres.length > 0);
   const multi = multiAnnees(fenetres.map(r => r.semaine));
+  const montants = r => [
+    [ctx.usd(Number(r.consomme)), 'cc-num'],
+    [r.plafond == null ? '' : ctx.usd(Number(r.plafond)), 'cc-num'],
+    [r.sortie == null ? '' : ctx.compact(Number(r.sortie)), 'cc-num cc-hide-narrow'],
+  ];
   for (const r of fenetres) {
+    if (r.parties?.length) {
+      corpsTableau.append(...lignesFenetreCoupee(r, ctx, multi, montants));
+      continue;
+    }
     const ligne = document.createElement('tr');
     ligne.dataset.key = r.debutFenetre || r.semaine;
     remplirLigne(ligne, [
       [r.semaine],
       [libelles.statutFable(r, iso => ctx.dateHeureParis(instantUtc(iso), multi))],
-      [ctx.usd(Number(r.consomme)), 'cc-num'],
-      [r.plafond == null ? '' : ctx.usd(Number(r.plafond)), 'cc-num'],
-      [r.sortie == null ? '' : ctx.compact(Number(r.sortie)), 'cc-num cc-hide-narrow'],
+      ...montants(r),
     ]);
     corpsTableau.append(ligne);
   }

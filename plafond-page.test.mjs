@@ -5,9 +5,11 @@ import { test, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { ctx as ctxPage, etat } from './page/contexte.js';
 import { LANGUES } from './page/dico.js';
-import { dessinerPentes, dessinerPlafond, dessinerPlafond5h } from './page/graphiques-plafonds.js';
+import {
+  dessinerPentes, dessinerPlafond, dessinerPlafond5h, dessinerPlafondFable,
+} from './page/graphiques-plafonds.js';
 import { libelles } from './page/libelles.js';
-import { dessinerTablePlafond, trierPlafonds } from './page/tableaux.js';
+import { dessinerTablePlafond, dessinerTablePlafondFable, trierPlafonds } from './page/tableaux.js';
 import { Noeud, chargerD3, creerDocument } from './tests-dom.mjs';
 
 let avant;
@@ -310,6 +312,114 @@ test('semaine coupée : triée sur la plus haute valeur écrite dans ses lignes'
     assert.deepEqual(trier(-1).map(r => r.semaine), ['2026-12-20', '2026-12-13'], champ);
     assert.deepEqual(trier(1).map(r => r.semaine), ['2026-12-13', '2026-12-20'], champ);
   }
+});
+
+// Fenêtre Fable du 20 décembre, inventée : 50 $ atteints, puis 30 $ à 40 % (75 $ projetés)
+const compteurFable = champs => ({
+  semaine: '2026-12-20', debutFenetre: '2026-12-20T10:00', etat: 'atteint', pct: null, enCours: false, plafond: 50,
+  sortie: 500_000, promo: null, multiplicateur: null, consomme: 50, consommeSortie: 500_000, borneBasse: null,
+  borneBasseSortie: null, ...champs,
+});
+const FENETRE = compteurFable({
+  enCours: true, consomme: 80, consommeSortie: 800_000, coupeePremier: '2026-12-23T15:10',
+  coupeeDepuis: '2026-12-20T10:00', parties: [
+    compteurFable({ debutPartie: '2026-12-20T10:00' }),
+    compteurFable({
+      debutPartie: '2026-12-23T15:10', etat: 'projete', pct: 40, enCours: true, consomme: 30, consommeSortie: 300_000,
+      plafond: 75, sortie: 750_000,
+    }),
+  ],
+});
+const SEULE = compteurFable({ semaine: '2026-12-13', debutFenetre: '2026-12-13T10:00', parties: [] });
+
+test('tableau Fable, fenêtre coupée : total en tête, puis une ligne par compteur', () => {
+  const lire = (...fenetres) => {
+    const corps = new Noeud('tbody');
+    dessinerTablePlafondFable(corps, contexte({ plafondsFable: ok(fenetres) }));
+    return corps.enfants.map(l => textes(l).map(propre));
+  };
+  const attendu = [
+    ['2026-12-20', '2 compteurs', '80 $au total', '', ''],
+    ['avant le reset du 23 déc.', 'atteint', '50 $', '50 $', '500 k'],
+    ['depuis le reset du 23 déc.', 'à 40 %', '30 $', '75 $', '750 k'],
+  ];
+  const seule = ['2026-12-13', 'atteint', '50 $', '50 $', '500 k'];
+  assert.deepEqual(lire(SEULE, FENETRE), [seule, ...attendu]);
+  etat.unite = 'jetons';
+  assert.deepEqual(lire(FENETRE), attendu, 'le consommé du tableau reste en dollars');
+  regler('en');
+  const [, muette] = FENETRE.parties;
+  const sansPlafond = {
+    ...muette, etat: 'pasAtteint', pct: null, enCours: false, plafond: null, sortie: null, promo: 'pure',
+    multiplicateur: 2,
+  };
+  assert.deepEqual(lire({ ...FENETRE, parties: [FENETRE.parties[0], sansPlafond] }), [
+    ['2026-12-20', '2 counters', '$80in total', '', ''],
+    ['before the reset on Dec 23', 'reached', '$50', '$50', '500K'],
+    ['after the reset on Dec 23', 'no readingpromo ×2', '$30', '', ''],
+  ]);
+  regler('fr');
+  const { parties: _, ...ancienne } = FENETRE;
+  assert.match(lire(ancienne)[0][1], /coupée par un reset le 23 déc.*segment retenu/, 'export d\'avant les parties');
+});
+
+test('graphique Fable, fenêtre coupée : une barre et un plafond par compteur dans l\'unité choisie, et ↺', () => {
+  globalThis.document.getElementById = () => null; // sans la carte, que ce dessin affiche ou masque
+  const lire = (...fenetres) => {
+    const carte = new Noeud('section'), el = new Noeud('div'), legende = new Noeud('span');
+    carte.className = 'cc-card';
+    legende.setAttribute('data-reset-legende', '');
+    carte.append(legende, el);
+    dessinerPlafondFable(el, contexte({ plafondsFable: ok(fenetres), promotions: ok([]) }));
+    const noeuds = el.tous(), zone = noeuds.filter(n => n.ecouteurs?.pointermove).at(-1);
+    zone.ecouteurs.pointermove.call(zone, {});
+    return {
+      hauteurs: noeuds.filter(n => n.tagName === 'rect' && n.getAttribute('fill') === 'var(--cc-serie-0)')
+        .map(n => Number(n.getAttribute('height'))),
+      points: noeuds.filter(n => n.tagName === 'circle').length,
+      courbes: noeuds.filter(n => n.tagName === 'path' && n.getAttribute('stroke') === 'var(--cc-serie-0)')
+        .map(n => n.getAttribute('d').split('L').map(p => Number.parseFloat(p.replace('M', '')))),
+      reperes: noeuds.filter(n => n.tagName === 'text' && n.textContent === '↺').length,
+      legende: !legende.hidden, bulle: el.querySelector('.cc-tip').enfants.slice(1).map(n => propre(n.textContent)),
+    };
+  };
+  const { hauteurs, bulle, courbes, ...reste } = lire(SEULE, FENETRE);
+  assert.equal(courbes.length, 1);
+  assert.equal(courbes[0].length, 3, 'la courbe passe par chaque compteur');
+  assert.deepEqual(courbes[0], courbes[0].toSorted((a, b) => a - b), 'dans l\'ordre');
+  assert.deepEqual(reste, { points: 3, reperes: 1, legende: true });
+  assert.equal(hauteurs.length, 3);
+  assert.ok(Math.abs(hauteurs[1] / hauteurs[2] - 50 / 30) < 0.01, 'barres de 50 $ et 30 $');
+  assert.deepEqual(bulle, [
+    'avant le reset du 23 déc. : atteint · 50 $ / 50 $', 'depuis le reset du 23 déc. : à 40 % · 30 $ / 75 $',
+    'Consommé : 80 $',
+  ]);
+  etat.unite = 'jetons';
+  assert.deepEqual(lire(FENETRE).bulle, [
+    'avant le reset du 23 déc. : atteint · 500 k / 500 k', 'depuis le reset du 23 déc. : à 40 % · 300 k / 750 k',
+    'Consommé (sortie) : 800 k', 'Consommé en $ : 80 $',
+  ]);
+  etat.unite = 'usd';
+  // Plafond inconnu : pas de point ; « au moins » le compteur le plus coûteux, sauf 0 $, qui ne dirait rien
+  const inconnu = champs => compteurFable({ plafond: null, sortie: null, etat: 'pasAtteint', pct: 40, ...champs });
+  const ailleurs = lire({ ...FENETRE, parties: [
+    inconnu({ debutPartie: '2026-12-20T10:00', consomme: 0, borneBasse: 30 }), FENETRE.parties[1],
+  ] });
+  assert.equal(ailleurs.points, 1);
+  assert.equal(ailleurs.bulle[0], 'avant le reset du 23 déc. : fini à 40 % · 0 $ / au moins 30 $');
+  for (const [borneBasse, attendu] of [[0, false], [0.4, true]]) {
+    const { bulle: lue } = lire(inconnu({ consomme: borneBasse, borneBasse, parties: [] }));
+    assert.equal(lue.some(l => l.includes('au moins')), attendu, lue.join(' | '));
+    const detail = lireCoupee(ligne('2026-12-20', { borneBasse }))[1];
+    assert.equal(detail.textContent.includes('au moins'), attendu);
+  }
+  const entiere = lire(SEULE);
+  assert.deepEqual([entiere.hauteurs.length, entiere.points, entiere.reperes, entiere.legende], [1, 1, 0, false]);
+  assert.deepEqual(entiere.bulle, ['100 % Fable : atteint', 'Consommé : 50 $', 'Plafond : 50 $']);
+  const { parties: _, ...ancienne } = FENETRE;
+  const vieille = lire(ancienne);
+  assert.match(vieille.bulle[0], /coupée par un reset le/);
+  assert.deepEqual([vieille.hauteurs.length, vieille.points], [1, 1]);
 });
 
 test('crédits Fable : dans l\'unité du consommé juste au-dessus, tableau et infobulle', () => {
