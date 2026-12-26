@@ -77,7 +77,7 @@ will end up at this pace.
 
 **Claude Code only.** The estimated weekly cap, at API prices, against what you used.
 
-![Claude Code: estimated weekly cap over eight weeks, above what each one used][plafond]
+![Claude Code: estimated weekly cap over eight weeks; the one cut by a reset has two bars and a ↺ mark][plafond]
 
 ### Which models cost the most?
 
@@ -90,7 +90,7 @@ sessions.
 
 **Claude Code view.** Per day, week or month, in dollars or in tokens.
 
-![Claude Code: cost per plan week, stacked by model][tendances]
+![Claude Code: cost per plan week, stacked by model, with ↺ under the week of the reset][tendances]
 
 ### At what times of day?
 

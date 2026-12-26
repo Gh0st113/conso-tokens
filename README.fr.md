@@ -77,7 +77,7 @@ La barre montre ce qui est consommé, le trait vertical la part de la semaine d�
 
 **Claude Code seulement.** Le plafond estimé de chaque semaine, au prix de l'API, face à ce que vous avez consommé.
 
-![Claude Code : plafond hebdo estimé de huit semaines, au-dessus du consommé de chacune][plafond]
+![Claude Code : plafond hebdo estimé de huit semaines ; celle coupée par un reset a deux barres et un repère ↺][plafond]
 
 ### Quels modèles coûtent le plus ?
 
@@ -90,7 +90,7 @@ sessions.
 
 **Vue Claude Code.** Par jour, par semaine ou par mois, en dollars ou en jetons.
 
-![Claude Code : coût par semaine de forfait, empilé par modèle][tendances]
+![Claude Code : coût par semaine de forfait, empilé par modèle, avec ↺ sous la semaine du reset][tendances]
 
 ### À quelles heures ?
 
