@@ -10,6 +10,8 @@ All notable changes to `conso-tokens` are listed here. The format follows
 
 - Antigravity view: a quota whose week has not started yet says so. Antigravity opens the week of each quota on its first
   use, not at a fixed time: until then the card used to show a temporary reset date as if the week was running.
+- Demo (`serve --demo`): Mythos answers, the Fable weekly cap card, and a full reset used in a busy week, so that the
+  cards that depend on them can be seen without real data.
 
 ### Changed
 

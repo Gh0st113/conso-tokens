@@ -33,9 +33,9 @@ node comparer-ccusage.mjs        # optional, clone only (not in `files`): per-da
 (git-ignored; template `config.exemple.json`). For the installed npm package, the base folder is `~/.conso-tokens/`
 instead; `CONSO_TOKENS_DIR` replaces it in both cases (absolute path or `~/…`).
 
-Simulated data, isolated from your real logs and `config.local.json`: `demo/generer-demo.mjs`, see "Demo" in `README.md`
-(set `HOME`, `USERPROFILE` and `CONSO_TOKENS_DIR` to the demo folder: `os.homedir()` reads `USERPROFILE` on Windows and
-`HOME` on Linux/macOS).
+Simulated data, isolated from your real logs and `config.local.json`: `demo/generer-demo.mjs`, see "Try with
+simulated data" in `README.md`. Set `HOME` and `USERPROFILE` to the demo folder (`os.homedir()` reads `USERPROFILE` on
+Windows and `HOME` on Linux/macOS) and `CONSO_TOKENS_DIR` to its `.conso-tokens` folder, where the demo's config is.
 
 ## Pipeline
 
@@ -110,9 +110,10 @@ names); fix it when you touch it, in a change of its own if it is more than form
   ceilings (`PLAFONDS`) that may only go down; lower a ceiling when you shorten lines.
 - `empreintes.test.mjs` (root) aggregates and exports the demo under a frozen clock and compares the fingerprint of
   every file with the recorded one: another AI source must not change the Claude Code exports by a byte. After an
-  intended change of the tables, check that only the expected files differ, then record the new fingerprints. A second
-  scenario (invented plans, promotion, resets, Fable readings) fills the tables the demo leaves empty; a third one
-  records the `…_antigravity` tables of the demo.
+  intended change of the tables, check that only the expected files differ, then record the new fingerprints. The
+  scenarios take the reset from the demo's config: undeclared, the checks would report it. A second scenario fills the
+  tables the demo leaves empty (invented plans and promotion) and adds `weekly` and `fable` resets and one manual
+  reading; a third one records the `…_antigravity` tables of the demo.
 - `agregats`, `hebdo` and `tables` tests are pure: small hand-written answers or readings, with expected values worked
   out by hand (e.g. 50,000 Opus 5.5 output tokens = $1). Add a case there when you change a rule.
 - `libelles.test.mjs` (root) imports `page/libelles.js` and `page/dico.js` directly as ES modules: each code must give

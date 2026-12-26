@@ -379,12 +379,14 @@ clone). Sans le serveur Node local, la carte **Actualiser** reste masquée autom
 <summary><strong>Essayer avec des données simulées</strong> (génération et inspection manuelles)</summary>
 
 `serve --demo` (ci-dessus, ou `node cli.mjs serve --demo` dans un clone) génère 8 semaines fictives à graine fixe avec
-un journal sonar simulé (~180 $ de plafond) et des conversations Antigravity simulées, garde le bouton **Actualiser**
-fonctionnel et supprime le dossier temporaire à l'arrêt.
+un journal sonar simulé (~180 $ de plafond, ~120 $ pour Fable), des réponses Fable et Mythos, un reset complet utilisé
+vers 90 % d'une semaine chargée et des conversations Antigravity simulées. Il garde le bouton **Actualiser** fonctionnel
+et supprime le dossier temporaire à l'arrêt.
 
-Pour générer et inspecter les fichiers simulés manuellement dans un dossier de votre choix, lancez
-`demo/generer-demo.mjs` directement via `CONSO_TOKENS_DIR`. Pointé sur le dossier `.conso-tokens` de la démo, il prend
-aussi la config de la démo, qui allume `antigravity` :
+Pour générer et inspecter les fichiers simulés manuellement, lancez `demo/generer-demo.mjs` avec un dossier de votre
+choix, puis pointez `CONSO_TOKENS_DIR` sur le dossier `.conso-tokens` qu'il contient. `update` et `serve` prennent alors
+la config de la démo, qui allume `antigravity` et déclare le reset simulé (sans lui, les contrôles signalent un reset
+probable) :
 
 ```powershell
 # PowerShell
