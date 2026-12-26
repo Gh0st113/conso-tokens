@@ -1,4 +1,5 @@
 // DOM réduit au strict nécessaire et vrai D3, pour que les tests dessinent les graphiques de la page sans navigateur.
+import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 
@@ -90,4 +91,20 @@ export function chargerD3() {
   const bac = {};
   vm.runInNewContext(readFileSync(new URL('./page/vendor/d3.v7.min.js', import.meta.url), 'utf8'), bac);
   return bac.d3;
+}
+
+// ↺ sous la date, dans le cadre, et dans la zone qui affiche l'infobulle. L'axe est une ligne à 0 : ses dates sont
+// écrites jusqu'à 18 px plus bas
+export function sousLaDate(noeuds, marques) {
+  const nombre = (n, nom) => Number(n.getAttribute(nom));
+  const hauteur = Number(noeuds.find(n => n.tagName === 'svg').getAttribute('viewBox').split(' ')[3]);
+  const axe = Math.max(...noeuds.filter(n => n.tagName === 'g')
+    .map(n => Number(/^translate\(0,([\d.]+)\)$/.exec(n.getAttribute('transform') ?? '')?.[1] ?? 0)));
+  const zones = noeuds.filter(n => n.ecouteurs.pointermove);
+  for (const marque of marques) {
+    const x = nombre(marque, 'x'), y = nombre(marque, 'y');
+    assert.ok(y - 12 >= axe + 18 && y + 4 <= hauteur, `repère à ${y}, axe à ${axe}, cadre de ${hauteur}`);
+    assert.ok(zones.some(z => x > nombre(z, 'x') && x < nombre(z, 'x') + nombre(z, 'width')
+      && y <= nombre(z, 'y') + nombre(z, 'height')), 'pas d\'infobulle sur le repère');
+  }
 }

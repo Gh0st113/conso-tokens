@@ -245,11 +245,12 @@ read and write files, and print. Everything else is in `lib/`; only `config`, `c
     totals, folder anonymity, session filters, CSV encoding and the CSV files of the caps).
   - `graphiques-socle.js`: shared SVG/DOM primitives (horizontal scrolling with pinned Y axis, tooltips, axis styling,
     horizontal bars, UTC extent, empty/error markers).
-  - `graphiques-plafonds.js`: weekly cap charts (all-models and Fable, sharing a common renderer; `↺` on the
-    weeks with a declared reset) and UTC scatter plots (slopes and 5 h caps,
+  - `graphiques-plafonds.js`: weekly cap charts (all-models and Fable, sharing a common renderer; `↺` under
+    the date of the weeks with a declared reset) and UTC scatter plots (slopes and 5 h caps,
     sharing a common renderer; at least 22 px per day, then they scroll).
   - `graphiques-tendances.js`: the single trend chart (days, weeks or months, stacked by model) with its title and
-    legend; for Claude Code, also the declared resets (lines per day, `↺` per week, tooltip per month), days without logs
+    legend; for Claude Code, also the declared resets (lines per day, `↺` under the date per week, tooltip per month), days
+    without logs
     and incomplete weeks.
   - `graphiques-repartition.js`: cache reconstructions.
   - `tableaux.js`: HTML tables of the caps (weekly: sortable, one expandable row per week linked to the

@@ -37,8 +37,10 @@ All notable changes to `conso-tokens` are listed here. The format follows
   whole week with the cap of one part, so the cap looked exceeded. Click Refresh once to get it. The CSV keeps one row
   per week.
 - Fable weekly cap, window cut by a declared `fable` or `all` reset: same change. The table gives the total, then one row
-  per counter; the chart shows one bar per counter, and its cap if known, with a `↺` above them. Click Refresh once to
-  get it.
+  per counter; the chart shows one bar per counter, and its cap if known. Click Refresh once to get it.
+- Trend chart by week, weekly cap and Fable weekly cap: the `↺` of a declared reset now sits under the date of the week.
+  It used to stand above the bars and the caps, sometimes far from the week it marks. With several resets in one week,
+  it also gives their number (`↺×4`).
 
 ### Fixed
 

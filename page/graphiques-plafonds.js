@@ -7,7 +7,9 @@ import {
   JOUR_MS, compteursDe, domaineYNuage, estSilence, forfaitLigne, grouperNuageParJour, horsPC,
   nomPartie, nombreOuNul, suitesEtPontsPlafond,
 } from './graphiques-calcul.js';
-import { creerDefilement, creerInfobulle, largeurGraphe, stylerAxe } from './graphiques-socle.js';
+import {
+  creerDefilement, creerInfobulle, dessinerReperesReset, largeurGraphe, stylerAxe,
+} from './graphiques-socle.js';
 import { phrases } from './vue-outils.js';
 
 function couleurFondPointPlafond(r) {
@@ -56,7 +58,7 @@ function dessinerGraphePlafond(el, ctx, { rows, hauteur, nbTicksY, avecForfaits,
   const mesures = rows.flatMap(compteursDe);
   const coupees = rows.filter(r => !libelles.vide(r.coupeePremier) || r.etat === 'reset');
   basculerLegende(el, 'reset', coupees.length > 0);
-  const marges = { t: coupees.length ? 38 : 22, r: 12, b: 26, l: 50 };
+  const marges = { t: 22, r: 12, b: coupees.length ? 42 : 26, l: 50 };
   const paddingX = 0.3;
   const largeur = largeurGraphe(el, rows.length, 44, marges, paddingX);
   const x = d3.scaleBand(rows.map(r => r.cleBande), [marges.l, largeur - marges.r]).padding(paddingX);
@@ -163,11 +165,8 @@ function dessinerGraphePlafond(el, ctx, { rows, hauteur, nbTicksY, avecForfaits,
     .attr('fill', avecForfaits ? couleurTexte : 'var(--color-fg)')
     .style('font-size', 'var(--cds-font-size-caption)');
 
-  // Repère de reset au-dessus de la plus haute barre et de l'étiquette du plus haut plafond
-  const hautMesure = r => Math.min(y(r.consomme) - 6, r.plafond == null ? Infinity : y(r.plafond) - 24);
-  svg.append('g').selectAll('text').data(coupees).join('text').text('↺')
-    .attr('x', centreX).attr('y', r => Math.min(...compteursDe(r).map(hautMesure)))
-    .attr('text-anchor', 'middle').attr('fill', 'var(--color-fg)').style('font-size', '16px');
+  // Un reset de moins que de compteurs ; sans parties (ancien export, reset sans heure), le nombre est inconnu : ↺ seul
+  dessinerReperesReset(svg, coupees, { x: centreX, hauteur, nombre: r => (r.parties?.length ?? 0) - 1 });
 
   const infobulle = creerInfobulle(el, ctx);
   svg.append('g').selectAll('rect').data(rows).join('rect')
@@ -175,7 +174,7 @@ function dessinerGraphePlafond(el, ctx, { rows, hauteur, nbTicksY, avecForfaits,
     .attr('x', r => x(r.cleBande))
     .attr('width', x.bandwidth())
     .attr('y', marges.t)
-    .attr('height', hauteur - marges.t - marges.b)
+    .attr('height', hauteur - marges.t) // date et repère de reset compris
     .attr('fill', 'transparent')
     .on('pointermove', (ev, r) => {
       const { entete, lignes } = contenuInfobulle(r, multi);
