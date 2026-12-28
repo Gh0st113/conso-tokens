@@ -13,6 +13,11 @@ export const nombreOuNul = v => (v == null ? null : Number(v));
 // Somme où null veut dire « inconnu » : elle le reste tant qu'aucune valeur n'est connue, au lieu de devenir un faux 0
 export const ajouterConnu = (somme, valeur) => (valeur == null ? somme : (somme ?? 0) + Number(valeur));
 
+// Une somme sans aucune réponse est un vrai 0 ; avec des réponses dont aucune n'a la valeur, elle est inconnue
+export const sommer = (lignes, champ) => (
+  lignes.reduce((somme, r) => ajouterConnu(somme, r[champ]), lignes.length ? null : 0)
+);
+
 export const estSilence = r => r.silence === true || r.silence === 'true';
 
 export const forfaitLigne = r => (libelles.vide(r?.forfait) ? '' : String(r.forfait));

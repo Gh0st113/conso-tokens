@@ -1,6 +1,7 @@
 // Carte stellaire de la rétrospective : un point par jour, une colonne par semaine, du lundi au dimanche. Les deux
 // records y sont annotés, et des boutons isolent un modèle.
 import { noeud } from './vue-outils.js';
+import { rangSemaine } from './donnees.js';
 import { ACTIF, INCONNU } from './recap-calcul.js';
 import { arrondi, svg, teinte } from './recap-svg.js';
 
@@ -10,8 +11,6 @@ const RAYON_MIN = 2.3, RAYON_PLUS = 4.7, RAYON_REPOS = 1.7;
 const LIGNES_NOTES = [186, 208];
 // Chasse fixe : largeur d'un caractère à la taille des annotations (recap.css)
 const LARGEUR_CARACTERE = 6.4, ECART_NOTE = 6;
-
-const lundiEnTete = jour => (new Date(`${jour}T12:00:00Z`).getUTCDay() + 6) % 7;
 
 // Deux annotations sur deux lignes : le trait de la plus basse ne doit pas barrer le texte de la plus haute.
 // notes : [{ x, texte }] ; rend, pour chacune, sa ligne (0 ou 1) et son côté (1 : texte à droite du trait).
@@ -135,7 +134,7 @@ function montrerFin(cadre, x, largeur) {
 }
 
 export function dessinerCarte({ bilan, ecriture }) {
-  const decalage = lundiEnTete(bilan.jours[0].jour), noms = bilan.modeles.map(m => m.modele);
+  const decalage = rangSemaine(bilan.jours[0].jour), noms = bilan.modeles.map(m => m.modele);
   const places = bilan.jours.map((jour, i) => ({
     jour, x: GAUCHE + Math.floor((i + decalage) / 7) * PAS_X, y: HAUT + ((i + decalage) % 7) * PAS_Y,
   }));

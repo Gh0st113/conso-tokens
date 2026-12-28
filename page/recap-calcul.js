@@ -1,43 +1,29 @@
 // Rétrospective (#192) : tables d'une source → bilan d'une année. Aucun affichage, aucun texte, aucune couleur : les
 // dessins reçoivent ce bilan et ne recalculent rien. Une source à la fois, jamais les deux additionnées.
 // null veut dire « inconnu », jamais 0. Module sans DOM, testable directement sous Node.
-import { ajouterJoursISO, fuseauDonnees, jourParisMoment, sessionsDansPeriode } from './donnees.js';
-import { ajouterConnu } from './graphiques-calcul.js';
+import {
+  ajouterJoursISO, dansPeriode, fuseauDonnees, jourParisMoment, rangSemaine, sessionsDansPeriode,
+} from './donnees.js';
+import { sommer } from './graphiques-calcul.js';
 
 const MODELES_NOMMES = 3;
+const TOTAUX = ['appels', 'cout', 'jetons', 'lectureCache'];
 // Quart de nuit : de 0 h à 6 h
 export const FIN_NUIT = 6;
 // État d'un jour ou d'un mois ; inconnu : hors des relevés, ou trou déclaré dans les journaux
 export const ACTIF = 'actif', REPOS = 'repos', INCONNU = 'inconnu';
 
 const lignesDe = table => (table?.status === 'ok' ? table.data : []);
-const deLAnnee = (lignes, annee) => lignes.filter(r => r.jour.startsWith(`${annee}-`));
-const indexJour = jour => (new Date(`${jour}T12:00:00Z`).getUTCDay() + 6) % 7; // 0 : lundi
 
 // Années où cette source a au moins une réponse
 export const anneesActives = tables => (
   [...new Set(lignesDe(tables.modeles).filter(r => r.appels > 0).map(r => r.jour.slice(0, 4)))].sort()
 );
 
-const vide = () => ({ appels: 0, cout: null, jetons: null, lectureCache: null });
-function ajouter(somme, ligne) {
-  somme.appels += ligne.appels;
-  for (const champ of ['cout', 'jetons', 'lectureCache']) somme[champ] = ajouterConnu(somme[champ], ligne[champ]);
-}
-
-// Sommes par clé, dans l'ordre d'arrivée
-function regrouper(lignes, cleDe) {
-  const groupes = new Map();
-  for (const ligne of lignes) {
-    const cle = cleDe(ligne);
-    if (!groupes.has(cle)) groupes.set(cle, vide());
-    ajouter(groupes.get(cle), ligne);
-  }
-  return groupes;
-}
-
 // Du plus cher au moins cher ; coût inconnu en dernier, départagé par les réponses
-const parCout = ([, a], [, b]) => (b.cout ?? -1) - (a.cout ?? -1) || b.appels - a.appels;
+const totauxParModele = lignes => [...Map.groupBy(lignes, r => r.modele)]
+  .map(([modele, siennes]) => ({ modele, cout: sommer(siennes, 'cout'), appels: sommer(siennes, 'appels') }))
+  .sort((a, b) => (b.cout ?? -1) - (a.cout ?? -1) || b.appels - a.appels);
 
 // Indice du plus grand nombre, le premier à égalité ; null si tout vaut 0
 function indiceMax(nombres) {
@@ -47,9 +33,8 @@ function indiceMax(nombres) {
 
 // Les modèles les plus chers de l'année, dans l'ordre où ils sont apparus
 function modelesPrincipaux(lignes) {
-  const nommes = [...regrouper(lignes, r => r.modele)].sort(parCout).slice(0, MODELES_NOMMES);
-  return nommes.map(([modele, somme]) => ({
-    modele, cout: somme.cout, depuis: lignes.filter(r => r.modele === modele).map(r => r.jour).sort()[0],
+  return totauxParModele(lignes).slice(0, MODELES_NOMMES).map(({ modele, cout }) => ({
+    modele, cout, depuis: lignes.filter(r => r.modele === modele).map(r => r.jour).sort()[0],
   })).sort((a, b) => a.depuis.localeCompare(b.depuis));
 }
 
@@ -67,11 +52,10 @@ function calendrier(tables, lignes, annee) {
   const parJour = Map.groupBy(lignes, r => r.jour);
   const jours = [];
   for (let jour = `${annee}-01-01`; jour <= `${annee}-12-31`; jour = ajouterJoursISO(jour, 1)) {
-    const modeles = [...regrouper(parJour.get(jour) ?? [], r => r.modele)].sort(parCout);
-    if (modeles.length) {
-      const somme = vide();
-      for (const [, v] of modeles) ajouter(somme, v);
-      jours.push({ jour, etat: ACTIF, appels: somme.appels, cout: somme.cout, modele: modeles[0][0] });
+    const duJour = parJour.get(jour);
+    if (duJour) {
+      const { modele } = totauxParModele(duJour)[0];
+      jours.push({ jour, etat: ACTIF, appels: sommer(duJour, 'appels'), cout: sommer(duJour, 'cout'), modele });
     } else {
       const connu = jour >= du && jour <= au && !trous.has(jour);
       const valeur = connu ? 0 : null;
@@ -92,21 +76,20 @@ function plusLongueSerie(jours) {
   return record;
 }
 
-// Une ligne par mois : son état, son total et les parts des modèles nommés, le reste réuni sous modele: null
+// Une ligne par mois : son état, son total et les parts des modèles nommés, le reste réuni sous modele: null. Sans
+// réponse, un seul jour inconnu suffit à rendre le mois inconnu : 0 $ serait une affirmation fausse.
 function spectre(jours, lignes, noms) {
   const parMois = Map.groupBy(lignes, r => r.jour.slice(0, 7));
   return [...Map.groupBy(jours, j => j.jour.slice(0, 7))].map(([mois, sesJours]) => {
     const duMois = parMois.get(mois) ?? [];
     if (!duMois.length) {
-      const etat = sesJours.every(j => j.etat === INCONNU) ? INCONNU : REPOS;
+      const etat = sesJours.some(j => j.etat === INCONNU) ? INCONNU : REPOS;
       return { mois, etat, cout: etat === REPOS ? 0 : null, parts: [] };
     }
-    const total = vide();
-    duMois.forEach(r => ajouter(total, r));
-    const sommes = regrouper(duMois, r => (noms.includes(r.modele) ? r.modele : null));
-    const parts = [...noms, null].filter(m => sommes.get(m)?.cout > 0)
-      .map(m => ({ modele: m, cout: sommes.get(m).cout }));
-    return { mois, etat: ACTIF, cout: total.cout, parts };
+    const groupes = Map.groupBy(duMois, r => (noms.includes(r.modele) ? r.modele : null));
+    const parts = [...noms, null].map(modele => ({ modele, cout: sommer(groupes.get(modele) ?? [], 'cout') }))
+      .filter(part => part.cout > 0);
+    return { mois, etat: ACTIF, cout: sommer(duMois, 'cout'), parts };
   });
 }
 
@@ -114,19 +97,20 @@ function spectre(jours, lignes, noms) {
 function rythmeHoraire(tables, annee) {
   if (tables.heures?.status !== 'ok') return null;
   const heures = Array(24).fill(0);
-  for (const r of deLAnnee(tables.heures.data, annee)) heures[r.heure] += r.appels;
+  for (const r of dansPeriode(tables.heures.data, annee)) heures[r.heure] += r.appels;
   const total = heures.reduce((s, n) => s + n, 0);
   if (!total) return null;
   return { heures, pic: indiceMax(heures), nuit: heures.slice(0, FIN_NUIT).reduce((s, n) => s + n, 0) / total };
 }
 
+// Réponses par jour de la semaine ; null pour un jour de la semaine jamais observé
 function rythmeHebdo(jours) {
-  const appels = Array(7).fill(0);
-  for (const j of jours) appels[indexJour(j.jour)] += j.appels ?? 0;
+  const parRang = Map.groupBy(jours, j => rangSemaine(j.jour));
+  const appels = Array.from({ length: 7 }, (_, rang) => sommer(parRang.get(rang), 'appels'));
   return { appels, pic: indiceMax(appels) };
 }
 
-function plusLongueActivite(ligne) {
+function lireActivite(ligne) {
   if (!ligne?.activiteDebut) return null;
   const debut = Date.parse(ligne.activiteDebut), fin = Date.parse(ligne.activiteFin);
   return { debut, fin, duree: fin - debut };
@@ -134,23 +118,22 @@ function plusLongueActivite(ligne) {
 
 // tables : sortie de vueClaude ou de vueAntigravity. null si la source n'a aucune réponse cette année-là.
 export function calculerBilan(tables, annee) {
-  const lignes = deLAnnee(lignesDe(tables.modeles), annee).filter(r => r.appels > 0);
+  const lignes = dansPeriode(lignesDe(tables.modeles), annee).filter(r => r.appels > 0);
   if (!lignes.length) return null;
   const jours = calendrier(tables, lignes, annee);
   const observes = jours.filter(j => j.etat !== INCONNU), actifs = jours.filter(j => j.etat === ACTIF);
-  const total = vide();
-  lignes.forEach(r => ajouter(total, r));
+  const total = Object.fromEntries(TOTAUX.map(champ => [champ, sommer(lignes, champ)]));
   const modeles = modelesPrincipaux(lignes);
   const propre = lignesDe(tables.annees).find(r => r.annee === annee);
   return {
     annee, du: observes[0].jour, au: observes.at(-1).jour, fuseau: fuseauDonnees(tables),
-    total, sansPrix: lignes.reduce((n, r) => n + (r.appelsSansTarif ?? 0), 0),
+    total, sansPrix: sommer(lignes, 'appelsSansTarif'),
     joursActifs: actifs.length, joursObserves: observes.length,
     sessions: tables.sessions?.status === 'ok' ? sessionsDansPeriode(tables.sessions.data, annee).length : null,
     modeles, autres: new Set(lignes.map(r => r.modele)).size > modeles.length, jours,
     serie: plusLongueSerie(jours),
     record: actifs.filter(j => j.cout !== null).reduce((max, j) => (max && max.cout >= j.cout ? max : j), null),
-    activite: plusLongueActivite(propre), compactages: propre?.compactages ?? null,
+    activite: lireActivite(propre), compactages: propre?.compactages ?? null,
     horaire: rythmeHoraire(tables, annee), hebdo: rythmeHebdo(jours),
     mois: spectre(jours, lignes, modeles.map(m => m.modele)),
   };

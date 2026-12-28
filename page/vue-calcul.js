@@ -5,10 +5,10 @@
 import { tr } from './dico.js';
 import { libelles } from './libelles.js';
 import {
-  bornesPeriode, dansPeriode, moisDansPeriode, semainesDansPeriode, sessionsDansPeriode,
+  bornesPeriode, dansPeriode, moisDansPeriode, rangSemaine, semainesDansPeriode, sessionsDansPeriode,
 } from './donnees.js';
 import {
-  JOUR_MS, SEMAINE_MS, ajouterConnu, encoderCsv, filtrerSessions, nombreOuNul,
+  JOUR_MS, SEMAINE_MS, ajouterConnu, encoderCsv, filtrerSessions, nombreOuNul, sommer,
 } from './graphiques-calcul.js';
 import { SANS_DOSSIER } from './antigravity.js';
 import { comparerModeles } from './modeles.js';
@@ -16,13 +16,6 @@ import { comparerModeles } from './modeles.js';
 const instant = jour => Date.parse(jour + 'T12:00:00Z');
 const jourPlus = (jour, delta) => new Date(instant(jour) + delta * JOUR_MS).toISOString().slice(0, 10);
 const ecartJours = (debut, fin) => Math.round((instant(fin) - instant(debut)) / JOUR_MS);
-// 0 = lundi
-const jourSemaine = jour => (new Date(instant(jour)).getUTCDay() + 6) % 7;
-
-// Une somme sans aucune réponse est un vrai 0 ; avec des réponses dont aucune n'a la valeur, elle est inconnue
-const sommer = (lignes, champ) => (
-  lignes.reduce((somme, r) => ajouterConnu(somme, r[champ]), lignes.length ? null : 0)
-);
 const rapport = (a, b) => (a === null || !b ? null : a / b);
 
 // Jours affichés : la période demandée, sans les jours d'avant la première donnée ni d'après la dernière, qui
@@ -266,7 +259,7 @@ function colonnesMoisHeures(debut, fin) {
 function colonnesHeures(e, grain) {
   if (grain === 'mois') return colonnesMoisHeures(e.debut, e.fin);
   if (grain === 'semaines') {
-    const decalage = jourSemaine(e.debut); // première semaine entamée
+    const decalage = rangSemaine(e.debut); // première semaine entamée
     const rang = jour => Math.floor((ecartJours(e.debut, jour) + decalage) / 7);
     const colonnes = Array.from({ length: rang(e.fin) + 1 }, (_, i) => {
       const lundi = jourPlus(e.debut, i * 7 - decalage), dimanche = jourPlus(lundi, 6);
@@ -293,12 +286,12 @@ export function calculerHeures(ctx, grainChoisi = ctx.grainHeures) {
   const grain = GRAINS_HEURES.includes(grainChoisi) ? grainChoisi : 'jours';
   const champ = ctx.champ(), champs = { v: champ, autre: autreChamp(ctx) };
   const { colonnes, rang } = colonnesHeures(e, grain);
-  const decalage = jourSemaine(e.debut), occurrences = Array(7).fill(0);
+  const decalage = rangSemaine(e.debut), occurrences = Array(7).fill(0);
   for (let i = 0; i < e.n; i++) occurrences[(decalage + i) % 7]++;
   const semaine = Array.from({ length: 7 }, colonneVide);
   const sommesMoments = [0, 0, 0, 0], appelsMoments = [0, 0, 0, 0];
   for (const r of lignes) {
-    const tranche = Math.floor(r.heure / HEURES_PAR_TRANCHE), js = jourSemaine(r.jour);
+    const tranche = Math.floor(r.heure / HEURES_PAR_TRANCHE), js = rangSemaine(r.jour);
     const m = Math.floor(tranche / TRANCHES_PAR_MOMENT);
     ajouterCase(colonnes[rang(r.jour)].cases[tranche], r, champs);
     ajouterCase(semaine[js][tranche], r, champs, occurrences[js]);

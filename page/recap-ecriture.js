@@ -4,19 +4,20 @@ import { LANGUES, jourCourt, moisCourt, moisLong } from './dico.js';
 import { formateurCache, formatsDe } from './formats.js';
 import { nomModele } from './modeles.js';
 import { TEXTES } from './recap-textes.js';
+import { siConnu } from './vue-outils.js';
 
 const MINUTE_MS = 60_000;
 
 export function creerEcriture(langue, fuseau) {
   const textes = TEXTES[langue], formats = formatsDe(langue);
-  const siConnu = ecrire => v => (v === null ? textes.inconnu : ecrire(v));
+  const ouInconnu = ecrire => v => siConnu(v, ecrire, textes.inconnu);
   const pluriel = formateurCache(`pluriel:${langue}`, () => new Intl.PluralRules(langue));
   return {
     textes,
-    usd: siConnu(formats.usd),
-    entier: siConnu(formats.entier),
-    jetons: siConnu(formats.compact),
-    pct: siConnu(formats.pct),
+    usd: ouInconnu(formats.usd),
+    entier: ouInconnu(formats.entier),
+    jetons: ouInconnu(formats.compact),
+    pct: ouInconnu(formats.pct),
     jour: jour => jourCourt(jour, langue),
     moisCourt: mois => moisCourt(mois, langue),
     moisLong: mois => moisLong(mois, langue),

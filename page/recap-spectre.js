@@ -1,5 +1,5 @@
-// Spectre de la rétrospective : le coût de chaque mois, empilé par modèle. Un mois hors des relevés, ou sans aucun prix
-// connu, garde une case vide marquée « inconnu ».
+// Spectre de la rétrospective : le coût de chaque mois, empilé par modèle. Un mois sans réponse aux relevés incomplets,
+// ou sans aucun prix connu, garde une case vide marquée « inconnu ».
 import { noeud } from './vue-outils.js';
 import { INCONNU } from './recap-calcul.js';
 import { arrondi, svg, teinte } from './recap-svg.js';

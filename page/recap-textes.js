@@ -81,7 +81,7 @@ export const TEXTES = {
     spectreAria: 'Coût par mois, réparti par modèle',
     depuis: (modele, jour) => `${modele} (dès le ${jour})`,
     moisInfo: (mois, modele, cout) => `${mois}, ${modele} : ${cout}`,
-    moisInconnu: mois => `${mois} : inconnu, hors des relevés`,
+    moisInconnu: mois => `${mois} : inconnu, relevés absents ou incomplets`,
 
     piedLocal: fuseau => `conso-tokens · 100 % local et hors ligne · ${fuseau}`,
     piedRegle: 'Une donnée absente s’affiche « inconnu », jamais 0. Les outils ne sont jamais additionnés.',
@@ -164,7 +164,7 @@ export const TEXTES = {
     spectreAria: 'Cost per month, split by model',
     depuis: (modele, jour) => `${modele} (since ${jour})`,
     moisInfo: (mois, modele, cout) => `${mois}, ${modele}: ${cout}`,
-    moisInconnu: mois => `${mois}: unknown, outside the records`,
+    moisInconnu: mois => `${mois}: unknown, records missing or incomplete`,
 
     piedLocal: fuseau => `conso-tokens · 100% local and offline · ${fuseau}`,
     piedRegle: 'Missing data shows as “unknown”, never 0. Tools are never added up.',

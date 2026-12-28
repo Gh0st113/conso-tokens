@@ -6,6 +6,7 @@ import { vueClaude } from './page/claude.js';
 import { vueAntigravity } from './page/antigravity.js';
 import { anneesActives, calculerBilan } from './page/recap-calcul.js';
 import { TEXTES } from './page/recap-textes.js';
+import { calculerChiffresCles } from './page/vue-calcul.js';
 
 const ok = data => ({ status: 'ok', data });
 const ligne = (jour, modele, appels, cout, autres = {}) => ({
@@ -33,6 +34,41 @@ test('totaux : l’année choisie seulement, jamais l’année voisine', () => {
   assert.equal(bilan.du, '2026-01-01');
   assert.deepEqual(anneesActives(vueClaude(exporter(details))), ['2025', '2026']);
   assert.equal(bilanDe(details, {}, '2024'), null);
+});
+
+// Les deux pages partagent leurs sommes : la même année doit y donner les mêmes chiffres
+test('mêmes totaux que les chiffres clés du tableau de bord pour la même année', () => {
+  const tables = vueClaude(exporter([
+    ligne('2025-12-31', 'Opus 5.5', 7, 70), ligne('2026-01-05', 'Opus 5.5', 2, 3),
+    ligne('2026-01-05', 'Nouveau 1', 4, 0, { sansTarif: true }), ligne('2026-06-07', 'Haiku 5.5', 1, 1),
+  ], { sessions: ok([{ jour: '2026-01-05', jourFin: '2026-01-06' }, { jour: '2025-12-31', jourFin: '2025-12-31' }]) }));
+  const cles = calculerChiffresCles({
+    periode: '2026', table: nom => tables[nom], champ: () => 'cout', enJetons: () => false,
+    premierJour: () => '2025-12-31', dernierJour: () => '2026-06-07',
+  });
+  const { total, joursActifs, sessions } = calculerBilan(tables, '2026');
+  assert.deepEqual(
+    [total.appels, total.cout, total.jetons, joursActifs, sessions],
+    [cles.appels, cles.cout, cles.jetons, cles.joursActifs, cles.sessions],
+  );
+  assert.deepEqual([total.appels, total.cout, joursActifs, sessions], [7, 4, 2, 1]);
+});
+
+test('mois sans réponse : inconnu dès qu’un seul de ses jours l’est, 0 seulement s’il est tout observé', () => {
+  const { mois } = bilanDe([ligne('2026-08-20', 'Opus 5.5', 1, 1), ligne('2026-11-30', 'Opus 5.5', 1, 1)], {
+    jours: ok([{ jour: '2026-09-15', appels: 0, manque: 'panne' }]),
+  });
+  const lus = [8, 9, 11].map(i => [mois[i].etat, mois[i].cout]); // septembre, octobre, décembre
+  assert.deepEqual(lus, [['inconnu', null], ['repos', 0], ['inconnu', null]]);
+});
+
+test('sans heure de lecture : les relevés s’arrêtent au dernier jour connu', () => {
+  const bilan = bilanDe([ligne('2026-12-10', 'Opus 5.5', 1, 1), ligne('2026-12-12', 'Opus 5.5', 1, 1)], {
+    reglages: ok([{ timeZone: 'Europe/Paris' }]),
+  });
+  assert.equal(jourDe(bilan, '2026-12-11').etat, 'repos');
+  assert.equal(bilan.au, '2026-12-12');
+  assert.deepEqual(bilan.hebdo.appels, [null, null, null, 1, 0, 1, null]); // du jeudi au samedi
 });
 
 test('calendrier : repos entre les relevés, inconnu avant, après et dans un trou déclaré', () => {

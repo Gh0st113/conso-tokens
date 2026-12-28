@@ -178,6 +178,9 @@ export function ajouterJoursISO(jour, delta) {
   return new Date(t + delta * JOUR_MS).toISOString().slice(0, 10);
 }
 
+// Rang du jour dans la semaine du calendrier : 0 = lundi
+export const rangSemaine = jour => (new Date(`${jour}T12:00:00Z`).getUTCDay() + 6) % 7;
+
 function dernierJourDuMois(mois) {
   const [an, m] = mois.split('-').map(Number);
   return new Date(Date.UTC(an, m, 0)).toISOString().slice(0, 10);
