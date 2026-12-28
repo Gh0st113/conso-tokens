@@ -33,10 +33,11 @@ const TARIFS = {
 };
 
 const ATTENDUES = {
-  '_tables.json': '4099042d6cf0c74f',
+  '_tables.json': 'ca72a411641d7d3e',
+  'annees.json': '119582ca696d6cbe',
   'contexte.json': 'eef4da8376420091',
   'details.json': '36ee8430e734ef30',
-  'donnees.json': '23a404bce7c178d3',
+  'donnees.json': '6f40d62366039cff',
   'forfaits.json': '4f53cda18c2baa0c',
   'heures.json': '327cc43933e77db4',
   'jours.json': '1d2c179fc5bf4ec7',
@@ -73,7 +74,7 @@ const RELEVES_MANUELS = [{ ts: '2026-12-13T09:00:00Z', fable: 93, fableReset: '2
 // Seuls ces fichiers changent avec les réglages : les tables de consommation doivent rester celles d'au-dessus
 const ATTENDUES_REGLEES = {
   ...ATTENDUES,
-  'donnees.json': '14e00147323e61b2',
+  'donnees.json': '38797b8778d724bf',
   'forfaits.json': 'b570f5c8a3a351d2',
   'pentes.json': 'f935931d32490a68',
   'plafonds5h.json': '216fa9fc6a10fd7f',
@@ -85,6 +86,7 @@ const ATTENDUES_REGLEES = {
 
 // Tables d'Antigravity faites des faux transcripts de la démo, source allumée : à côté des autres, qui ne changent pas
 const ATTENDUES_ANTIGRAVITY = {
+  'annees_antigravity.json': '76e5ae1fb34f88ae',
   'compactages_antigravity.json': 'fc69d94dbbd321a8',
   'heures_antigravity.json': '81d2dba8e1889565',
   'jours_antigravity.json': 'b65732e7aa838aa4',
@@ -186,8 +188,9 @@ function verifierAntigravityAPart({ maison, base, agregerEtExporter }, avant, co
   assert.match(avecAntigravity.sortie, /Antigravity : 121\.00 \$/);
   const estAjoute = nom => nom.includes('_antigravity');
   const ajoutes = Object.keys(avecAntigravity.fichiers).filter(estAjoute);
-  assert.deepEqual(ajoutes, ['compactages', 'heures', 'jours', 'modeles', 'projets', 'quotas', 'reglages', 'sessions']
-    .map(nom => `${nom}_antigravity.json`));
+  assert.deepEqual(ajoutes, [
+    'annees', 'compactages', 'heures', 'jours', 'modeles', 'projets', 'quotas', 'reglages', 'sessions',
+  ].map(nom => `${nom}_antigravity.json`));
   const manifeste = JSON.parse(avecAntigravity.fichiers['_tables.json']);
   assert.deepEqual(manifeste.filter(estAjoute).map(n => `${n}.json`), ajoutes);
   comparerSorties({

@@ -157,6 +157,8 @@ export function vueAntigravity(brutes) {
     compactages: deriver('compactages'),
     // Absente d'un export de la 0.12.0 : la carte le dit, sans bannière d'erreur
     quotas: Object.hasOwn(brutes ?? {}, `quotas${SUFFIXE}`) ? deriver('quotas') : { status: 'absente', data: [] },
+    // Absente d'un export de la 0.15.0 : seule la rétrospective la lit, et elle dit « inconnu »
+    annees: Object.hasOwn(brutes ?? {}, `annees${SUFFIXE}`) ? deriver('annees') : { status: 'absente', data: [] },
   };
   const { semaines, mois } = semainesEtMois(tables);
   return { ...tables, semaines: { status: 'ok', data: semaines }, mois: { status: 'ok', data: mois } };
