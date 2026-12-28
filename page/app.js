@@ -7,7 +7,9 @@ import {
   PERIODE_DEFAUT, periodeValide, jourIsoValide, extrairePlageDates, bornesPeriode,
   premierJourDonnees, dernierJourDonnees, anneesDonnees,
 } from './donnees.js';
-import { etat, ctx, formateurCache, ecrireStockage, lireStockage } from './contexte.js';
+import { etat, ctx } from './contexte.js';
+import { formateurCache } from './formats.js';
+import { ecrireStockage, lireStockage } from './stockage.js';
 import { marquerAbsence } from './graphiques-socle.js';
 import { monterCarteMaj } from './maj.js';
 import {

@@ -44,7 +44,7 @@ const FICHIERS_JS = [
   'lecture-antigravity.js',
   'graphiques-calcul.js', 'graphiques-socle.js', 'graphiques-plafonds.js',
   'graphiques-tendances.js', 'graphiques-repartition.js', 'tableaux.js',
-  'graphiques.js', 'app.js',
+  'graphiques.js', 'app.js', 'stockage.js', 'formats.js', 'navigation.js',
 ];
 const SOURCES_JS = Object.fromEntries(FICHIERS_JS.map(nom => [nom, lirePage(nom)]));
 const TOUS_JS = Object.values(SOURCES_JS).join('\n');

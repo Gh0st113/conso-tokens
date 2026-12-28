@@ -1,4 +1,4 @@
-// État global de la page, persistance localStorage, cache des formateurs Intl et contexte partagé (`ctx`).
+// État global du tableau de bord et contexte partagé (`ctx`).
 import { libelles } from './libelles.js';
 import {
   LANGUES, LANGUE_PAR_DEFAUT, tr,
@@ -8,34 +8,12 @@ import { PERIODE_DEFAUT, periodeValide, fuseauDonnees } from './donnees.js';
 import { construireAnonymatDossiers } from './graphiques-calcul.js';
 import { SANS_DOSSIER, SOURCE_DEFAUT, lireOutils, sourceAOuvrir, tablesClaude } from './antigravity.js';
 import { nomModele } from './modeles.js';
+import { formateurCache, formatsDe } from './formats.js';
+import { langueChoisie, lireStockage } from './stockage.js';
+import { lireDemande } from './navigation.js';
 
 const JOUR_MS = 86_400_000;
 const GRAINS = ['jours', 'semaines', 'mois'];
-const cacheFormateurs = new Map();
-
-export function formateurCache(cle, fabrique) {
-  let f = cacheFormateurs.get(cle);
-  if (!f) {
-    f = fabrique();
-    cacheFormateurs.set(cle, f);
-  }
-  return f;
-}
-
-export function lireStockage(cle) {
-  if (typeof document === 'undefined') return null;
-  try { return localStorage.getItem(cle); } catch { return null; }
-}
-
-export function ecrireStockage(cle, valeur) {
-  if (typeof document === 'undefined') return;
-  try { localStorage.setItem(cle, valeur); } catch {}
-}
-
-export function effacerStockage(cle) {
-  if (typeof document === 'undefined') return;
-  try { localStorage.removeItem(cle); } catch {}
-}
 
 export const etat = {
   langue: LANGUE_PAR_DEFAUT,
@@ -63,15 +41,12 @@ export const etat = {
   charge: false,
 };
 
-// Un choix enregistré l’emporte sur la langue du navigateur ; une valeur inconnue (ancienne version, langue
-// retirée) est ignorée plutôt que de casser la page.
-const codeNav = (globalThis.navigator?.language || '').toLowerCase().split('-')[0];
-if (Object.hasOwn(LANGUES, codeNav)) etat.langue = codeNav;
-const langueSauvee = lireStockage('cc-langue');
-if (langueSauvee && Object.hasOwn(LANGUES, langueSauvee)) etat.langue = langueSauvee;
+etat.langue = langueChoisie();
 etat.outils = lireOutils(lireStockage('cc-outils'));
 if (lireStockage('cc-ouverture') === 'premier') etat.ouverture = 'premier';
-etat.sourceVoulue = sourceAOuvrir({ ...etat, derniere: lireStockage('cc-source') });
+// Retour de la rétrospective : l'outil qu'elle montrait passe avant le réglage d'ouverture
+etat.sourceVoulue = lireDemande(globalThis.location?.search).source
+  ?? sourceAOuvrir({ ...etat, derniere: lireStockage('cc-source') });
 // Affichée d'emblée pour ne pas montrer les titres de l'autre source pendant le chargement
 etat.source = etat.sourceVoulue ?? etat.outils.find(o => o.coche)?.id ?? SOURCE_DEFAUT;
 if (lireStockage('cc-unite') === 'jetons') etat.unite = 'jetons';
@@ -126,16 +101,6 @@ libelles.formats = LANGUES[etat.langue];
 // du moment, même quand elles sont rappelées plus tard (redimensionnement, infobulle).
 const estAntigravity = () => etat.source === 'antigravity';
 
-// Sous 10 $, au centime : un arrondi au dollar afficherait 0 pour un petit coût connu
-function usdFin(v) {
-  const format = formateurCache(`usdFin:${etat.langue}`, () => new Intl.NumberFormat(LANGUES[etat.langue].locale, {
-    style: 'currency',
-    currency: 'USD',
-    currencyDisplay: 'narrowSymbol',
-  }));
-  return v < 0.005 ? `< ${format.format(0.01)}` : format.format(v);
-}
-
 export const ctx = {
   get source() { return etat.source; },
   get langue() { return etat.langue; },
@@ -182,29 +147,11 @@ export const ctx = {
   enJetons: () => etat.unite === 'jetons',
   champ: () => (etat.unite === 'jetons' ? 'jetons' : 'cout'),
   locale: () => LANGUES[etat.langue].locale,
-  usd: v => {
-    if (v > 0 && v < 10 && !Number.isInteger(v)) return usdFin(v);
-    return formateurCache(`usd:${etat.langue}`, () => new Intl.NumberFormat(LANGUES[etat.langue].locale, {
-      style: 'currency',
-      currency: 'USD',
-      currencyDisplay: 'narrowSymbol',
-      maximumFractionDigits: 0,
-    })).format(v);
-  },
-  compact: v => formateurCache(`compact:${etat.langue}`, () => new Intl.NumberFormat(LANGUES[etat.langue].locale, {
-    notation: 'compact',
-    maximumFractionDigits: 1,
-  })).format(v),
-  int: v => formateurCache(`int:${etat.langue}`, () => new Intl.NumberFormat(LANGUES[etat.langue].locale)).format(v),
+  usd: v => formatsDe(etat.langue).usd(v),
+  compact: v => formatsDe(etat.langue).compact(v),
+  int: v => formatsDe(etat.langue).entier(v),
   dec: s => String(s).replace('.', LANGUES[etat.langue].decimal),
-  // Une part connue et non nulle ne s'affiche jamais 0 : « < 1 % »
-  pct(v) {
-    const format = formateurCache(`pct:${etat.langue}`, () => new Intl.NumberFormat(ctx.locale(), {
-      style: 'percent',
-      maximumFractionDigits: 0,
-    }));
-    return v > 0 && v < 0.005 ? `< ${format.format(0.01)}` : format.format(v);
-  },
+  pct: v => formatsDe(etat.langue).pct(v),
   // Évolution en % entier, signe toujours écrit
   evolution: v => formateurCache(`evolution:${etat.langue}`, () => new Intl.NumberFormat(ctx.locale(), {
     style: 'percent',

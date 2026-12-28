@@ -1,7 +1,8 @@
 // Menu « Réglages » de la page : panneau repliable, thème, outils affichés (et leur sélecteur) et version. La langue,
 // les noms de dossiers et l'outil ouvert, dont dépendent les dessins, sont appliqués par app.js. Tout reste dans ce
 // navigateur : config.local.json n'est pas touché, et décocher un outil n'arrête pas la lecture de ses journaux.
-import { ecrireStockage, effacerStockage, etat } from './contexte.js';
+import { etat } from './contexte.js';
+import { ecrireStockage, effacerStockage } from './stockage.js';
 import { NOMS_SOURCES, cocherOutil, deplacerOutil, outilsAffiches, sourcesPresentes } from './antigravity.js';
 import { tr } from './dico.js';
 
