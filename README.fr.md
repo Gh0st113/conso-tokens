@@ -110,7 +110,8 @@ sessions.
 
 **Les deux vues.** Au-dessus des réglages, le bouton `✦ Rétrospective 2026 →` ouvre une page à part, avec une année d'un
 seul outil : une carte stellaire avec une étoile par jour, la plus longue série de jours, la plus grosse journée, une
-horloge de 24 heures et le coût de chaque mois par modèle. Elle s'ouvre de nuit, et *Atlas jour* l'éclaire.
+horloge de 24 heures et le coût de chaque mois par modèle. Elle suit le thème du tableau de bord, et un bouton
+passe de la nuit au jour.
 `Exporter .html` l'enregistre dans un seul fichier, lisible hors ligne. Les jours sans relevé y sont inconnus, jamais à 0.
 
 **Et aussi** : la taille du contexte, l'export CSV, les noms de dossiers masqués pour partager une capture, et des

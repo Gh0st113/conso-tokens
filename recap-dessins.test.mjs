@@ -154,9 +154,9 @@ test('export : copie figée, sans commande, infobulles gardées, original intact
 test('export : document autonome, aucun script ni adresse, valeurs échappées', () => {
   const texte = documentAutonome({
     titre: 'A & <b>', css: `${lirePage('recap.css')}</style><script>`, corps: '<p>ici</p>',
-    attributs: { lang: 'fr', 'data-theme': 'jour', 'data-source': '"x"' },
+    attributs: { lang: 'fr', 'data-theme': 'light', 'data-source': '"x"' },
   });
-  assert.ok(texte.startsWith('<!doctype html>\n<html lang="fr" data-theme="jour" data-source="&quot;x&quot;">'));
+  assert.ok(texte.startsWith('<!doctype html>\n<html lang="fr" data-theme="light" data-source="&quot;x&quot;">'));
   assert.match(texte, /<title>A &amp; &lt;b><\/title>/);
   assert.equal(texte.match(/<\/style>/g).length, 1, 'le CSS ne peut pas fermer sa balise');
   assert.match(texte, /default-src 'none'/);

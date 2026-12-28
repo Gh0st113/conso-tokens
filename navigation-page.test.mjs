@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { anneeAOuvrir, lienRetrospective, lienTableau, lireDemande, oublierDemande } from './page/navigation.js';
 import { formatsDe } from './page/formats.js';
+import { themeAffiche } from './page/stockage.js';
 
 test('aller et retour : l’adresse porte l’outil et l’année, une valeur inconnue est ignorée', () => {
   const aller = new URL(lienRetrospective({ annee: '2026', source: 'antigravity' }), 'http://localhost/');
@@ -26,6 +27,24 @@ test('demande lue : elle quitte l’adresse, l’ancre reste', t => {
   globalThis.location.search = '';
   oublierDemande();
   assert.deepEqual(appels, ['/index.html#heures']);
+});
+
+test('thème de la rétrospective : celui du tableau de bord, sinon celui du système', t => {
+  let choisi = null, systemeClair = true;
+  Object.assign(globalThis, { document: {}, matchMedia: () => ({ matches: systemeClair }) });
+  const stockage = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+  Object.defineProperty(globalThis, 'localStorage', { value: { getItem: () => choisi }, configurable: true });
+  t.after(() => {
+    delete globalThis.document;
+    delete globalThis.matchMedia;
+    delete globalThis.localStorage;
+    if (stockage) Object.defineProperty(globalThis, 'localStorage', stockage);
+  });
+  const lus = [[null, true], [null, false], ['dark', true], ['light', false], ['autre', false]].map(([c, s]) => {
+    [choisi, systemeClair] = [c, s];
+    return themeAffiche();
+  });
+  assert.deepEqual(lus, ['light', 'dark', 'dark', 'light', 'dark']);
 });
 
 test('année à ouvrir : la plus récente, mais l’année écoulée en janvier', () => {

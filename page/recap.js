@@ -18,10 +18,10 @@ import { dessinerHorloge } from './recap-horloge.js';
 import { brancherInfobulle } from './recap-infobulle.js';
 import { dessinerOrbite } from './recap-orbite.js';
 import { dessinerSpectre } from './recap-spectre.js';
-import { ecrireStockage, langueChoisie, lireStockage } from './stockage.js';
+import { ecrireStockage, langueChoisie, lireStockage, themeAffiche } from './stockage.js';
 import { noeud } from './vue-outils.js';
 
-const NUIT = 'nuit', JOUR = 'jour';
+const NUIT = 'dark', JOUR = 'light';
 const VUES = { claude: vueClaude, antigravity: vueAntigravity };
 // Un dessin par data-dessin de recap.html : ({ bilan, ecriture }) → éléments
 const DESSINS = {
@@ -29,10 +29,10 @@ const DESSINS = {
   horloge: dessinerHorloge, semaine: dessinerSemaine, spectre: dessinerSpectre,
 };
 
-// Le thème n'est pas gardé : la page s'ouvre toujours de nuit, sans toucher à celui du tableau de bord.
+// La page s'ouvre dans le thème du tableau de bord. Le changer ici n'est pas gardé : celui du tableau ne bouge pas.
 // phase : 'chargement', 'erreur', 'vide' (clés de recap-textes.js) ou 'pret'
 const etat = {
-  langue: langueChoisie(), theme: NUIT, phase: 'chargement', sources: new Map(), annee: null, source: null,
+  langue: langueChoisie(), theme: themeAffiche(), phase: 'chargement', sources: new Map(), annee: null, source: null,
 };
 
 const trouver = selecteur => document.querySelector(selecteur);

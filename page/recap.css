@@ -44,7 +44,7 @@
 }
 :root[data-source="antigravity"] { --cc-vue-neutre: #7f796f; }
 
-:root[data-theme="jour"] {
+:root[data-theme="light"] {
   color-scheme: light;
   --rc-fond: #f3f6fb;
   --rc-lueur-1: rgba(2, 132, 199, 0.16);
@@ -83,7 +83,7 @@
   --cc-vue-g0: #978afc;
   --cc-vue-g1: #2e1fbe;
 }
-:root[data-theme="jour"][data-source="antigravity"] { --cc-vue-neutre: #8b8478; }
+:root[data-theme="light"][data-source="antigravity"] { --cc-vue-neutre: #8b8478; }
 
 :root {
   --rc-texte: system-ui, "Segoe UI", sans-serif;

@@ -159,12 +159,12 @@ test('pastille verte : texte à 4,5 de contraste sur une carte, dans les deux th
 
 // Rétrospective : feuille à part, recopiée dans l'export autonome, donc avec sa propre copie des teintes
 const NUIT = variables(':root', RECAP);
-const JOUR = { ...NUIT, ...variables(':root[data-theme="jour"]', RECAP) };
+const JOUR = { ...NUIT, ...variables(':root[data-theme="light"]', RECAP) };
 const RECAP_VUES = {
   Claude: { sombre: NUIT, clair: JOUR },
   Antigravity: {
     sombre: { ...NUIT, ...variables(':root[data-source="antigravity"]', RECAP) },
-    clair: { ...JOUR, ...variables(':root[data-theme="jour"][data-source="antigravity"]', RECAP) },
+    clair: { ...JOUR, ...variables(':root[data-theme="light"][data-source="antigravity"]', RECAP) },
   },
 };
 

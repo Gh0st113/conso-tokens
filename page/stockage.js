@@ -17,6 +17,13 @@ export function effacerStockage(cle) {
   try { localStorage.removeItem(cle); } catch {}
 }
 
+// Thème du tableau de bord ; sans choix enregistré (« Auto »), celui du système
+export function themeAffiche() {
+  const choisi = lireStockage('cc-theme');
+  if (choisi === 'light' || choisi === 'dark') return choisi;
+  return globalThis.matchMedia?.('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+}
+
 // Un choix enregistré l’emporte sur la langue du navigateur ; une valeur inconnue (ancienne version, langue
 // retirée) est ignorée plutôt que de casser la page.
 export function langueChoisie() {
