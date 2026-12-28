@@ -13,6 +13,7 @@ import { dessinerHorloge } from './page/recap-horloge.js';
 import { dessinerOrbite } from './page/recap-orbite.js';
 import { dessinerProjets } from './page/recap-projets.js';
 import { dessinerSpectre } from './page/recap-spectre.js';
+import { dessinerFond } from './page/recap-svg.js';
 import { TEXTES } from './page/recap-textes.js';
 import { Noeud, creerDocument } from './tests-dom.mjs';
 
@@ -116,12 +117,22 @@ test('orbite : une planète par modèle principal, coût écrit, taille valable 
   assert.equal(planete.getAttribute('r'), '7');
 });
 
-test('horloge : 24 rayons, pic écrit une fois ; sans table des heures, elle le dit', () => {
+test('horloge : 24 rayons, couronne graduée et balayage radar, pic écrit une fois ; absente, elle le dit', () => {
   const zone = poser(dessinerHorloge(contexte()));
   assert.equal(infos(zone).length, 24);
+  assert.equal(zone.querySelectorAll('.rc-cran').length, 96);
+  assert.ok(zone.querySelector('.rc-balai'));
   assert.equal(zone.querySelector('.rc-repere-pic').textContent, '14 h · 20');
   const sans = poser(dessinerHorloge(contexte('fr', tablesDe(LIGNES, { heures: undefined }))));
   assert.equal(sans.textContent, TEXTES.fr.horaireInconnu);
+});
+
+test('fond céleste : méridiens, étoiles nocturnes et millésime sans infobulle parasite', () => {
+  const zone = poser(dessinerFond(contexte()));
+  assert.equal(infos(zone).length, 0);
+  assert.equal(zone.querySelectorAll('.rc-atlas-arc').length, 3);
+  assert.equal(zone.querySelectorAll('.rc-atlas-fin').length, 4);
+  assert.match(zone.textContent, /EPOCH 2026\.0/);
 });
 
 test('chiffres et records : une valeur absente de l’export s’écrit « inconnu », jamais 0', () => {
@@ -170,12 +181,12 @@ const PROJETS = { projetsModeles: [
   ['secret-a', 'Opus 5.5', 90], ['secret-a', 'Haiku 5.5', 10], ['secret-b', 'Opus 5.5', 25],
 ].map(([projet, modele, cout]) => ({ annee: '2026', projet, modele, cout, appels: 1, appelsSansTarif: 0 })) };
 
-test('projets : aire de l’étoile selon le coût, anneau par modèle ; sans la table, la carte le dit', () => {
+test('projets : orbites concentriques par dossier, segments par modèle et fiche ; absent, la carte le dit', () => {
   const zone = poser(dessinerProjets(contexte('fr', tablesDe(LIGNES, { recap: PROJETS }))));
-  assert.deepEqual(textesDe(zone, 'text'), ['secret-a', '100 $', 'secret-b', '25 $']);
-  // Quatre fois moins cher : moitié du rayon. Un seul modèle : anneau entier, sans arc
-  assert.deepEqual(zone.querySelectorAll('.rc-etoile').map(c => c.getAttribute('r')), ['40', '20']);
-  assert.deepEqual(zone.querySelectorAll('.rc-arc').map(c => c.tagName), ['path', 'path', 'circle']);
+  assert.deepEqual(textesDe(zone, '.rc-orbite-etiquette'), ['secret-a', 'secret-b']);
+  assert.deepEqual(textesDe(zone, '.rc-fiche-cout'), ['100 $', '25 $']);
+  assert.equal(zone.querySelectorAll('.rc-orbite-piste').length, 2);
+  assert.equal(zone.querySelectorAll('.rc-arc').length, 3);
   assert.deepEqual(infos(zone), [
     'secret-a : 100 $, 2 réponses', 'secret-a, Opus 5.5 : 90 $', 'secret-a, Haiku 5.5 : 10 $',
     'secret-b : 25 $, 1 réponse', 'secret-b, Opus 5.5 : 25 $',
@@ -184,16 +195,34 @@ test('projets : aire de l’étoile selon le coût, anneau par modèle ; sans la
   assert.equal(poser(dessinerProjets(contexte())).textContent, TEXTES.fr.projetsInconnus);
 });
 
-test('projets : amas d’un grain par projet réuni, prix inconnu en cercle vide, nom long entier au survol', () => {
+test('projets : la fiche va du modèle le plus cher au moins cher, sans jamais couper un montant', () => {
+  const { bilan, ecriture } = contexte();
+  const parts = [42, 1617, 184, 50].map((cout, i) => ({ modele: `Modele-assez-long-${i}`, cout }));
+  bilan.projets = [{ projet: 'a', nombre: 1, cout: 1893, appels: 22543, parts }];
+  const [detail] = textesDe(poser(dessinerProjets({ bilan, ecriture })), '.rc-fiche-detail');
+  assert.equal(detail.replace(/\s/g, ' '), '22 543 réponses · Modele-assez-long-1 1 617 $ · …');
+});
+
+test('chiffres : une jauge seulement pour une vraie proportion, aucune si elle est inconnue', () => {
+  const { bilan, ecriture } = contexte(), jauges = b => (
+    poser(dessinerChiffres({ bilan: b, ecriture })).querySelectorAll('.rc-rail-jauge').length
+  );
+  assert.equal(jauges({ ...bilan, partRelue: 0.9 }), 2);
+  assert.equal(jauges({ ...bilan, partRelue: null }), 1);
+});
+
+test('projets : prix inconnu en orbite pointillée, autres projets réunis, nom long entier au survol', () => {
   const { bilan, ecriture } = contexte(), long = 'un-nom-de-dossier-vraiment-tres-long';
   bilan.projets = [
     { projet: long, nombre: 1, cout: null, appels: 3, parts: [] },
     { projet: null, nombre: 7, cout: 5, appels: 9, parts: [{ modele: null, cout: 5 }] },
   ];
   const zone = poser(dessinerProjets({ bilan, ecriture }));
-  assert.equal(zone.querySelectorAll('.rc-grain').length, 7);
   assert.equal(zone.querySelectorAll('.rc-astre-inconnu').length, 1);
-  assert.deepEqual(textesDe(zone, 'text'), ['un-nom-de-dossier-vra…', 'inconnu', 'Autres projets (7)', '5 $']);
+  assert.equal(textesDe(zone, '.rc-fiche-detail')[0], '3 réponses');
+  assert.equal(zone.querySelectorAll('.rc-arc').length, 1);
+  assert.deepEqual(textesDe(zone, '.rc-fiche-nom'), ['un-nom-de-dossier-vra…', 'Autres projets (7)']);
+  assert.deepEqual(textesDe(zone, '.rc-fiche-cout'), ['inconnu', '5 $']);
   assert.equal(infos(zone)[0], `${long} : inconnu, 3 réponses`);
   assert.doesNotMatch(zone.outerHTML, /NaN/);
 });

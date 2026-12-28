@@ -21,6 +21,7 @@ import { brancherInfobulle } from './recap-infobulle.js';
 import { dessinerOrbite } from './recap-orbite.js';
 import { dessinerProjets } from './recap-projets.js';
 import { dessinerSpectre } from './recap-spectre.js';
+import { dessinerFond } from './recap-svg.js';
 import { ecrireStockage, langueChoisie, lireStockage, nomsMasques, themeAffiche } from './stockage.js';
 import { noeud } from './vue-outils.js';
 
@@ -28,8 +29,8 @@ const NUIT = 'dark', JOUR = 'light';
 const VUES = { claude: vueClaude, antigravity: vueAntigravity };
 // Un dessin par data-dessin de recap.html : ({ bilan, ecriture }) → éléments
 const DESSINS = {
-  orbite: dessinerOrbite, chiffres: dessinerChiffres, carte: dessinerCarte, records: dessinerRecords,
-  horloge: dessinerHorloge, semaine: dessinerSemaine, spectre: dessinerSpectre,
+  fond: dessinerFond, orbite: dessinerOrbite, chiffres: dessinerChiffres, carte: dessinerCarte,
+  records: dessinerRecords, horloge: dessinerHorloge, semaine: dessinerSemaine, spectre: dessinerSpectre,
   projets: dessinerProjets,
 };
 
@@ -83,14 +84,14 @@ function sourceMontree() {
   return presentes.includes(etat.source) ? etat.source : presentes[0];
 }
 
-function boutons(zone, choix, actif, choisir) {
+function boutons(zone, choix, actif, choisir, redessiner = rendre) {
   zone.replaceChildren(...choix.map(([cle, nom]) => {
     const bouton = noeud('button', '', nom);
     bouton.setAttribute('type', 'button');
     bouton.setAttribute('aria-pressed', String(cle === actif));
     bouton.addEventListener('click', () => {
       choisir(cle);
-      rendre();
+      redessiner();
       // Le bouton cliqué vient d'être recréé : sans cela, le clavier perdrait sa place
       zone.querySelector('[aria-pressed="true"]')?.focus();
     });
@@ -100,7 +101,9 @@ function boutons(zone, choix, actif, choisir) {
 
 function rendreTheme({ textes }) {
   document.documentElement.dataset.theme = etat.theme;
-  trouver('[data-theme-bouton]').textContent = etat.theme === NUIT ? textes.themeJour : textes.themeNuit;
+  // Les couleurs suivent par le CSS : seuls ces boutons sont à refaire, le filtre de la carte reste intact
+  boutons(trouver('[data-themes]'), [[NUIT, textes.themeNuit], [JOUR, textes.themeJour]], etat.theme,
+    theme => { etat.theme = theme; }, () => rendreTheme({ textes }));
 }
 
 function rendreTextes({ textes }) {
@@ -199,11 +202,6 @@ async function exporter() {
 async function demarrer() {
   brancherInfobulle(trouver('[data-contenu]'), trouver('[data-bulle]'));
   trouver('[data-annee]').addEventListener('change', e => { etat.annee = e.target.value; rendre(); });
-  trouver('[data-theme-bouton]').addEventListener('click', () => {
-    etat.theme = etat.theme === NUIT ? JOUR : NUIT;
-    // Les couleurs suivent par le CSS : rien à redessiner, le filtre de la carte reste
-    rendreTheme(creerEcriture(etat.langue, 'UTC'));
-  });
   trouver('[data-exporter]').addEventListener('click', exporter);
   const demande = lireDemande(location.search);
   if (demande.source) trouver('[data-retour]').href = lienTableau(demande.source);

@@ -1,29 +1,35 @@
-/* Rétrospective annuelle : page à part, avec ses deux thèmes (nuit par défaut). Fichier recopié tel quel dans l'export
-   autonome : aucune image, police ou adresse extérieure. */
+/* Rétrospective annuelle : Direction « Astrolabe & Méridiens », en deux thèmes : Nuit Cosmos (sombre par défaut) et
+   Atlas Vélin (papier carte céleste & laiton). Recopié tel quel dans l'export autonome : aucune adresse extérieure. */
 
-/* Teintes des modèles : celles du tableau de bord (theme.css), à l'identique, vérifié par couleurs.test.mjs. Les plus
-   sombres se voient mal sur la nuit, les plus claires sur le jour : --rc-contour borde chaque forme colorée. */
+/* Teintes des modèles : celles du tableau de bord (theme.css), à l'identique, vérifié par couleurs.test.mjs. */
 :root {
   color-scheme: dark;
-  --rc-fond: #041325;
-  --rc-lueur-1: rgba(56, 189, 248, 0.2);
-  --rc-lueur-2: rgba(242, 106, 71, 0.15);
-  --rc-lueur-3: rgba(139, 108, 255, 0.2);
-  --rc-ciel-etoile: 0.75;
-  --rc-halo-astres: 0.2;
-  --rc-lavis: 15%;
-  --rc-surface: #0d1d33;
-  --rc-surface-basse: #071528;
-  --rc-encre: #e5effe;
-  --rc-encre-douce: #94a9c6;
-  --rc-contour: #94a9c6;
-  --rc-trait: rgba(211, 228, 254, 0.18);
+  --rc-fond: #030b17;
+  --rc-lueur-1: rgba(45, 168, 248, 0.17);
+  --rc-lueur-2: rgba(242, 106, 71, 0.12);
+  --rc-lueur-3: rgba(132, 94, 194, 0.15);
+  --rc-ciel-etoile: 0.85;
+  --rc-halo-astres: 0.22;
+  --rc-surface: #0b182c;
+  --rc-surface-voile: rgba(11, 24, 44, 0.78);
+  --rc-surface-basse: #061020;
+  --rc-encre: #eaf2ff;
+  --rc-encre-douce: #8fa6c6;
+  --rc-encre-fine: #567092;
+  --rc-contour: #8fa6c6;
+  --rc-cerne: rgba(255, 255, 255, 0.24);
+  --rc-coeur-astre: #ffffff;
+  --rc-trait: rgba(148, 190, 245, 0.17);
+  --rc-trait-fort: rgba(123, 208, 255, 0.36);
+  --rc-grille-arc: rgba(125, 195, 255, 0.13);
+  --rc-grille-cran: rgba(125, 195, 255, 0.25);
   --rc-ciel: #7bd0ff;
   --rc-braise: #ff9478;
   --rc-aurore: #52e8ae;
-  --rc-lune: #bba9ff;
-  --rc-repos: #4a6587;
-  --rc-nuit: rgba(67, 56, 202, 0.34);
+  --rc-lune: #c0aeff;
+  --rc-repos: #3e587a;
+  --rc-nuit: rgba(99, 86, 229, 0.26);
+  --rc-ombre: 0 18px 44px -20px rgba(0, 0, 0, 0.65);
   --cc-opus-0: #f26a47;
   --cc-opus-1: #a15a44;
   --cc-opus-2: #5a3f37;
@@ -46,25 +52,32 @@
 
 :root[data-theme="light"] {
   color-scheme: light;
-  --rc-fond: #f3f6fb;
-  --rc-lueur-1: rgba(2, 132, 199, 0.16);
-  --rc-lueur-2: rgba(197, 61, 34, 0.11);
-  --rc-lueur-3: rgba(109, 74, 214, 0.13);
+  --rc-fond: #f4efe4;
+  --rc-lueur-1: rgba(180, 134, 62, 0.12);
+  --rc-lueur-2: rgba(197, 61, 34, 0.08);
+  --rc-lueur-3: rgba(14, 116, 168, 0.09);
   --rc-ciel-etoile: 0;
-  --rc-halo-astres: 0.14;
-  --rc-lavis: 7%;
-  --rc-surface: #ffffff;
-  --rc-surface-basse: #e8eef7;
-  --rc-encre: #0f1d32;
-  --rc-encre-douce: #4e607a;
-  --rc-contour: #4e607a;
-  --rc-trait: rgba(15, 29, 50, 0.16);
-  --rc-ciel: #0369a1;
-  --rc-braise: #b93818;
-  --rc-aurore: #047857;
-  --rc-lune: #5b3fb8;
-  --rc-repos: #a3b1c4;
-  --rc-nuit: rgba(49, 46, 129, 0.12);
+  --rc-halo-astres: 0.16;
+  --rc-surface: #fcf9f2;
+  --rc-surface-voile: rgba(252, 249, 242, 0.84);
+  --rc-surface-basse: #eae2d0;
+  --rc-encre: #142238;
+  --rc-encre-douce: #4a5a70;
+  --rc-encre-fine: #7d8797;
+  --rc-contour: #5c6b80;
+  --rc-cerne: rgba(20, 34, 56, 0.2);
+  --rc-coeur-astre: #fffdf7;
+  --rc-trait: rgba(25, 48, 82, 0.15);
+  --rc-trait-fort: rgba(154, 104, 32, 0.42);
+  --rc-grille-arc: rgba(30, 58, 95, 0.13);
+  --rc-grille-cran: rgba(146, 98, 28, 0.3);
+  --rc-ciel: #085a86;
+  --rc-braise: #a63316;
+  --rc-aurore: #06684b;
+  --rc-lune: #563aa8;
+  --rc-repos: #b4ab9a;
+  --rc-nuit: rgba(91, 63, 184, 0.12);
+  --rc-ombre: 0 12px 30px -18px rgba(32, 45, 68, 0.18);
   --cc-opus-0: #c53d22;
   --cc-opus-1: #7c3218;
   --cc-opus-2: #3d1b13;
@@ -86,7 +99,7 @@
 :root[data-theme="light"][data-source="antigravity"] { --cc-vue-neutre: #8b8478; }
 
 :root {
-  --rc-texte: system-ui, "Segoe UI", sans-serif;
+  --rc-texte: system-ui, -apple-system, "Segoe UI", sans-serif;
   --rc-chasse-fixe: ui-monospace, "Cascadia Mono", Consolas, monospace;
 }
 
@@ -97,45 +110,39 @@ body {
   margin: 0;
   min-height: 100vh;
   background:
-    radial-gradient(circle at 48% 0, var(--rc-lueur-1), transparent 58%),
-    radial-gradient(circle at 92% 24%, var(--rc-lueur-2), transparent 42%),
-    radial-gradient(circle at 4% 62%, var(--rc-lueur-3), transparent 46%),
+    radial-gradient(ellipse 80% 50% at 50% -5%, var(--rc-lueur-1), transparent 65%),
+    radial-gradient(circle 560px at 90% 26%, var(--rc-lueur-2), transparent 70%),
+    radial-gradient(circle 640px at 8% 66%, var(--rc-lueur-3), transparent 70%),
     var(--rc-fond);
   color: var(--rc-encre);
   font: 400 15px/1.55 var(--rc-texte);
-}
-/* Ciel étoilé, de nuit : des points répétés sur deux trames de tailles différentes, sans image */
-body::before, body::after {
-  content: "";
-  position: fixed;
-  inset: 0;
-  z-index: -1;
-  opacity: var(--rc-ciel-etoile);
-  pointer-events: none;
-}
-body::before {
-  background-image:
-    radial-gradient(1px 1px at 22px 34px, #fff, transparent),
-    radial-gradient(1.4px 1.4px at 148px 92px, #cfe6ff, transparent),
-    radial-gradient(1px 1px at 236px 188px, #fff, transparent),
-    radial-gradient(1px 1px at 84px 246px, #ffe3d6, transparent);
-  background-size: 290px 290px;
-}
-body::after {
-  background-image:
-    radial-gradient(1.8px 1.8px at 60px 118px, #fff, transparent),
-    radial-gradient(1.5px 1.5px at 318px 304px, #d9d0ff, transparent),
-    radial-gradient(1.2px 1.2px at 402px 62px, #cfe6ff, transparent);
-  background-size: 470px 470px;
+  overflow-x: hidden;
 }
 h1, h2, h3, p, ul { margin: 0; padding: 0; }
 :focus-visible { outline: 2px solid var(--rc-ciel); outline-offset: 2px; }
+
+/* Toile céleste d'arrière-plan : méridiens et écliptique dans les deux thèmes, étoiles la nuit */
+.rc-fond-celeste { position: fixed; inset: 0; z-index: -1; pointer-events: none; }
+.rc-fond-celeste svg { width: 100vw; height: 100vh; }
+.rc-atlas-arc { fill: none; stroke: var(--rc-grille-arc); stroke-width: 1; }
+.rc-atlas-fin { fill: none; stroke: var(--rc-grille-arc); stroke-width: 0.75; stroke-dasharray: 3 6; }
+.rc-atlas-croix, .rc-cran { stroke: var(--rc-grille-cran); stroke-width: 0.9; }
+.rc-fond-celeste .rc-atlas-repere {
+  fill: var(--rc-encre-fine);
+  font-size: 9.5px;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  opacity: 0.35; /* fond fixe : le texte de la page défile par-dessus */
+}
+.rc-fond-etoiles { opacity: var(--rc-ciel-etoile); }
+.rc-etoile-fond { fill: #ffffff; opacity: 0.55; }
+.rc-etoile-bleue, .rc-eclat-fond { fill: #bfe6ff; opacity: 0.8; }
 
 /* Barre du haut */
 .rc-barre {
   position: sticky;
   top: 0;
-  z-index: 2;
+  z-index: 4;
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
@@ -146,15 +153,7 @@ h1, h2, h3, p, ul { margin: 0; padding: 0; }
 }
 .rc-barre-rang { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
 .rc-marque { display: inline-flex; align-items: center; gap: 9px; font-weight: 600; }
-.rc-marque::before, .rc-chapitre::before {
-  content: "";
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: currentColor;
-  box-shadow: 0 0 9px currentColor;
-}
-.rc-marque::before { color: var(--rc-ciel); }
+.rc-marque::before { content: "✦"; color: var(--rc-ciel); font-size: 13px; }
 .rc-bouton, .rc-choix, .rc-puce {
   border: 1px solid var(--rc-trait);
   border-radius: 999px;
@@ -164,11 +163,11 @@ h1, h2, h3, p, ul { margin: 0; padding: 0; }
 }
 .rc-bouton { min-height: 30px; padding: 7px 13px; text-decoration: none; cursor: pointer; }
 .rc-bouton:hover { border-color: var(--rc-ciel); }
-.rc-bouton-fort { color: var(--rc-ciel); }
+.rc-bouton-fort { border-color: var(--rc-trait-fort); color: var(--rc-ciel); }
 .rc-choix { display: inline-flex; gap: 3px; padding: 3px; background: var(--rc-fond); }
 .rc-choix button {
   min-height: 24px;
-  padding: 4px 12px;
+  padding: 4px 11px;
   border: 0;
   border-radius: 999px;
   background: transparent;
@@ -176,101 +175,159 @@ h1, h2, h3, p, ul { margin: 0; padding: 0; }
   font: inherit;
   cursor: pointer;
 }
-.rc-choix button[aria-pressed="true"] { background: var(--rc-surface); color: var(--rc-ciel); }
+.rc-choix button[aria-pressed="true"] {
+  background: var(--rc-surface);
+  color: var(--rc-ciel);
+  box-shadow: inset 0 0 0 1px var(--rc-trait-fort);
+}
 
 /* Récit */
 .rc-etat { max-width: 1128px; margin: 0 auto; padding: 0 26px; }
 .rc-etat:not(:empty) { padding-top: 40px; }
-main { max-width: 1180px; margin: 0 auto; padding: 40px 26px 76px; }
-section + section { margin-top: 62px; }
+main { max-width: 1180px; margin: 0 auto; padding: 38px 26px 80px; }
+section + section { margin-top: 66px; }
 .rc-chapitre {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  margin-bottom: 12px;
-  padding: 6px 13px;
-  border: 1px solid var(--rc-trait);
-  border-radius: 999px;
-  background: var(--rc-surface);
+  margin-bottom: 10px;
   color: var(--rc-ciel);
-  font: 500 11px/1.3 var(--rc-chasse-fixe);
-  letter-spacing: 0.08em;
+  font: 600 11px/1.3 var(--rc-chasse-fixe);
+  letter-spacing: 0.13em;
   text-transform: uppercase;
 }
-/* De l'encre à la lune : chaque teinte reste lisible seule sur le fond */
+.rc-chapitre::before { content: "✦"; font-size: 11px; }
 h1 {
-  background: linear-gradient(100deg, var(--rc-encre) 25%, var(--rc-ciel) 62%, var(--rc-lune));
-  background-clip: text;
-  color: transparent;
+  max-width: 24ch;
+  color: var(--rc-encre);
+  font-size: clamp(30px, 4.5vw, 46px);
+  font-weight: 300;
+  line-height: 1.13;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
 }
-h1 { max-width: 25ch; font-size: clamp(30px, 4.5vw, 44px); font-weight: 300; line-height: 1.15; text-wrap: balance; }
-h2 { font-size: clamp(20px, 2.6vw, 27px); font-weight: 400; line-height: 1.25; }
-.rc-periode { margin-top: 10px; color: var(--rc-encre-douce); font-size: 16px; }
+h2 { font-size: clamp(20px, 2.5vw, 27px); font-weight: 400; letter-spacing: -0.01em; line-height: 1.25; }
+.rc-periode { margin-top: 12px; color: var(--rc-encre-douce); font: 400 13px/1.5 var(--rc-chasse-fixe); }
 .rc-periode span { display: block; }
-.rc-note-section { max-width: 76ch; margin-top: 5px; color: var(--rc-encre-douce); }
+.rc-note-section { max-width: 76ch; margin-top: 6px; color: var(--rc-encre-douce); font-size: 14.5px; }
 .rc-panneau {
+  position: relative;
   margin-top: 18px;
-  padding: 22px;
+  padding: 24px;
   border: 1px solid var(--rc-trait);
-  border-radius: 12px;
-  background: var(--rc-surface);
+  border-radius: 14px;
+  background: var(--rc-surface-voile);
+  backdrop-filter: blur(8px);
+  box-shadow: var(--rc-ombre);
 }
-.rc-duo { display: grid; grid-template-columns: 5fr 7fr; gap: 18px; }
-.rc-duo .rc-panneau { margin-top: 8px; }
+/* Huit traits d'angle fins : le repère visuel d'un cadran d'instrument */
+.rc-panneau::before {
+  content: "";
+  position: absolute;
+  inset: 7px;
+  pointer-events: none;
+  background:
+    linear-gradient(var(--rc-trait-fort), var(--rc-trait-fort)) top left / 10px 1px no-repeat,
+    linear-gradient(var(--rc-trait-fort), var(--rc-trait-fort)) top left / 1px 10px no-repeat,
+    linear-gradient(var(--rc-trait-fort), var(--rc-trait-fort)) top right / 10px 1px no-repeat,
+    linear-gradient(var(--rc-trait-fort), var(--rc-trait-fort)) top right / 1px 10px no-repeat,
+    linear-gradient(var(--rc-trait-fort), var(--rc-trait-fort)) bottom left / 10px 1px no-repeat,
+    linear-gradient(var(--rc-trait-fort), var(--rc-trait-fort)) bottom left / 1px 10px no-repeat,
+    linear-gradient(var(--rc-trait-fort), var(--rc-trait-fort)) bottom right / 10px 1px no-repeat,
+    linear-gradient(var(--rc-trait-fort), var(--rc-trait-fort)) bottom right / 1px 10px no-repeat;
+}
+.rc-duo { display: grid; grid-template-columns: 5fr 7fr; gap: 18px; margin-top: 14px; }
+.rc-duo .rc-panneau { margin-top: 0; }
 .rc-defile { overflow-x: auto; }
 svg { display: block; width: 100%; height: auto; font-family: var(--rc-chasse-fixe); }
 svg text { fill: var(--rc-encre-douce); font-size: 10.5px; }
 
-/* Ouverture : la phrase, et l'année entourée de ses modèles */
-.rc-ouverture { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 20px 40px; }
+/* Ouverture : astrolabe gradué et modèles en orbite */
+.rc-ouverture { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 22px 42px; }
 .rc-ouverture [data-dessin] { display: flex; align-items: center; gap: 20px; }
-.rc-orbite { width: 300px; }
-.rc-astre { fill: var(--rc-ciel); }
-.rc-couronne { fill: var(--rc-ciel); opacity: 0.18; }
-.rc-orbite .rc-astre-annee { fill: var(--rc-surface-basse); font-size: 18px; font-weight: 700; text-anchor: middle; }
-.rc-planete { stroke: var(--rc-contour); stroke-width: 0.8; }
+.rc-orbite { width: 292px; overflow: visible; }
+.rc-orbite-pleine { fill: none; stroke: var(--rc-trait); stroke-width: 1; }
+.rc-anneau { fill: none; stroke: var(--rc-trait-fort); stroke-width: 0.9; stroke-dasharray: 2 5; }
+.rc-couronne { fill: var(--rc-ciel); opacity: 0.14; pointer-events: none; }
+.rc-astre { fill: var(--rc-surface); stroke: var(--rc-ciel); stroke-width: 1.4; }
+.rc-orbite .rc-astre-annee {
+  fill: var(--rc-encre);
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-anchor: middle;
+}
+.rc-planete, .rc-etoile { stroke: var(--rc-cerne); stroke-width: 0.55; }
+.rc-coeur-astre { fill: var(--rc-coeur-astre); pointer-events: none; }
 .rc-revolution { transform-origin: 160px 160px; }
 /* Décoratif : ne doit jamais prendre le survol de la forme qu'il entoure */
 .rc-lueur { opacity: var(--rc-halo-astres); pointer-events: none; }
-.rc-orbite-legende { display: grid; gap: 10px; list-style: none; font: 400 12.5px/1.3 var(--rc-chasse-fixe); }
+.rc-orbite-legende { display: grid; gap: 10px; list-style: none; font: 400 12px/1.3 var(--rc-chasse-fixe); }
 .rc-orbite-legende li { display: grid; grid-template-columns: 10px auto; column-gap: 9px; align-items: center; }
 .rc-orbite-legende b { grid-column: 2; color: var(--rc-encre-douce); font-weight: 400; }
 
-/* Cartes de chiffres */
-.rc-cartes { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-top: 24px; }
+/* Rails méridiens : chiffres d'ouverture et phénomènes, sans boîtes */
+.rc-cartes {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  margin-top: 30px;
+  border-top: 1px solid var(--rc-trait-fort);
+  border-bottom: 1px solid var(--rc-trait);
+  background: linear-gradient(180deg, var(--rc-surface-voile), transparent);
+}
 .rc-carte-chiffre {
   --rc-ton: var(--rc-encre);
   position: relative;
-  padding: 18px 20px;
-  border: 1px solid color-mix(in srgb, var(--rc-ton) 34%, transparent);
-  border-radius: 12px;
-  background: linear-gradient(
-    155deg, color-mix(in srgb, var(--rc-ton) var(--rc-lavis), var(--rc-surface)), var(--rc-surface) 68%
-  );
+  padding: 20px 22px 18px;
+  border-left: 1px solid var(--rc-trait);
 }
+.rc-carte-chiffre:first-child { border-left: 0; }
 .rc-ton-ciel { --rc-ton: var(--rc-ciel); }
 .rc-ton-lune { --rc-ton: var(--rc-lune); }
 .rc-ton-braise { --rc-ton: var(--rc-braise); }
 .rc-ton-aurore { --rc-ton: var(--rc-aurore); }
-.rc-symbole { position: absolute; top: 12px; right: 16px; color: var(--rc-ton); font-size: 22px; line-height: 1; }
+.rc-rail-entete {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 6px;
+  color: var(--rc-encre-fine);
+  font: 500 10px/1 var(--rc-chasse-fixe);
+  letter-spacing: 0.12em;
+}
+.rc-rail-glyphe { width: 46px; height: 20px; overflow: visible; }
+.rc-glyphe-trait { fill: none; stroke: var(--rc-ton); stroke-width: 1.5; stroke-linecap: round; }
+.rc-glyphe-fin { fill: none; stroke: var(--rc-ton); stroke-width: 1; opacity: 0.5; }
+.rc-glyphe-plein { fill: var(--rc-ton); }
 .rc-carte-chiffre h3 {
   color: var(--rc-encre-douce);
   font: 500 11px/1.3 var(--rc-chasse-fixe);
   letter-spacing: 0.06em;
   text-transform: uppercase;
 }
-.rc-valeur { margin: 8px 0 6px; color: var(--rc-ton); font: 500 clamp(22px, 2.5vw, 30px)/1.2 var(--rc-chasse-fixe); }
-.rc-note-carte { color: var(--rc-encre-douce); font-size: 13.5px; }
+.rc-valeur {
+  margin: 10px 0 6px;
+  color: var(--rc-ton);
+  font: 300 clamp(25px, 2.7vw, 35px)/1.1 var(--rc-chasse-fixe);
+  letter-spacing: -0.02em;
+}
+.rc-note-carte { color: var(--rc-encre-douce); font-size: 13px; }
+.rc-rail-jauge { margin-top: 12px; height: 3px; background: var(--rc-trait); overflow: hidden; }
+.rc-rail-jauge i {
+  display: block;
+  height: 100%;
+  background: var(--rc-ton);
+  box-shadow: 0 0 9px var(--rc-ton);
+}
 
-/* Carte stellaire */
+/* Carte stellaire 53 × 7 */
 .rc-carte { min-width: 780px; }
-.rc-etoile { stroke: var(--rc-contour); stroke-width: 0.7; }
-.rc-constellation { fill: none; stroke: var(--rc-ciel); stroke-width: 1.1; stroke-linejoin: round; opacity: 0.32; }
-.rc-actif .rc-halo { fill: none; stroke: var(--rc-braise); stroke-width: 1.2; }
+.rc-constellation { fill: none; stroke: var(--rc-ciel); stroke-width: 1.15; stroke-linejoin: round; opacity: 0.4; }
+.rc-actif .rc-halo { fill: none; stroke: var(--rc-braise); stroke-width: 1.2; pointer-events: none; }
 .rc-repos circle { fill: var(--rc-repos); }
-.rc-inconnu circle { fill: none; stroke: var(--rc-repos); stroke-width: 0.6; }
-.rc-estompe { opacity: 0.13; }
-.rc-note line { stroke-dasharray: 3 3; }
+.rc-inconnu circle { fill: none; stroke: var(--rc-repos); stroke-width: 0.7; }
+.rc-estompe { opacity: 0.12; }
+.rc-note line { stroke-dasharray: 2 3; }
 .rc-note-serie line { stroke: var(--rc-ciel); }
 .rc-note-serie text { fill: var(--rc-ciel); }
 .rc-note-record line { stroke: var(--rc-braise); }
@@ -288,27 +345,37 @@ svg text { fill: var(--rc-encre-douce); font-size: 10.5px; }
 .rc-puces { display: flex; flex-wrap: wrap; gap: 8px; }
 .rc-puce { display: inline-flex; align-items: center; gap: 7px; min-height: 28px; padding: 5px 12px; }
 button.rc-puce { cursor: pointer; }
-.rc-puce[aria-pressed="true"] { border-color: var(--rc-ciel); box-shadow: 0 0 0 1px var(--rc-ciel); }
+.rc-puce[aria-pressed="true"] {
+  border-color: var(--rc-ciel);
+  color: var(--rc-ciel);
+  box-shadow: 0 0 0 1px var(--rc-ciel);
+}
 .rc-puce i, .rc-orbite-legende i {
-  width: 10px;
-  height: 10px;
-  border: 1px solid var(--rc-contour);
+  width: 9px;
+  height: 9px;
   border-radius: 50%;
   background: var(--rc-teinte);
+  box-shadow: 0 0 7px var(--rc-teinte);
 }
-.rc-legende { color: var(--rc-encre-douce); font-size: 13px; }
+.rc-legende { color: var(--rc-encre-douce); font: 400 12.5px/1.3 var(--rc-chasse-fixe); }
 
-/* Horloge et semaine */
-.rc-horloge { max-width: 400px; margin: 0 auto; }
-.rc-horloge text { font-size: 12.5px; }
-.rc-anneau { fill: none; stroke: var(--rc-trait); stroke-dasharray: 2 4; }
+/* Horloge astronomique 24 h et semaine */
+.rc-horloge { max-width: 396px; margin: 4px auto 0; overflow: visible; }
+.rc-horloge text { font-size: 11.5px; }
 .rc-nuit { fill: var(--rc-nuit); }
 .rc-zone { stroke: transparent; stroke-width: 14; }
-.rc-rayon { stroke: var(--rc-ciel); stroke-width: 3; stroke-linecap: round; }
+.rc-rayon { stroke: var(--rc-ciel); stroke-width: 3; stroke-linecap: round; transform-origin: 200px 200px; }
 .rc-heure-nuit .rc-rayon { stroke: var(--rc-lune); }
-.rc-heure.rc-pic .rc-rayon { stroke: var(--rc-braise); stroke-width: 4; }
-.rc-horloge .rc-repere-pic { fill: var(--rc-braise); }
-.rc-quart, .rc-absent { color: var(--rc-encre-douce); text-align: center; }
+.rc-heure.rc-pic .rc-rayon { stroke: var(--rc-braise); stroke-width: 4.2; }
+.rc-pic-point { fill: var(--rc-braise); pointer-events: none; }
+.rc-pic-halo { fill: var(--rc-braise); opacity: 0.24; pointer-events: none; }
+.rc-balai { transform-origin: 200px 200px; pointer-events: none; display: none; }
+.rc-radar-stop { stop-color: var(--rc-ciel); }
+.rc-balai-aiguille { stroke: var(--rc-ciel); stroke-width: 1; opacity: 0.55; }
+.rc-moyeu { fill: var(--rc-surface); stroke: var(--rc-trait-fort); stroke-width: 1; }
+.rc-horloge .rc-moyeu-texte { fill: var(--rc-encre-douce); font-size: 9.5px; text-anchor: middle; }
+.rc-horloge .rc-repere-pic { fill: var(--rc-braise); font-weight: 600; }
+.rc-quart, .rc-absent { color: var(--rc-encre-douce); text-align: center; font-size: 13px; }
 .rc-semaine { display: grid; gap: 7px; margin: 22px -10px 0; list-style: none; }
 .rc-semaine { font: 400 13px/1.3 var(--rc-chasse-fixe); }
 .rc-semaine li { padding: 9px 10px; border-radius: 9px; }
@@ -316,7 +383,7 @@ button.rc-puce { cursor: pointer; }
 .rc-semaine .rc-pic { color: var(--rc-ciel); font-weight: 600; }
 .rc-jour-nom::first-letter { text-transform: uppercase; }
 .rc-jour-nom { display: inline-block; }
-.rc-piste { height: 8px; border-radius: 999px; background: var(--rc-surface-basse); }
+.rc-piste { height: 7px; border-radius: 999px; background: var(--rc-trait); }
 .rc-piste i {
   --rc-bout: var(--rc-ciel);
   position: relative;
@@ -325,26 +392,24 @@ button.rc-puce { cursor: pointer; }
   border-radius: inherit;
   background: linear-gradient(90deg, color-mix(in srgb, var(--rc-ciel) 22%, transparent), var(--rc-ciel));
 }
-/* L'étoile au bout de sa traînée */
 .rc-piste i::after {
   content: "";
   position: absolute;
   top: 50%;
   right: -5px;
-  width: 12px;
-  height: 12px;
-  margin-top: -6px;
+  width: 11px;
+  height: 11px;
+  margin-top: -5.5px;
   border-radius: 50%;
   background: var(--rc-bout);
   box-shadow: 0 0 10px 1px var(--rc-bout);
 }
 .rc-pic .rc-piste i {
-  --rc-bout: var(--rc-lune);
+  --rc-bout: var(--rc-braise);
   background: linear-gradient(
-    90deg, color-mix(in srgb, var(--rc-ciel) 35%, transparent), var(--rc-ciel), var(--rc-lune)
+    90deg, color-mix(in srgb, var(--rc-ciel) 32%, transparent), var(--rc-ciel), var(--rc-braise)
   );
 }
-/* Reflet qui parcourt la barre du jour le plus actif, caché tant que rien ne bouge */
 .rc-pic .rc-piste i::before {
   content: "";
   position: absolute;
@@ -354,26 +419,29 @@ button.rc-puce { cursor: pointer; }
 }
 .rc-nombre { text-align: right; font-variant-numeric: tabular-nums; }
 
-/* Spectre mensuel */
+/* Spectrogramme mensuel */
 .rc-spectre { min-width: 680px; }
 .rc-spectre text { text-anchor: middle; }
-.rc-sol { stroke: var(--rc-trait); }
-.rc-part { stroke: var(--rc-contour); stroke-width: 0.7; }
-.rc-aube { fill: var(--rc-ciel); opacity: 0.09; filter: blur(9px); }
-.rc-voile { filter: blur(6px); }
-.rc-spectre .rc-total { fill: var(--rc-encre); font-size: 12px; font-weight: 600; }
+.rc-spectre .rc-echelle-texte { fill: var(--rc-encre-douce); font-size: 9.5px; text-anchor: start; }
+.rc-echelle-ligne { stroke: var(--rc-trait); stroke-dasharray: 3 6; }
+.rc-sol { stroke: var(--rc-trait-fort); }
+.rc-part { stroke: var(--rc-surface); stroke-width: 0.7; }
+.rc-voile { opacity: 0.14; pointer-events: none; }
+.rc-eclat-mois { pointer-events: none; }
+.rc-spectre .rc-total { fill: var(--rc-encre); font-size: 11.5px; font-weight: 600; }
 
-/* Projets : étoiles, anneaux de modèles et amas */
-.rc-projets { min-width: 860px; }
-.rc-projets text { text-anchor: middle; }
-.rc-projets .rc-systeme-nom { fill: var(--rc-encre); font-size: 12px; }
-.rc-projets .rc-systeme-cout { fill: var(--rc-ciel); font-size: 13px; font-weight: 600; }
-.rc-poussiere { fill: var(--rc-repos); opacity: 0.7; }
-.rc-grain { fill: var(--rc-lune); }
-.rc-astre-inconnu { fill: transparent; stroke: var(--rc-repos); stroke-dasharray: 3 3; }
-.rc-arc, .rc-arc-contour { fill: none; stroke-width: 7; }
-/* Dépasse de chaque côté des arcs : le même liseré que les autres formes colorées */
-.rc-arc-contour { stroke: var(--rc-contour); stroke-width: 8.4; }
+/* Projets : orbites planétaires concentriques (270°) et fiche alignée */
+.rc-projets { min-width: 760px; }
+.rc-orbite-piste { fill: none; stroke: var(--rc-trait); stroke-width: 9; stroke-linecap: round; }
+.rc-arc { fill: none; stroke-width: 9; }
+.rc-astre-inconnu { fill: none; stroke: var(--rc-repos); stroke-dasharray: 3 4; }
+.rc-orbite-inconnue { stroke-width: 2; }
+.rc-repere-orbite { stroke: var(--rc-trait); stroke-width: 1; }
+.rc-projets .rc-orbite-etiquette { fill: var(--rc-encre); font-size: 11.5px; font-weight: 500; text-anchor: end; }
+.rc-projets .rc-fiche-nom { fill: var(--rc-encre); font-size: 12.5px; font-weight: 600; }
+.rc-projets .rc-fiche-cout { fill: var(--rc-ciel); font-size: 12.5px; font-weight: 600; text-anchor: end; }
+.rc-projets .rc-fiche-detail { fill: var(--rc-encre-douce); font-size: 10.5px; }
+.rc-poussiere { fill: var(--rc-repos); opacity: 0.65; }
 
 .rc-pied {
   display: flex;
@@ -388,88 +456,90 @@ button.rc-puce { cursor: pointer; }
 }
 .rc-bulle {
   position: fixed;
-  z-index: 3;
-  max-width: 300px;
-  padding: 6px 10px;
-  border: 1px solid var(--rc-contour);
-  border-radius: 6px;
+  z-index: 6;
+  max-width: 310px;
+  padding: 7px 11px;
+  border: 1px solid var(--rc-trait-fort);
+  border-radius: 7px;
   background: var(--rc-surface-basse);
   color: var(--rc-encre);
   font: 400 12px/1.4 var(--rc-chasse-fixe);
   pointer-events: none;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.3);
 }
 
-/* Tout se lit sans animation : le mouvement ne fait qu'accompagner le survol */
+/* Tout se lit sans animation : le mouvement accompagne la lecture quand il est souhaité */
 @media (prefers-reduced-motion: no-preference) {
-  .rc-carte-chiffre, .rc-bouton, .rc-puce { transition: transform 180ms ease, border-color 180ms ease; }
-  .rc-carte-chiffre:hover { transform: translateY(-3px); border-color: var(--rc-ciel); }
+  .rc-bouton, .rc-puce { transition: transform 180ms ease, border-color 180ms ease; }
   .rc-bouton:hover, button.rc-puce:hover { transform: translateY(-1px); }
-  .rc-jour circle { transform-box: fill-box; transform-origin: center; transition: transform 160ms ease; }
+  .rc-jour .rc-etoile { transform-box: fill-box; transform-origin: center; transition: transform 160ms ease; }
   .rc-jour { transition: opacity 160ms ease; }
-  .rc-actif:hover circle { transform: scale(1.5); }
+  .rc-actif:hover .rc-etoile { transform: scale(1.55); }
   .rc-rayon { transition: stroke-width 150ms ease; }
-  .rc-heure:hover .rc-rayon { stroke-width: 6; }
+  .rc-heure:hover .rc-rayon { stroke-width: 6.2; }
+  .rc-balai { display: block; animation: rc-tourner 24s linear infinite; }
+  .rc-arrivee .rc-rayon {
+    animation: rc-deployer 850ms cubic-bezier(0.16, 1, 0.3, 1) calc(var(--rc-rang) * 22ms) backwards;
+  }
+  .rc-pic-halo { animation: rc-respirer 2.8s ease-in-out infinite; }
+  @keyframes rc-deployer { from { transform: scale(0.15); opacity: 0; } }
   .rc-part, .rc-comete { transition: opacity 150ms ease; }
   .rc-spectre:hover .rc-comete:not(:hover) { opacity: 0.5; }
   .rc-trainee { transform-box: fill-box; transform-origin: bottom; }
   .rc-arrivee .rc-trainee {
-    animation: rc-monter 1s cubic-bezier(0.2, 0.8, 0.2, 1) calc(var(--rc-rang) * 70ms) backwards;
+    animation: rc-monter 900ms cubic-bezier(0.2, 0.8, 0.2, 1) calc(var(--rc-rang) * 60ms) backwards;
   }
-  .rc-arrivee .rc-tete { animation: rc-paraitre 0.6s ease calc(var(--rc-rang) * 70ms + 0.7s) backwards; }
+  .rc-arrivee .rc-tete { animation: rc-paraitre 550ms ease calc(var(--rc-rang) * 60ms + 550ms) backwards; }
   .rc-tete .rc-lueur { animation: rc-respirer 4.5s ease-in-out calc(var(--rc-rang) * -0.8s) infinite; }
   @keyframes rc-monter { from { transform: scaleY(0); } }
   @keyframes rc-paraitre { from { opacity: 0; } }
-  .rc-systeme { transition: transform 220ms ease, opacity 220ms ease; }
+  .rc-systeme { transition: opacity 200ms ease; }
   .rc-projets:hover .rc-systeme:not(:hover) { opacity: 0.5; }
-  .rc-systeme:hover { transform: scale(1.06); }
   .rc-arc { transition: stroke-width 150ms ease; }
-  .rc-arc:hover { stroke-width: 11; }
-  .rc-systeme .rc-lueur { animation: rc-respirer 4.5s ease-in-out calc(var(--rc-rang) * -0.8s) infinite; }
+  .rc-arc:hover { stroke-width: 12; }
   .rc-arrivee .rc-systeme {
-    animation: rc-naitre 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) calc(var(--rc-rang) * 130ms) backwards;
+    animation: rc-paraitre 750ms cubic-bezier(0.2, 0.8, 0.2, 1) calc(var(--rc-rang) * 95ms) backwards;
   }
   @keyframes rc-respirer { 50% { opacity: calc(var(--rc-halo-astres) * 2); } }
-  @keyframes rc-naitre { from { transform: scale(0.2); opacity: 0; } }
-  .rc-revolution { animation: rc-tourner 90s linear infinite; }
-  .rc-revolution-1 { animation-duration: 150s; }
-  .rc-revolution-2 { animation-duration: 230s; }
+  .rc-revolution { animation: rc-tourner 95s linear infinite; }
+  .rc-revolution-1 { animation-duration: 155s; animation-direction: reverse; }
+  .rc-revolution-2 { animation-duration: 225s; }
   .rc-semaine li, .rc-piste i::after {
     transition: 180ms ease;
     transition-property: background, transform, opacity;
   }
-  .rc-semaine li:hover { background: color-mix(in srgb, var(--rc-ciel) 11%, transparent); }
+  .rc-semaine li:hover { background: color-mix(in srgb, var(--rc-ciel) 10%, transparent); }
   .rc-semaine:hover li:not(:hover) { opacity: 0.55; }
-  .rc-semaine li:hover .rc-piste i::after { transform: scale(1.45); }
+  .rc-semaine li:hover .rc-piste i::after { transform: scale(1.4); }
   .rc-arrivee .rc-piste i {
-    animation: rc-filer 1.1s cubic-bezier(0.2, 0.8, 0.2, 1) calc(var(--rc-rang) * 90ms) backwards;
+    animation: rc-filer 1.05s cubic-bezier(0.2, 0.8, 0.2, 1) calc(var(--rc-rang) * 85ms) backwards;
   }
   .rc-pic .rc-piste i::before { animation: rc-refleter 3.6s ease-in-out 1.8s infinite; }
   .rc-pic .rc-piste i::after { animation: rc-briller 2.8s ease-in-out infinite; }
   @keyframes rc-filer { from { clip-path: inset(-12px 100% -12px 0); } to { clip-path: inset(-12px -20px -12px 0); } }
   @keyframes rc-refleter { 45%, 100% { background-position: 140% 0; } }
   @keyframes rc-briller { 50% { box-shadow: 0 0 18px 5px var(--rc-bout); } }
-  .rc-halo { animation: rc-battre 2.8s ease-in-out infinite; }
-  body::after { animation: rc-scintiller 5s ease-in-out infinite alternate; }
+  .rc-halo { transform-box: fill-box; transform-origin: center; animation: rc-battre 2.8s ease-in-out infinite; }
   @keyframes rc-tourner { to { transform: rotate(360deg); } }
   @keyframes rc-battre { 50% { transform: scale(1.35); opacity: 0.35; } }
-  @keyframes rc-scintiller { to { opacity: calc(var(--rc-ciel-etoile) * 0.35); } }
 }
 
 @media (max-width: 960px) {
   .rc-cartes { grid-template-columns: repeat(2, 1fr); }
+  .rc-carte-chiffre:nth-child(3) { border-left: 0; }
+  .rc-carte-chiffre:nth-child(n + 3) { border-top: 1px solid var(--rc-trait); }
   .rc-duo, .rc-ouverture { grid-template-columns: 1fr; }
 }
 @media (max-width: 600px) {
   .rc-barre { position: static; padding-inline: 16px; }
   main { padding: 28px 16px 56px; }
-  section + section { margin-top: 44px; }
+  section + section { margin-top: 48px; }
   .rc-panneau { padding: 16px; }
-  .rc-cartes { grid-template-columns: 1fr; gap: 12px; }
-  .rc-orbite { width: 190px; }
+  .rc-cartes { grid-template-columns: 1fr; }
+  .rc-carte-chiffre { border-left: 0; border-top: 1px solid var(--rc-trait); }
+  .rc-carte-chiffre:first-child { border-top: 0; }
+  .rc-orbite { width: 210px; }
   .rc-semaine li { grid-template-columns: 80px 1fr 52px; }
-}
-@media (forced-colors: active) {
-  h1 { background: none; color: CanvasText; }
 }
 @media print {
   .rc-barre { display: none; }

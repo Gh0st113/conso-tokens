@@ -1,57 +1,102 @@
-// Cartes de la rétrospective : chiffres d'ouverture, records, rythme de la semaine. HTML seul, aucun calcul de total.
-import { animerALArrivee } from './recap-svg.js';
+// Rails méridiens de la rétrospective (chiffres d'ouverture et quatre phénomènes) et rythme de la semaine.
+import { animerALArrivee, svg } from './recap-svg.js';
 import { noeud } from './vue-outils.js';
 
-// Le symbole n'est qu'un ornement : le titre dit déjà tout
-function ornement(signe) {
-  const el = noeud('span', 'rc-symbole', signe);
+// Mini-signatures géométriques des quatre phénomènes : purement décoratives, le titre et la valeur disent déjà tout
+const GLYPHES = {
+  activite: () => [
+    svg('path', { d: 'M4 17A18 18 0 0 1 40 17', class: 'rc-glyphe-trait' }),
+    svg('circle', { cx: 40, cy: 17, r: 3, class: 'rc-glyphe-plein' }),
+  ],
+  serie: () => [
+    svg('polyline', { points: '3,16 12,9 22,14 32,5 42,10', class: 'rc-glyphe-trait' }),
+    ...[[3, 16], [12, 9], [22, 14], [32, 5], [42, 10]].map(([cx, cy]) => (
+      svg('circle', { cx, cy, r: 2.1, class: 'rc-glyphe-plein' })
+    )),
+  ],
+  record: () => [
+    svg('circle', { cx: 24, cy: 10, r: 9, class: 'rc-glyphe-fin' }),
+    svg('circle', { cx: 24, cy: 10, r: 5.2, class: 'rc-glyphe-trait' }),
+    svg('circle', { cx: 24, cy: 10, r: 2.4, class: 'rc-glyphe-plein' }),
+  ],
+  resumes: () => [6, 11, 16].map((y, i) => (
+    svg('line', { x1: 6 + i * 7, y1: y, x2: 42, y2: y, class: i ? 'rc-glyphe-fin' : 'rc-glyphe-trait' })
+  )),
+};
+
+function enteteRail(repere, glyphe) {
+  const droite = glyphe
+    ? svg('svg', { viewBox: '0 0 46 20', class: 'rc-rail-glyphe', 'aria-hidden': 'true' }, ...GLYPHES[glyphe]())
+    : noeud('span', '', '✦');
+  const el = noeud('div', 'rc-rail-entete', noeud('span', '', repere), droite);
   el.setAttribute('aria-hidden', 'true');
   return el;
 }
-const carte = ({ titre, valeur, note, symbole, ton = 'neutre' }) => noeud('div', `rc-carte-chiffre rc-ton-${ton}`,
-  ...(symbole ? [ornement(symbole)] : []), noeud('h3', '', titre),
-  noeud('p', 'rc-valeur', valeur), noeud('p', 'rc-note-carte', note ?? ''));
+
+// Seulement pour une vraie proportion : une barre pleine sous un total ne voudrait rien dire
+function jaugeRail(part) {
+  const piste = noeud('div', 'rc-rail-jauge');
+  piste.setAttribute('aria-hidden', 'true');
+  if (part > 0) {
+    const barre = noeud('i');
+    barre.style.width = `${Math.min(100, Math.round(part * 1000) / 10)}%`;
+    piste.append(barre);
+  }
+  return piste;
+}
+
+function colonne({ repere, titre, valeur, note, glyphe, part, ton = 'neutre' }) {
+  return noeud('div', `rc-carte-chiffre rc-ton-${ton}`,
+    enteteRail(repere, glyphe),
+    noeud('h3', '', titre),
+    noeud('p', 'rc-valeur', valeur),
+    noeud('p', 'rc-note-carte', note ?? ''),
+    ...(typeof part === 'number' ? [jaugeRail(part)] : []));
+}
 
 export function dessinerChiffres({ bilan, ecriture }) {
   const { total } = bilan, { textes } = ecriture;
+  const partJours = bilan.joursActifs / bilan.joursObserves;
   return [
-    { titre: textes.reponses, valeur: ecriture.entier(total.appels), ton: 'ciel' },
+    { repere: '01', titre: textes.reponses, valeur: ecriture.entier(total.appels), ton: 'ciel' },
     {
-      titre: textes.joursActifs, ton: 'lune', valeur: ecriture.entier(bilan.joursActifs),
-      note: textes.joursObserves(ecriture.entier(bilan.joursObserves)),
+      repere: '02', titre: textes.joursActifs, ton: 'lune', valeur: ecriture.entier(bilan.joursActifs),
+      note: textes.joursObserves(ecriture.entier(bilan.joursObserves)), part: partJours,
     },
     {
-      titre: textes.jetons, valeur: ecriture.jetons(total.jetons), ton: 'aurore',
+      repere: '03', titre: textes.jetons, valeur: ecriture.jetons(total.jetons), ton: 'aurore',
       note: bilan.partRelue === null ? '' : textes.jetonsRelus(ecriture.pct(bilan.partRelue)),
+      part: bilan.partRelue,
     },
-    { titre: textes.cout, valeur: ecriture.usd(total.cout), note: textes.coutNote, ton: 'braise' },
-  ].map(carte);
+    { repere: '04', titre: textes.cout, valeur: ecriture.usd(total.cout), note: textes.coutNote, ton: 'braise' },
+  ].map(colonne);
 }
 
 export function dessinerRecords({ bilan, ecriture }) {
   const { activite, serie, record, compactages, sessions } = bilan, { textes } = ecriture;
   return [
     {
-      titre: textes.activite, symbole: '◉', ton: 'ciel', valeur: ecriture.duree(activite?.duree ?? null),
+      repere: 'R1', glyphe: 'activite', titre: textes.activite, ton: 'ciel',
+      valeur: ecriture.duree(activite?.duree ?? null),
       note: activite && textes.activiteNote(
         ecriture.jourInstant(activite.debut), ecriture.horaire(activite.debut), ecriture.horaire(activite.fin),
       ),
     },
     {
-      titre: textes.serie, symbole: '✦', ton: 'lune',
+      repere: 'R2', glyphe: 'serie', titre: textes.serie, ton: 'lune',
       valeur: textes.serieValeur(ecriture.entier(serie.nombre), ecriture.estPluriel(serie.nombre)),
       note: serie.nombre > 1
         ? textes.serieNote(ecriture.jour(serie.du), ecriture.jour(serie.au)) : textes.serieAucune,
     },
     {
-      titre: textes.record, symbole: '✺', ton: 'braise', valeur: ecriture.usd(record?.cout ?? null),
+      repere: 'R3', glyphe: 'record', titre: textes.record, ton: 'braise', valeur: ecriture.usd(record?.cout ?? null),
       note: record && textes.recordNote(ecriture.jour(record.jour), ecriture.reponses(record.appels)),
     },
     {
-      titre: textes.resumes, symbole: '≡', ton: 'aurore', valeur: ecriture.resumes(compactages),
+      repere: 'R4', glyphe: 'resumes', titre: textes.resumes, ton: 'aurore', valeur: ecriture.resumes(compactages),
       note: sessions === null ? '' : textes.resumesNote(ecriture.entier(sessions), ecriture.estPluriel(sessions)),
     },
-  ].map(carte);
+  ].map(colonne);
 }
 
 export function dessinerSemaine({ bilan: { hebdo }, ecriture }) {

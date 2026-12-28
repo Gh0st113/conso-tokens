@@ -56,8 +56,9 @@ function dessinerJour(place, { bilan, ecriture, noms }) {
   const part = bilan.record ? Math.sqrt((jour.cout ?? 0) / bilan.record.cout) : 0;
   const rayon = arrondi(RAYON_MIN + part * RAYON_PLUS);
   groupe.setAttribute('data-modele', nomme ?? '');
-  groupe.append(svg('circle', { ...attributs, r: arrondi(rayon * 1.8), class: 'rc-lueur', fill: teinte(nomme) }),
-    svg('circle', { ...attributs, r: rayon, class: 'rc-etoile', fill: teinte(nomme) }));
+  groupe.append(svg('circle', { ...attributs, r: arrondi(rayon * 1.9), class: 'rc-lueur', fill: teinte(nomme) }),
+    svg('circle', { ...attributs, r: rayon, class: 'rc-etoile', fill: teinte(nomme) }),
+    svg('circle', { ...attributs, r: arrondi(rayon * 0.35), class: 'rc-coeur-astre' }));
   if (jour.jour === bilan.record?.jour) {
     groupe.append(svg('circle', { ...attributs, r: arrondi(rayon + 3.2), class: 'rc-halo' }));
   }
