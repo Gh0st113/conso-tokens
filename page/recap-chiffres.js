@@ -24,7 +24,7 @@ export function dessinerRecords({ bilan, ecriture }) {
   const { activite, serie, record, compactages, sessions } = bilan, { textes } = ecriture;
   return [
     {
-      titre: textes.activite, ton: 'ciel', valeur: activite ? ecriture.duree(activite.duree) : textes.inconnu,
+      titre: textes.activite, ton: 'ciel', valeur: ecriture.duree(activite?.duree ?? null),
       note: activite && textes.activiteNote(
         ecriture.jourInstant(activite.debut), ecriture.horaire(activite.debut), ecriture.horaire(activite.fin),
       ),
@@ -39,9 +39,7 @@ export function dessinerRecords({ bilan, ecriture }) {
       note: record && textes.recordNote(ecriture.jour(record.jour), ecriture.reponses(record.appels)),
     },
     {
-      titre: textes.resumes, ton: 'aurore',
-      valeur: compactages === null
-        ? textes.inconnu : textes.resumesValeur(ecriture.entier(compactages), ecriture.estPluriel(compactages)),
+      titre: textes.resumes, ton: 'aurore', valeur: ecriture.resumes(compactages),
       note: sessions === null ? '' : textes.resumesNote(ecriture.entier(sessions), ecriture.estPluriel(sessions)),
     },
   ].map(carte);

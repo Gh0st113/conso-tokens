@@ -29,11 +29,12 @@ export function creerEcriture(langue, fuseau) {
     horaire: t => formateurCache(`horaire:${langue}:${fuseau}`, () => new Intl.DateTimeFormat(LANGUES[langue].locale, {
       timeZone: fuseau, hour: 'numeric', minute: '2-digit',
     })).format(t),
-    duree(ms) {
+    duree: ouInconnu(ms => {
       if (ms < MINUTE_MS) return textes.dureeCourte;
       const minutes = Math.floor(ms / MINUTE_MS);
       return textes.duree(Math.floor(minutes / 60), String(minutes % 60).padStart(2, '0'));
-    },
+    }),
+    resumes: ouInconnu(n => textes.resumesValeur(formats.entier(n), estPluriel(n))),
     estPluriel,
     modele: modele => (modele === null ? textes.autres : nomModele(modele)),
   };
