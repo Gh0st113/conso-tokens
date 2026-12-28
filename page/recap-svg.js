@@ -33,6 +33,14 @@ export function pastille(modele) {
   return el;
 }
 
+// Poussière d'étoiles, décorative : répartie sans amas ni alignement, et toujours la même (aucun hasard, pour que deux
+// exports de la même année soient identiques)
+const NOMBRE_POUSSIERES = 26;
+export const poussieres = (largeur, hauteur) => Array.from({ length: NOMBRE_POUSSIERES }, (_, i) => svg('circle', {
+  cx: arrondi((i * 0.7549 + 0.13) % 1 * largeur), cy: arrondi((i * 0.5698 + 0.07) % 1 * hauteur),
+  r: 0.8 + (i % 3) * 0.2, class: 'rc-poussiere',
+}));
+
 // Remplit les barres au moment où la carte arrive à l'écran. Avant, et sans cette API, elles sont déjà pleines : aucune
 // proportion ne dépend de l'animation.
 export function animerALArrivee(liste) {

@@ -90,8 +90,10 @@ export const TEXTES = {
 
     projetsChapitre: 'Chapitre VI · Systèmes stellaires',
     projetsTitre: 'Les projets de l’année, par modèle',
-    projetsNote: 'Un projet est un dossier de travail : les plus chers d’abord, chaque barre découpée par modèle.',
+    projetsNote: 'Une étoile par dossier de travail : sa taille suit le coût, son anneau la part de chaque modèle.',
     projetsExport: 'Dans le fichier exporté, les noms deviennent «\u00a0Dossier 1\u00a0», «\u00a0Dossier 2\u00a0»…',
+    projetsLegende: 'couleur de l’étoile : modèle principal · amas : projets réunis',
+    projetsAria: 'Projets de l’année, chacun d’une taille qui suit son coût, découpé par modèle',
     projetsInconnus: 'Projets inconnus : actualise les données depuis le tableau de bord.',
     autresProjets: n => `Autres projets (${n})`,
     projetInfo: (nom, cout, reponses) => `${nom} : ${cout}, ${reponses}`,
@@ -186,8 +188,10 @@ export const TEXTES = {
 
     projetsChapitre: 'Chapter VI · Star systems',
     projetsTitre: 'The projects of the year, by model',
-    projetsNote: 'A project is a work folder: the most expensive first, each bar split by model.',
+    projetsNote: 'One star per work folder: its size follows the cost, its ring the share of each model.',
     projetsExport: 'In the exported file, names become “Folder 1”, “Folder 2”…',
+    projetsLegende: 'star color: main model · cluster: projects grouped together',
+    projetsAria: 'Projects of the year, each sized by its cost and split by model',
     projetsInconnus: 'Projects unknown: refresh the data from the dashboard.',
     autresProjets: n => `Other projects (${n})`,
     projetInfo: (nom, cout, reponses) => `${nom}: ${cout}, ${reponses}`,

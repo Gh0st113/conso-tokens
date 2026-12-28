@@ -1,5 +1,5 @@
 // Export de la rétrospective : une copie figée de ce qui est affiché, dans un seul fichier HTML sans script ni adresse
-// extérieure. Les commandes en sont retirées et l'infobulle devient celle du navigateur.
+// extérieure. Les commandes en sont retirées et l'infobulle devient le <title> de chaque élément, lu par le navigateur.
 import { svg } from './recap-svg.js';
 
 const echapper = texte => texte.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
@@ -46,9 +46,7 @@ export function figer(contenu, remplacements = {}) {
     bouton.replaceWith(etiquette);
   }
   for (const el of copie.querySelectorAll('[data-info]')) {
-    // <title> n'est une infobulle qu'en SVG
-    if (el.closest('svg')) el.prepend(svg('title', {}, el.dataset.info));
-    else el.setAttribute('title', el.dataset.info);
+    el.prepend(svg('title', {}, el.dataset.info));
     el.removeAttribute('data-info');
   }
   return copie.outerHTML;

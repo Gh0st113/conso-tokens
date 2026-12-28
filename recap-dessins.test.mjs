@@ -87,7 +87,7 @@ test('carte : une puce isole un modèle, la première les rend tous', () => {
 });
 
 test('spectre : mois inconnu ou sans prix marqué « inconnu », mois observé sans réponse à 0', () => {
-  const colonnes = textesDe(poser(dessinerSpectre(contexte())), '.rc-spectre g');
+  const colonnes = textesDe(poser(dessinerSpectre(contexte())), '.rc-comete');
   assert.equal(colonnes.length, 12);
   assert.deepEqual([colonnes[0], colonnes[10], colonnes[11]], ['inconnujanv.', '0 $nov.', 'inconnudéc.']);
   assert.match(colonnes[9], /^126 \$/);
@@ -156,16 +156,32 @@ const PROJETS = ok([
   ['secret-a', 'Opus 5.5', 90], ['secret-a', 'Haiku 5.5', 10], ['secret-b', 'Opus 5.5', 25],
 ].map(([projet, modele, cout]) => ({ annee: '2026', projet, modele, cout, appels: 1, sansTarif: false })));
 
-test('projets : barres proportionnelles découpées par modèle, montants écrits ; sans la table, la carte le dit', () => {
+test('projets : aire de l’étoile selon le coût, anneau par modèle ; sans la table, la carte le dit', () => {
   const zone = poser(dessinerProjets(contexte('fr', tablesDe(LIGNES, { projetsModeles: PROJETS }))));
-  assert.deepEqual(textesDe(zone, 'li'), ['secret-a100 $', 'secret-b25 $']);
-  assert.deepEqual(zone.querySelectorAll('.rc-projet-barre').map(b => b.style.width), ['100%', '25%']);
+  assert.deepEqual(textesDe(zone, 'text'), ['secret-a', '100 $', 'secret-b', '25 $']);
+  // Quatre fois moins cher : moitié du rayon. Un seul modèle : anneau entier, sans arc
+  assert.deepEqual(zone.querySelectorAll('.rc-etoile').map(c => c.getAttribute('r')), ['40', '20']);
+  assert.deepEqual(zone.querySelectorAll('.rc-arc').map(c => c.tagName), ['path', 'path', 'circle']);
   assert.deepEqual(infos(zone), [
     'secret-a : 100 $, 2 réponses', 'secret-a, Opus 5.5 : 90 $', 'secret-a, Haiku 5.5 : 10 $',
     'secret-b : 25 $, 1 réponse', 'secret-b, Opus 5.5 : 25 $',
   ]);
   assert.deepEqual(textesDe(zone, '.rc-puce'), ['Opus 5.5', 'Haiku 5.5']);
   assert.equal(poser(dessinerProjets(contexte())).textContent, TEXTES.fr.projetsInconnus);
+});
+
+test('projets : amas d’un grain par projet réuni, prix inconnu en cercle vide, nom long entier au survol', () => {
+  const { bilan, ecriture } = contexte(), long = 'un-nom-de-dossier-vraiment-tres-long';
+  bilan.projets = [
+    { projet: long, nombre: 1, cout: null, appels: 3, parts: [] },
+    { projet: null, nombre: 7, cout: 5, appels: 9, parts: [{ modele: null, cout: 5 }] },
+  ];
+  const zone = poser(dessinerProjets({ bilan, ecriture }));
+  assert.equal(zone.querySelectorAll('.rc-grain').length, 7);
+  assert.equal(zone.querySelectorAll('.rc-astre-inconnu').length, 1);
+  assert.deepEqual(textesDe(zone, 'text'), ['un-nom-de-dossier-vra…', 'inconnu', 'Autres projets (7)', '5 $']);
+  assert.equal(infos(zone)[0], `${long} : inconnu, 3 réponses`);
+  assert.doesNotMatch(zone.outerHTML, /NaN/);
 });
 
 test('export : le dessin de remplacement est figé, aucun nom de dossier n’y reste, la page garde les siens', () => {
@@ -175,7 +191,7 @@ test('export : le dessin de remplacement est figé, aucun nom de dossier n’y r
   const masquee = creerEcriture('fr', 'Europe/Paris', nom => `Dossier ${nom.endsWith('a') ? 1 : 2}`);
   const corps = lisible(figer(contenu, { projets: dessinerProjets({ bilan, ecriture: masquee }) }));
   assert.doesNotMatch(corps, /secret|data-info/);
-  assert.match(corps, /title="Dossier 1, Opus 5\.5 : 90 \$"/);
+  assert.match(corps, /<title>Dossier 1, Opus 5\.5 : 90 \$<\/title>/);
   assert.match(contenu.textContent, /secret-a/);
 });
 
