@@ -308,14 +308,49 @@ button.rc-puce { cursor: pointer; }
 .rc-heure.rc-pic .rc-rayon { stroke: var(--rc-braise); stroke-width: 4; }
 .rc-horloge .rc-repere-pic { fill: var(--rc-braise); }
 .rc-quart, .rc-absent { color: var(--rc-encre-douce); text-align: center; }
-.rc-semaine { display: grid; gap: 10px; margin-top: 18px; list-style: none; font: 400 13px/1.3 var(--rc-chasse-fixe); }
+.rc-semaine { display: grid; gap: 7px; margin: 22px -10px 0; list-style: none; }
+.rc-semaine { font: 400 13px/1.3 var(--rc-chasse-fixe); }
+.rc-semaine li { padding: 9px 10px; border-radius: 9px; }
 .rc-semaine li { display: grid; grid-template-columns: 90px 1fr 64px; align-items: center; gap: 12px; }
 .rc-semaine .rc-pic { color: var(--rc-ciel); font-weight: 600; }
 .rc-jour-nom::first-letter { text-transform: uppercase; }
 .rc-jour-nom { display: inline-block; }
-.rc-piste { height: 8px; border-radius: 999px; background: var(--rc-surface-basse); overflow: hidden; }
-.rc-piste i { display: block; height: 100%; border-radius: inherit; background: var(--rc-ciel); opacity: 0.6; }
-.rc-pic .rc-piste i { background: linear-gradient(90deg, var(--rc-ciel), var(--rc-lune)); opacity: 1; }
+.rc-piste { height: 8px; border-radius: 999px; background: var(--rc-surface-basse); }
+.rc-piste i {
+  --rc-bout: var(--rc-ciel);
+  position: relative;
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--rc-ciel) 22%, transparent), var(--rc-ciel));
+}
+/* L'étoile au bout de sa traînée */
+.rc-piste i::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  right: -5px;
+  width: 12px;
+  height: 12px;
+  margin-top: -6px;
+  border-radius: 50%;
+  background: var(--rc-bout);
+  box-shadow: 0 0 10px 1px var(--rc-bout);
+}
+.rc-pic .rc-piste i {
+  --rc-bout: var(--rc-lune);
+  background: linear-gradient(
+    90deg, color-mix(in srgb, var(--rc-ciel) 35%, transparent), var(--rc-ciel), var(--rc-lune)
+  );
+}
+/* Reflet qui parcourt la barre du jour le plus actif, caché tant que rien ne bouge */
+.rc-pic .rc-piste i::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.85), transparent) no-repeat -40% 0 / 25% 100%;
+}
 .rc-nombre { text-align: right; font-variant-numeric: tabular-nums; }
 
 /* Spectre mensuel */
@@ -365,6 +400,21 @@ button.rc-puce { cursor: pointer; }
   .rc-revolution { animation: rc-tourner 90s linear infinite; }
   .rc-revolution-1 { animation-duration: 150s; }
   .rc-revolution-2 { animation-duration: 230s; }
+  .rc-semaine li, .rc-piste i::after {
+    transition: 180ms ease;
+    transition-property: background, transform, opacity;
+  }
+  .rc-semaine li:hover { background: color-mix(in srgb, var(--rc-ciel) 11%, transparent); }
+  .rc-semaine:hover li:not(:hover) { opacity: 0.55; }
+  .rc-semaine li:hover .rc-piste i::after { transform: scale(1.45); }
+  .rc-arrivee .rc-piste i {
+    animation: rc-filer 1.1s cubic-bezier(0.2, 0.8, 0.2, 1) calc(var(--rc-rang) * 90ms) backwards;
+  }
+  .rc-pic .rc-piste i::before { animation: rc-refleter 3.6s ease-in-out 1.8s infinite; }
+  .rc-pic .rc-piste i::after { animation: rc-briller 2.8s ease-in-out infinite; }
+  @keyframes rc-filer { from { clip-path: inset(-12px 100% -12px 0); } to { clip-path: inset(-12px -20px -12px 0); } }
+  @keyframes rc-refleter { 45%, 100% { background-position: 140% 0; } }
+  @keyframes rc-briller { 50% { box-shadow: 0 0 18px 5px var(--rc-bout); } }
   .rc-halo { animation: rc-battre 2.8s ease-in-out infinite; }
   body::after { animation: rc-scintiller 5s ease-in-out infinite alternate; }
   @keyframes rc-tourner { to { transform: rotate(360deg); } }

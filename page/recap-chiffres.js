@@ -53,16 +53,33 @@ export function dessinerRecords({ bilan, ecriture }) {
   ].map(carte);
 }
 
+// Remplit les barres au moment où la carte arrive à l'écran. Avant, et sans cette API, elles sont déjà pleines : aucune
+// proportion ne dépend de l'animation.
+function animerALArrivee(liste) {
+  if (!globalThis.IntersectionObserver) return;
+  const veille = new IntersectionObserver(([entree]) => {
+    if (!entree.isIntersecting) return;
+    liste.classList.add('rc-arrivee');
+    veille.disconnect();
+  });
+  veille.observe(liste);
+}
+
 export function dessinerSemaine({ bilan: { hebdo }, ecriture }) {
   const { textes } = ecriture, max = hebdo.appels[hebdo.pic];
   const lignes = hebdo.appels.map((appels, i) => {
-    const barre = noeud('i');
-    barre.style.width = `${(appels / max) * 100}%`;
+    const piste = noeud('span', 'rc-piste');
+    // Ni barre ni étoile sans réponse, ou si ce jour est inconnu : le nombre le dit
+    if (appels) {
+      const barre = noeud('i');
+      barre.style.width = `${(appels / max) * 100}%`;
+      barre.style.setProperty('--rc-rang', i);
+      piste.append(barre);
+    }
     return noeud('li', i === hebdo.pic ? 'rc-pic' : '', noeud('span', 'rc-jour-nom', textes.jours[i]),
-      noeud('span', 'rc-piste', barre), noeud('span', 'rc-nombre', ecriture.entier(appels)));
+      piste, noeud('span', 'rc-nombre', ecriture.entier(appels)));
   });
-  return [
-    noeud('p', 'rc-note-section', textes.semaineNote(textes.jours[hebdo.pic])),
-    noeud('ul', 'rc-semaine', ...lignes),
-  ];
+  const liste = noeud('ul', 'rc-semaine', ...lignes);
+  animerALArrivee(liste);
+  return [noeud('p', 'rc-note-section', textes.semaineNote(textes.jours[hebdo.pic])), liste];
 }
