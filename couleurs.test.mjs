@@ -181,7 +181,7 @@ test('rétrospective : teintes des modèles identiques à celles du tableau de b
 });
 
 test('rétrospective : textes à 4,5 de contraste et contour des formes à 3, de nuit comme de jour', () => {
-  const textes = ['--rc-encre', '--rc-encre-douce', '--rc-ciel', '--rc-braise', '--rc-aurore'];
+  const textes = ['--rc-encre', '--rc-encre-douce', '--rc-ciel', '--rc-braise', '--rc-aurore', '--rc-lune'];
   const seuils = [...textes.map(t => [t, 4.5]), ['--rc-contour', 3]];
   for (const [theme, v] of Object.entries(RECAP_VUES.Claude)) {
     for (const fond of ['--rc-fond', '--rc-surface', '--rc-surface-basse']) {

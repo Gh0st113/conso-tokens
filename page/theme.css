@@ -473,15 +473,32 @@ html, body {
   gap: 10px;
 }
 
-/* Entrée de la rétrospective annuelle : discrète, ce n'est pas une section du tableau de bord */
+/* Entrée de la rétrospective annuelle, au-dessus des réglages : encadrée, car elle ouvre une autre page */
 .cc-recap-lien {
-  padding: 6px 10px;
+  order: 3;
+  margin-top: auto;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid color-mix(in srgb, var(--cc-accent) 45%, transparent);
   border-radius: var(--cds-radius-sm);
-  color: var(--color-fg-muted);
-  font-size: 0.78rem;
+  background: linear-gradient(135deg, var(--cc-accent-soft), transparent 85%);
+  color: var(--color-fg);
+  font-size: 0.85rem;
+  font-weight: 600;
   text-decoration: none;
 }
-.cc-recap-lien:hover { background: var(--cc-accent-soft); color: var(--cc-accent); }
+/* C'est elle qui est poussée en bas : les réglages la suivent */
+.cc-recap-lien:not([hidden]) ~ .cc-prefs { margin-top: 0; }
+.cc-recap-lien:hover { border-color: var(--cc-accent); }
+.cc-recap-astre, .cc-recap-fleche { color: var(--cc-accent); }
+.cc-recap-fleche { margin-left: auto; }
+@media (prefers-reduced-motion: no-preference) {
+  .cc-recap-lien, .cc-recap-astre, .cc-recap-fleche { transition: transform 180ms ease, border-color 180ms ease; }
+  .cc-recap-lien:hover .cc-recap-astre { transform: rotate(90deg) scale(1.2); }
+  .cc-recap-lien:hover .cc-recap-fleche { transform: translateX(3px); }
+}
 
 /* Carte de mise à jour locale dans la barre latérale (masquée en mode statique) */
 .cc-maj {
@@ -1639,7 +1656,7 @@ html, body {
   }
 
   .cc-sidebar-pied { order: 2; }
-  .cc-recap-lien { margin: 8px 16px 0; justify-self: start; }
+  .cc-recap-lien { order: 2; margin: 10px 16px 0; }
 
   /* Le bouton compact de .cc-topbar-ctrl remplace le gros bouton ; la carte .cc-maj ne montre que le suivi */
   .cc-maj .cc-maj-btn { display: none; }

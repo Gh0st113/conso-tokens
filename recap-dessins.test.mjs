@@ -10,6 +10,7 @@ import { dessinerChiffres, dessinerRecords, dessinerSemaine } from './page/recap
 import { creerEcriture } from './page/recap-ecriture.js';
 import { documentAutonome, figer } from './page/recap-export.js';
 import { dessinerHorloge } from './page/recap-horloge.js';
+import { dessinerOrbite } from './page/recap-orbite.js';
 import { dessinerSpectre } from './page/recap-spectre.js';
 import { TEXTES } from './page/recap-textes.js';
 import { Noeud, creerDocument } from './tests-dom.mjs';
@@ -91,6 +92,15 @@ test('spectre : mois inconnu ou sans prix marqué « inconnu », mois observé s
   assert.match(colonnes[9], /^126 \$/);
 });
 
+test('orbite : une planète par modèle principal, coût écrit, taille valable même sans aucun prix', () => {
+  const zone = poser(dessinerOrbite(contexte()));
+  assert.deepEqual(infos(zone), ['Opus 5.5 · 125 $', 'Haiku 5.5 · 1 $', 'Nouveau 1 · inconnu']);
+  assert.deepEqual(textesDe(zone, 'li'), ['Opus 5.5125 $', 'Haiku 5.51 $', 'Nouveau 1inconnu']);
+  const sansPrix = tablesDe([ligne('2026-12-01', 'Nouveau 1', 3, 0, { sansTarif: true })]);
+  const [planete] = poser(dessinerOrbite(contexte('fr', sansPrix))).querySelectorAll('.rc-planete');
+  assert.equal(planete.getAttribute('r'), '7');
+});
+
 test('horloge : 24 rayons, pic écrit une fois ; sans table des heures, elle le dit', () => {
   const zone = poser(dessinerHorloge(contexte()));
   assert.equal(infos(zone).length, 24);
@@ -170,8 +180,8 @@ test('lien du tableau de bord : année et outil affichés, langue suivie, caché
     return el;
   };
   const el = dessiner('fr', '2026-12-28');
-  assert.deepEqual([el.hidden, el.textContent], [false, '✦ Rétrospective 2026 →']);
+  assert.deepEqual([el.hidden, el.textContent], [false, '✦Rétrospective 2026→']);
   assert.equal(el.href, 'recap.html?year=2026&source=claude');
-  assert.equal(dessiner('en', '2027-01-15').textContent, '✦ 2026 in review →');
+  assert.equal(dessiner('en', '2027-01-15').textContent, '✦2026 in review→');
   assert.equal(dessiner('fr', '2026-12-28', tablesDe([])).hidden, true);
 });

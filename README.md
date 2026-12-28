@@ -108,7 +108,7 @@ sessions.
 
 ### What did your year look like?
 
-**Both views.** At the bottom of the sidebar, `✦ 2026 in review →` opens a page of its own, with one year of one tool:
+**Both views.** Above the settings, the `✦ 2026 in review →` button opens a page of its own, with one year of one tool:
 a star map with one star per day, the longest run of days, the biggest day, a 24-hour clock and the cost of each month
 by model. It opens at night, and *Day atlas* lights it up. `Export .html` saves it as a single file that works offline.
 Days without records are shown as unknown, never as 0.

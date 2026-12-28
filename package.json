@@ -85,6 +85,7 @@
     "page/recap-spectre.js",
     "page/recap-chiffres.js",
     "page/recap-infobulle.js",
+    "page/recap-orbite.js",
     "page/recap-export.js",
     "page/vendor/d3.v7.min.js",
     "page/vendor/d3.LICENSE",

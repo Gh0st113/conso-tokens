@@ -56,11 +56,21 @@ function dessinerJour(place, { bilan, ecriture, noms }) {
   const part = bilan.record ? Math.sqrt((jour.cout ?? 0) / bilan.record.cout) : 0;
   const rayon = arrondi(RAYON_MIN + part * RAYON_PLUS);
   groupe.setAttribute('data-modele', nomme ?? '');
-  groupe.append(svg('circle', { ...attributs, r: rayon, fill: teinte(nomme) }));
+  groupe.append(svg('circle', { ...attributs, r: arrondi(rayon * 1.8), class: 'rc-lueur', fill: teinte(nomme) }),
+    svg('circle', { ...attributs, r: rayon, class: 'rc-etoile', fill: teinte(nomme) }));
   if (jour.jour === bilan.record?.jour) {
     groupe.append(svg('circle', { ...attributs, r: arrondi(rayon + 3.2), class: 'rc-halo' }));
   }
   return groupe;
+}
+
+// Les étoiles de la plus longue série, reliées jour après jour
+function constellation({ bilan: { serie, jours }, placeDe }) {
+  if (!(serie?.nombre > 1)) return [];
+  const points = jours.filter(j => j.jour >= serie.du && j.jour <= serie.au).map(j => placeDe.get(j.jour));
+  return [svg('polyline', {
+    class: 'rc-constellation', points: points.map(({ x, y }) => `${arrondi(x)},${arrondi(y)}`).join(' '),
+  })];
 }
 
 function annotations({ bilan, ecriture, placeDe, largeur }) {
@@ -139,6 +149,7 @@ export function dessinerCarte({ bilan, ecriture }) {
   },
   graduations(places, ecriture),
   // Sous les étoiles : un trait ne doit pas en cacher une
+  ...constellation({ bilan, placeDe }),
   ...annotations({ bilan, ecriture, placeDe, largeur }),
   ...places.map(place => dessinerJour(place, { bilan, ecriture, noms })));
   const cadre = cadreDefilant(carte, { fin: placeDe.get(bilan.au).x + 3 * PAS_X, largeur });

@@ -23,6 +23,11 @@ function etiquette(heure, rayon, texte, classe) {
   return svg('text', { x, y: y + 4, 'text-anchor': ancre, class: classe }, texte);
 }
 
+function classeHeure(heure, pic) {
+  if (heure === pic) return 'rc-heure rc-pic';
+  return heure < FIN_NUIT ? 'rc-heure rc-heure-nuit' : 'rc-heure';
+}
+
 function rayonDe(appels, max) {
   if (!appels) return RAYON_VIDE;
   return Math.max(RAYON_PETIT, RAYON_DEBUT + (appels / max) * (RAYON_FIN - RAYON_DEBUT));
@@ -41,7 +46,7 @@ export function dessinerHorloge({ bilan: { horaire }, ecriture }) {
   if (!horaire) return [noeud('p', 'rc-absent', textes.horaireInconnu)];
   const { heures, pic, nuit } = horaire;
   const rayons = heures.map((appels, h) => svg('g', {
-    class: h === pic ? 'rc-heure rc-pic' : 'rc-heure',
+    class: classeHeure(h, pic),
     'data-info': textes.heureInfo(textes.heure(h), textes.heure(h + 1), ecriture.reponses(appels)),
   },
   // Zone de survol plus large que le trait

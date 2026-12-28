@@ -1,15 +1,22 @@
 // Cartes de la rétrospective : chiffres d'ouverture, records, rythme de la semaine. HTML seul, aucun calcul de total.
 import { noeud } from './vue-outils.js';
 
-const carte = ({ titre, valeur, note, ton = 'neutre' }) => noeud('div', `rc-carte-chiffre rc-ton-${ton}`,
-  noeud('h3', '', titre), noeud('p', 'rc-valeur', valeur), noeud('p', 'rc-note-carte', note ?? ''));
+// Le symbole n'est qu'un ornement : le titre dit déjà tout
+function ornement(signe) {
+  const el = noeud('span', 'rc-symbole', signe);
+  el.setAttribute('aria-hidden', 'true');
+  return el;
+}
+const carte = ({ titre, valeur, note, symbole, ton = 'neutre' }) => noeud('div', `rc-carte-chiffre rc-ton-${ton}`,
+  ...(symbole ? [ornement(symbole)] : []), noeud('h3', '', titre),
+  noeud('p', 'rc-valeur', valeur), noeud('p', 'rc-note-carte', note ?? ''));
 
 export function dessinerChiffres({ bilan, ecriture }) {
   const { total } = bilan, { textes } = ecriture;
   return [
     { titre: textes.reponses, valeur: ecriture.entier(total.appels), ton: 'ciel' },
     {
-      titre: textes.joursActifs, valeur: ecriture.entier(bilan.joursActifs),
+      titre: textes.joursActifs, ton: 'lune', valeur: ecriture.entier(bilan.joursActifs),
       note: textes.joursObserves(ecriture.entier(bilan.joursObserves)),
     },
     {
@@ -24,22 +31,23 @@ export function dessinerRecords({ bilan, ecriture }) {
   const { activite, serie, record, compactages, sessions } = bilan, { textes } = ecriture;
   return [
     {
-      titre: textes.activite, ton: 'ciel', valeur: ecriture.duree(activite?.duree ?? null),
+      titre: textes.activite, symbole: '◉', ton: 'ciel', valeur: ecriture.duree(activite?.duree ?? null),
       note: activite && textes.activiteNote(
         ecriture.jourInstant(activite.debut), ecriture.horaire(activite.debut), ecriture.horaire(activite.fin),
       ),
     },
     {
-      titre: textes.serie, valeur: textes.serieValeur(ecriture.entier(serie.nombre), ecriture.estPluriel(serie.nombre)),
+      titre: textes.serie, symbole: '✦', ton: 'lune',
+      valeur: textes.serieValeur(ecriture.entier(serie.nombre), ecriture.estPluriel(serie.nombre)),
       note: serie.nombre > 1
         ? textes.serieNote(ecriture.jour(serie.du), ecriture.jour(serie.au)) : textes.serieAucune,
     },
     {
-      titre: textes.record, ton: 'braise', valeur: ecriture.usd(record?.cout ?? null),
+      titre: textes.record, symbole: '✺', ton: 'braise', valeur: ecriture.usd(record?.cout ?? null),
       note: record && textes.recordNote(ecriture.jour(record.jour), ecriture.reponses(record.appels)),
     },
     {
-      titre: textes.resumes, ton: 'aurore', valeur: ecriture.resumes(compactages),
+      titre: textes.resumes, symbole: '≡', ton: 'aurore', valeur: ecriture.resumes(compactages),
       note: sessions === null ? '' : textes.resumesNote(ecriture.entier(sessions), ecriture.estPluriel(sessions)),
     },
   ].map(carte);

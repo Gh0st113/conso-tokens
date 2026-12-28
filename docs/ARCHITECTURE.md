@@ -270,8 +270,8 @@ read and write files, and print. Everything else is in `lib/`; only `config`, `c
     it never imports `app.js` or `contexte.js`. The HTML has no text: `data-texte` names a key of `recap-textes.js`.
     - `recap-calcul.js`: tables of a source → what the drawings show (`calculerBilan`); they compute no total.
     - `recap-ecriture.js`: values → text in a language; the only place where `null` becomes "unknown".
-    - `recap-carte.js`, `recap-horloge.js`, `recap-spectre.js`, `recap-chiffres.js`: star map, clock, months, cards and
-      week, on top of `recap-svg.js`; `recap-infobulle.js`: one tooltip, fed by `data-info`.
+    - `recap-carte.js`, `recap-horloge.js`, `recap-spectre.js`, `recap-chiffres.js`, `recap-orbite.js`: star map, clock, months, cards
+      and week, main models in orbit, on top of `recap-svg.js`; `recap-infobulle.js`: one tooltip, fed by `data-info`.
     - `recap-export.js`: frozen copy of the page in one file, without any script, with `recap.css` embedded.
   - `package.json` (`{"type":"module"}`): allows `node --test` to import `page/*.js` as ES modules; never served by
     `lib/serveur.mjs`.

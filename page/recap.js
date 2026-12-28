@@ -16,6 +16,7 @@ import { creerEcriture } from './recap-ecriture.js';
 import { documentAutonome, figer, telecharger } from './recap-export.js';
 import { dessinerHorloge } from './recap-horloge.js';
 import { brancherInfobulle } from './recap-infobulle.js';
+import { dessinerOrbite } from './recap-orbite.js';
 import { dessinerSpectre } from './recap-spectre.js';
 import { ecrireStockage, langueChoisie, lireStockage } from './stockage.js';
 import { noeud } from './vue-outils.js';
@@ -24,8 +25,8 @@ const NUIT = 'nuit', JOUR = 'jour';
 const VUES = { claude: vueClaude, antigravity: vueAntigravity };
 // Un dessin par data-dessin de recap.html : ({ bilan, ecriture }) → éléments
 const DESSINS = {
-  chiffres: dessinerChiffres, carte: dessinerCarte, records: dessinerRecords, horloge: dessinerHorloge,
-  semaine: dessinerSemaine, spectre: dessinerSpectre,
+  orbite: dessinerOrbite, chiffres: dessinerChiffres, carte: dessinerCarte, records: dessinerRecords, 
+  horloge: dessinerHorloge, semaine: dessinerSemaine, spectre: dessinerSpectre,
 };
 
 // Le thème n'est pas gardé : la page s'ouvre toujours de nuit, sans toucher à celui du tableau de bord.
