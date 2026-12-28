@@ -98,6 +98,7 @@ export const PHRASES = {
           finEvolution(evolution),
         ]),
       ],
+      retrospective: annee => `✦ Rétrospective ${annee} →`,
       age: minutes => {
         if (minutes < 1) return 'Données à jour à l\'instant';
         return `Données à jour il y a ${minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h`}`;
@@ -296,6 +297,7 @@ export const PHRASES = {
           finEvolution(evolution),
         ]),
       ],
+      retrospective: annee => `✦ ${annee} in review →`,
       age: minutes => {
         if (minutes < 1) return 'Data updated just now';
         return `Data updated ${minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h`} ago`;

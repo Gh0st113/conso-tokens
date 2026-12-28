@@ -9,7 +9,8 @@ export class Noeud {
     this.styles = new Map();
     this.style = { setProperty: (nom, v) => this.styles.set(nom, v), removeProperty: nom => this.styles.delete(nom) };
     this.classList = {
-      remove() {}, add() {},
+      add() {},
+      remove: nom => { this.className = this.className.split(' ').filter(c => c && c !== nom).join(' '); },
       toggle: (nom, actif) => {
         const autres = this.className.split(' ').filter(c => c && c !== nom);
         this.className = (actif ? [...autres, nom] : autres).join(' ');
@@ -36,6 +37,22 @@ export class Noeud {
   }
   getAttribute(nom) { return this.attributs.get(nom) ?? null; }
   removeAttribute(nom) { this.attributs.delete(nom); }
+  // Copie et écriture en HTML : pour l'export figé de la rétrospective
+  cloneNode() {
+    const copie = new Noeud(this.tagName);
+    this.attributs.forEach((v, nom) => copie.setAttribute(nom, v));
+    copie.texte = this.texte;
+    this.enfants.forEach(e => copie.appendChild(e.cloneNode()));
+    return copie;
+  }
+  get outerHTML() {
+    if (this.tagName === '#text') return this.texte;
+    const attributs = [...this.attributs].map(([nom, v]) => ` ${nom}="${v}"`).join('');
+    return `<${this.tagName}${attributs}>${this.texte}${this.enfants.map(e => e.outerHTML).join('')}</${this.tagName}>`;
+  }
+  remove() { this.parentNode?.removeChild(this); }
+  replaceWith(autre) { this.parentNode.insertBefore(autre, this); this.remove(); }
+  prepend(enfant) { this.insertBefore(enfant, this.firstChild); }
   hasAttribute(nom) { return this.attributs.has(nom); }
   compareDocumentPosition() { return 4; } // déjà dans l'ordre : D3 n'a rien à déplacer
   addEventListener(type, f) { this.ecouteurs[type] = f; }

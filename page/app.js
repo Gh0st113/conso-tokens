@@ -22,6 +22,8 @@ import { brancherReglages, synchroniserOutils } from './reglages-page.js';
 import { bloquerLecture, brancherLecture, synchroniserLecture } from './lecture-antigravity.js';
 import { construireCsvHeures, construireCsvJours, construireCsvSessions } from './vue-calcul.js';
 import { DESSINS_VUE } from './graphiques-vue.js';
+import { dessinerEntreeRecap } from './entree-recap.js';
+import { oublierDemande } from './navigation.js';
 import {
   dessinerReconstructions,
   formaterPartReconstructions,
@@ -60,10 +62,15 @@ const DESSINS_CLAUDE = {
   tabPlafondFable: tb => dessinerTablePlafondFable(tb, ctx),
 };
 
+// Hors des cartes : ne suit ni la période ni les filtres
+const DESSINS_CADRE = { entreeRecap: dessinerEntreeRecap };
+
 const NOMS_VUE = Object.keys(DESSINS_VUE);
-const TOUS_DESSINS = [...Object.keys(DESSINS_CLAUDE), ...NOMS_VUE];
+const TOUS_DESSINS = [...Object.keys(DESSINS_CADRE), ...Object.keys(DESSINS_CLAUDE), ...NOMS_VUE];
 // Un emplacement propre à Claude Code, caché dans l'autre vue, n'y est pas dessiné
-const choisirDessin = nom => DESSINS_VUE[nom] ?? (etat.source === 'claude' ? DESSINS_CLAUDE[nom] : undefined);
+const choisirDessin = nom => (
+  DESSINS_CADRE[nom] ?? DESSINS_VUE[nom] ?? (etat.source === 'claude' ? DESSINS_CLAUDE[nom] : undefined)
+);
 
 const DESSINS_PERIODE = [
   'chPlafond', 'tabPlafond', 'chPlafondFable', 'tabPlafondFable', 'chPentes', 'chPlafond5h', 'chReconstr', 'recPart',
@@ -912,6 +919,7 @@ function brancherScrollspy() {
 }
 
 function demarrer() {
+  oublierDemande();
   construireBoutonsLangues();
   document.querySelectorAll('[data-ouverture]').forEach(b => {
     b.addEventListener('click', () => choisirOuverture(b.dataset.ouverture));

@@ -45,6 +45,7 @@ const FICHIERS_JS = [
   'graphiques-calcul.js', 'graphiques-socle.js', 'graphiques-plafonds.js',
   'graphiques-tendances.js', 'graphiques-repartition.js', 'tableaux.js',
   'graphiques.js', 'app.js', 'stockage.js', 'formats.js', 'navigation.js',
+  'entree-recap.js',
   'recap.js', 'recap-calcul.js', 'recap-textes.js', 'recap-ecriture.js', 'recap-svg.js', 'recap-carte.js',
   'recap-horloge.js', 'recap-spectre.js', 'recap-chiffres.js', 'recap-infobulle.js', 'recap-export.js',
 ];
@@ -427,9 +428,9 @@ test('textes fixes (#34) : chaque texte a chaque langue une fois par variante, e
   assert.equal((corps.match(/ lang="/g) ?? []).length, textesFixes.flat().length, 'lang= hors des textes fixes');
 });
 
-test('CSP stricte : page/index.html sans script/style inline, sans on*=, sans style=, sans balise du serveur', () => {
+function verifierCsp(html) {
   const scripts = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)];
-  assert.ok(scripts.length >= 2, 'au moins un script externe attendu');
+  assert.ok(scripts.length >= 1, 'au moins un script externe attendu');
   for (const [, attrs, contenu] of scripts) {
     assert.match(attrs, /\bsrc="/i, `script sans src= : <script${attrs}>`);
     assert.equal(contenu.trim(), '', `script inline interdit : <script${attrs}>`);
@@ -438,6 +439,9 @@ test('CSP stricte : page/index.html sans script/style inline, sans on*=, sans st
   assert.doesNotMatch(html, /\son[a-z]+\s*=/i, 'attribut on*= interdit');
   assert.doesNotMatch(html, /\sstyle\s*=/i, 'attribut style= interdit');
   assert.doesNotMatch(html, /conso-local-api|conso-version/i, 'balises du serveur : jamais sur disque');
+}
+test('CSP stricte : aucune page avec script/style inline, on*=, style= ni balise du serveur', () => {
+  for (const page of ['index.html', 'recap.html']) verifierCsp(lirePage(page));
 });
 
 // Montant FR du plafond : milliers groupés (espace fine insécable U+202F), montant < 1000 inchangé.

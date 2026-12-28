@@ -72,6 +72,7 @@
     "page/graphiques-repartition.js",
     "page/tableaux.js",
     "page/app.js",
+    "page/entree-recap.js",
     "page/recap.html",
     "page/recap.css",
     "page/recap.js",

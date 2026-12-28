@@ -1,15 +1,16 @@
-// Couleurs de page/theme.css : lisibilité des textes en thème clair, et teintes des modèles, dans chaque vue, assez
+// Couleurs de page/theme.css et page/recap.css : lisibilité des textes, et teintes des modèles, dans chaque vue, assez
 // éloignées pour un daltonien. Calculé, parce que l'œil de l'auteur ne peut pas le voir.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { FAMILLES_CLAUDE, TEINTES_ANTIGRAVITY, TEINTES_CLAUDE } from './page/modeles.js';
 
-const css = readFileSync(new URL('./page/theme.css', import.meta.url), 'utf8').replaceAll('\r\n', '\n');
+const lireCss = nom => readFileSync(new URL(`./page/${nom}`, import.meta.url), 'utf8').replaceAll('\r\n', '\n');
+const THEME = lireCss('theme.css'), RECAP = lireCss('recap.css');
 
-// Variables du premier bloc ouvert par `selecteur` à partir de `depuis`
-function variables(selecteur, depuis = 0) {
-  const debut = css.indexOf(`${selecteur} {`, depuis);
+// Variables du premier bloc ouvert par `selecteur`
+function variables(selecteur, css = THEME) {
+  const debut = css.indexOf(`${selecteur} {`);
   assert.ok(debut >= 0, `bloc introuvable : ${selecteur}`);
   const bloc = css.slice(debut, css.indexOf('}', debut));
   return Object.fromEntries([...bloc.matchAll(/(--[\w-]+): ([^;]+);/g)].map(([, nom, valeur]) => [nom, valeur]));
@@ -153,5 +154,41 @@ test('pastille verte : texte à 4,5 de contraste sur une carte, dans les deux th
   for (const [theme, v] of Object.entries(CLAUDE)) {
     const mesure = contraste(composantes(v['--color-ok']), poser(v['--color-ok-soft'], v['--color-panel']));
     assert.ok(mesure >= 4.5, `${theme} : ${mesure.toFixed(2)}`);
+  }
+});
+
+// Rétrospective : feuille à part, recopiée dans l'export autonome, donc avec sa propre copie des teintes
+const NUIT = variables(':root', RECAP);
+const JOUR = { ...NUIT, ...variables(':root[data-theme="jour"]', RECAP) };
+const RECAP_VUES = {
+  Claude: { sombre: NUIT, clair: JOUR },
+  Antigravity: {
+    sombre: { ...NUIT, ...variables(':root[data-source="antigravity"]', RECAP) },
+    clair: { ...JOUR, ...variables(':root[data-theme="jour"][data-source="antigravity"]', RECAP) },
+  },
+};
+
+test('rétrospective : teintes des modèles identiques à celles du tableau de bord, par vue et par thème', () => {
+  for (const [vue, attendues, teintes] of [
+    ['Claude', CLAUDE, TEINTES_CLAUDE], ['Antigravity', VUES, TEINTES_ANTIGRAVITY],
+  ]) {
+    for (const theme of ['clair', 'sombre']) {
+      for (const teinte of [...teintes, '--cc-vue-neutre']) {
+        assert.equal(RECAP_VUES[vue][theme][teinte], attendues[theme][teinte], `${vue}, ${theme}, ${teinte}`);
+      }
+    }
+  }
+});
+
+test('rétrospective : textes à 4,5 de contraste et contour des formes à 3, de nuit comme de jour', () => {
+  const textes = ['--rc-encre', '--rc-encre-douce', '--rc-ciel', '--rc-braise', '--rc-aurore'];
+  const seuils = [...textes.map(t => [t, 4.5]), ['--rc-contour', 3]];
+  for (const [theme, v] of Object.entries(RECAP_VUES.Claude)) {
+    for (const fond of ['--rc-fond', '--rc-surface', '--rc-surface-basse']) {
+      for (const [couleur, seuil] of seuils) {
+        const mesure = contraste(composantes(v[couleur]), composantes(v[fond]));
+        assert.ok(mesure >= seuil, `${theme}, ${couleur} sur ${fond} : ${mesure.toFixed(2)}`);
+      }
+    }
   }
 });

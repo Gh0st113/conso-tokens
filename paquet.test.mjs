@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { ASSETS_STATIQUES } from './lib/serveur.mjs';
+import { ASSETS_STATIQUES, PAGES } from './lib/serveur.mjs';
 
 const ici = dirname(fileURLToPath(import.meta.url));
 const paquet = JSON.parse(readFileSync(join(ici, 'package.json'), 'utf8'));
@@ -47,10 +47,12 @@ test('paquet : chaque module de lib/ (hors tests), sous-dossiers compris, est da
   assert.deepEqual(manquants, [], `à ajouter à files dans package.json : ${manquants.join(', ')}`);
 });
 
-test('paquet : la page et chaque fichier servi par le serveur sont dans files et couvrent le graphe de page/', () => {
+test('paquet : pages et fichiers servis par le serveur sont dans files et couvrent le graphe de page/', () => {
   const servis = new Set([...ASSETS_STATIQUES.values()].map(a => versPosix(a.fichier)));
-  const html = readFileSync(join(ici, 'page/index.html'), 'utf8');
-  const initiaux = [...html.matchAll(/\b(?:href|src)="([^"#?:]+)"/g)].map(m => versPosix(normalize(m[1])));
+  const pages = new Set([...PAGES.values()].map(p => p.fichier));
+  const html = [...pages].map(p => readFileSync(join(ici, 'page', p), 'utf8')).join('\n');
+  const initiaux = [...html.matchAll(/\b(?:href|src)="([^"#?:]+)"/g)].map(m => versPosix(normalize(m[1])))
+    .filter(rel => !pages.has(rel)); // liens d'une page à l'autre
   const atteints = new Set();
   const aVoir = [...initiaux];
   while (aVoir.length) {
@@ -64,7 +66,7 @@ test('paquet : la page et chaque fichier servi par le serveur sont dans files et
   const nonServis = [...atteints].filter(rel => !servis.has(rel));
   assert.deepEqual(nonServis, [], `à ajouter à ASSETS_STATIQUES dans lib/serveur.mjs : ${nonServis.join(', ')}`);
 
-  const page = ['page/index.html', ...[...servis].map(f => `page/${f}`)];
+  const page = [...pages, ...servis].map(f => `page/${f}`);
   const manquants = page.filter(f => !fichiers.has(f));
   assert.deepEqual(manquants, [], `à ajouter à files dans package.json : ${manquants.join(', ')}`);
 });

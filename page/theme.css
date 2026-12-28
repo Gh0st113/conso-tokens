@@ -473,6 +473,16 @@ html, body {
   gap: 10px;
 }
 
+/* Entrée de la rétrospective annuelle : discrète, ce n'est pas une section du tableau de bord */
+.cc-recap-lien {
+  padding: 6px 10px;
+  border-radius: var(--cds-radius-sm);
+  color: var(--color-fg-muted);
+  font-size: 0.78rem;
+  text-decoration: none;
+}
+.cc-recap-lien:hover { background: var(--cc-accent-soft); color: var(--cc-accent); }
+
 /* Carte de mise à jour locale dans la barre latérale (masquée en mode statique) */
 .cc-maj {
   display: grid;
@@ -1629,6 +1639,7 @@ html, body {
   }
 
   .cc-sidebar-pied { order: 2; }
+  .cc-recap-lien { margin: 8px 16px 0; justify-self: start; }
 
   /* Le bouton compact de .cc-topbar-ctrl remplace le gros bouton ; la carte .cc-maj ne montre que le suivi */
   .cc-maj .cc-maj-btn { display: none; }
