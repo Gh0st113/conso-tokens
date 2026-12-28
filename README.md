@@ -413,9 +413,10 @@ CONSO_TOKENS_DIR="$(pwd)/../demo-home/.conso-tokens" HOME="$(pwd)/../demo-home" 
    }
    ```
 2. `page/libelles.js`: add the same key in `PHRASES` (`types`, `tranches`, `causes`, `fils` and every sentence builder).
-3. `page/index.html`: add `<span lang="zh">…</span>` next to each `<span lang="en">…</span>`.
-4. `page/theme.css`: add `.cc:not(.cc-lang-zh) [lang="zh"]` to the language-hiding rule.
-5. `libelles.test.mjs`: add the code to the expected language list and run `node --test` (any missing string fails the
+3. `page/recap-textes.js`: add the same key in `TEXTES` (year in review).
+4. `page/index.html`: add `<span lang="zh">…</span>` next to each `<span lang="en">…</span>`.
+5. `page/theme.css`: add `.cc:not(.cc-lang-zh) [lang="zh"]` to the language-hiding rule.
+6. `libelles.test.mjs`: add the code to the expected language list and run `node --test` (any missing string fails the
    test).
 
 </details>

@@ -40,7 +40,7 @@ export function placerAnnotations(notes, largeur) {
 function infoJour({ jour, etat, appels, cout, modele }, ecriture) {
   const { textes } = ecriture, date = ecriture.jour(jour);
   if (etat === ACTIF) {
-    return textes.jourActif(date, ecriture.usd(cout), ecriture.entier(appels), ecriture.modele(modele));
+    return textes.jourActif(date, ecriture.usd(cout), ecriture.reponses(appels), ecriture.modele(modele));
   }
   return etat === INCONNU ? textes.jourInconnu(date) : textes.jourRepos(date);
 }

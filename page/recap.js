@@ -47,12 +47,15 @@ function installer(brutes, demande) {
   }
   const annees = toutesLesAnnees();
   if (!annees.length) { etat.phase = 'vide'; return; }
-  etat.source = demande.source;
+  // Page ouverte sans outil demandé (/recap) : le dernier affiché
+  etat.source = demande.source ?? lireStockage('cc-source');
   const aujourdhui = jourParisMoment(new Date().toISOString(), fuseauDonnees(brutes));
-  // Sans année demandée, celle de l'outil demandé : l'autre peut en avoir de plus récentes
-  const siennes = etat.sources.get(demande.source)?.annees ?? [];
+  // Sans année demandée, celle de l'outil choisi : l'autre peut en avoir de plus récentes
+  const siennes = etat.sources.get(etat.source)?.annees ?? [];
   const proposee = anneeAOuvrir(siennes.length ? siennes : annees, aujourdhui);
   etat.annee = annees.includes(demande.annee) ? demande.annee : proposee;
+  // Aucun choix valable : l'outil montré en devient un, sinon changer d'année pourrait en changer
+  if (!etat.sources.has(etat.source)) etat.source = sourceMontree();
   etat.phase = 'pret';
 }
 
@@ -147,12 +150,15 @@ function rendre() {
 }
 
 async function exporter() {
-  const { lang, dataset } = document.documentElement;
+  trouver('[data-etat]').textContent = '';
   try {
     const reponse = await fetch('recap.css');
     if (!reponse.ok) throw new Error(`recap.css : ${reponse.status}`);
+    const css = await reponse.text();
+    // Lu après l'attente : la langue ou l'outil ont pu changer pendant le chargement
+    const { lang, dataset } = document.documentElement;
     telecharger(`conso-tokens-${etat.annee}-${dataset.source}.html`, documentAutonome({
-      titre: document.title, css: await reponse.text(), corps: figer(trouver('[data-contenu]')),
+      titre: document.title, css, corps: figer(trouver('[data-contenu]')),
       attributs: { lang, 'data-theme': dataset.theme, 'data-source': dataset.source },
     }));
   } catch (e) {

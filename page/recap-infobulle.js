@@ -8,11 +8,14 @@ export function brancherInfobulle(zone, bulle) {
     if (!cible) { cacher(); return; }
     bulle.textContent = cible.dataset.info;
     bulle.hidden = false;
-    const droite = innerWidth - bulle.offsetWidth - BORD;
+    const droite = document.documentElement.clientWidth - bulle.offsetWidth - BORD;
     bulle.style.left = `${Math.max(BORD, Math.min(evenement.clientX + ECART, droite))}px`;
     bulle.style.top = `${Math.max(BORD, evenement.clientY - bulle.offsetHeight - ECART)}px`;
   };
   zone.addEventListener('pointermove', suivre);
   zone.addEventListener('pointerdown', suivre);
   zone.addEventListener('pointerleave', cacher);
+  zone.addEventListener('pointercancel', cacher);
+  // Au doigt, faire défiler laisserait la bulle loin de son étoile. capture : la carte défile aussi dans son cadre
+  addEventListener('scroll', cacher, { capture: true, passive: true });
 }

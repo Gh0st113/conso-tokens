@@ -6,7 +6,6 @@ const carte = ({ titre, valeur, note, ton = 'neutre' }) => noeud('div', `rc-cart
 
 export function dessinerChiffres({ bilan, ecriture }) {
   const { total } = bilan, { textes } = ecriture;
-  const relus = total.lectureCache === null || !total.jetons ? null : total.lectureCache / total.jetons;
   return [
     { titre: textes.reponses, valeur: ecriture.entier(total.appels), ton: 'ciel' },
     {
@@ -15,7 +14,7 @@ export function dessinerChiffres({ bilan, ecriture }) {
     },
     {
       titre: textes.jetons, valeur: ecriture.jetons(total.jetons), ton: 'aurore',
-      note: relus === null ? '' : textes.jetonsRelus(ecriture.pct(relus)),
+      note: bilan.partRelue === null ? '' : textes.jetonsRelus(ecriture.pct(bilan.partRelue)),
     },
     { titre: textes.cout, valeur: ecriture.usd(total.cout), note: textes.coutNote, ton: 'braise' },
   ].map(carte);
@@ -32,17 +31,18 @@ export function dessinerRecords({ bilan, ecriture }) {
     },
     {
       titre: textes.serie, valeur: textes.serieValeur(ecriture.entier(serie.nombre), ecriture.estPluriel(serie.nombre)),
-      note: textes.serieNote(ecriture.jour(serie.du), ecriture.jour(serie.au)),
+      note: serie.nombre > 1
+        ? textes.serieNote(ecriture.jour(serie.du), ecriture.jour(serie.au)) : textes.serieAucune,
     },
     {
       titre: textes.record, ton: 'braise', valeur: ecriture.usd(record?.cout ?? null),
-      note: record && textes.recordNote(ecriture.jour(record.jour), ecriture.entier(record.appels)),
+      note: record && textes.recordNote(ecriture.jour(record.jour), ecriture.reponses(record.appels)),
     },
     {
       titre: textes.resumes, ton: 'aurore',
       valeur: compactages === null
         ? textes.inconnu : textes.resumesValeur(ecriture.entier(compactages), ecriture.estPluriel(compactages)),
-      note: textes.resumesNote(ecriture.entier(sessions)),
+      note: sessions === null ? '' : textes.resumesNote(ecriture.entier(sessions), ecriture.estPluriel(sessions)),
     },
   ].map(carte);
 }

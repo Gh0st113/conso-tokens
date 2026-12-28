@@ -42,7 +42,7 @@ export function dessinerHorloge({ bilan: { horaire }, ecriture }) {
   const { heures, pic, nuit } = horaire;
   const rayons = heures.map((appels, h) => svg('g', {
     class: h === pic ? 'rc-heure rc-pic' : 'rc-heure',
-    'data-info': textes.heureInfo(textes.heure(h), textes.heure(h + 1), ecriture.entier(appels)),
+    'data-info': textes.heureInfo(textes.heure(h), textes.heure(h + 1), ecriture.reponses(appels)),
   },
   // Zone de survol plus large que le trait
   segment(h, RAYON_FIN, 'rc-zone'), segment(h, rayonDe(appels, heures[pic]), 'rc-rayon')));

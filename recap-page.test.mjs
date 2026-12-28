@@ -101,6 +101,7 @@ test('prix inconnu : coût null et non 0, réponses sans tarif comptées, jamais
   const seul = bilanDe([sansTarif]);
   assert.equal(seul.total.cout, null);
   assert.equal(seul.record, null);
+  assert.equal(bilanDe([ligne('2026-11-02', 'Gratuit 1', 1, 0)]).record, null, 'un jour à 0 $ n’est pas un record');
   assert.equal(seul.mois[10].cout, null);
   assert.equal(seul.mois[10].etat, 'actif');
   const mele = bilanDe([sansTarif, ligne('2026-11-03', 'Opus 5.5', 1, 2)]);

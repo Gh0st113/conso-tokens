@@ -107,6 +107,24 @@ test('chiffres et records : une valeur absente de l’export s’écrit « incon
   assert.deepEqual(chiffres.map(n => n.textContent), ['3', '1', '300', 'unknown']);
 });
 
+test('accords et petites valeurs : une réponse, une session, un jour isolé, moins d’une minute', () => {
+  const annees = ok([{
+    annee: '2026', activiteDebut: '2026-12-07T13:00:00.000Z', activiteFin: '2026-12-07T13:00:40.000Z', compactages: 1,
+  }]);
+  const tables = tablesDe([ligne('2026-12-07', 'Opus 5.5', 1, 0)], {
+    annees, sessions: ok([{ jour: '2026-12-07', jourFin: '2026-12-07' }]),
+  });
+  const ctx = contexte('fr', tables), records = poser(dessinerRecords(ctx));
+  assert.deepEqual(textesDe(records, '.rc-valeur'), ['< 1 min', '1 jour', 'inconnu', '1 résumé']);
+  assert.deepEqual(textesDe(records, '.rc-note-carte').slice(1), [
+    TEXTES.fr.serieAucune, '', 'Conversations résumées pour continuer, sur 1 session.',
+  ]);
+  const carte = poser(dessinerCarte(ctx));
+  assert.ok(infos(carte).includes('7 déc. : 0 $, 1 réponse, surtout Opus 5.5'));
+  const rayons = carte.querySelectorAll('circle').map(c => Number(c.getAttribute('r')));
+  assert.ok(rayons.every(r => r > 0), 'étoiles visibles sans record');
+});
+
 test('semaine : un jour jamais observé est inconnu, un jour observé sans réponse est à 0', () => {
   const tables = tablesDe([ligne('2026-12-07', 'Opus 5.5', 4, 1)]); // lundi ; relevés jusqu'au jeudi 10
   const nombres = poser(dessinerSemaine(contexte('fr', tables))).querySelectorAll('.rc-nombre');

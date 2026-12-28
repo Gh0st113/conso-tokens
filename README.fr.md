@@ -426,9 +426,10 @@ CONSO_TOKENS_DIR="$(pwd)/../demo-home/.conso-tokens" HOME="$(pwd)/../demo-home" 
    ```
 2. `page/libelles.js` : ajouter la même clé dans `PHRASES` (`types`, `tranches`, `causes`, `fils` et toutes les
    fonctions de phrase).
-3. `page/index.html` : ajouter `<span lang="zh">…</span>` à côté de chaque `<span lang="en">…</span>`.
-4. `page/theme.css` : ajouter `.cc:not(.cc-lang-zh) [lang="zh"]` à la règle qui masque les autres langues.
-5. `libelles.test.mjs` : ajouter le code dans la liste attendue puis lancer `node --test` (qui signale toute chaîne
+3. `page/recap-textes.js` : ajouter la même clé dans `TEXTES` (rétrospective).
+4. `page/index.html` : ajouter `<span lang="zh">…</span>` à côté de chaque `<span lang="en">…</span>`.
+5. `page/theme.css` : ajouter `.cc:not(.cc-lang-zh) [lang="zh"]` à la règle qui masque les autres langues.
+6. `libelles.test.mjs` : ajouter le code dans la liste attendue puis lancer `node --test` (qui signale toute chaîne
    manquante).
 
 </details>
