@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="fr" data-theme="nuit" data-source="claude">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>conso-tokens</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="recap.css">
+</head>
+<body>
+  <!-- Aucun texte ici : data-texte = clé de recap-textes.js, data-dessin = fonction de recap.js -->
+  <header class="rc-barre">
+    <div class="rc-barre-rang">
+      <a class="rc-bouton" href="index.html" data-retour data-texte="retour"></a>
+      <span class="rc-marque" data-texte="marque"></span>
+      <select class="rc-bouton" data-annee data-aria="choixAnnee" hidden></select>
+    </div>
+    <div class="rc-barre-rang">
+      <span class="rc-choix" role="group" data-outils data-aria="choixOutil" hidden></span>
+      <span class="rc-choix" role="group" data-langues data-aria="choixLangue"></span>
+      <button type="button" class="rc-bouton" data-theme-bouton></button>
+      <button type="button" class="rc-bouton rc-bouton-fort" data-exporter data-texte="exporter" hidden></button>
+    </div>
+  </header>
+
+  <p class="rc-etat" role="status" data-etat></p>
+
+  <div class="rc-contenu" data-contenu hidden>
+    <main>
+      <section>
+        <p class="rc-chapitre" data-texte="ouverture"></p>
+        <h1 data-phrase></h1>
+        <p class="rc-periode" data-periode></p>
+        <div class="rc-cartes" data-dessin="chiffres"></div>
+      </section>
+
+      <section>
+        <p class="rc-chapitre" data-texte="carteChapitre"></p>
+        <h2 data-texte="carteTitre"></h2>
+        <p class="rc-note-section"><span data-texte="carteNote"></span>
+          <span data-texte="survol" data-direct></span></p>
+        <div class="rc-panneau" data-dessin="carte"></div>
+      </section>
+
+      <section>
+        <p class="rc-chapitre" data-texte="recordsChapitre"></p>
+        <h2 data-texte="recordsTitre"></h2>
+        <div class="rc-cartes" data-dessin="records"></div>
+      </section>
+
+      <section>
+        <p class="rc-chapitre" data-texte="rythmeChapitre"></p>
+        <div class="rc-duo">
+          <div class="rc-panneau">
+            <h2 data-texte="horlogeTitre"></h2>
+            <div data-dessin="horloge"></div>
+          </div>
+          <div class="rc-panneau">
+            <h2 data-texte="semaineTitre"></h2>
+            <div data-dessin="semaine"></div>
+          </div>
+        </div>
+      </section>
+
+      <section>
+        <p class="rc-chapitre" data-texte="spectreChapitre"></p>
+        <h2 data-texte="spectreTitre"></h2>
+        <p class="rc-note-section" data-relais></p>
+        <div class="rc-panneau" data-dessin="spectre"></div>
+      </section>
+    </main>
+
+    <footer class="rc-pied"><span data-pied></span><span data-texte="piedRegle"></span></footer>
+  </div>
+
+  <div class="rc-bulle" data-bulle aria-hidden="true" hidden></div>
+  <script type="module" src="recap.js"></script>
+</body>
+</html>

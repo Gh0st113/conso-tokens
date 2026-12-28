@@ -45,6 +45,8 @@ const FICHIERS_JS = [
   'graphiques-calcul.js', 'graphiques-socle.js', 'graphiques-plafonds.js',
   'graphiques-tendances.js', 'graphiques-repartition.js', 'tableaux.js',
   'graphiques.js', 'app.js', 'stockage.js', 'formats.js', 'navigation.js',
+  'recap.js', 'recap-calcul.js', 'recap-textes.js', 'recap-ecriture.js', 'recap-svg.js', 'recap-carte.js',
+  'recap-horloge.js', 'recap-spectre.js', 'recap-chiffres.js', 'recap-infobulle.js', 'recap-export.js',
 ];
 const SOURCES_JS = Object.fromEntries(FICHIERS_JS.map(nom => [nom, lirePage(nom)]));
 const TOUS_JS = Object.values(SOURCES_JS).join('\n');

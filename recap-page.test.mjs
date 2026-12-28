@@ -1,0 +1,138 @@
+// Rétrospective (#192) : bilan d'une année (page/recap-calcul.js) et textes, sur de petites tables écrites à la main.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { LANGUES } from './page/dico.js';
+import { vueClaude } from './page/claude.js';
+import { vueAntigravity } from './page/antigravity.js';
+import { anneesActives, calculerBilan } from './page/recap-calcul.js';
+import { TEXTES } from './page/recap-textes.js';
+
+const ok = data => ({ status: 'ok', data });
+const ligne = (jour, modele, appels, cout, autres = {}) => ({
+  jour, modele, appels, cout, jetons: appels * 100, lectureCache: appels * 90, sansTarif: false, ...autres,
+});
+// Export de Claude Code réduit à ce que lit la rétrospective ; lecture des journaux le 20 décembre
+const exporter = (details, autres = {}) => ({
+  details: ok(details), modeles: ok([]), jours: ok([]), sessions: ok([]),
+  heures: ok(details.map(r => ({ ...r, heure: 9 }))),
+  reglages: ok([{ timeZone: 'Europe/Paris', genereLe: '2026-12-20T12:00:00Z' }]),
+  annees: ok([{ annee: '2026', activiteDebut: null, activiteFin: null, compactages: 0 }]),
+  ...autres,
+});
+const bilanDe = (details, autres, annee = '2026') => calculerBilan(vueClaude(exporter(details, autres)), annee);
+const jourDe = (bilan, jour) => bilan.jours.find(j => j.jour === jour);
+
+test('totaux : l’année choisie seulement, jamais l’année voisine', () => {
+  const details = [
+    ligne('2025-12-31', 'Opus 5.5', 7, 70), ligne('2026-01-01', 'Opus 5.5', 2, 3),
+    ligne('2026-01-02', 'Haiku 5.5', 1, 1),
+  ];
+  const bilan = bilanDe(details);
+  assert.deepEqual(bilan.total, { appels: 3, cout: 4, jetons: 300, lectureCache: 270 });
+  assert.equal(bilan.joursActifs, 2);
+  assert.equal(bilan.du, '2026-01-01');
+  assert.deepEqual(anneesActives(vueClaude(exporter(details))), ['2025', '2026']);
+  assert.equal(bilanDe(details, {}, '2024'), null);
+});
+
+test('calendrier : repos entre les relevés, inconnu avant, après et dans un trou déclaré', () => {
+  const bilan = bilanDe([ligne('2026-12-10', 'Opus 5.5', 1, 1), ligne('2026-12-15', 'Opus 5.5', 1, 1)], {
+    jours: ok([{ jour: '2026-12-12', appels: 0, manque: 'panne' }, { jour: '2026-12-13', appels: 0, manque: '' }]),
+  });
+  const etats = ['2026-12-09', '2026-12-10', '2026-12-12', '2026-12-13', '2026-12-20', '2026-12-21']
+    .map(jour => jourDe(bilan, jour).etat);
+  assert.deepEqual(etats, ['inconnu', 'actif', 'inconnu', 'repos', 'repos', 'inconnu']);
+  assert.equal(jourDe(bilan, '2026-12-12').appels, null);
+  assert.equal(jourDe(bilan, '2026-12-13').appels, 0);
+  assert.equal(bilan.joursObserves, 10); // du 10 au 20 décembre, moins le trou
+  assert.deepEqual([bilan.du, bilan.au], ['2026-12-10', '2026-12-20']);
+});
+
+test('calendrier : 366 jours une année bissextile', () => {
+  const bilan = bilanDe([ligne('2028-02-29', 'Opus 5.5', 1, 1)], {}, '2028');
+  assert.equal(bilan.jours.length, 366);
+  assert.equal(jourDe(bilan, '2028-02-29').etat, 'actif');
+});
+
+test('série : jours consécutifs, coupée par un repos ; la première à égalité', () => {
+  const jours = ['2026-11-01', '2026-11-02', '2026-11-04', '2026-11-05'];
+  const bilan = bilanDe(jours.map(jour => ligne(jour, 'Opus 5.5', 1, 1)));
+  assert.deepEqual(bilan.serie, { nombre: 2, du: '2026-11-01', au: '2026-11-02' });
+});
+
+test('prix inconnu : coût null et non 0, réponses sans tarif comptées, jamais le record', () => {
+  const sansTarif = ligne('2026-11-02', 'Nouveau 1', 50, 0, { sansTarif: true });
+  const seul = bilanDe([sansTarif]);
+  assert.equal(seul.total.cout, null);
+  assert.equal(seul.record, null);
+  assert.equal(seul.mois[10].cout, null);
+  assert.equal(seul.mois[10].etat, 'actif');
+  const mele = bilanDe([sansTarif, ligne('2026-11-03', 'Opus 5.5', 1, 2)]);
+  assert.equal(mele.total.cout, 2);
+  assert.equal(mele.sansPrix, 50);
+  assert.equal(mele.record.jour, '2026-11-03');
+});
+
+test('modèles : les trois plus chers dans l’ordre d’apparition, le reste réuni, total du mois gardé', () => {
+  const bilan = bilanDe([
+    ligne('2026-10-01', 'Haiku 5.5', 1, 1), ligne('2026-10-02', 'Opus 5.6', 1, 8),
+    ligne('2026-10-03', 'Sonnet 5.5', 1, 4), ligne('2026-10-04', 'Opus 5.5', 1, 6),
+  ]);
+  assert.deepEqual(bilan.modeles.map(m => m.modele), ['Opus 5.6', 'Sonnet 5.5', 'Opus 5.5']);
+  assert.equal(bilan.autres, true);
+  assert.deepEqual(bilan.mois[9].parts, [
+    { modele: 'Opus 5.6', cout: 8 }, { modele: 'Sonnet 5.5', cout: 4 }, { modele: 'Opus 5.5', cout: 6 },
+    { modele: null, cout: 1 },
+  ]);
+  assert.equal(bilan.mois[9].cout, 19);
+  assert.deepEqual([bilan.mois[8].etat, bilan.mois[8].cout], ['inconnu', null]);
+  assert.deepEqual([bilan.mois[10].etat, bilan.mois[10].cout], ['repos', 0]);
+});
+
+test('rythme : pic, part de la nuit et jour de la semaine ; table des heures absente = inconnu', () => {
+  const details = [ligne('2026-11-16', 'Opus 5.5', 3, 1), ligne('2026-11-22', 'Opus 5.5', 1, 1)]; // lundi, dimanche
+  const heures = ok([{ ...details[0], heure: 23 }, { ...details[1], heure: 5 }]);
+  const { horaire, hebdo } = bilanDe(details, { heures });
+  assert.deepEqual([horaire.pic, horaire.nuit], [23, 0.25]);
+  assert.deepEqual(hebdo, { appels: [3, 0, 0, 0, 0, 0, 1], pic: 0 });
+  assert.equal(bilanDe(details, { heures: undefined }).horaire, null);
+});
+
+test('activité et résumés : lus dans la table de l’année, inconnus sans elle', () => {
+  const details = [ligne('2026-11-16', 'Opus 5.5', 3, 1)];
+  const annees = ok([{
+    annee: '2026', activiteDebut: '2026-11-16T09:00:00.000Z', activiteFin: '2026-11-16T10:30:00.000Z', compactages: 4,
+  }]);
+  const bilan = bilanDe(details, { annees });
+  assert.equal(bilan.activite.duree, 90 * 60e3);
+  assert.equal(bilan.compactages, 4);
+  const ancien = bilanDe(details, { annees: undefined });
+  assert.equal(ancien.activite, null);
+  assert.equal(ancien.compactages, null);
+});
+
+test('Antigravity : même forme de bilan, compteur non fourni gardé null', () => {
+  const r = { ...ligne('2026-12-04', 'gemini-4-carbon', 2, 3), jetons: 200, lectureCache: null, appelsSansTarif: 0 };
+  const bilan = calculerBilan(vueAntigravity({
+    reglages: ok([{ timeZone: 'Europe/Paris' }]), reglages_antigravity: ok([{ genereLe: '2026-12-05T12:00:00Z' }]),
+    jours_antigravity: ok([r]), projets_antigravity: ok([]), modeles_antigravity: ok([r]), sessions_antigravity: ok([]),
+    compactages_antigravity: ok([]),
+  }), '2026');
+  assert.deepEqual(bilan.total, { appels: 2, cout: 3, jetons: 200, lectureCache: null });
+  assert.deepEqual([bilan.du, bilan.au], ['2026-12-04', '2026-12-05']);
+  assert.equal(bilan.compactages, null);
+});
+
+test('textes : mêmes clés et même nature dans chaque langue, aucun texte vide', () => {
+  const nature = textes => Object.fromEntries(Object.entries(textes).map(([cle, v]) => [cle, [typeof v, v.length]]));
+  // Longueur d'une fonction : ses paramètres ; d'une liste : ses éléments ; un texte n'est comparé que par sa nature
+  const forme = textes => Object.entries(nature(textes))
+    .map(([cle, [type, taille]]) => [cle, type, type === 'string' ? taille > 0 : taille]);
+  assert.deepEqual(Object.keys(TEXTES).sort(), Object.keys(LANGUES).sort());
+  for (const code of Object.keys(TEXTES)) assert.deepEqual(forme(TEXTES[code]), forme(TEXTES.fr), code);
+});
+
+test('textes : heures d’horloge', () => {
+  assert.deepEqual([0, 9, 12, 23, 24].map(TEXTES.fr.heure), ['minuit', '9 h', 'midi', '23 h', 'minuit']);
+  assert.deepEqual([0, 9, 12, 23, 24].map(TEXTES.en.heure), ['midnight', '9 AM', 'noon', '11 PM', 'midnight']);
+});

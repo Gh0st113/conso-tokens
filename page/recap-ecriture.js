@@ -1,0 +1,37 @@
+// Écriture des valeurs de la rétrospective dans une langue : nombres, dates, heures, durées. C'est ici, et nulle part
+// ailleurs, qu'une valeur inconnue (null) devient le mot « inconnu ». Module sans DOM.
+import { LANGUES, jourCourt, moisCourt, moisLong } from './dico.js';
+import { formateurCache, formatsDe } from './formats.js';
+import { nomModele } from './modeles.js';
+import { TEXTES } from './recap-textes.js';
+
+const MINUTE_MS = 60_000;
+
+export function creerEcriture(langue, fuseau) {
+  const textes = TEXTES[langue], formats = formatsDe(langue);
+  const siConnu = ecrire => v => (v === null ? textes.inconnu : ecrire(v));
+  const pluriel = formateurCache(`pluriel:${langue}`, () => new Intl.PluralRules(langue));
+  return {
+    textes,
+    usd: siConnu(formats.usd),
+    entier: siConnu(formats.entier),
+    jetons: siConnu(formats.compact),
+    pct: siConnu(formats.pct),
+    jour: jour => jourCourt(jour, langue),
+    moisCourt: mois => moisCourt(mois, langue),
+    moisLong: mois => moisLong(mois, langue),
+    // Jour et heure d'horloge d'un instant (ms) dans le fuseau des données
+    jourInstant: t => jourCourt(formateurCache(
+      `jourInstant:${fuseau}`, () => new Intl.DateTimeFormat('sv-SE', { timeZone: fuseau }),
+    ).format(t), langue),
+    horaire: t => formateurCache(`horaire:${langue}:${fuseau}`, () => new Intl.DateTimeFormat(LANGUES[langue].locale, {
+      timeZone: fuseau, hour: 'numeric', minute: '2-digit',
+    })).format(t),
+    duree(ms) {
+      const minutes = Math.floor(ms / MINUTE_MS);
+      return textes.duree(Math.floor(minutes / 60), String(minutes % 60).padStart(2, '0'));
+    },
+    estPluriel: n => pluriel.select(n) !== 'one',
+    modele: modele => (modele === null ? textes.autres : nomModele(modele)),
+  };
+}
