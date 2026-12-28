@@ -9,13 +9,14 @@ import { siConnu } from './vue-outils.js';
 
 const MINUTE_MS = 60_000;
 
-export function creerEcriture(langue, fuseau) {
+// projet : écrit un nom de dossier, en clair ou masqué (dossiers.js)
+export function creerEcriture(langue, fuseau, projet = nom => nom) {
   const textes = TEXTES[langue], formats = formatsDe(langue);
   const ouInconnu = ecrire => v => siConnu(v, ecrire, textes.inconnu);
   const pluriel = formateurCache(`pluriel:${langue}`, () => new Intl.PluralRules(langue));
   const estPluriel = n => pluriel.select(n) !== 'one';
   return {
-    textes,
+    textes, projet,
     usd: ouInconnu(formats.usd),
     entier: ouInconnu(formats.entier),
     jetons: ouInconnu(formats.compact),

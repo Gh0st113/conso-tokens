@@ -1,4 +1,5 @@
 // Cartes de la rétrospective : chiffres d'ouverture, records, rythme de la semaine. HTML seul, aucun calcul de total.
+import { animerALArrivee } from './recap-svg.js';
 import { noeud } from './vue-outils.js';
 
 // Le symbole n'est qu'un ornement : le titre dit déjà tout
@@ -51,18 +52,6 @@ export function dessinerRecords({ bilan, ecriture }) {
       note: sessions === null ? '' : textes.resumesNote(ecriture.entier(sessions), ecriture.estPluriel(sessions)),
     },
   ].map(carte);
-}
-
-// Remplit les barres au moment où la carte arrive à l'écran. Avant, et sans cette API, elles sont déjà pleines : aucune
-// proportion ne dépend de l'animation.
-function animerALArrivee(liste) {
-  if (!globalThis.IntersectionObserver) return;
-  const veille = new IntersectionObserver(([entree]) => {
-    if (!entree.isIntersecting) return;
-    liste.classList.add('rc-arrivee');
-    veille.disconnect();
-  });
-  veille.observe(liste);
 }
 
 export function dessinerSemaine({ bilan: { hebdo }, ecriture }) {

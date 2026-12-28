@@ -17,6 +17,9 @@ export function effacerStockage(cle) {
   try { localStorage.removeItem(cle); } catch {}
 }
 
+// « Noms des dossiers : masqués » du menu Réglages
+export const nomsMasques = () => lireStockage('cc-anonyme') === '1';
+
 // Thème du tableau de bord ; sans choix enregistré (« Auto »), celui du système
 export function themeAffiche() {
   const choisi = lireStockage('cc-theme');

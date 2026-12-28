@@ -6,7 +6,7 @@ import {
 } from './donnees.js';
 import { sommer } from './graphiques-calcul.js';
 
-const MODELES_NOMMES = 3;
+const MODELES_NOMMES = 3, PROJETS_NOMMES = 5;
 const TOTAUX = ['appels', 'cout', 'jetons', 'lectureCache'];
 // Quart de nuit : de 0 h à 6 h
 export const FIN_NUIT = 6;
@@ -21,8 +21,8 @@ export const anneesActives = tables => (
 );
 
 // Du plus cher au moins cher ; coût inconnu en dernier, départagé par les réponses
-const totauxParModele = lignes => [...Map.groupBy(lignes, r => r.modele)]
-  .map(([modele, siennes]) => ({ modele, cout: sommer(siennes, 'cout'), appels: sommer(siennes, 'appels') }))
+const totauxPar = (champ, lignes) => [...Map.groupBy(lignes, r => r[champ])]
+  .map(([cle, siennes]) => ({ [champ]: cle, cout: sommer(siennes, 'cout'), appels: sommer(siennes, 'appels') }))
   .sort((a, b) => (b.cout ?? -1) - (a.cout ?? -1) || b.appels - a.appels);
 
 // Indice du plus grand nombre, le premier à égalité ; null si tout vaut 0
@@ -33,7 +33,7 @@ function indiceMax(nombres) {
 
 // Les modèles les plus chers de l'année, dans l'ordre où ils sont apparus
 function modelesPrincipaux(lignes) {
-  return totauxParModele(lignes).slice(0, MODELES_NOMMES).map(({ modele, cout }) => ({
+  return totauxPar('modele', lignes).slice(0, MODELES_NOMMES).map(({ modele, cout }) => ({
     modele, cout, depuis: lignes.filter(r => r.modele === modele).map(r => r.jour).sort()[0],
   })).sort((a, b) => a.depuis.localeCompare(b.depuis));
 }
@@ -54,7 +54,7 @@ function calendrier(tables, lignes, annee) {
   for (let jour = `${annee}-01-01`; jour <= `${annee}-12-31`; jour = ajouterJoursISO(jour, 1)) {
     const duJour = parJour.get(jour);
     if (duJour) {
-      const { modele } = totauxParModele(duJour)[0];
+      const { modele } = totauxPar('modele', duJour)[0];
       jours.push({ jour, etat: ACTIF, appels: sommer(duJour, 'appels'), cout: sommer(duJour, 'cout'), modele });
     } else {
       const connu = jour >= du && jour <= au && !trous.has(jour);
@@ -76,8 +76,15 @@ function plusLongueSerie(jours) {
   return record;
 }
 
-// Une ligne par mois : son état, son total et les parts des modèles nommés, le reste réuni sous modele: null. Sans
-// réponse, un seul jour inconnu suffit à rendre le mois inconnu : 0 $ serait une affirmation fausse.
+// Coût de chaque modèle nommé, le reste réuni sous modele: null ; ni 0 ni coût inconnu, qui n'ont rien à montrer
+function partsParModele(lignes, noms) {
+  const groupes = Map.groupBy(lignes, r => (noms.includes(r.modele) ? r.modele : null));
+  return [...noms, null].map(modele => ({ modele, cout: sommer(groupes.get(modele) ?? [], 'cout') }))
+    .filter(part => part.cout > 0);
+}
+
+// Une ligne par mois : son état, son total et ses parts par modèle. Sans réponse, un seul jour inconnu suffit à rendre
+// le mois inconnu : 0 $ serait une affirmation fausse.
 function spectre(jours, lignes, noms) {
   const parMois = Map.groupBy(lignes, r => r.jour.slice(0, 7));
   return [...Map.groupBy(jours, j => j.jour.slice(0, 7))].map(([mois, sesJours]) => {
@@ -86,10 +93,24 @@ function spectre(jours, lignes, noms) {
       const etat = sesJours.some(j => j.etat === INCONNU) ? INCONNU : REPOS;
       return { mois, etat, cout: etat === REPOS ? 0 : null, parts: [] };
     }
-    const groupes = Map.groupBy(duMois, r => (noms.includes(r.modele) ? r.modele : null));
-    const parts = [...noms, null].map(modele => ({ modele, cout: sommer(groupes.get(modele) ?? [], 'cout') }))
-      .filter(part => part.cout > 0);
-    return { mois, etat: ACTIF, cout: sommer(duMois, 'cout'), parts };
+    return { mois, etat: ACTIF, cout: sommer(duMois, 'cout'), parts: partsParModele(duMois, noms) };
+  });
+}
+
+// Les projets les plus chers, puis tous les autres réunis sous projet: null ; null si l'export n'a pas cette table
+function projetsPrincipaux(tables, annee, noms) {
+  const lignes = lignesDe(tables.projetsModeles).filter(r => r.annee === annee && r.appels > 0);
+  if (!lignes.length) return null;
+  const classes = totauxPar('projet', lignes).map(p => p.projet);
+  // Un seul projet de trop : le nommer prend la même place que « autres »
+  const nommes = classes.length === PROJETS_NOMMES + 1 ? classes : classes.slice(0, PROJETS_NOMMES);
+  const groupes = Map.groupBy(lignes, r => (nommes.includes(r.projet) ? r.projet : null));
+  return [...nommes, null].filter(projet => groupes.has(projet)).map(projet => {
+    const siennes = groupes.get(projet);
+    return {
+      projet, nombre: projet === null ? classes.length - nommes.length : 1,
+      cout: sommer(siennes, 'cout'), appels: sommer(siennes, 'appels'), parts: partsParModele(siennes, noms),
+    };
   });
 }
 
@@ -123,7 +144,7 @@ export function calculerBilan(tables, annee) {
   const jours = calendrier(tables, lignes, annee);
   const observes = jours.filter(j => j.etat !== INCONNU), actifs = jours.filter(j => j.etat === ACTIF);
   const total = Object.fromEntries(TOTAUX.map(champ => [champ, sommer(lignes, champ)]));
-  const modeles = modelesPrincipaux(lignes);
+  const modeles = modelesPrincipaux(lignes), noms = modeles.map(m => m.modele);
   const propre = lignesDe(tables.annees).find(r => r.annee === annee);
   return {
     annee, du: observes[0].jour, au: observes.at(-1).jour, fuseau: fuseauDonnees(tables),
@@ -136,6 +157,6 @@ export function calculerBilan(tables, annee) {
     record: actifs.filter(j => j.cout > 0).reduce((max, j) => (max && max.cout >= j.cout ? max : j), null),
     activite: lireActivite(propre), compactages: propre?.compactages ?? null,
     horaire: rythmeHoraire(tables, annee), hebdo: rythmeHebdo(jours),
-    mois: spectre(jours, lignes, modeles.map(m => m.modele)),
+    mois: spectre(jours, lignes, noms), projets: projetsPrincipaux(tables, annee, noms),
   };
 }

@@ -109,8 +109,9 @@ sessions.
 ### What did your year look like?
 
 **Both views.** Above the settings, the `✦ 2026 in review →` button opens a page of its own, with one year of one tool:
-a star map with one star per day, the longest run of days, the biggest day, a 24-hour clock and the cost of each month
-by model. It follows the theme of the dashboard, and a button switches between night and day. `Export .html` saves it as a single file that works offline.
+a star map with one star per day, the longest run of days, the biggest day, a 24-hour clock, and the cost of each month
+and of each project by model. It follows the theme of the dashboard, and a button switches between night and day.
+`Export .html` saves it as a single file that works offline, with folder names always masked (`Folder 1`…).
 Days without records are shown as unknown, never as 0.
 
 **And also**: context size, CSV export, hidden folder names to share a screenshot, and automatic checks after each
@@ -126,7 +127,7 @@ rebuilds.
 
 | Command | Purpose |
 |---|---|
-| `conso-tokens update` | Aggregates logs then exports the 20 tables (29 with `antigravity` on) + `_tables.json` and consistency checks (`--full` to re-read all logs) |
+| `conso-tokens update` | Aggregates logs then exports the 21 tables (31 with `antigravity` on) + `_tables.json` and consistency checks (`--full` to re-read all logs) |
 | `conso-tokens serve` | Starts the local server on `127.0.0.1:8421` (`--port <n>`, `--no-open`, `--update-timeout <seconds>`, `--demo`) |
 | `conso-tokens aggregate` | Reads logs → `donnees.json` (`--logs <dir>`, `--output <file>`, `--quota-log <file>`, `--full`) |
 | `conso-tokens export` | Generates `export/*.json` from `donnees.json` + checks |

@@ -3,7 +3,7 @@
 import { noeud } from './vue-outils.js';
 import { rangSemaine } from './donnees.js';
 import { ACTIF, INCONNU } from './recap-calcul.js';
-import { arrondi, cadreDefilant, svg, teinte } from './recap-svg.js';
+import { arrondi, cadreDefilant, pastille, svg, teinte } from './recap-svg.js';
 
 const GAUCHE = 50, HAUT = 34, PAS_X = 16.4, PAS_Y = 18.5, MARGE = 18, HAUTEUR = 224;
 const RAYON_MIN = 2.3, RAYON_PLUS = 4.7, RAYON_REPOS = 1.7;
@@ -117,11 +117,7 @@ function filtre(carte, { bilan, ecriture, noms }) {
     bouton.setAttribute('type', 'button');
     bouton.setAttribute('aria-pressed', String(cle === null));
     if (cle === null) bouton.setAttribute('data-direct', '');
-    else {
-      const pastille = noeud('i');
-      pastille.style.setProperty('--rc-teinte', teinte(cle || null));
-      bouton.prepend(pastille);
-    }
+    else bouton.prepend(pastille(cle || null));
     bouton.addEventListener('click', () => {
       boutons.forEach(b => b.setAttribute('aria-pressed', String(b === bouton)));
       carte.querySelectorAll('.rc-actif').forEach(el => {

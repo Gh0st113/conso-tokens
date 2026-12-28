@@ -69,8 +69,10 @@ export class Noeud {
   append(...enfants) {
     enfants.forEach(e => this.appendChild(e instanceof Noeud ? e : globalThis.document.createTextNode(String(e))));
   }
-  closest(classe) {
-    for (let p = this; p; p = p.parentNode) if (p.className === classe.slice(1)) return p;
+  // « .classe » (seule sur l'élément) ou « balise »
+  closest(selecteur) {
+    const convient = n => (selecteur[0] === '.' ? n.className === selecteur.slice(1) : n.tagName === selecteur);
+    for (let p = this; p; p = p.parentNode) if (convient(p)) return p;
     return null;
   }
   replaceChildren(...enfants) {

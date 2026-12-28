@@ -5,11 +5,11 @@ import {
   jourCourt, jourLong, moisCourt, moisLong, dateCourteUTC, dateHeureParis,
 } from './dico.js';
 import { PERIODE_DEFAUT, periodeValide, fuseauDonnees } from './donnees.js';
-import { construireAnonymatDossiers } from './graphiques-calcul.js';
-import { SANS_DOSSIER, SOURCE_DEFAUT, lireOutils, sourceAOuvrir, tablesClaude } from './antigravity.js';
+import { nommerDossier, numeroterDossiers } from './dossiers.js';
+import { SOURCE_DEFAUT, lireOutils, sourceAOuvrir } from './antigravity.js';
 import { nomModele } from './modeles.js';
 import { formateurCache, formatsDe } from './formats.js';
-import { langueChoisie, lireStockage } from './stockage.js';
+import { langueChoisie, lireStockage, nomsMasques } from './stockage.js';
 import { lireDemande } from './navigation.js';
 
 const JOUR_MS = 86_400_000;
@@ -56,42 +56,16 @@ const grainSauve = lireStockage('cc-grain');
 if (grainSauve && GRAINS.includes(grainSauve)) etat.grain = grainSauve;
 const grainHeuresSauve = lireStockage('cc-grain-heures');
 if (grainHeuresSauve && GRAINS.includes(grainHeuresSauve)) etat.grainHeures = grainHeuresSauve;
-if (lireStockage('cc-anonyme') === '1') etat.anonyme = true;
+etat.anonyme = nomsMasques();
 
-// Numéros d'Antigravity à la suite de ceux de Claude Code : un dossier commun aux deux garde le même, et ceux de Claude
-// Code ne dépendent pas de l'autre source.
-function rangsDossiers() {
-  if (etat.source !== 'antigravity') return construireAnonymatDossiers(etat.tables);
-  const rangs = construireAnonymatDossiers(tablesClaude(etat.brutes));
-  for (const nom of construireAnonymatDossiers(etat.tables).keys()) {
-    if (nom !== SANS_DOSSIER && !rangs.has(nom)) rangs.set(nom, rangs.size + 1);
+// Numérotation gardée tant que les tables affichées ne changent pas
+let tablesNumerotees = null, numeros = null;
+function numerosDossiers() {
+  if (tablesNumerotees !== etat.tables) {
+    tablesNumerotees = etat.tables;
+    numeros = numeroterDossiers(etat);
   }
-  return rangs;
-}
-
-let tablesAnonymat = null;
-let rangsAnonymat = new Map();
-let nomsParRang = new Map();
-
-function tableAnonymat() {
-  if (tablesAnonymat !== etat.tables) {
-    tablesAnonymat = etat.tables;
-    rangsAnonymat = rangsDossiers();
-    nomsParRang = new Map();
-    for (const [nom, rang] of rangsAnonymat) nomsParRang.set(rang, nom);
-  }
-  return rangsAnonymat;
-}
-
-function rangDossier(cle) {
-  const rangs = tableAnonymat();
-  let rang = rangs.get(cle);
-  if (rang === undefined) {
-    rang = rangs.size + 1;
-    rangs.set(cle, rang);
-    nomsParRang.set(rang, cle);
-  }
-  return rang;
+  return numeros;
 }
 
 libelles.langue = etat.langue;
@@ -99,8 +73,6 @@ libelles.formats = LANGUES[etat.langue];
 
 // Accesseurs plutôt que valeurs copiées : les fonctions de dessin lisent toujours la langue, l’unité et la période
 // du moment, même quand elles sont rappelées plus tard (redimensionnement, infobulle).
-const estAntigravity = () => etat.source === 'antigravity';
-
 export const ctx = {
   get source() { return etat.source; },
   get langue() { return etat.langue; },
@@ -114,26 +86,23 @@ export const ctx = {
   choisirProjetSessions: null,
   nomDossier(nom) {
     if (nom == null || String(nom) === '') return '';
-    const cle = String(nom);
-    // Ne révèle aucun nom : lisible aussi en mode anonyme
-    if (estAntigravity() && cle === SANS_DOSSIER) return tr('dossier.sans');
-    if (!etat.anonyme) return cle;
-    return `${tr('dossier.anonyme')} ${rangDossier(cle)}`;
+    return nommerDossier(String(nom), {
+      source: etat.source, masque: etat.anonyme, numeros: numerosDossiers,
+    });
   },
   // Clé DOM opaque (#1, #2…) en mode anonyme pour ne jamais exposer le vrai nom dans <option value="…">.
   cleDossier(nom) {
     if (nom == null || String(nom) === '') return '';
     const cle = String(nom);
     if (!etat.anonyme) return cle;
-    return `#${rangDossier(cle)}`;
+    return `#${numerosDossiers().rangDe(cle)}`;
   },
   resoudreDossier(cle) {
     if (cle == null || String(cle) === '') return '';
     const texte = String(cle);
     if (!etat.anonyme) return texte;
-    tableAnonymat();
     const m = /^#(\d+)$/.exec(texte);
-    return m ? (nomsParRang.get(Number(m[1])) ?? '') : '';
+    return m ? (numerosDossiers().nomDe(Number(m[1])) ?? '') : '';
   },
   nomModele,
   choisirModele: null,

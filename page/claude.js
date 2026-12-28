@@ -30,7 +30,7 @@ export function vueClaude(brutes) {
   const deriver = (table, fn) => (
     table?.status === 'ok' ? { status: 'ok', data: fn(table.data) } : { status: 'error', data: [] }
   );
-  const { details, heures, modeles, sessions, ...autres } = tables;
+  const { details, heures, modeles, projetsModeles, sessions, ...autres } = tables;
   const resultat = {
     ...autres,
     modeles: details
@@ -38,6 +38,8 @@ export function vueClaude(brutes) {
       : deriver(modeles, lignes => lignes.map(r => preparerLigne({ ...SANS_DETAIL, ...r }))),
     // Absente d'un export plus ancien : la carte le dit, sans bannière d'erreur
     heures: heures ? deriver(heures, lignes => lignes.map(preparerLigne)) : { status: 'absente', data: [] },
+    projetsModeles: projetsModeles
+      ? deriver(projetsModeles, lignes => lignes.map(preparerLigne)) : { status: 'absente', data: [] },
     sessions: deriver(sessions, lignes => preparerSessions(lignes.map(preparerSession))),
   };
   noterModelesConnus(resultat);

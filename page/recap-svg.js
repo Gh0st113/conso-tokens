@@ -1,4 +1,4 @@
-// Pièces SVG communes aux dessins de la rétrospective.
+// Petites pièces communes aux dessins de la rétrospective : SVG, teintes, cadre, arrivée à l'écran.
 import { COULEUR_NEUTRE, elementModele } from './modeles.js';
 import { noeud } from './vue-outils.js';
 
@@ -26,3 +26,21 @@ export function cadreDefilant(dessin, { fin, largeur }) {
 
 // null : les modèles réunis sous « autres »
 export const teinte = modele => (modele === null ? COULEUR_NEUTRE : elementModele(modele).couleur);
+
+export function pastille(modele) {
+  const el = noeud('i');
+  el.style.setProperty('--rc-teinte', teinte(modele));
+  return el;
+}
+
+// Remplit les barres au moment où la carte arrive à l'écran. Avant, et sans cette API, elles sont déjà pleines : aucune
+// proportion ne dépend de l'animation.
+export function animerALArrivee(liste) {
+  if (!globalThis.IntersectionObserver) return;
+  const veille = new IntersectionObserver(([entree]) => {
+    if (!entree.isIntersecting) return;
+    liste.classList.add('rc-arrivee');
+    veille.disconnect();
+  });
+  veille.observe(liste);
+}

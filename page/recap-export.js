@@ -1,5 +1,5 @@
 // Export de la rétrospective : une copie figée de ce qui est affiché, dans un seul fichier HTML sans script ni adresse
-// extérieure. Les commandes en sont retirées et l'infobulle devient le <title> de chaque élément, lu par le navigateur.
+// extérieure. Les commandes en sont retirées et l'infobulle devient celle du navigateur.
 import { svg } from './recap-svg.js';
 
 const echapper = texte => texte.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
@@ -28,9 +28,14 @@ ${corps}
 `;
 }
 
-// Copie du contenu, sans ce qui ne marche que dans la page (data-direct)
-export function figer(contenu) {
+// Copie du contenu, sans ce qui ne marche que dans la page (data-direct). remplacements : { data-dessin: éléments },
+// pour un dessin qui ne doit pas sortir tel qu'il est affiché.
+export function figer(contenu, remplacements = {}) {
   const copie = contenu.cloneNode(true);
+  for (const zone of copie.querySelectorAll('[data-dessin]')) {
+    const elements = remplacements[zone.dataset.dessin];
+    if (elements) zone.replaceChildren(...elements);
+  }
   copie.querySelectorAll('[data-direct]').forEach(el => el.remove());
   copie.querySelectorAll('.rc-estompe').forEach(el => el.classList.remove('rc-estompe'));
   // Les boutons du filtre servent aussi de légende : ils restent, sans action
@@ -41,7 +46,9 @@ export function figer(contenu) {
     bouton.replaceWith(etiquette);
   }
   for (const el of copie.querySelectorAll('[data-info]')) {
-    el.prepend(svg('title', {}, el.dataset.info));
+    // <title> n'est une infobulle qu'en SVG
+    if (el.closest('svg')) el.prepend(svg('title', {}, el.dataset.info));
+    else el.setAttribute('title', el.dataset.info);
     el.removeAttribute('data-info');
   }
   return copie.outerHTML;

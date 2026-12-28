@@ -7,6 +7,8 @@ import {
 import { vueClaude } from './claude.js';
 import { LANGUES } from './dico.js';
 import { chargerLot, fuseauDonnees, jourParisMoment } from './donnees.js';
+import { nommerDossier, numeroterDossiers } from './dossiers.js';
+import { libelles } from './libelles.js';
 import { noterModelesConnus } from './modeles.js';
 import { anneeAOuvrir, lienRetrospective, lienTableau, lireDemande } from './navigation.js';
 import { anneesActives, calculerBilan } from './recap-calcul.js';
@@ -17,22 +19,25 @@ import { documentAutonome, figer, telecharger } from './recap-export.js';
 import { dessinerHorloge } from './recap-horloge.js';
 import { brancherInfobulle } from './recap-infobulle.js';
 import { dessinerOrbite } from './recap-orbite.js';
+import { dessinerProjets } from './recap-projets.js';
 import { dessinerSpectre } from './recap-spectre.js';
-import { ecrireStockage, langueChoisie, lireStockage, themeAffiche } from './stockage.js';
+import { ecrireStockage, langueChoisie, lireStockage, nomsMasques, themeAffiche } from './stockage.js';
 import { noeud } from './vue-outils.js';
 
 const NUIT = 'dark', JOUR = 'light';
 const VUES = { claude: vueClaude, antigravity: vueAntigravity };
 // Un dessin par data-dessin de recap.html : ({ bilan, ecriture }) → éléments
 const DESSINS = {
-  orbite: dessinerOrbite, chiffres: dessinerChiffres, carte: dessinerCarte, records: dessinerRecords, 
+  orbite: dessinerOrbite, chiffres: dessinerChiffres, carte: dessinerCarte, records: dessinerRecords,
   horloge: dessinerHorloge, semaine: dessinerSemaine, spectre: dessinerSpectre,
+  projets: dessinerProjets,
 };
 
 // La page s'ouvre dans le thème du tableau de bord. Le changer ici n'est pas gardé : celui du tableau ne bouge pas.
 // phase : 'chargement', 'erreur', 'vide' (clés de recap-textes.js) ou 'pret'
 const etat = {
   langue: langueChoisie(), theme: themeAffiche(), phase: 'chargement', sources: new Map(), annee: null, source: null,
+  bilan: null,
 };
 
 const trouver = selecteur => document.querySelector(selecteur);
@@ -44,7 +49,9 @@ function installer(brutes, demande) {
   if (!sourceLisible(demande.source, brutes, outils)) { etat.phase = 'erreur'; return; }
   for (const id of outilsAffiches(outils, sourcesPresentes(brutes))) {
     const tables = VUES[id](brutes);
-    etat.sources.set(id, { tables, annees: anneesActives(tables) });
+    etat.sources.set(id, {
+      tables, annees: anneesActives(tables), numeros: numeroterDossiers({ source: id, tables, brutes }),
+    });
   }
   const annees = toutesLesAnnees();
   if (!annees.length) { etat.phase = 'vide'; return; }
@@ -113,11 +120,19 @@ function rendreChoix(source) {
   history.replaceState(null, '', lienRetrospective({ annee: etat.annee, source }));
 }
 
+// masque : noms de dossiers remplacés par leur numéro, le même que sur le tableau de bord
+function ecritureDe(source, masque) {
+  const { numeros } = etat.sources.get(source);
+  return creerEcriture(etat.langue, etat.bilan.fuseau, nom => (
+    nommerDossier(nom, { source, masque, numeros: () => numeros })
+  ));
+}
+
 function rendreBilan(source) {
   const { tables } = etat.sources.get(source);
   noterModelesConnus(tables); // teintes par version : celles de tout l'historique de cet outil
-  const bilan = calculerBilan(tables, etat.annee);
-  const ecriture = creerEcriture(etat.langue, bilan.fuseau), { textes } = ecriture;
+  const bilan = etat.bilan = calculerBilan(tables, etat.annee);
+  const ecriture = ecritureDe(source, nomsMasques()), { textes } = ecriture;
   const phrase = bilan.horaire
     ? textes.phrase(bilan.annee, textes.heure(bilan.horaire.pic)) : textes.phraseSansHeure(bilan.annee);
   const periode = [textes.periode(NOMS_SOURCES[source], ecriture.jour(bilan.du), ecriture.jour(bilan.au))];
@@ -138,6 +153,7 @@ function rendreBilan(source) {
 
 function rendre() {
   const pret = etat.phase === 'pret';
+  libelles.langue = etat.langue; // lue par tr() : modèle sans nom, dossiers masqués
   const ecriture = creerEcriture(etat.langue, 'UTC');
   rendreTheme(ecriture);
   rendreTextes(ecriture);
@@ -158,8 +174,10 @@ async function exporter() {
     const css = await reponse.text();
     // Lu après l'attente : la langue ou l'outil ont pu changer pendant le chargement
     const { lang, dataset } = document.documentElement;
+    // Fichier fait pour être partagé : jamais de nom de dossier, même s'ils sont affichés ici
+    const projets = dessinerProjets({ bilan: etat.bilan, ecriture: ecritureDe(dataset.source, true) });
     telecharger(`conso-tokens-${etat.annee}-${dataset.source}.html`, documentAutonome({
-      titre: document.title, css, corps: figer(trouver('[data-contenu]')),
+      titre: document.title, css, corps: figer(trouver('[data-contenu]'), { projets }),
       attributs: { lang, 'data-theme': dataset.theme, 'data-source': dataset.source },
     }));
   } catch (e) {

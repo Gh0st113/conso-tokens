@@ -71,8 +71,9 @@ function lireAntigravity(dossier, { active }, fuseau) {
   let defaut = 'absent';
   if (lu) {
     // heures : absent des fichiers de la 0.8.0 ; tailles de contexte : absentes jusqu'à la 0.10.3 ; quotas : jusqu'à
-    // la 0.12.0 ; annees : jusqu'à la 0.15.0
-    const complet = lu.heures && lu.quotas && lu.annees && Object.hasOwn(lu.total, 'sansContexte');
+    // la 0.12.0 ; annees et projetsModeles : jusqu'à la 0.15.0
+    const complet = lu.heures && lu.quotas && lu.annees && lu.projetsModeles
+      && Object.hasOwn(lu.total, 'sansContexte');
     if (!complet) defaut = 'agrégé par une version précédente';
     else if (fuseauIncompatible(lu, fuseau) !== null) defaut = 'agrégé avec un autre fuseau horaire';
     else return lu;

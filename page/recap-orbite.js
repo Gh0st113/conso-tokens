@@ -1,7 +1,7 @@
 // Ouverture de la rétrospective : l'année au centre, ses modèles principaux en orbite. Du plus ancien (près du centre)
 // au plus récent, chacun d'une taille qui suit son coût. Une révolution lente, sans effet sur la lecture.
 import { noeud } from './vue-outils.js';
-import { arrondi, svg, teinte } from './recap-svg.js';
+import { arrondi, pastille, svg, teinte } from './recap-svg.js';
 
 // Dernière orbite + lueur de la plus grosse planète (31) : tout juste dans le cadre
 const CENTRE = 160, PREMIERE_ORBITE = 66, ECART_ORBITES = 31, RAYON_ASTRE = 33, RAYON_COURONNE = 43;
@@ -32,10 +32,8 @@ export function dessinerOrbite({ bilan, ecriture }) {
   svg('circle', { cx: CENTRE, cy: CENTRE, r: RAYON_COURONNE, class: 'rc-couronne' }),
   svg('circle', { cx: CENTRE, cy: CENTRE, r: RAYON_ASTRE, class: 'rc-astre' }),
   svg('text', { x: CENTRE, y: CENTRE + 7, class: 'rc-astre-annee' }, bilan.annee));
-  const legende = bilan.modeles.map(({ modele, cout }) => {
-    const pastille = noeud('i');
-    pastille.style.setProperty('--rc-teinte', teinte(modele));
-    return noeud('li', '', pastille, noeud('span', '', ecriture.modele(modele)), noeud('b', '', ecriture.usd(cout)));
-  });
+  const legende = bilan.modeles.map(({ modele, cout }) => (
+    noeud('li', '', pastille(modele), noeud('span', '', ecriture.modele(modele)), noeud('b', '', ecriture.usd(cout)))
+  ));
   return [dessin, noeud('ul', 'rc-orbite-legende', ...legende)];
 }

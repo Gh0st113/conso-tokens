@@ -11,7 +11,7 @@ const texte = (x, y, contenu, classe) => svg('text', { x: x + BARRE / 2, y: arro
 function colonneInconnue(m, x, ecriture) {
   const { textes } = ecriture, mois = ecriture.moisLong(m.mois);
   const info = m.etat === INCONNU
-    ? textes.moisInconnu(mois) : textes.moisInfo(mois, textes.cout, ecriture.usd(null));
+    ? textes.moisInconnu(mois) : textes.partInfo(mois, textes.cout, ecriture.usd(null));
   return [
     svg('rect', {
       x, y: BASE - HAUTEUR_INCONNU, width: BARRE, height: HAUTEUR_INCONNU, rx: 3, class: 'rc-case-inconnue',
@@ -28,7 +28,7 @@ function colonne(m, x, max, ecriture) {
     y -= hauteur;
     return svg('rect', {
       x, y: arrondi(y), width: BARRE, height: arrondi(hauteur), rx: 2, class: 'rc-part', fill: teinte(modele),
-      'data-info': ecriture.textes.moisInfo(ecriture.moisLong(m.mois), ecriture.modele(modele), ecriture.usd(cout)),
+      'data-info': ecriture.textes.partInfo(ecriture.moisLong(m.mois), ecriture.modele(modele), ecriture.usd(cout)),
     });
   });
   return [...parts, texte(x, y - 8, ecriture.usd(m.cout), 'rc-total')];

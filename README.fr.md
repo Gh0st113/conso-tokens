@@ -110,9 +110,10 @@ sessions.
 
 **Les deux vues.** Au-dessus des réglages, le bouton `✦ Rétrospective 2026 →` ouvre une page à part, avec une année d'un
 seul outil : une carte stellaire avec une étoile par jour, la plus longue série de jours, la plus grosse journée, une
-horloge de 24 heures et le coût de chaque mois par modèle. Elle suit le thème du tableau de bord, et un bouton
+horloge de 24 heures, le coût de chaque mois et de chaque projet par modèle. Elle suit le thème du tableau de bord, et un bouton
 passe de la nuit au jour.
-`Exporter .html` l'enregistre dans un seul fichier, lisible hors ligne. Les jours sans relevé y sont inconnus, jamais à 0.
+`Exporter .html` l'enregistre dans un seul fichier, lisible hors ligne, où les noms de dossiers sont toujours
+masqués (`Dossier 1`…). Les jours sans relevé y sont inconnus, jamais à 0.
 
 **Et aussi** : la taille du contexte, l'export CSV, les noms de dossiers masqués pour partager une capture, et des
 contrôles automatiques après chaque mise à jour (`CONTRÔLES : OK`). Pour Claude Code, le plafond Fable, celui des
@@ -127,7 +128,7 @@ fenêtres de 5 h, l'usage repéré hors de ce PC et les reconstructions du cache
 
 | Commande | Rôle |
 |---|---|
-| `conso-tokens update` | Agrège les journaux puis exporte les 20 tables (29 avec `antigravity` allumée) + `_tables.json` et `CONTRÔLES` (`--full` pour tout relire) |
+| `conso-tokens update` | Agrège les journaux puis exporte les 21 tables (31 avec `antigravity` allumée) + `_tables.json` et `CONTRÔLES` (`--full` pour tout relire) |
 | `conso-tokens serve` | Lance le serveur local sur `127.0.0.1:8421` (`--port <n>`, `--no-open`, `--update-timeout <secondes>`, `--demo`) |
 | `conso-tokens aggregate` | Lit les journaux → `donnees.json` (`--logs <dir>`, `--output <file>`, `--quota-log <file>`, `--full`) |
 | `conso-tokens export` | Génère `export/*.json` depuis `donnees.json` + contrôles |

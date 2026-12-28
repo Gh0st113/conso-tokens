@@ -3,7 +3,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { LANGUES } from './page/dico.js';
 import { vueClaude } from './page/claude.js';
-import { vueAntigravity } from './page/antigravity.js';
+import { SANS_DOSSIER, vueAntigravity } from './page/antigravity.js';
+import { nommerDossier, numeroterDossiers } from './page/dossiers.js';
 import { anneesActives, calculerBilan } from './page/recap-calcul.js';
 import { TEXTES } from './page/recap-textes.js';
 import { calculerChiffresCles } from './page/vue-calcul.js';
@@ -160,6 +161,54 @@ test('Antigravity : même forme de bilan, compteur non fourni gardé null', () =
   assert.deepEqual([bilan.sansPrix, bilan.incompletes], [0, 2]);
   assert.deepEqual([bilan.du, bilan.au], ['2026-12-04', '2026-12-05']);
   assert.equal(bilan.compactages, null);
+});
+
+// projets : [dossier, modèle, coût, autres colonnes]
+const projetsModeles = projets => ok(projets.map(([projet, modele, cout, autres]) => ({
+  annee: '2026', projet, modele, appels: 1, cout, sansTarif: false, ...autres,
+})));
+
+test('projets : les cinq plus chers puis les autres réunis, découpés par les modèles nommés de l’année', () => {
+  const details = [ligne('2026-10-01', 'Opus 5.5', 9, 90), ligne('2026-10-02', 'Haiku 5.5', 1, 1)];
+  const noms = ['a', 'b', 'c', 'd', 'e', 'f', 'g'];
+  const table = projetsModeles([
+    ...noms.map((nom, i) => [nom, 'Opus 5.5', 10 + i]), ['a', 'Haiku 5.5', 20],
+    ['z', 'Opus 5.5', 99, { annee: '2025' }],
+  ]);
+  const { projets } = bilanDe(details, { projetsModeles: table });
+  assert.deepEqual(projets.map(p => [p.projet, p.nombre, p.cout, p.appels]), [
+    ['a', 1, 30, 2], ['g', 1, 16, 1], ['f', 1, 15, 1], ['e', 1, 14, 1], ['d', 1, 13, 1], [null, 2, 23, 2],
+  ]);
+  assert.deepEqual(projets[0].parts, [{ modele: 'Opus 5.5', cout: 10 }, { modele: 'Haiku 5.5', cout: 20 }]);
+  // Un sixième projet seul est nommé, pas réuni sous « autres »
+  const six = bilanDe(details, { projetsModeles: ok(table.data.filter(r => r.projet !== 'b')) }).projets;
+  assert.deepEqual(six.map(p => p.projet), ['a', 'g', 'f', 'e', 'd', 'c']);
+});
+
+test('projets : prix inconnu gardé null et classé dernier ; table absente d’un export d’avant = null', () => {
+  const details = [ligne('2026-10-01', 'Opus 5.5', 1, 1)];
+  const { projets } = bilanDe(details, {
+    projetsModeles: projetsModeles([['a', 'Nouveau 1', 0, { sansTarif: true }], ['b', 'Opus 5.5', 1]]),
+  });
+  assert.deepEqual(projets.map(p => [p.projet, p.cout, p.parts.length]), [['b', 1, 1], ['a', null, 0]]);
+  assert.equal(bilanDe(details).projets, null);
+});
+
+test('dossiers : un numéro commun aux deux outils, « sans dossier » jamais numéroté', () => {
+  const brutes = {
+    projets: ok([{ projet: 'x', cout: 5 }, { projet: 'commun', cout: 1 }]), sessions: ok([]),
+    projets_antigravity: ok([
+      { projet: SANS_DOSSIER, cout: 9 }, { projet: 'y', cout: 3 }, { projet: 'commun', cout: 2 },
+    ]),
+  };
+  const tables = { projets: brutes.projets_antigravity };
+  const numeros = numeroterDossiers({ source: 'antigravity', tables, brutes });
+  const ecrire = (nom, masque) => nommerDossier(nom, { source: 'antigravity', masque, numeros: () => numeros });
+  const masques = ['commun', 'y', SANS_DOSSIER].map(nom => ecrire(nom, true));
+  assert.deepEqual(masques, ['Dossier 2', 'Dossier 3', '(sans dossier)']);
+  assert.deepEqual(ecrire('y', false), 'y');
+  assert.equal(numeros.nomDe(3), 'y');
+  assert.equal(ecrire('jamais vu', true), 'Dossier 4');
 });
 
 test('textes : mêmes clés et même nature dans chaque langue, aucun texte vide', () => {

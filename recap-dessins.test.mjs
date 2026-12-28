@@ -11,6 +11,7 @@ import { creerEcriture } from './page/recap-ecriture.js';
 import { documentAutonome, figer } from './page/recap-export.js';
 import { dessinerHorloge } from './page/recap-horloge.js';
 import { dessinerOrbite } from './page/recap-orbite.js';
+import { dessinerProjets } from './page/recap-projets.js';
 import { dessinerSpectre } from './page/recap-spectre.js';
 import { TEXTES } from './page/recap-textes.js';
 import { Noeud, creerDocument } from './tests-dom.mjs';
@@ -149,6 +150,33 @@ test('export : copie figée, sans commande, infobulles gardées, original intact
   assert.doesNotMatch(corps, /<button|data-info|rc-estompe|Tous les astres/);
   assert.match(corps, /<title>5 oct\. : 100 \$, 10 réponses, surtout Opus 5\.5<\/title>/);
   assert.match(corps, /<span class="rc-puce">.*Opus 5\.5<\/span>/);
+});
+
+const PROJETS = ok([
+  ['secret-a', 'Opus 5.5', 90], ['secret-a', 'Haiku 5.5', 10], ['secret-b', 'Opus 5.5', 25],
+].map(([projet, modele, cout]) => ({ annee: '2026', projet, modele, cout, appels: 1, sansTarif: false })));
+
+test('projets : barres proportionnelles découpées par modèle, montants écrits ; sans la table, la carte le dit', () => {
+  const zone = poser(dessinerProjets(contexte('fr', tablesDe(LIGNES, { projetsModeles: PROJETS }))));
+  assert.deepEqual(textesDe(zone, 'li'), ['secret-a100 $', 'secret-b25 $']);
+  assert.deepEqual(zone.querySelectorAll('.rc-projet-barre').map(b => b.style.width), ['100%', '25%']);
+  assert.deepEqual(infos(zone), [
+    'secret-a : 100 $, 2 réponses', 'secret-a, Opus 5.5 : 90 $', 'secret-a, Haiku 5.5 : 10 $',
+    'secret-b : 25 $, 1 réponse', 'secret-b, Opus 5.5 : 25 $',
+  ]);
+  assert.deepEqual(textesDe(zone, '.rc-puce'), ['Opus 5.5', 'Haiku 5.5']);
+  assert.equal(poser(dessinerProjets(contexte())).textContent, TEXTES.fr.projetsInconnus);
+});
+
+test('export : le dessin de remplacement est figé, aucun nom de dossier n’y reste, la page garde les siens', () => {
+  const { bilan, ecriture } = contexte('fr', tablesDe(LIGNES, { projetsModeles: PROJETS }));
+  const zone = poser(dessinerProjets({ bilan, ecriture })), contenu = poser([zone]);
+  zone.setAttribute('data-dessin', 'projets');
+  const masquee = creerEcriture('fr', 'Europe/Paris', nom => `Dossier ${nom.endsWith('a') ? 1 : 2}`);
+  const corps = lisible(figer(contenu, { projets: dessinerProjets({ bilan, ecriture: masquee }) }));
+  assert.doesNotMatch(corps, /secret|data-info/);
+  assert.match(corps, /title="Dossier 1, Opus 5\.5 : 90 \$"/);
+  assert.match(contenu.textContent, /secret-a/);
 });
 
 test('export : document autonome, aucun script ni adresse, valeurs échappées', () => {
