@@ -8,8 +8,9 @@ import { fileURLToPath } from 'node:url';
 import { fabriquer, lireCycle } from './lib/semaine.mjs';
 import { FUSEAU_DEFAUT, lireFuseau } from './lib/reglages.mjs';
 import { construireTables, formatAncien } from './lib/tables.mjs';
-import { construireTablesAntigravity, SUFFIXE } from './lib/agregats-antigravity.mjs';
+import { construireTablesAntigravity, jetonsDe, SUFFIXE } from './lib/agregats-antigravity.mjs';
 import { controler, controlerAntigravity, rapport } from './lib/controles.mjs';
+import { construireRecap, FICHIER_RECAP } from './lib/recap.mjs';
 import { etatDepot } from './lib/depot.mjs';
 import { ecrireAtomique } from './lib/fichiers.mjs';
 
@@ -71,9 +72,8 @@ function lireAntigravity(dossier, { active }, fuseau) {
   let defaut = 'absent';
   if (lu) {
     // heures : absent des fichiers de la 0.8.0 ; tailles de contexte : absentes jusqu'à la 0.10.3 ; quotas : jusqu'à
-    // la 0.12.0 ; annees et projetsModeles : jusqu'à la 0.15.0
-    const complet = lu.heures && lu.quotas && lu.annees && lu.projetsModeles
-      && Object.hasOwn(lu.total, 'sansContexte');
+    // la 0.12.0
+    const complet = lu.heures && lu.quotas && Object.hasOwn(lu.total, 'sansContexte');
     if (!complet) defaut = 'agrégé par une version précédente';
     else if (fuseauIncompatible(lu, fuseau) !== null) defaut = 'agrégé avec un autre fuseau horaire';
     else return lu;
@@ -161,6 +161,15 @@ async function main(argv) {
   for (const f of readdirSync(sortie)) {
     if (f.endsWith(`${SUFFIXE}.json`) && !Object.hasOwn(toutes, f.slice(0, -'.json'.length))) rmSync(join(sortie, f));
   }
+  // Rétrospective annuelle : un fichier à part, que ni le manifeste ni le tableau de bord ne connaissent
+  const recap = construireRecap([
+    { id: 'claude', donnees, projets: tables.projets, modeles: tables.details },
+    ...(donneesAntigravity ? [{
+      id: 'antigravity', donnees: donneesAntigravity,
+      projets: toutes[`projets${SUFFIXE}`], modeles: toutes[`modeles${SUFFIXE}`],
+    }] : []),
+  ], { jetonsDe, fuseau: FUSEAU });
+  ecrireAtomique(join(sortie, FICHIER_RECAP), JSON.stringify(recap.contenu));
   console.log(Object.entries(toutes).map(([nom, rows]) => `${nom}: ${rows.length}`).join(', '), '->', sortie);
   if (inconnus.length) {
     console.log(`Info : modèle(s) hors de GROUPES, chacun en série à part sur la page : ${inconnus.join(', ')}`);
@@ -173,6 +182,7 @@ async function main(argv) {
     const autres = controlerAntigravity(donneesAntigravity, tablesAntigravity, donnees.sessions.map(s => s.id));
     for (const niveau of ['anomalies', 'aVerifier']) controles[niveau].push(...autres[niveau]);
   }
+  controles.anomalies.push(...recap.anomalies);
   console.log(rapport(controles));
   // Paquet installé : pas de dépôt à protéger, et git -C remonterait au dépôt d'un projet hôte
   if (MODE === 'clone') for (const ligne of etatDepot(ici)) console.log(ligne);

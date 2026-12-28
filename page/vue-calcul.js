@@ -9,6 +9,7 @@ import {
 } from './donnees.js';
 import {
   JOUR_MS, SEMAINE_MS, ajouterConnu, encoderCsv, filtrerSessions, nombreOuNul, sommer,
+  sommerCout,
 } from './graphiques-calcul.js';
 import { SANS_DOSSIER } from './antigravity.js';
 import { comparerModeles } from './modeles.js';
@@ -506,11 +507,10 @@ export function calculerQuota(ctx, quota, maintenant = Date.now()) {
 export function calculerDossiers(ctx) {
   const parProjet = Map.groupBy(lignesPeriode(ctx, 'projets'), r => r.projet);
   return [...parProjet].map(([projet, lignes]) => {
-    const total = sommer(lignes, ctx.champ());
-    if (ctx.enJetons()) return { projet, v: total, mentions: [] };
+    if (ctx.enJetons()) return { projet, v: sommer(lignes, ctx.champ()), mentions: [] };
     const appelsSansTarif = sommer(lignes, 'appelsSansTarif'); // null : export d'avant cette colonne
     const incomplet = appelsSansTarif > 0 || sommer(lignes, 'appelsIncomplets') > 0;
-    const v = total || (appelsSansTarif === 0 && !incomplet) ? total : null;
+    const v = sommerCout(lignes);
     return { projet, v, mentions: mentionsSession({ cout: v, appelsSansTarif, partiel: v !== null && incomplet }) };
   }).sort((a, b) => (b.v ?? -1) - (a.v ?? -1));
 }

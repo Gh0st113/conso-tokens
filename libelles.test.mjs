@@ -146,7 +146,7 @@ const EN = [
 // Clés lues dans la page : aria-label du HTML (data-t-aria), appels tr('…') littéraux dans les modules JS.
 const cles = (re, texte) => [...texte.matchAll(re)].map(m => m[1]);
 const clesHtml = [...new Set(cles(/data-t-aria="([^"]+)"/g, html))];
-const clesJs = [...new Set(cles(/\btr\('([^']+)'\)/g, TOUS_JS_CODE))];
+const clesJs = [...new Set(cles(/\btr\('([^']+)'(?:, langue)?\)/g, TOUS_JS_CODE))];
 
 // Textes fixes du HTML (#34) : suite de <span lang="…"> dans <body> (variantes dollars / jetons : cc-usd / cc-jet).
 const corps = html.slice(html.indexOf('<body'));

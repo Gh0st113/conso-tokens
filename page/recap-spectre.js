@@ -5,10 +5,7 @@ import { INCONNU } from './recap-calcul.js';
 import { animerALArrivee, arrondi, cadreDefilant, poussieres, svg, teinte } from './recap-svg.js';
 
 const LARGEUR = 840, HAUTEUR = 300, BASE = 250, HAUTEUR_MAX = 176;
-const DEBUT = 61, PAS = 66, TRAINEE = 15, HALO = 44, RAYON_ETOILE = 9, RAYON_VIDE = 5;
-
-// Largeur de la traînée à l'horizon, en part de celle du sommet
-const FINESSE = 0.25;
+const DEBUT = 61, PAS = 66, TRAINEE = 10, VOILE = 44, RAYON_ETOILE = 7, RAYON_VIDE = 5;
 
 const texte = (x, y, contenu, classe) => svg('text', { x, y: arrondi(y), class: classe }, contenu);
 
@@ -25,39 +22,42 @@ function moisInconnu(m, x, ecriture) {
 // Modèle qui a coûté le plus ce mois-là : la couleur de l'étoile, comme sur la carte
 const principal = parts => parts.reduce((max, part) => (max && max.cout >= part.cout ? max : part), null);
 
-// Morceau de traînée entre deux hauteurs : fine à l'horizon, large sous l'étoile. Seule la hauteur porte le coût.
-function morceau(x, bas, haut, sommet, largeur) {
-  const demi = y => (FINESSE + (1 - FINESSE) * (BASE - y) / (BASE - sommet)) * largeur / 2;
-  const [b, h] = [demi(bas), demi(haut)];
-  return [[x - b, bas], [x - h, haut], [x + h, haut], [x + b, bas]].map(p => p.map(arrondi).join(',')).join(' ');
-}
+// Lueur de la comète : fine à l'horizon, large sous l'étoile. Décorative : la traînée garde, elle, une largeur
+// constante, pour que la surface de chaque modèle reste fidèle à son coût.
+const voile = (x, sommet, fill) => svg('polygon', {
+  points: [[-3, BASE], [-VOILE / 2, sommet], [VOILE / 2, sommet], [3, BASE]]
+    .map(([ecart, y]) => `${x + ecart},${arrondi(y)}`).join(' '),
+  class: 'rc-lueur rc-voile', fill,
+});
+
+const sommetDe = (cout, max) => BASE - (max ? cout / max * HAUTEUR_MAX : 0);
 
 function comete(m, x, max, ecriture) {
-  const hauteurs = m.parts.map(({ cout }) => Math.max(2, (cout / max) * HAUTEUR_MAX));
-  const sommet = BASE - hauteurs.reduce((s, h) => s + h, 0);
-  let y = BASE;
-  const trainee = m.parts.map(({ modele, cout }, i) => {
-    const bas = y;
-    y -= hauteurs[i];
-    return svg('polygon', {
-      points: morceau(x, bas, y, sommet, TRAINEE), class: 'rc-part', fill: teinte(modele),
-      'data-info': ecriture.textes.partInfo(ecriture.moisLong(m.mois), ecriture.modele(modele), ecriture.usd(cout)),
-    });
-  });
+  const { textes } = ecriture, mois = ecriture.moisLong(m.mois), sommet = sommetDe(m.cout, max);
   const place = { cx: x, cy: arrondi(sommet) }, plus = principal(m.parts);
+  const total = { 'data-info': textes.partInfo(mois, textes.cout, ecriture.usd(m.cout)) };
   // Mois observé sans aucun coût : un point sur l'horizon, comme un jour de repos
   if (!plus) {
-    const point = svg('circle', { ...place, r: 2, class: 'rc-poussiere' });
+    const point = svg('circle', { ...place, r: 2, class: 'rc-poussiere', ...total });
     return [point, texte(x, sommet - 12, ecriture.usd(m.cout), 'rc-total')];
   }
+  let y = BASE;
+  const trainee = m.parts.map(({ modele, cout }) => {
+    const hauteur = cout / m.cout * (BASE - sommet);
+    y -= hauteur;
+    return svg('rect', {
+      x: x - TRAINEE / 2, y: arrondi(y), width: TRAINEE, height: arrondi(hauteur),
+      class: 'rc-part', fill: teinte(modele),
+      'data-info': textes.partInfo(mois, ecriture.modele(modele), ecriture.usd(cout)),
+    });
+  });
   const fill = teinte(plus.modele);
   return [
-    svg('g', { class: 'rc-trainee' },
-      svg('polygon', { points: morceau(x, BASE, sommet, sommet, HALO), class: 'rc-lueur rc-voile', fill }), ...trainee),
+    svg('g', { class: 'rc-trainee' }, voile(x, sommet, fill), ...trainee),
     svg('g', { class: 'rc-tete' },
       svg('circle', { ...place, r: RAYON_ETOILE * 2, class: 'rc-lueur', fill }),
-      svg('circle', { ...place, r: RAYON_ETOILE, class: 'rc-etoile', fill }),
-      texte(x, sommet - 24, ecriture.usd(m.cout), 'rc-total')),
+      svg('circle', { ...place, r: RAYON_ETOILE, class: 'rc-etoile', fill, ...total }),
+      texte(x, sommet - 20, ecriture.usd(m.cout), 'rc-total')),
   ];
 }
 
@@ -78,7 +78,7 @@ export function dessinerSpectre({ bilan, ecriture }) {
     return colonne;
   });
   const sommets = bilan.mois.flatMap((m, rang) => (
-    m.cout > 0 ? [`${xDe(rang)},${arrondi(BASE - m.cout / max * HAUTEUR_MAX)}`] : []
+    m.cout > 0 ? [`${xDe(rang)},${arrondi(sommetDe(m.cout, max))}`] : []
   ));
   const dessin = svg('svg', {
     class: 'rc-spectre', viewBox: `0 0 ${LARGEUR} ${HAUTEUR}`, role: 'img', 'aria-label': ecriture.textes.spectreAria,

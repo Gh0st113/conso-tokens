@@ -21,6 +21,10 @@ export function oublierDemande() {
   if (search) globalThis.history?.replaceState(null, '', pathname + hash);
 }
 
+// Années où cette source a au moins une réponse
+export const anneesActives = ({ modeles }) => (modeles?.status === 'ok'
+  ? [...new Set(modeles.data.filter(r => r.appels > 0).map(r => r.jour.slice(0, 4)))].sort() : []);
+
 // Année à ouvrir : la plus récente, sauf en janvier, où l'année écoulée dit plus qu'une année de quelques jours
 export function anneeAOuvrir(annees, aujourdhui) {
   const ecoulee = String(Number(aujourdhui.slice(0, 4)) - 1);

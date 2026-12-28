@@ -90,7 +90,7 @@ function lien(a, b) {
   });
 }
 
-export function dessinerProjets({ bilan: { projets }, ecriture }) {
+export function dessinerProjets({ bilan: { modeles, projets }, ecriture }) {
   const { textes } = ecriture;
   if (!projets) return [noeud('p', 'rc-absent', textes.projetsInconnus)];
   const max = Math.max(...projets.map(p => p.cout ?? 0));
@@ -102,12 +102,14 @@ export function dessinerProjets({ bilan: { projets }, ecriture }) {
   const ciel = svg('svg', {
     class: 'rc-projets', viewBox: `0 0 ${LARGEUR} ${HAUTEUR}`, role: 'img', 'aria-label': textes.projetsAria,
   },
-  ...poussieres(LARGEUR, HAUTEUR),
+  ...poussieres(LARGEUR, HAUTEUR, 100),
   ...places.slice(1).map((place, i) => lien(places[i], place)),
   ...places.map(place => systeme(place, ecriture)));
   animerALArrivee(ciel);
-  const modeles = [...new Set(projets.flatMap(p => p.parts.map(part => part.modele)))];
-  const legende = modeles.map(modele => noeud('span', 'rc-puce', pastille(modele), ecriture.modele(modele)));
+  // Dans l'ordre de la carte et de l'orbite, « autres » à la fin
+  const presents = new Set(projets.flatMap(p => p.parts.map(part => part.modele)));
+  const legende = [...modeles.map(m => m.modele), null].filter(modele => presents.has(modele))
+    .map(modele => noeud('span', 'rc-puce', pastille(modele), ecriture.modele(modele)));
   // Le plus gros projet d'abord : sur un petit écran, le ciel s'ouvre à gauche
   const pied = noeud('div', 'rc-pied-carte', noeud('div', 'rc-puces', ...legende),
     noeud('p', 'rc-legende', textes.projetsLegende));

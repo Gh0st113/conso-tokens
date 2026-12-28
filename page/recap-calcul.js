@@ -4,7 +4,8 @@
 import {
   ajouterJoursISO, dansPeriode, fuseauDonnees, jourParisMoment, rangSemaine, sessionsDansPeriode,
 } from './donnees.js';
-import { sommer } from './graphiques-calcul.js';
+import { sommer, sommerCout } from './graphiques-calcul.js';
+import { MODELE_INCONNU } from './modeles.js';
 
 const MODELES_NOMMES = 3, PROJETS_NOMMES = 5;
 const TOTAUX = ['appels', 'cout', 'jetons', 'lectureCache'];
@@ -15,14 +16,11 @@ export const ACTIF = 'actif', REPOS = 'repos', INCONNU = 'inconnu';
 
 const lignesDe = table => (table?.status === 'ok' ? table.data : []);
 
-// Années où cette source a au moins une réponse
-export const anneesActives = tables => (
-  [...new Set(lignesDe(tables.modeles).filter(r => r.appels > 0).map(r => r.jour.slice(0, 4)))].sort()
-);
-
 // Du plus cher au moins cher ; coût inconnu en dernier, départagé par les réponses
 const totauxPar = (champ, lignes) => [...Map.groupBy(lignes, r => r[champ])]
-  .map(([cle, siennes]) => ({ [champ]: cle, cout: sommer(siennes, 'cout'), appels: sommer(siennes, 'appels') }))
+  .map(([cle, siennes]) => ({
+    [champ]: cle, cout: sommerCout(siennes), appels: sommer(siennes, 'appels'), lignes: siennes,
+  }))
   .sort((a, b) => (b.cout ?? -1) - (a.cout ?? -1) || b.appels - a.appels);
 
 // Indice du plus grand nombre, le premier à égalité ; null si tout vaut 0
@@ -33,8 +31,8 @@ function indiceMax(nombres) {
 
 // Les modèles les plus chers de l'année, dans l'ordre où ils sont apparus
 function modelesPrincipaux(lignes) {
-  return totauxPar('modele', lignes).slice(0, MODELES_NOMMES).map(({ modele, cout }) => ({
-    modele, cout, depuis: lignes.filter(r => r.modele === modele).map(r => r.jour).sort()[0],
+  return totauxPar('modele', lignes).slice(0, MODELES_NOMMES).map(({ modele, cout, lignes: siennes }) => ({
+    modele, cout, depuis: siennes.map(r => r.jour).sort()[0],
   })).sort((a, b) => a.depuis.localeCompare(b.depuis));
 }
 
@@ -55,7 +53,7 @@ function calendrier(tables, lignes, annee) {
     const duJour = parJour.get(jour);
     if (duJour) {
       const { modele } = totauxPar('modele', duJour)[0];
-      jours.push({ jour, etat: ACTIF, appels: sommer(duJour, 'appels'), cout: sommer(duJour, 'cout'), modele });
+      jours.push({ jour, etat: ACTIF, appels: sommer(duJour, 'appels'), cout: sommerCout(duJour), modele });
     } else {
       const connu = jour >= du && jour <= au && !trous.has(jour);
       const valeur = connu ? 0 : null;
@@ -93,25 +91,25 @@ function spectre(jours, lignes, noms) {
       const etat = sesJours.some(j => j.etat === INCONNU) ? INCONNU : REPOS;
       return { mois, etat, cout: etat === REPOS ? 0 : null, parts: [] };
     }
-    return { mois, etat: ACTIF, cout: sommer(duMois, 'cout'), parts: partsParModele(duMois, noms) };
+    return { mois, etat: ACTIF, cout: sommerCout(duMois), parts: partsParModele(duMois, noms) };
   });
 }
 
-// Les projets les plus chers, puis tous les autres réunis sous projet: null ; null si l'export n'a pas cette table
-function projetsPrincipaux(tables, annee, noms) {
-  const lignes = lignesDe(tables.projetsModeles).filter(r => r.annee === annee && r.appels > 0);
+// Les projets les plus chers, puis tous les autres réunis sous projet: null ; null si l'export n'a pas ces données
+function projetsPrincipaux(projetsModeles, annee, noms) {
+  // null désigne déjà « les autres modèles »
+  const lignes = (projetsModeles ?? []).filter(r => r.annee === annee && r.appels > 0)
+    .map(r => ({ ...r, modele: r.modele ?? MODELE_INCONNU }));
   if (!lignes.length) return null;
-  const classes = totauxPar('projet', lignes).map(p => p.projet);
+  const classes = totauxPar('projet', lignes);
   // Un seul projet de trop : le nommer prend la même place que « autres »
-  const nommes = classes.length === PROJETS_NOMMES + 1 ? classes : classes.slice(0, PROJETS_NOMMES);
-  const groupes = Map.groupBy(lignes, r => (nommes.includes(r.projet) ? r.projet : null));
-  return [...nommes, null].filter(projet => groupes.has(projet)).map(projet => {
-    const siennes = groupes.get(projet);
-    return {
-      projet, nombre: projet === null ? classes.length - nommes.length : 1,
-      cout: sommer(siennes, 'cout'), appels: sommer(siennes, 'appels'), parts: partsParModele(siennes, noms),
-    };
-  });
+  const nombre = classes.length === PROJETS_NOMMES + 1 ? classes.length : PROJETS_NOMMES;
+  const reste = classes.slice(nombre), groupes = classes.slice(0, nombre).map(p => ({ ...p, nombre: 1 }));
+  if (reste.length) {
+    const [autres] = totauxPar('projet', reste.flatMap(p => p.lignes).map(r => ({ ...r, projet: null })));
+    groupes.push({ ...autres, nombre: reste.length });
+  }
+  return groupes.map(({ lignes: siennes, ...groupe }) => ({ ...groupe, parts: partsParModele(siennes, noms) }));
 }
 
 // Réponses par heure d'horloge ; null si l'export n'a pas cette table
@@ -137,7 +135,8 @@ function lireActivite(ligne) {
   return { debut, fin, duree: fin - debut };
 }
 
-// tables : sortie de vueClaude ou de vueAntigravity. null si la source n'a aucune réponse cette année-là.
+// tables : sortie de vueClaude ou de vueAntigravity, plus « recap », l'entrée de cette source dans _recap.json. null si
+// la source n'a aucune réponse cette année-là.
 export function calculerBilan(tables, annee) {
   const lignes = dansPeriode(lignesDe(tables.modeles), annee).filter(r => r.appels > 0);
   if (!lignes.length) return null;
@@ -145,7 +144,7 @@ export function calculerBilan(tables, annee) {
   const observes = jours.filter(j => j.etat !== INCONNU), actifs = jours.filter(j => j.etat === ACTIF);
   const total = Object.fromEntries(TOTAUX.map(champ => [champ, sommer(lignes, champ)]));
   const modeles = modelesPrincipaux(lignes), noms = modeles.map(m => m.modele);
-  const propre = lignesDe(tables.annees).find(r => r.annee === annee);
+  const { annees = [], projetsModeles } = tables.recap ?? {}, propre = annees.find(r => r.annee === annee);
   return {
     annee, du: observes[0].jour, au: observes.at(-1).jour, fuseau: fuseauDonnees(tables),
     total, partRelue: total.lectureCache === null || !total.jetons ? null : total.lectureCache / total.jetons,
@@ -157,6 +156,6 @@ export function calculerBilan(tables, annee) {
     record: actifs.filter(j => j.cout > 0).reduce((max, j) => (max && max.cout >= j.cout ? max : j), null),
     activite: lireActivite(propre), compactages: propre?.compactages ?? null,
     horaire: rythmeHoraire(tables, annee), hebdo: rythmeHebdo(jours),
-    mois: spectre(jours, lignes, noms), projets: projetsPrincipaux(tables, annee, noms),
+    mois: spectre(jours, lignes, noms), projets: projetsPrincipaux(projetsModeles, annee, noms),
   };
 }

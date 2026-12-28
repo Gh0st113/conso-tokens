@@ -1,8 +1,7 @@
 // Lien du tableau de bord vers la rétrospective annuelle (#192), au-dessus des réglages. Caché tant qu'aucune
 // réponse n'est lue ; il garde l'outil affiché.
 import { jourParisMoment } from './donnees.js';
-import { anneeAOuvrir, lienRetrospective } from './navigation.js';
-import { anneesActives } from './recap-calcul.js';
+import { anneeAOuvrir, anneesActives, lienRetrospective } from './navigation.js';
 import { noeud, phrases } from './vue-outils.js';
 
 function ornement(classe, signe) {

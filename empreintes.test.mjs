@@ -33,11 +33,11 @@ const TARIFS = {
 };
 
 const ATTENDUES = {
-  '_tables.json': '693806178b15800c',
-  'annees.json': '119582ca696d6cbe',
+  '_recap.json': '4e5dabf3ef98f7cf',
+  '_tables.json': '4099042d6cf0c74f',
   'contexte.json': 'eef4da8376420091',
   'details.json': '36ee8430e734ef30',
-  'donnees.json': 'd8ae6a7504a2355e',
+  'donnees.json': '23a404bce7c178d3',
   'forfaits.json': '4f53cda18c2baa0c',
   'heures.json': '327cc43933e77db4',
   'jours.json': '1d2c179fc5bf4ec7',
@@ -48,7 +48,6 @@ const ATTENDUES = {
   'plafondsFable.json': 'd7cb42f75ecf808c',
   'plafondsHebdo.json': '2e203b7b1f3854ad',
   'projets.json': '5e3d5f1deee6c69e',
-  'projetsModeles.json': '294e834f99b8c05b',
   'promotions.json': '4f53cda18c2baa0c',
   'reconstructions.json': '519f82d2ef62ca2c',
   'reglages.json': '558da503f11ecdc4',
@@ -75,7 +74,7 @@ const RELEVES_MANUELS = [{ ts: '2026-12-13T09:00:00Z', fable: 93, fableReset: '2
 // Seuls ces fichiers changent avec les réglages : les tables de consommation doivent rester celles d'au-dessus
 const ATTENDUES_REGLEES = {
   ...ATTENDUES,
-  'donnees.json': '1bae3d89e14f77a5',
+  'donnees.json': '14e00147323e61b2',
   'forfaits.json': 'b570f5c8a3a351d2',
   'pentes.json': 'f935931d32490a68',
   'plafonds5h.json': '216fa9fc6a10fd7f',
@@ -87,12 +86,10 @@ const ATTENDUES_REGLEES = {
 
 // Tables d'Antigravity faites des faux transcripts de la démo, source allumée : à côté des autres, qui ne changent pas
 const ATTENDUES_ANTIGRAVITY = {
-  'annees_antigravity.json': '7805ac0226f1834b',
   'compactages_antigravity.json': 'fc69d94dbbd321a8',
   'heures_antigravity.json': '81d2dba8e1889565',
   'jours_antigravity.json': 'b65732e7aa838aa4',
   'modeles_antigravity.json': '9fbcd192c90adad5',
-  'projetsModeles_antigravity.json': '288e8da3896e670f',
   'projets_antigravity.json': '94f2a13148eaefc7',
   'quotas_antigravity.json': '8becb03f879c1a34',
   'reglages_antigravity.json': '5f7306d302aa64c1',
@@ -119,8 +116,9 @@ function lireSorties(donnees) {
 
 function empreintes(sorties) {
   // Les tarifs recopiés dans donnees.json viennent aussi de la liste intégrée : un nouveau modèle n'est pas un écart
-  const { tarifs, paliers, ...donnees } = JSON.parse(sorties['donnees.json']);
-  assert.ok(tarifs && paliers);
+  // Sans « recap » : la rétrospective (#192) ne change rien d'autre. Son propre contenu est suivi par _recap.json
+  const { tarifs, paliers, recap, ...donnees } = JSON.parse(sorties['donnees.json']);
+  assert.ok(tarifs && paliers && recap);
   return Object.fromEntries(Object.entries({ ...sorties, 'donnees.json': JSON.stringify(donnees) })
     .map(([nom, contenu]) => [nom, empreinte(contenu)]));
 }
@@ -190,14 +188,15 @@ function verifierAntigravityAPart({ maison, base, agregerEtExporter }, avant, co
   assert.match(avecAntigravity.sortie, /Antigravity : 121\.00 \$/);
   const estAjoute = nom => nom.includes('_antigravity');
   const ajoutes = Object.keys(avecAntigravity.fichiers).filter(estAjoute);
-  assert.deepEqual(ajoutes, [
-    'annees', 'compactages', 'heures', 'jours', 'modeles', 'projetsModeles', 'projets', 'quotas',
-    'reglages', 'sessions',
-  ].map(nom => `${nom}_antigravity.json`));
+  assert.deepEqual(ajoutes, ['compactages', 'heures', 'jours', 'modeles', 'projets', 'quotas', 'reglages', 'sessions']
+    .map(nom => `${nom}_antigravity.json`));
   const manifeste = JSON.parse(avecAntigravity.fichiers['_tables.json']);
+  const recap = JSON.parse(avecAntigravity.fichiers['_recap.json']);
+  assert.equal(recap.antigravity.projetsModeles[0].cout, 121);
   assert.deepEqual(manifeste.filter(estAjoute).map(n => `${n}.json`), ajoutes);
   comparerSorties({
     ...Object.fromEntries(Object.entries(avecAntigravity.fichiers).filter(([nom]) => !estAjoute(nom))),
+    '_recap.json': JSON.stringify({ claude: recap.claude }),
     '_tables.json': JSON.stringify(manifeste.filter(nom => !estAjoute(nom))),
   }, avant, 'avec la source Antigravity');
   assert.ok(readFileSync(archive, 'utf8') === archiveAvant, 'archive-appels.json a changé avec Antigravity');
@@ -237,7 +236,7 @@ test('démo Antigravity : tables à part, exports de Claude Code inchangés', { 
     const lues = empreintes(agregerEtExporter().fichiers);
     const estAjoute = ([nom]) => nom.includes('_antigravity');
     assert.deepEqual(Object.fromEntries(Object.entries(lues).filter(estAjoute)), ATTENDUES_ANTIGRAVITY);
-    const { '_tables.json': _, ...claude } = ATTENDUES;
+    const { '_tables.json': _, '_recap.json': __, ...claude } = ATTENDUES;
     for (const [nom, attendue] of Object.entries(claude)) assert.equal(lues[nom], attendue, nom);
   });
 });

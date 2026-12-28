@@ -25,11 +25,11 @@ const LIGNES = [
   ligne('2026-10-05', 'Opus 5.5', 10, 100), ligne('2026-10-06', 'Opus 5.5', 5, 25),
   ligne('2026-10-07', 'Haiku 5.5', 2, 1), ligne('2026-12-01', 'Nouveau 1', 3, 0, { sansTarif: true }),
 ];
-const tablesDe = (lignes = LIGNES, autres = {}) => vueClaude({
+const tablesDe = (lignes = LIGNES, { recap, ...autres } = {}) => ({ ...vueClaude({
   details: ok(lignes), modeles: ok([]), jours: ok([]), sessions: ok([]),
   heures: ok(lignes.map(r => ({ ...r, heure: 14 }))),
   reglages: ok([{ timeZone: 'Europe/Paris', genereLe: '2026-12-10T12:00:00Z' }]), ...autres,
-});
+}), recap });
 const contexte = (langue = 'fr', tables = tablesDe()) => ({
   bilan: calculerBilan(tables, '2026'), ecriture: creerEcriture(langue, 'Europe/Paris'),
 });
@@ -93,6 +93,20 @@ test('spectre : mois inconnu ou sans prix marqué « inconnu », mois observé s
   assert.match(colonnes[9], /^126 \$/);
 });
 
+test('spectre : étoile et constellation au même point, parts proportionnelles, total lu sur l’étoile', () => {
+  // Trois modèles dont deux minuscules : ils ne doivent pas soulever l'étoile
+  const zone = poser(dessinerSpectre(contexte('fr', tablesDe([
+    ligne('2026-10-05', 'Opus 5.5', 1, 100), ligne('2026-11-05', 'Opus 5.5', 1, 49),
+    ligne('2026-11-05', 'Haiku 5.5', 1, 0.5), ligne('2026-11-05', 'Sonnet 5.5', 1, 0.5),
+  ])))), etoiles = zone.querySelectorAll('.rc-etoile');
+  const centres = etoiles.map(e => `${e.getAttribute('cx')},${e.getAttribute('cy')}`);
+  assert.equal(zone.querySelector('.rc-constellation').getAttribute('points'), centres.join(' '));
+  assert.deepEqual(etoiles.map(e => lisible(e.dataset.info).split(' : ')[1]), ['100 $', '50 $']);
+  const parts = zone.querySelectorAll('.rc-part');
+  assert.deepEqual(parts.map(p => Number(p.getAttribute('height'))), [176, 86.2, 0.9, 0.9]); // 176 pour 100 $
+  assert.equal(new Set(parts.map(p => p.getAttribute('width'))).size, 1);
+});
+
 test('orbite : une planète par modèle principal, coût écrit, taille valable même sans aucun prix', () => {
   const zone = poser(dessinerOrbite(contexte()));
   assert.deepEqual(infos(zone), ['Opus 5.5 · 125 $', 'Haiku 5.5 · 1 $', 'Nouveau 1 · inconnu']);
@@ -112,18 +126,18 @@ test('horloge : 24 rayons, pic écrit une fois ; sans table des heures, elle le 
 
 test('chiffres et records : une valeur absente de l’export s’écrit « inconnu », jamais 0', () => {
   const records = textesDe(poser(dessinerRecords(contexte())), '.rc-valeur');
-  assert.deepEqual(records, ['inconnu', '3 jours', '100 $', 'inconnu']); // ni activité ni résumés sans table annees
+  assert.deepEqual(records, ['inconnu', '3 jours', '100 $', 'inconnu']); // ni activité ni résumés sans _recap.json
   const tables = tablesDe([ligne('2026-12-01', 'Nouveau 1', 3, 0, { sansTarif: true, lectureCache: null })]);
   const chiffres = poser(dessinerChiffres(contexte('en', tables))).querySelectorAll('.rc-valeur');
   assert.deepEqual(chiffres.map(n => n.textContent), ['3', '1', '300', 'unknown']);
 });
 
 test('accords et petites valeurs : une réponse, une session, un jour isolé, moins d’une minute', () => {
-  const annees = ok([{
+  const annees = [{
     annee: '2026', activiteDebut: '2026-12-07T13:00:00.000Z', activiteFin: '2026-12-07T13:00:40.000Z', compactages: 1,
-  }]);
+  }];
   const tables = tablesDe([ligne('2026-12-07', 'Opus 5.5', 1, 0)], {
-    annees, sessions: ok([{ jour: '2026-12-07', jourFin: '2026-12-07' }]),
+    recap: { annees }, sessions: ok([{ jour: '2026-12-07', jourFin: '2026-12-07' }]),
   });
   const ctx = contexte('fr', tables), records = poser(dessinerRecords(ctx));
   assert.deepEqual(textesDe(records, '.rc-valeur'), ['< 1 min', '1 jour', 'inconnu', '1 résumé']);
@@ -152,12 +166,12 @@ test('export : copie figée, sans commande, infobulles gardées, original intact
   assert.match(corps, /<span class="rc-puce">.*Opus 5\.5<\/span>/);
 });
 
-const PROJETS = ok([
+const PROJETS = { projetsModeles: [
   ['secret-a', 'Opus 5.5', 90], ['secret-a', 'Haiku 5.5', 10], ['secret-b', 'Opus 5.5', 25],
-].map(([projet, modele, cout]) => ({ annee: '2026', projet, modele, cout, appels: 1, sansTarif: false })));
+].map(([projet, modele, cout]) => ({ annee: '2026', projet, modele, cout, appels: 1, appelsSansTarif: 0 })) };
 
 test('projets : aire de l’étoile selon le coût, anneau par modèle ; sans la table, la carte le dit', () => {
-  const zone = poser(dessinerProjets(contexte('fr', tablesDe(LIGNES, { projetsModeles: PROJETS }))));
+  const zone = poser(dessinerProjets(contexte('fr', tablesDe(LIGNES, { recap: PROJETS }))));
   assert.deepEqual(textesDe(zone, 'text'), ['secret-a', '100 $', 'secret-b', '25 $']);
   // Quatre fois moins cher : moitié du rayon. Un seul modèle : anneau entier, sans arc
   assert.deepEqual(zone.querySelectorAll('.rc-etoile').map(c => c.getAttribute('r')), ['40', '20']);
@@ -184,8 +198,32 @@ test('projets : amas d’un grain par projet réuni, prix inconnu en cercle vide
   assert.doesNotMatch(zone.outerHTML, /NaN/);
 });
 
+test('projets : légende dans l’ordre de la carte, « autres modèles » à la fin', () => {
+  const { bilan, ecriture } = contexte(), part = modele => ({ modele, cout: 1 });
+  bilan.projets = [
+    { projet: 'a', nombre: 1, cout: 2, appels: 1, parts: [part('Haiku 5.5'), part(null)] },
+    { projet: 'b', nombre: 1, cout: 1, appels: 1, parts: [part('Opus 5.5')] },
+  ];
+  assert.deepEqual(textesDe(poser(dessinerProjets({ bilan, ecriture })), '.rc-puce'), [
+    'Opus 5.5', 'Haiku 5.5', TEXTES.fr.autres,
+  ]);
+});
+
+test('export : infobulle d’un élément HTML en attribut title, un <title> n’y serait pas lu', () => {
+  const el = new Noeud('span');
+  el.setAttribute('data-info', 'détail');
+  const zone = poser([el]);
+  // Le DOM minimal dit tout en SVG : cette copie-ci est en HTML
+  zone.cloneNode = () => {
+    const copie = Noeud.prototype.cloneNode.call(zone);
+    Object.defineProperty(copie.enfants[0], 'namespaceURI', { value: 'http://www.w3.org/1999/xhtml' });
+    return copie;
+  };
+  assert.match(figer(zone), /<span title="détail"><\/span>/);
+});
+
 test('export : le dessin de remplacement est figé, aucun nom de dossier n’y reste, la page garde les siens', () => {
-  const { bilan, ecriture } = contexte('fr', tablesDe(LIGNES, { projetsModeles: PROJETS }));
+  const { bilan, ecriture } = contexte('fr', tablesDe(LIGNES, { recap: PROJETS }));
   const zone = poser(dessinerProjets({ bilan, ecriture })), contenu = poser([zone]);
   zone.setAttribute('data-dessin', 'projets');
   const masquee = creerEcriture('fr', 'Europe/Paris', nom => `Dossier ${nom.endsWith('a') ? 1 : 2}`);

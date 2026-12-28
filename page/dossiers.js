@@ -31,9 +31,10 @@ export function numeroterDossiers({ source, tables, brutes }) {
   };
 }
 
-// numeros : fonction qui rend la numérotation, appelée seulement si les noms sont masqués
-export function nommerDossier(nom, { source, masque, numeros }) {
+// langue : celle de la page par défaut (tr). numeros : fonction qui rend la numérotation, appelée seulement si les
+// noms sont masqués
+export function nommerDossier(nom, { source, langue, masque, numeros }) {
   // Ne révèle aucun nom : lisible aussi en mode anonyme
-  if (source === 'antigravity' && nom === SANS_DOSSIER) return tr('dossier.sans');
-  return masque ? `${tr('dossier.anonyme')} ${numeros().rangDe(nom)}` : nom;
+  if (source === 'antigravity' && nom === SANS_DOSSIER) return tr('dossier.sans', langue);
+  return masque ? `${tr('dossier.anonyme', langue)} ${numeros().rangDe(nom)}` : nom;
 }

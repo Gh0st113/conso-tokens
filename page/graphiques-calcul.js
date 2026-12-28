@@ -18,6 +18,14 @@ export const sommer = (lignes, champ) => (
   lignes.reduce((somme, r) => ajouterConnu(somme, r[champ]), lignes.length ? null : 0)
 );
 
+// Coût d'un groupe. Une réponse sans tarif ou aux compteurs incomplets ne peut pas compter pour 0 $ : un total de 0 $
+// n'est sûr que sans aucune d'elles, sinon il est inconnu.
+export function sommerCout(lignes) {
+  const total = sommer(lignes, 'cout');
+  const sur = sommer(lignes, 'appelsSansTarif') === 0 && !(sommer(lignes, 'appelsIncomplets') > 0);
+  return total || sur ? total : null;
+}
+
 export const estSilence = r => r.silence === true || r.silence === 'true';
 
 export const forfaitLigne = r => (libelles.vide(r?.forfait) ? '' : String(r.forfait));

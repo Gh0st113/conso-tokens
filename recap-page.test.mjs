@@ -1,11 +1,13 @@
 // Rétrospective (#192) : bilan d'une année (page/recap-calcul.js) et textes, sur de petites tables écrites à la main.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync, readdirSync } from 'node:fs';
 import { LANGUES } from './page/dico.js';
 import { vueClaude } from './page/claude.js';
 import { SANS_DOSSIER, vueAntigravity } from './page/antigravity.js';
 import { nommerDossier, numeroterDossiers } from './page/dossiers.js';
-import { anneesActives, calculerBilan } from './page/recap-calcul.js';
+import { anneesActives } from './page/navigation.js';
+import { calculerBilan } from './page/recap-calcul.js';
 import { TEXTES } from './page/recap-textes.js';
 import { calculerChiffresCles } from './page/vue-calcul.js';
 
@@ -18,10 +20,12 @@ const exporter = (details, autres = {}) => ({
   details: ok(details), modeles: ok([]), jours: ok([]), sessions: ok([]),
   heures: ok(details.map(r => ({ ...r, heure: 9 }))),
   reglages: ok([{ timeZone: 'Europe/Paris', genereLe: '2026-12-20T12:00:00Z' }]),
-  annees: ok([{ annee: '2026', activiteDebut: null, activiteFin: null, compactages: 0 }]),
   ...autres,
 });
-const bilanDe = (details, autres, annee = '2026') => calculerBilan(vueClaude(exporter(details, autres)), annee);
+// recap : entrée de Claude Code dans _recap.json, absente d'un export d'avant
+const bilanDe = (details, { recap, ...autres } = {}, annee = '2026') => (
+  calculerBilan({ ...vueClaude(exporter(details, autres)), recap }, annee)
+);
 const jourDe = (bilan, jour) => bilan.jours.find(j => j.jour === jour);
 
 test('totaux : l’année choisie seulement, jamais l’année voisine', () => {
@@ -138,13 +142,13 @@ test('rythme : pic, part de la nuit et jour de la semaine ; table des heures abs
 
 test('activité et résumés : lus dans la table de l’année, inconnus sans elle', () => {
   const details = [ligne('2026-11-16', 'Opus 5.5', 3, 1)];
-  const annees = ok([{
+  const annees = [{
     annee: '2026', activiteDebut: '2026-11-16T09:00:00.000Z', activiteFin: '2026-11-16T10:30:00.000Z', compactages: 4,
-  }]);
-  const bilan = bilanDe(details, { annees });
+  }];
+  const bilan = bilanDe(details, { recap: { annees } });
   assert.equal(bilan.activite.duree, 90 * 60e3);
   assert.equal(bilan.compactages, 4);
-  const ancien = bilanDe(details, { annees: undefined });
+  const ancien = bilanDe(details);
   assert.equal(ancien.activite, null);
   assert.equal(ancien.compactages, null);
 });
@@ -164,9 +168,10 @@ test('Antigravity : même forme de bilan, compteur non fourni gardé null', () =
 });
 
 // projets : [dossier, modèle, coût, autres colonnes]
-const projetsModeles = projets => ok(projets.map(([projet, modele, cout, autres]) => ({
-  annee: '2026', projet, modele, appels: 1, cout, sansTarif: false, ...autres,
-})));
+const projetsModeles = projets => projets.map(([projet, modele, cout, autres]) => ({
+  annee: '2026', projet, modele, appels: 1, cout, appelsSansTarif: cout === null ? 1 : 0, appelsIncomplets: 0,
+  ...autres,
+}));
 
 test('projets : les cinq plus chers puis les autres réunis, découpés par les modèles nommés de l’année', () => {
   const details = [ligne('2026-10-01', 'Opus 5.5', 9, 90), ligne('2026-10-02', 'Haiku 5.5', 1, 1)];
@@ -175,22 +180,26 @@ test('projets : les cinq plus chers puis les autres réunis, découpés par les 
     ...noms.map((nom, i) => [nom, 'Opus 5.5', 10 + i]), ['a', 'Haiku 5.5', 20],
     ['z', 'Opus 5.5', 99, { annee: '2025' }],
   ]);
-  const { projets } = bilanDe(details, { projetsModeles: table });
+  const { projets } = bilanDe(details, { recap: { projetsModeles: table } });
   assert.deepEqual(projets.map(p => [p.projet, p.nombre, p.cout, p.appels]), [
     ['a', 1, 30, 2], ['g', 1, 16, 1], ['f', 1, 15, 1], ['e', 1, 14, 1], ['d', 1, 13, 1], [null, 2, 23, 2],
   ]);
   assert.deepEqual(projets[0].parts, [{ modele: 'Opus 5.5', cout: 10 }, { modele: 'Haiku 5.5', cout: 20 }]);
   // Un sixième projet seul est nommé, pas réuni sous « autres »
-  const six = bilanDe(details, { projetsModeles: ok(table.data.filter(r => r.projet !== 'b')) }).projets;
+  const six = bilanDe(details, { recap: { projetsModeles: table.filter(r => r.projet !== 'b') } }).projets;
   assert.deepEqual(six.map(p => p.projet), ['a', 'g', 'f', 'e', 'd', 'c']);
 });
 
 test('projets : prix inconnu gardé null et classé dernier ; table absente d’un export d’avant = null', () => {
   const details = [ligne('2026-10-01', 'Opus 5.5', 1, 1)];
-  const { projets } = bilanDe(details, {
-    projetsModeles: projetsModeles([['a', 'Nouveau 1', 0, { sansTarif: true }], ['b', 'Opus 5.5', 1]]),
-  });
-  assert.deepEqual(projets.map(p => [p.projet, p.cout, p.parts.length]), [['b', 1, 1], ['a', null, 0]]);
+  const { projets } = bilanDe(details, { recap: { projetsModeles: projetsModeles([
+    ['a', 'Nouveau 1', null], ['b', 'Opus 5.5', 1],
+    // Une réponse à 0 $ et une autre sans prix : inconnu aussi, comme sur le tableau de bord
+    ['c', 'Gratuit 1', 0], ['c', 'Nouveau 1', null], ['d', 'Gratuit 1', 0],
+  ]) } });
+  assert.deepEqual(projets.map(p => [p.projet, p.cout, p.parts.length]), [
+    ['b', 1, 1], ['d', 0, 0], ['c', null, 0], ['a', null, 0],
+  ]);
   assert.equal(bilanDe(details).projets, null);
 });
 
@@ -203,12 +212,23 @@ test('dossiers : un numéro commun aux deux outils, « sans dossier » jamais nu
   };
   const tables = { projets: brutes.projets_antigravity };
   const numeros = numeroterDossiers({ source: 'antigravity', tables, brutes });
-  const ecrire = (nom, masque) => nommerDossier(nom, { source: 'antigravity', masque, numeros: () => numeros });
+  const ecrire = (nom, masque, langue = 'fr') => (
+    nommerDossier(nom, { source: 'antigravity', langue, masque, numeros: () => numeros })
+  );
   const masques = ['commun', 'y', SANS_DOSSIER].map(nom => ecrire(nom, true));
   assert.deepEqual(masques, ['Dossier 2', 'Dossier 3', '(sans dossier)']);
-  assert.deepEqual(ecrire('y', false), 'y');
+  assert.deepEqual([ecrire('y', false), ecrire('y', true, 'en')], ['y', 'Folder 3']);
   assert.equal(numeros.nomDe(3), 'y');
   assert.equal(ecrire('jamais vu', true), 'Dossier 4');
+});
+
+// La page doit pouvoir disparaître du jour au lendemain : rien d'autre ne l'importe, ni ne lit ses données
+test('débranchable : aucun fichier du tableau de bord n’importe recap*.js ni ne nomme _recap.json', () => {
+  const lire = nom => readFileSync(new URL(`./page/${nom}`, import.meta.url), 'utf8');
+  const autres = readdirSync(new URL('./page/', import.meta.url))
+    .filter(f => /\.(js|html)$/.test(f) && !/^recap/.test(f));
+  assert.ok(autres.includes('app.js') && autres.includes('entree-recap.js'));
+  for (const nom of autres) assert.doesNotMatch(lire(nom), /['"/]recap[\w-]*\.js|_recap\.json|projetsModeles/, nom);
 });
 
 test('textes : mêmes clés et même nature dans chaque langue, aucun texte vide', () => {

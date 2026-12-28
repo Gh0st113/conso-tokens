@@ -10,8 +10,8 @@ import { chargerLot, fuseauDonnees, jourParisMoment } from './donnees.js';
 import { nommerDossier, numeroterDossiers } from './dossiers.js';
 import { libelles } from './libelles.js';
 import { noterModelesConnus } from './modeles.js';
-import { anneeAOuvrir, lienRetrospective, lienTableau, lireDemande } from './navigation.js';
-import { anneesActives, calculerBilan } from './recap-calcul.js';
+import { anneeAOuvrir, anneesActives, lienRetrospective, lienTableau, lireDemande } from './navigation.js';
+import { calculerBilan } from './recap-calcul.js';
 import { dessinerCarte } from './recap-carte.js';
 import { dessinerChiffres, dessinerRecords, dessinerSemaine } from './recap-chiffres.js';
 import { creerEcriture } from './recap-ecriture.js';
@@ -44,11 +44,21 @@ const trouver = selecteur => document.querySelector(selecteur);
 const sourcesDe = annee => [...etat.sources].filter(([, s]) => s.annees.includes(annee)).map(([id]) => id);
 const toutesLesAnnees = () => [...new Set([...etat.sources.values()].flatMap(s => s.annees))].sort();
 
-function installer(brutes, demande) {
+// Données propres à cette page (lib/recap.mjs). Absentes d'un export d'avant : ce qui en dépend s'affiche « inconnu »
+async function chargerRecap() {
+  try {
+    const reponse = await fetch('export/_recap.json', { cache: 'no-store' });
+    return reponse.ok ? await reponse.json() : {};
+  } catch {
+    return {};
+  }
+}
+
+function installer(brutes, recap, demande) {
   const outils = lireOutils(lireStockage('cc-outils'));
   if (!sourceLisible(demande.source, brutes, outils)) { etat.phase = 'erreur'; return; }
   for (const id of outilsAffiches(outils, sourcesPresentes(brutes))) {
-    const tables = VUES[id](brutes);
+    const tables = { ...VUES[id](brutes), recap: recap[id] };
     etat.sources.set(id, {
       tables, annees: anneesActives(tables), numeros: numeroterDossiers({ source: id, tables, brutes }),
     });
@@ -124,7 +134,7 @@ function rendreChoix(source) {
 function ecritureDe(source, masque) {
   const { numeros } = etat.sources.get(source);
   return creerEcriture(etat.langue, etat.bilan.fuseau, nom => (
-    nommerDossier(nom, { source, masque, numeros: () => numeros })
+    nommerDossier(nom, { source, langue: etat.langue, masque, numeros: () => numeros })
   ));
 }
 
@@ -153,7 +163,7 @@ function rendreBilan(source) {
 
 function rendre() {
   const pret = etat.phase === 'pret';
-  libelles.langue = etat.langue; // lue par tr() : modèle sans nom, dossiers masqués
+  libelles.langue = etat.langue; // lue par nomModele pour un modèle sans nom
   const ecriture = creerEcriture(etat.langue, 'UTC');
   rendreTheme(ecriture);
   rendreTextes(ecriture);
@@ -198,7 +208,8 @@ async function demarrer() {
   const demande = lireDemande(location.search);
   if (demande.source) trouver('[data-retour]').href = lienTableau(demande.source);
   rendre();
-  installer(await chargerLot(), demande);
+  const [brutes, recap] = await Promise.all([chargerLot(), chargerRecap()]);
+  installer(brutes, recap, demande);
   rendre();
 }
 

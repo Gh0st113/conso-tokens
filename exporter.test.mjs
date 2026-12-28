@@ -1,7 +1,7 @@
 // Tests d'exporter.mjs : validation des options, détection d'un changement de cycle après agrégation.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -185,6 +185,47 @@ test('exporter.mjs (#130) : Antigravity allumé → refuse un résultat absent, 
     assert.deepEqual(heures, []);
     writeFileSync(fichier, JSON.stringify(ancien));
     assert.match(lancer(EXPORTER, 1), /agrégé par une version précédente.*conso-tokens update/);
+  } finally {
+    rmSync(base, { recursive: true, force: true });
+  }
+});
+
+test('exporter.mjs (#192) : sans le champ « recap », mêmes tables et contrôles, _recap.json vide', () => {
+  const base = mkdtempSync(join(tmpdir(), 'conso-exp-recap-'));
+  try {
+    const env = { ...process.env, HOME: base, USERPROFILE: base, CONSO_TOKENS_DIR: join(base, '.conso-tokens') };
+    const lancer = script => {
+      const r = spawnSync(process.execPath, [script], { env, encoding: 'utf8' });
+      assert.equal(r.status, 0, r.stderr);
+      return r.stdout;
+    };
+    const demo = fileURLToPath(new URL('./demo/generer-demo.mjs', import.meta.url));
+    assert.equal(spawnSync(process.execPath, [demo, base], { env }).status, 0);
+    lancer(AGREGER);
+    const donnees = join(base, '.conso-tokens', 'data'), dossier = join(donnees, 'export');
+    const exporter = () => {
+      assert.match(lancer(EXPORTER), /CONTRÔLES : OK/);
+      const { '_recap.json': recap, ...tables } = Object.fromEntries(
+        readdirSync(dossier).map(f => [f, readFileSync(join(dossier, f), 'utf8')]),
+      );
+      return { recap: JSON.parse(recap), tables };
+    };
+    const avec = exporter();
+    assert.deepEqual(Object.keys(avec.recap), ['claude', 'antigravity']);
+    assert.ok(avec.recap.claude.projetsModeles.length > 0);
+    assert.doesNotMatch(avec.tables['_tables.json'], /recap|annees|projetsModeles/);
+    for (const nom of ['donnees.json', 'donnees-antigravity.json']) {
+      const { recap, ...reste } = JSON.parse(readFileSync(join(donnees, nom), 'utf8'));
+      assert.ok(recap, nom);
+      writeFileSync(join(donnees, nom), JSON.stringify(reste));
+    }
+    const sans = exporter();
+    assert.deepEqual(sans.recap, {});
+    // L'état des plafonds et l'âge des données suivent l'heure : comparés par leurs noms, pas par leur contenu
+    assert.deepEqual(Object.keys(sans.tables), Object.keys(avec.tables));
+    for (const nom of ['details.json', 'projets.json', 'sessions.json', 'modeles_antigravity.json']) {
+      assert.equal(sans.tables[nom], avec.tables[nom], nom);
+    }
   } finally {
     rmSync(base, { recursive: true, force: true });
   }

@@ -17,9 +17,8 @@ All notable changes to `conso-tokens` are listed here. The format follows
   days, longest run, biggest day, longest activity, 24-hour clock, week, cost of each month and of each project by model). In French and
   English, at night or by day, with an `Export .html` button that saves it as one offline file, where folder names
   are always masked (#192).
-- Two export tables for it, `annees` and `annees_antigravity`: the longest activity and the number of conversation
-  summaries of each year, sub-agents left out. Two more, `projetsModeles` and `projetsModeles_antigravity`: the cost
-  of each folder by model, per year.
+- One export file for it, `_recap.json`, that the dashboard never loads: for each tool, the longest activity and the
+  number of conversation summaries of each year (sub-agents left out), and the cost of each folder by model.
 
 ## [0.15.0] - 2026-12-26
 

@@ -120,7 +120,7 @@ read and write files, and print. Everything else is in `lib/`; only `config`, `c
   `calculerForfait` (`vue-calcul.js`) subtracts them from the amount written next to the gauge. These
   fields exist only with the key set, and `exporter.mjs` refuses to run if the periods differ from the config.
 - `agregats-antigravity.mjs` is pure: attached answers (`rattacher`) → `donnees-antigravity.json` (`agregerAntigravity`:
-  unrounded sums per day, folder, model, hour and session, `total`, `compactages` apart) → the nine `…_antigravity`
+  unrounded sums per day, folder, model, hour and session, `total`, `compactages` apart) → the eight `…_antigravity`
   tables (`construireTablesAntigravity`). Nothing in common with `donnees.json`: no cap, and `quotas_antigravity` is
   the output of `quotasHebdo` as is. A sum stays
   `null` while no answer provides the counter. `reglages_antigravity` is one row with `genereLe`, apart
@@ -157,11 +157,12 @@ read and write files, and print. Everything else is in `lib/`; only `config`, `c
   slope, it is the cap of the retained segment ÷ 100. `pctDepuis` is 100 only when the cap is known to be reached: an estimate stops at 99.9.
   `plafondDepuis` is the cost so far plus the points left at that price. When no price is known, or when the week mixes
   two plans, `pctDepuis` is the reading alone and `plafondDepuis` is `null`. It never modifies `donnees`.
-- `annees.mjs` is pure: one row per year for the year in review, with what the other tables cannot give since they
-  do not hold the time of each reply: the longest activity (no pause over 15 minutes) and the number of conversation
-  summaries. Sub-agents are left out of both. Called once per tool; tables `annees` and `annees_antigravity`.
-  The cost of each folder by model, per year, comes from the two `agregats` modules (`projetsModeles`, and its
-  `_antigravity` twin): `projets` does not know the model.
+- `recap.mjs` is pure, and holds everything the year in review adds to the data. `agregerRecap()` is called once by each
+  `agregats` module, which stores its result in the optional `recap` field of `donnees*.json`: per year, the longest
+  activity (no pause over 15 minutes) and the number of conversation summaries, sub-agents left out of both, and the
+  cost of each folder by model (`projets` does not know the model). `construireRecap()`, called by `exporter.mjs`, turns
+  that into `export/_recap.json` (one entry per tool) and checks it against the daily tables. The file is not in
+  `_tables.json`, so the dashboard never loads it. Without the field, the file is `{}` and nothing else changes.
 - `promotions.mjs` is pure: temporary usage promotions (`multiplicateurA`, `promoFenetre`, `plafondReel`). A weighted
   cost (each answer ÷ the multiplier at its time) moves like the plan meter, so weighted cost ÷ % is the base cap, even
   when a window straddles a promotion boundary; every comparison (off-PC, slopes, checks) uses it. The displayed cap is
@@ -169,7 +170,7 @@ read and write files, and print. Everything else is in `lib/`; only `config`, `c
   and `multiplicateur`, plus `plafondBase` for the two tables `controles.mjs` compares (`plafondsHebdo`, `pentes`), all
   `null` without a promotion. `agreger.mjs` stores the promotions it used in
   `donnees.json`, and `exporter.mjs` refuses to run if they differ from the config.
-- `tables.mjs` is pure: `donnees.json` → the 21 tables (`construireTables`), with `GROUPES` and `formatAncien`.
+- `tables.mjs` is pure: `donnees.json` → the 19 tables (`construireTables`), with `GROUPES` and `formatAncien`.
   `details` has one row per day, plan week and model (counters, cost per token type, replies per context size), so the
   page can filter every figure by model; the day of the weekly reset has rows in two weeks. `heures` has one row per
   day, clock hour and model, like `heures_antigravity`. Their costs are rounded to a millionth of a dollar. `sessions`
@@ -271,12 +272,19 @@ read and write files, and print. Everything else is in `lib/`; only `config`, `c
   - `recap.html`, `recap.css`, `recap.js`: the year in review (#192), a page of its own, also served at `/recap` by the
     local server. One year of one tool at a time. `recap.js` holds the state and calls one function per `data-dessin`;
     it never imports `app.js` or `contexte.js`. The HTML has no text: `data-texte` names a key of `recap-textes.js`.
-    - `recap-calcul.js`: tables of a source → what the drawings show (`calculerBilan`); they compute no total.
+    - `recap-calcul.js`: tables of a source and its entry in `_recap.json` → what the drawings show (`calculerBilan`); they compute no total.
     - `recap-ecriture.js`: values → text in a language; the only place where `null` becomes "unknown".
     - `recap-carte.js`, `recap-horloge.js`, `recap-spectre.js`, `recap-chiffres.js`, `recap-orbite.js`,
-      `recap-projets.js`: star map, clock, months, cards and week, main models in orbit, projects, on top of `recap-svg.js`; `recap-infobulle.js`: one tooltip, fed by `data-info`.
+      `recap-projets.js`: star map, clock, months, cards and week, main models in orbit, projects, on top of
+      `recap-svg.js`; `recap-infobulle.js`: one tooltip, fed by `data-info`.
     - `recap-export.js`: frozen copy of the page in one file, without any script, with `recap.css` embedded.
       The projects card is drawn again with masked names before it is frozen.
+    - **To remove the year in review**: delete `page/recap*`, `page/entree-recap.js`, `lib/recap.mjs`, `recap-*.test.mjs`
+      and `lib/recap.test.mjs`; then their lines in `package.json`, `lib/serveur.mjs` (`PAGES`, `ASSETS_STATIQUES`),
+      `libelles.test.mjs` and `couleurs.test.mjs`, the `agregerRecap()` call of both `agregats` modules, the
+      `construireRecap()` block of `exporter.mjs`, and the link: `entreeRecap` in `app.js`, `.cc-recap-*` in `index.html`
+      and `theme.css`, `retrospective` in `libelles.js`, and the few tests that name `recap`. The shared modules stay:
+      the dashboard uses them.
   - `package.json` (`{"type":"module"}`): allows `node --test` to import `page/*.js` as ES modules; never served by
     `lib/serveur.mjs`.
 

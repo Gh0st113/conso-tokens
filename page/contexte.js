@@ -87,7 +87,7 @@ export const ctx = {
   nomDossier(nom) {
     if (nom == null || String(nom) === '') return '';
     return nommerDossier(String(nom), {
-      source: etat.source, masque: etat.anonyme, numeros: numerosDossiers,
+      source: etat.source, langue: etat.langue, masque: etat.anonyme, numeros: numerosDossiers,
     });
   },
   // Clé DOM opaque (#1, #2…) en mode anonyme pour ne jamais exposer le vrai nom dans <option value="…">.
