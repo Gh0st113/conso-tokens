@@ -25,7 +25,8 @@ function planete({ modele, cout }, rang, coutMax, ecriture) {
 export function dessinerOrbite({ bilan, ecriture }) {
   const coutMax = Math.max(...bilan.modeles.map(m => m.cout ?? 0));
   const dessin = svg('svg', {
-    class: 'rc-orbite', viewBox: `0 0 ${CENTRE * 2} ${CENTRE * 2}`, role: 'img', 'aria-label': ecriture.textes.orbiteAria,
+    class: 'rc-orbite', viewBox: `0 0 ${CENTRE * 2} ${CENTRE * 2}`, role: 'img',
+    'aria-label': ecriture.textes.orbiteAria,
   },
   ...bilan.modeles.map((m, rang) => planete(m, rang, coutMax, ecriture)),
   svg('circle', { cx: CENTRE, cy: CENTRE, r: RAYON_COURONNE, class: 'rc-couronne' }),
