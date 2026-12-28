@@ -127,7 +127,7 @@ export function calculerBilan(tables, annee) {
   const propre = lignesDe(tables.annees).find(r => r.annee === annee);
   return {
     annee, du: observes[0].jour, au: observes.at(-1).jour, fuseau: fuseauDonnees(tables),
-    total, sansPrix: sommer(lignes, 'appelsSansTarif'),
+    total, sansPrix: sommer(lignes, 'appelsSansTarif'), incompletes: sommer(lignes, 'appelsIncomplets'),
     joursActifs: actifs.length, joursObserves: observes.length,
     sessions: tables.sessions?.status === 'ok' ? sessionsDansPeriode(tables.sessions.data, annee).length : null,
     modeles, autres: new Set(lignes.map(r => r.modele)).size > modeles.length, jours,

@@ -120,7 +120,7 @@ read and write files, and print. Everything else is in `lib/`; only `config`, `c
   `calculerForfait` (`vue-calcul.js`) subtracts them from the amount written next to the gauge. These
   fields exist only with the key set, and `exporter.mjs` refuses to run if the periods differ from the config.
 - `agregats-antigravity.mjs` is pure: attached answers (`rattacher`) → `donnees-antigravity.json` (`agregerAntigravity`:
-  unrounded sums per day, folder, model, hour and session, `total`, `compactages` apart) → the eight `…_antigravity`
+  unrounded sums per day, folder, model, hour and session, `total`, `compactages` apart) → the nine `…_antigravity`
   tables (`construireTablesAntigravity`). Nothing in common with `donnees.json`: no cap, and `quotas_antigravity` is
   the output of `quotasHebdo` as is. A sum stays
   `null` while no answer provides the counter. `reglages_antigravity` is one row with `genereLe`, apart
@@ -157,6 +157,9 @@ read and write files, and print. Everything else is in `lib/`; only `config`, `c
   slope, it is the cap of the retained segment ÷ 100. `pctDepuis` is 100 only when the cap is known to be reached: an estimate stops at 99.9.
   `plafondDepuis` is the cost so far plus the points left at that price. When no price is known, or when the week mixes
   two plans, `pctDepuis` is the reading alone and `plafondDepuis` is `null`. It never modifies `donnees`.
+- `annees.mjs` is pure: one row per year for the year in review, with what the other tables cannot give since they
+  do not hold the time of each reply: the longest activity (no pause over 15 minutes) and the number of conversation
+  summaries. Sub-agents are left out of both. Called once per tool; tables `annees` and `annees_antigravity`.
 - `promotions.mjs` is pure: temporary usage promotions (`multiplicateurA`, `promoFenetre`, `plafondReel`). A weighted
   cost (each answer ÷ the multiplier at its time) moves like the plan meter, so weighted cost ÷ % is the base cap, even
   when a window straddles a promotion boundary; every comparison (off-PC, slopes, checks) uses it. The displayed cap is
@@ -164,7 +167,7 @@ read and write files, and print. Everything else is in `lib/`; only `config`, `c
   and `multiplicateur`, plus `plafondBase` for the two tables `controles.mjs` compares (`plafondsHebdo`, `pentes`), all
   `null` without a promotion. `agreger.mjs` stores the promotions it used in
   `donnees.json`, and `exporter.mjs` refuses to run if they differ from the config.
-- `tables.mjs` is pure: `donnees.json` → the 19 tables (`construireTables`), with `GROUPES` and `formatAncien`.
+- `tables.mjs` is pure: `donnees.json` → the 20 tables (`construireTables`), with `GROUPES` and `formatAncien`.
   `details` has one row per day, plan week and model (counters, cost per token type, replies per context size), so the
   page can filter every figure by model; the day of the weekly reset has rows in two weeks. `heures` has one row per
   day, clock hour and model, like `heures_antigravity`. Their costs are rounded to a millionth of a dollar. `sessions`
@@ -259,6 +262,17 @@ read and write files, and print. Everything else is in `lib/`; only `config`, `c
   - `graphiques.js`: thin barrel re-exporting chart/table renderers and pure helpers (bundled D3 v7 in
     `vendor/d3.v7.min.js`).
   - `app.js`: UI orchestration, data loading, filters, language, unit and folder-name switches, observers and redraws.
+  - `stockage.js`, `formats.js`, `navigation.js`: choices kept in the browser, numbers in the page language, and the
+    addresses between the two pages. No page state: shared by the dashboard and the year in review.
+  - `entree-recap.js`: the sidebar link to the year in review, drawn like the other blocks.
+  - `recap.html`, `recap.css`, `recap.js`: the year in review (#192), a page of its own, also served at `/recap` by the
+    local server. One year of one tool at a time. `recap.js` holds the state and calls one function per `data-dessin`;
+    it never imports `app.js` or `contexte.js`. The HTML has no text: `data-texte` names a key of `recap-textes.js`.
+    - `recap-calcul.js`: tables of a source → what the drawings show (`calculerBilan`); they compute no total.
+    - `recap-ecriture.js`: values → text in a language; the only place where `null` becomes "unknown".
+    - `recap-carte.js`, `recap-horloge.js`, `recap-spectre.js`, `recap-chiffres.js`: star map, clock, months, cards and
+      week, on top of `recap-svg.js`; `recap-infobulle.js`: one tooltip, fed by `data-info`.
+    - `recap-export.js`: frozen copy of the page in one file, without any script, with `recap.css` embedded.
   - `package.json` (`{"type":"module"}`): allows `node --test` to import `page/*.js` as ES modules; never served by
     `lib/serveur.mjs`.
 

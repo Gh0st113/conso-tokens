@@ -6,6 +6,19 @@ All notable changes to `conso-tokens` are listed here. The format follows
 
 ## [Unreleased]
 
+### Upgrading from an earlier version
+
+- Restart `conso-tokens serve` if it is running, then click Refresh once: until then, the year in review shows the
+  longest activity and the conversation summaries as unknown.
+
+### Added
+
+- Year in review: a page of its own, opened from the bottom of the sidebar, for one year of one tool (star map of the
+  days, longest run, biggest day, longest activity, 24-hour clock, week, cost of each month by model). In French and
+  English, at night or by day, with an `Export .html` button that saves it as one offline file (#192).
+- Two export tables for it, `annees` and `annees_antigravity`: the longest activity and the number of conversation
+  summaries of each year, sub-agents left out.
+
 ## [0.15.0] - 2026-12-26
 
 ### Upgrading from an earlier version

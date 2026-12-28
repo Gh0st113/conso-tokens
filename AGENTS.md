@@ -17,7 +17,7 @@ Node.js 22+, plain ES modules (`.mjs`), no dependency, no build or lint step. `p
 
 ```
 node agreger.mjs                 # logs → <data>/donnees.json (+ archive-appels.json; Antigravity: + 2 files)
-node exporter.mjs                # donnees.json → <data>/export/*.json (19 tables, or 27), CONTRÔLES, DÉPÔT
+node exporter.mjs                # donnees.json → <data>/export/*.json (20 tables, or 29), CONTRÔLES, DÉPÔT
 node servir.mjs [--port <n>] [--no-open]   # offline server on 127.0.0.1: page, export/, POST /api/update
 node --test                      # all tests (lib/**/*.test.mjs and the root ones)
 node --test lib/semaine.test.mjs # one file
@@ -49,7 +49,7 @@ Windows and `HOME` on Linux/macOS) and `CONSO_TOKENS_DIR` to its `.conso-tokens`
    written to a temp file and then renamed. With Antigravity on (config key, else switch of the page; off by default),
    it also stores the counters of the Antigravity transcripts (`~/.gemini`, never written to), and the folders and
    parent of each conversation, in `archive-antigravity.json`, then prices them in `donnees-antigravity.json`: never
-   mixed with Claude Code's answers, never used by `donnees.json` or the 19 tables (#130).
+   mixed with Claude Code's answers, never used by `donnees.json` or the 20 tables (#130).
 2. **`exporter.mjs`** turns `donnees.json` into the dashboard tables (what it computes: `docs/ARCHITECTURE.md`). Tables
    hold **codes and numbers, never sentences** (e.g. `etat: 'projete'`, `type: 'cacheRead'`). It uses one `maintenant`
    for the whole run. With Antigravity on, it adds the `…_antigravity` tables; off, it deletes leftover ones. At the end
@@ -79,7 +79,7 @@ read and write files, and print. Everything else is in `lib/`; only `config`, `c
   three columns of its database, never the titles; `antigravity-quotas.mjs`: its weekly quotas, from the log of the
   sonar plugin). `sources/parcours.mjs` holds what they share and knows no log format. `lecture.mjs` (one archive per
   tool, `%` readings) re-exports their functions.
-- `agregats`, `agregats-antigravity`, `quotas-antigravity`, `tarifs-antigravity`, `hebdo`, `tables` and `controles` are pure (`controles`: no
+- `agregats`, `agregats-antigravity`, `annees`, `quotas-antigravity`, `tarifs-antigravity`, `hebdo`, `tables` and `controles` are pure (`controles`: no
   disk access, `maintenant` passed in; two levels, `anomalie` = certain bug, `aVerifier` = implausible but possibly
   true).
 - `serveur.mjs`: strict `Host` / `Origin` / `Content-Type` checks, explicit static asset whitelist (never serves
@@ -142,6 +142,9 @@ names); fix it when you touch it, in a change of its own if it is more than form
   distance between the model colours of each view, also as seen with three kinds of colour blindness. The colours of the
   Antigravity view must also stay apart from those of the Claude view, except Carbon (black on purpose) and the shared
   Opus and Sonnet.
+- `recap-page.test.mjs` (root) covers what the year in review computes (same totals as the dashboard for the same year,
+  unknown against 0) and its wording; `recap-dessins.test.mjs` its drawings, its offline export and the sidebar link;
+  `navigation-page.test.mjs` the way there and back.
 - `semaine`, `reglages` and `maj-tarifs` tests are pure. `maj-tarifs.test.mjs` breaks a saved copy of the Pricing page
   (`tests-pricing-20261113.md`) in one way per test.
 - `lib/controles.test.mjs` runs on **your real exported data** (`<data>/donnees.json` + `export/`) and breaks one thing
@@ -165,6 +168,10 @@ names); fix it when you touch it, in a change of its own if it is more than form
   never added up. A change to a shared block must be checked in both views. An element for one source only takes
   `data-pour="claude"` or `data-pour="antigravity"` in `page/index.html`, and its drawing goes in `DESSINS_CLAUDE`
   (`page/app.js`) if only Claude Code has the data.
+- Year in review (`page/recap*.js`, #192): a second page, not a view of the dashboard. It never imports `app.js` or
+  `contexte.js`; what both pages need goes in a shared module without state (`graphiques-calcul`, `donnees`, `formats`,
+  `navigation`, `stockage`), never copied. `recap.css` keeps its own copy of the model colours, since the export embeds
+  it: change both files, `couleurs.test.mjs` compares them.
 - Unknown is `null` on the page too, never 0: a model without a price has an unknown cost, not a free one.
 - New or renamed table: update `lib/tables.mjs`, the page, `lib/controles.mjs` if it is checked, and the table
   count/list in **both** `README.md` and `README.fr.md`. The two READMEs are kept in sync.

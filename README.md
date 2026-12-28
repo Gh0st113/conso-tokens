@@ -106,6 +106,13 @@ sessions.
 
 ![Antigravity: the costliest sessions, with their model, replies and tokens][sessions]
 
+### What did your year look like?
+
+**Both views.** At the bottom of the sidebar, `✦ 2026 in review →` opens a page of its own, with one year of one tool:
+a star map with one star per day, the longest run of days, the biggest day, a 24-hour clock and the cost of each month
+by model. It opens at night, and *Day atlas* lights it up. `Export .html` saves it as a single file that works offline.
+Days without records are shown as unknown, never as 0.
+
 **And also**: context size, CSV export, hidden folder names to share a screenshot, and automatic checks after each
 update (`CHECKS: OK`). For Claude Code, the Fable cap, the 5-hour window cap, usage detected outside this PC and cache
 rebuilds.
@@ -119,7 +126,7 @@ rebuilds.
 
 | Command | Purpose |
 |---|---|
-| `conso-tokens update` | Aggregates logs then exports the 19 tables (27 with `antigravity` on) + `_tables.json` and consistency checks (`--full` to re-read all logs) |
+| `conso-tokens update` | Aggregates logs then exports the 20 tables (29 with `antigravity` on) + `_tables.json` and consistency checks (`--full` to re-read all logs) |
 | `conso-tokens serve` | Starts the local server on `127.0.0.1:8421` (`--port <n>`, `--no-open`, `--update-timeout <seconds>`, `--demo`) |
 | `conso-tokens aggregate` | Reads logs → `donnees.json` (`--logs <dir>`, `--output <file>`, `--quota-log <file>`, `--full`) |
 | `conso-tokens export` | Generates `export/*.json` from `donnees.json` + checks |

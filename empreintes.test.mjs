@@ -86,7 +86,7 @@ const ATTENDUES_REGLEES = {
 
 // Tables d'Antigravity faites des faux transcripts de la démo, source allumée : à côté des autres, qui ne changent pas
 const ATTENDUES_ANTIGRAVITY = {
-  'annees_antigravity.json': '76e5ae1fb34f88ae',
+  'annees_antigravity.json': '7805ac0226f1834b',
   'compactages_antigravity.json': 'fc69d94dbbd321a8',
   'heures_antigravity.json': '81d2dba8e1889565',
   'jours_antigravity.json': 'b65732e7aa838aa4',

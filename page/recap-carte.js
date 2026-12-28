@@ -3,7 +3,7 @@
 import { noeud } from './vue-outils.js';
 import { rangSemaine } from './donnees.js';
 import { ACTIF, INCONNU } from './recap-calcul.js';
-import { arrondi, svg, teinte } from './recap-svg.js';
+import { arrondi, cadreDefilant, svg, teinte } from './recap-svg.js';
 
 const GAUCHE = 50, HAUT = 34, PAS_X = 16.4, PAS_Y = 18.5, MARGE = 18, HAUTEUR = 224;
 const RAYON_MIN = 2.3, RAYON_PLUS = 4.7, RAYON_REPOS = 1.7;
@@ -126,13 +126,6 @@ function filtre(carte, { bilan, ecriture, noms }) {
   return groupe;
 }
 
-// Sur un écran étroit la carte défile : l'ouvrir sur les derniers jours connus, pas sur un début d'année vide
-function montrerFin(cadre, x, largeur) {
-  requestAnimationFrame(() => {
-    cadre.scrollLeft = Math.max(0, (x + 3 * PAS_X) / largeur * cadre.scrollWidth - cadre.clientWidth);
-  });
-}
-
 export function dessinerCarte({ bilan, ecriture }) {
   const decalage = rangSemaine(bilan.jours[0].jour), noms = bilan.modeles.map(m => m.modele);
   const places = bilan.jours.map((jour, i) => ({
@@ -148,8 +141,7 @@ export function dessinerCarte({ bilan, ecriture }) {
   // Sous les étoiles : un trait ne doit pas en cacher une
   ...annotations({ bilan, ecriture, placeDe, largeur }),
   ...places.map(place => dessinerJour(place, { bilan, ecriture, noms })));
-  const cadre = noeud('div', 'rc-defile', carte);
-  montrerFin(cadre, placeDe.get(bilan.au).x, largeur);
+  const cadre = cadreDefilant(carte, { fin: placeDe.get(bilan.au).x + 3 * PAS_X, largeur });
   const pied = noeud('div', 'rc-pied-carte', filtre(carte, { bilan, ecriture, noms }),
     noeud('p', 'rc-legende', ecriture.textes.carteLegende));
   return [cadre, pied];

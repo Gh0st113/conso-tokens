@@ -1,8 +1,7 @@
 // Spectre de la rétrospective : le coût de chaque mois, empilé par modèle. Un mois sans réponse aux relevés incomplets,
 // ou sans aucun prix connu, garde une case vide marquée « inconnu ».
-import { noeud } from './vue-outils.js';
 import { INCONNU } from './recap-calcul.js';
-import { arrondi, svg, teinte } from './recap-svg.js';
+import { arrondi, cadreDefilant, svg, teinte } from './recap-svg.js';
 
 const LARGEUR = 840, HAUTEUR = 256, BASE = 220, HAUTEUR_MAX = 164, HAUTEUR_INCONNU = 24;
 const DEBUT = 42, PAS = 66, BARRE = 38;
@@ -42,7 +41,9 @@ export function dessinerSpectre({ bilan, ecriture }) {
     const dessin = m.cout === null ? colonneInconnue(m, x, ecriture) : colonne(m, x, max, ecriture);
     return svg('g', {}, ...dessin, texte(x, BASE + 20, ecriture.moisCourt(m.mois), 'rc-mois'));
   });
-  return [noeud('div', 'rc-defile', svg('svg', {
+  const dessin = svg('svg', {
     class: 'rc-spectre', viewBox: `0 0 ${LARGEUR} ${HAUTEUR}`, role: 'img', 'aria-label': ecriture.textes.spectreAria,
-  }, svg('line', { x1: 24, y1: BASE, x2: LARGEUR - 20, y2: BASE, class: 'rc-sol' }), ...colonnes))];
+  }, svg('line', { x1: 24, y1: BASE, x2: LARGEUR - 20, y2: BASE, class: 'rc-sol' }), ...colonnes);
+  const dernier = bilan.mois.findIndex(m => m.mois === bilan.au.slice(0, 7));
+  return [cadreDefilant(dessin, { fin: DEBUT + (dernier + 1) * PAS, largeur: LARGEUR })];
 }

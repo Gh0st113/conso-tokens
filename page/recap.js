@@ -119,6 +119,7 @@ function rendreBilan(source) {
   const periode = [textes.periode(NOMS_SOURCES[source], ecriture.jour(bilan.du), ecriture.jour(bilan.au))];
   if (bilan.du > `${bilan.annee}-01-01`) periode.push(textes.avant(ecriture.jour(bilan.du)));
   if (bilan.sansPrix) periode.push(textes.sansPrix(ecriture.entier(bilan.sansPrix)));
+  if (bilan.incompletes) periode.push(textes.incompletes(ecriture.entier(bilan.incompletes)));
   document.title = textes.titrePage(bilan.annee);
   document.documentElement.dataset.source = source;
   trouver('[data-phrase]').textContent = phrase;

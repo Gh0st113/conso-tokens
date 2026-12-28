@@ -148,13 +148,15 @@ test('activité et résumés : lus dans la table de l’année, inconnus sans el
 });
 
 test('Antigravity : même forme de bilan, compteur non fourni gardé null', () => {
-  const r = { ...ligne('2026-12-04', 'gemini-4-carbon', 2, 3), jetons: 200, lectureCache: null, appelsSansTarif: 0 };
+  const r = { ...ligne('2026-12-04', 'gemini-4-carbon', 2, 3), jetons: 200, lectureCache: null, appelsSansTarif: 0,
+    appelsIncomplets: 2 };
   const bilan = calculerBilan(vueAntigravity({
     reglages: ok([{ timeZone: 'Europe/Paris' }]), reglages_antigravity: ok([{ genereLe: '2026-12-05T12:00:00Z' }]),
     jours_antigravity: ok([r]), projets_antigravity: ok([]), modeles_antigravity: ok([r]), sessions_antigravity: ok([]),
     compactages_antigravity: ok([]),
   }), '2026');
   assert.deepEqual(bilan.total, { appels: 2, cout: 3, jetons: 200, lectureCache: null });
+  assert.deepEqual([bilan.sansPrix, bilan.incompletes], [0, 2]);
   assert.deepEqual([bilan.du, bilan.au], ['2026-12-04', '2026-12-05']);
   assert.equal(bilan.compactages, null);
 });
