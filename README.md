@@ -2,6 +2,21 @@
 
 **English** · [Français](README.fr.md)
 
+> [!IMPORTANT]
+> **`conso-tokens` has moved to [`Gh0st113/sonar`](https://github.com/Gh0st113/sonar)** under
+> [`plugin/dashboard/`](https://github.com/Gh0st113/sonar/tree/main/plugin/dashboard), where it is bundled inside the
+> Sonar plugin for Claude Desktop and Google Antigravity.
+>
+> - **npm package unchanged**: [`conso-tokens`](https://www.npmjs.com/package/conso-tokens) continues to be published
+>   from `Gh0st113/sonar` (`npm install -g conso-tokens`). It uses the same `~/.conso-tokens/` data folder and keeps your
+>   existing history.
+> - **Migrating an older clone**: see
+>   [Detailed documentation](https://github.com/Gh0st113/sonar/blob/main/plugin/dashboard/README.md#detailed-documentation)
+>   → expand **Data, several PCs and tests** → **Keeping the history of an older clone**.
+> - **This repository is archived read-only** to preserve its detailed commit history and tags (`v0.4.0`–`v0.15.0`,
+>   covering releases `0.1.0`–`0.15.0`). Issues, pull requests and new releases now happen in
+>   [`Gh0st113/sonar`](https://github.com/Gh0st113/sonar).
+
 A **100 % local** dashboard for your **Claude Code** and **Google Antigravity** usage: where your week stands, what this
 usage would cost at API prices, and what consumes it.
 
